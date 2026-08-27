@@ -57,7 +57,7 @@ export class ExperienceData {
         this._sprite?.destroy();
         this._sprite = undefined;
 
-        this._texture?.destroy(true);
+        TextureUtils.destroyTexture(this._texture);
         this._texture = undefined;
     }
 

@@ -80,6 +80,12 @@ export class IsoProjection {
         if (!projection) {
             projection = new IsoProjection(scale, RASTER_DIRECTION, RASTER_LOCATION);
 
+            // legacy RoomGeometry's constructor runs z_scale = 1 through the setter,
+            // baking in the sqrt(.5)/sqrt(.75) factor: rasters see 32px per z unit,
+            // walls raster 1:1 with their screen quads, and bitmap masks (door and
+            // window holes) land at their authored pixel size
+            projection.zScale = 1;
+
             IsoProjection._rasterByScale.set(scale, projection);
         }
 

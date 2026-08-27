@@ -1,6 +1,7 @@
 import type { RoomGeometryScaleType } from '@nitrodevco/nitro-api';
 import { Texture } from 'pixi.js';
 
+import { TextureUtils } from '../../../../utils';
 import { IsometricImageFurniVisualization } from './IsometricImageFurniVisualization';
 
 export class FurnitureDynamicThumbnailVisualization extends IsometricImageFurniVisualization {
@@ -72,7 +73,7 @@ export class FurnitureDynamicThumbnailVisualization extends IsometricImageFurniV
     }
 
     private replaceThumbnail(texture: Texture | undefined): void {
-        if (this._thumbnailTexture) this._thumbnailTexture.destroy(true);
+        TextureUtils.destroyTexture(this._thumbnailTexture);
 
         this._thumbnailTexture = texture;
 

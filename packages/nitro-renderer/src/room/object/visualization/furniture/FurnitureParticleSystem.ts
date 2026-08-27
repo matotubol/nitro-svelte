@@ -44,9 +44,9 @@ export class FurnitureParticleSystem {
 
         this._emitters.reset();
 
-        // the render target is ours entirely: destroy() without the source flag would
-        // leave the GPU texture in the renderer's managed hash forever
-        if (this._canvasTexture) this._canvasTexture.destroy(true);
+        // the render target is ours entirely: a wrapper-only destroy would leave the
+        // GPU texture in the renderer's managed hash forever
+        TextureUtils.destroyTexture(this._canvasTexture);
 
         if (this._emptySprite) this._emptySprite.destroy();
 
@@ -89,7 +89,7 @@ export class FurnitureParticleSystem {
                 (this._canvasTexture.width !== this._roomSprite.width ||
                     this._canvasTexture.height !== this._roomSprite.height)
             ) {
-                this._canvasTexture.destroy(true);
+                TextureUtils.destroyTexture(this._canvasTexture);
                 this._canvasTexture = undefined;
             }
 
@@ -327,7 +327,7 @@ export class FurnitureParticleSystem {
             );
 
         if (this._canvasTexture) {
-            this._canvasTexture.destroy(true);
+            TextureUtils.destroyTexture(this._canvasTexture);
             this._canvasTexture = undefined;
         }
     }

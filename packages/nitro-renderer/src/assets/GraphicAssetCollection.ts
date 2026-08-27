@@ -8,6 +8,7 @@ import type {
 } from '@nitrodevco/nitro-api';
 import type { Texture, TextureSource } from 'pixi.js';
 
+import { TextureUtils } from '../utils/TextureUtils';
 import { GraphicAsset } from './GraphicAsset';
 import { GraphicAssetPalette } from './GraphicAssetPalette';
 
@@ -119,7 +120,7 @@ export class GraphicAssetCollection implements IGraphicAssetCollection {
                 source as unknown as { resource?: { close?: () => void } }
             ).resource;
 
-            if (!source.destroyed) source.destroy();
+            TextureUtils.destroySource(source);
 
             // destroy() drops the reference but never closes; close releases the
             // decoded pixels now instead of at the GC's leisure
@@ -228,7 +229,7 @@ export class GraphicAssetCollection implements IGraphicAssetCollection {
                 asset.texture.frame.width !== asset.texture.source.width ||
                 asset.texture.frame.height !== asset.texture.source.height;
 
-            if (!isSubTexture) asset.texture.destroy(true);
+            if (!isSubTexture) TextureUtils.destroyTexture(asset.texture);
         }
 
         asset.recycle();

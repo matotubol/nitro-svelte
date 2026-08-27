@@ -36,6 +36,7 @@ type ModelOptions = {
     fixedWallsHeight?: number;
     wallThicknessMultiplier?: number;
     floorThicknessMultiplier?: number;
+    entryTile?: { x: number; y: number };
 };
 
 type HoleSpec = { id: number; x: number; y: number; width: number; height: number; invert?: boolean };
@@ -96,12 +97,15 @@ export const dumpParser = (parser: RoomPlaneParser): ParserDump => {
 
 // Mirrors RoomStage.parseFloorPlan: model rows -> heightmap -> door detection -> parser drive.
 export const driveModel = (rows: string[], options: ModelOptions = {}): RoomPlaneParser => {
-    const height = rows.length;
+    let height = rows.length;
+
+    // legacy FloorHeightMapMessageParser drops a single trailing empty row
+    if (height > 0 && rows[height - 1] === '') height -= 1;
 
     let width = 0;
 
-    for (const row of rows) {
-        if (row.length > width) width = row.length;
+    for (let y = 0; y < height; y++) {
+        if (rows[y].length > width) width = rows[y].length;
     }
 
     const heightMap: number[][] = [];
@@ -129,6 +133,7 @@ export const driveModel = (rows: string[], options: ModelOptions = {}): RoomPlan
     let doorZ = 0;
 
     const parser = new RoomPlaneParser();
+    const entryTile = options.entryTile;
 
     if (options.wallHeight !== undefined) parser.wallHeight = options.wallHeight;
     if (options.wallThicknessMultiplier !== undefined) parser.wallThicknessMultiplier = options.wallThicknessMultiplier;
@@ -141,7 +146,11 @@ export const driveModel = (rows: string[], options: ModelOptions = {}): RoomPlan
         for (let x = 0; x < width; x++) {
             const tileHeight = heightMap[y]?.[x] ?? RoomPlaneParser.TILE_BLOCKED;
 
-            if (((y > 0 && y < height - 1) || (x > 0 && x < width - 1)) && tileHeight !== RoomPlaneParser.TILE_BLOCKED) {
+            if (
+                ((y > 0 && y < height - 1) || (x > 0 && x < width - 1)) &&
+                tileHeight !== RoomPlaneParser.TILE_BLOCKED &&
+                (!entryTile || (x === entryTile.x && y === entryTile.y))
+            ) {
                 if (
                     (heightMap[y - 1]?.[x] ?? RoomPlaneParser.TILE_BLOCKED) === RoomPlaneParser.TILE_BLOCKED &&
                     (heightMap[y]?.[x - 1] ?? RoomPlaneParser.TILE_BLOCKED) === RoomPlaneParser.TILE_BLOCKED &&

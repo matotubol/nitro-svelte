@@ -56,7 +56,7 @@ export class RoomPlaneData {
         let directionX = 0;
         let directionY = 0;
 
-        if (normal.x > 0 || normal.y > 0) {
+        if (normal.x !== 0 || normal.y !== 0) {
             directionX = 360 + (Math.atan2(normal.y, normal.x) / Math.PI) * 180;
 
             if (directionX >= 360) directionX = directionX - 360;

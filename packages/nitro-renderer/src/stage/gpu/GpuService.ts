@@ -3,6 +3,7 @@ import type { Renderer, Texture } from 'pixi.js';
 
 import type { PrepareRendererOptions } from '../../utils/GetRenderer';
 import { PrepareRenderer } from '../../utils/GetRenderer';
+import { TextureUtils } from '../../utils/TextureUtils';
 import { ReclaimQueue } from './ReclaimQueue';
 import { TextureArena } from './TextureArena';
 import { TextureLease } from './TextureLease';
@@ -93,7 +94,7 @@ export class GpuService {
 
                     this._reclaim.add(() => {
                         if (onFree) onFree();
-                        else if (!texture.destroyed) texture.destroy(true);
+                        else TextureUtils.destroyTexture(texture);
                     });
                 },
             },

@@ -1,6 +1,7 @@
 import type { Texture } from 'pixi.js';
 import { RenderTexture } from 'pixi.js';
 
+import { TextureUtils } from '../../utils/TextureUtils';
 import type { ReclaimQueue } from './ReclaimQueue';
 import type { LeaseBackend } from './TextureLease';
 import { TextureLease } from './TextureLease';
@@ -119,9 +120,7 @@ export class TextureArena implements LeaseBackend {
 
                 this._bytes -= entry.bytes;
 
-                this._reclaim.add(() => {
-                    if (!entry.texture.destroyed) entry.texture.destroy(true);
-                });
+                this._reclaim.add(() => TextureUtils.destroyTexture(entry.texture));
             }
 
             if (!bucket.length) this._free.delete(key);

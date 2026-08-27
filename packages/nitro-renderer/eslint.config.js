@@ -85,7 +85,7 @@ const config = [
     },
     {
         files: ['src/utils/TextureUtils.ts'],
-        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('renderTextureCreate', 'createImageBitmap')] },
+        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('renderTextureCreate', 'createImageBitmap', 'textureDestroyTrue', 'sourceDestroy')] },
     }
 ];
 
@@ -102,7 +102,15 @@ function lifetimeRules(...exempt) {
         },
         renderTextureCreate: {
             selector: "CallExpression[callee.object.name='RenderTexture'][callee.property.name='create']",
-            message: 'RenderTextures are never auto-freed. Lease from GpuService/TextureArena (refcounted, reclaimed), or mint through TextureUtils.createRenderTexture and destroy(true) on your dispose path.',
+            message: 'RenderTextures are never auto-freed. Lease from GpuService/TextureArena (refcounted, reclaimed), or mint through TextureUtils.createRenderTexture and TextureUtils.destroyTexture on your dispose path.',
+        },
+        textureDestroyTrue: {
+            selector: "CallExpression[callee.property.name='destroy'][arguments.0.value=true]",
+            message: "destroy(true) on a texture that ever rendered makes every entry of pixi's immortal WebGPU batch bind-group cache warn '[BindGroup] ... destroyed while still bound to a shader'. Destroy through TextureUtils.destroyTexture, which detaches those listeners first.",
+        },
+        sourceDestroy: {
+            selector: "CallExpression[callee.property.name='destroy']:matches([callee.object.property.name='source'], [callee.object.name='source'])",
+            message: 'Destroying a TextureSource directly trips the same bind-group warn spam as texture.destroy(true). Route through TextureUtils.destroySource.',
         },
         textureFromCached: {
             selector: "CallExpression[callee.object.name='Texture'][callee.property.name='from'][arguments.length<2]",

@@ -20,7 +20,7 @@ export class GameClickTargetAddition implements IAvatarAddition {
 
     public dispose(): void {
         if (this._asset) {
-            this._asset.destroy(true);
+            TextureUtils.destroyTexture(this._asset);
 
             this._asset = undefined;
         }

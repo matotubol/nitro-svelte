@@ -129,3 +129,28 @@ describe('IsoProjection vs frozen legacy RoomGeometry fixtures', () => {
         }
     });
 });
+
+// legacy RoomGeometry bakes z_scale = 1 (times the sqrt(.5)/sqrt(.75) internal factor)
+// into EVERY geometry at construction: one world z unit is exactly half a tile on
+// screen, and — critically — the raster and scene projections share that density, so
+// wall rasters map 1:1 onto their quads and bitmap masks (door/window holes) render
+// at their authored pixel size.
+describe('rasterProjection z density', () => {
+    const zDensity = (iso: IsoProjection): number => {
+        const a = { x: 0, y: 0, z: 0 };
+        const b = { x: 0, y: 0, z: 0 };
+
+        iso.getScreenPosition(0, 0, 0, a);
+        iso.getScreenPosition(0, 0, 1, b);
+
+        return Math.abs(a.y - b.y);
+    };
+
+    it('is exactly half a tile, matching the scene projection', () => {
+        const raster = IsoProjection.rasterProjection(64);
+        const scene = IsoProjection.createSceneProjection(64);
+
+        expect(zDensity(raster)).toBeCloseTo(32, 9);
+        expect(zDensity(raster)).toBeCloseTo(zDensity(scene), 9);
+    });
+});

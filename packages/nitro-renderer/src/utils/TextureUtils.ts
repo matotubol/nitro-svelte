@@ -3,6 +3,7 @@ import type {
     ExtractImageOptions,
     ExtractOptions,
     GenerateTextureOptions,
+    TextureSource,
 } from 'pixi.js';
 import {
     getCanvasTexture,
@@ -112,9 +113,41 @@ export class TextureUtils {
     public static releaseCanvas(canvas: HTMLCanvasElement): void {
         if (!hasCachedCanvasTexture(canvas)) return;
 
-        const target = getCanvasTexture(canvas);
+        this.destroyTexture(getCanvasTexture(canvas));
+    }
 
-        if (!target.destroyed) target.destroy(true);
+    // The ONE way a texture dies while a renderer lives (see CLAUDE.md "pixi facts"):
+    // the WebGPU batcher parks every batched source+style in cached BindGroups that
+    // are never evicted, each keeping a 'change' listener for the page's life.
+    // destroy() emits 'change' with destroyed=true, so a raw destroy of anything that
+    // ever rendered makes every such group warn "[BindGroup] ... destroyed while
+    // still bound to a shader". Bind groups are the only 'change' subscribers left on
+    // a dying source and style, so dropping that channel first silences exactly them;
+    // every 'destroy'-keyed teardown (managed-texture hashes, GPU data, caller
+    // listeners) still runs. TextureDestroy.test.ts pins this against pixi upgrades.
+    public static destroyTexture(texture: Texture | undefined | null): void {
+        if (!texture || texture.destroyed) return;
+
+        this.detachBindGroupListeners(texture.source);
+        texture.destroy(true);
+    }
+
+    public static destroySource(source: TextureSource | undefined | null): void {
+        if (!source || source.destroyed) return;
+
+        this.detachBindGroupListeners(source);
+        source.destroy();
+    }
+
+    private static detachBindGroupListeners(source: TextureSource): void {
+        source.off('change');
+
+        // mirror of the ownership branch inside TextureSource.destroy(): a shared
+        // style survives the destroy, and its live listeners must survive with it
+        const ownsStyle =
+            (source as unknown as { _ownsStyle?: boolean })._ownsStyle ?? true;
+
+        if (ownsStyle) source.style?.off('change');
     }
 
     public static makeWhiteTransparent(texture: Texture) {

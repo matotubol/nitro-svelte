@@ -64,6 +64,33 @@ export class PlaneRasterizer {
     }
 }
 
+// Floor raster parameters, pure for tests. The raster is a straightened top-down
+// grid at pixelsPerUnit px per tile; side lengths stay fractional so quarter-tile
+// stair strips raster at true resolution instead of collapsing to a smeared row.
+// tilePosition anchors the repeating tile texture to the WORLD grid: the offsets
+// carry -((worldMinCorner + 0.5) fractional part), so every floor plane — whatever
+// its own corner — samples one continuous pattern and tile lines stay put across
+// stair strips.
+export const computeFloorRaster = (
+    leftLength: number,
+    rightLength: number,
+    textureOffsetX: number,
+    textureOffsetY: number,
+    pixelsPerUnit: number,
+    textureWidth: number,
+    textureHeight: number,
+): { width: number; height: number; tileX: number; tileY: number } => {
+    const x = textureOffsetX * pixelsPerUnit;
+    const y = textureOffsetY * pixelsPerUnit;
+
+    return {
+        width: Math.max(1, Math.round(leftLength * pixelsPerUnit)),
+        height: Math.max(1, Math.round(rightLength * pixelsPerUnit)),
+        tileX: textureWidth > 0 ? ((x % textureWidth) + textureWidth) % textureWidth : 0,
+        tileY: textureHeight > 0 ? ((y % textureHeight) + textureHeight) % textureHeight : 0,
+    };
+};
+
 // The RoomPlane raster recipe re-hosted: throwaway TilingSprite+mask scene, one
 // renderer.render({target: lease}), everything torn down via the reclaim queue.
 export class GpuPlaneRasterBackend implements PlaneRasterBackend {
@@ -87,34 +114,33 @@ export class GpuPlaneRasterBackend implements PlaneRasterBackend {
         const projection = IsoProjection.rasterProjection(scale);
         const { texture, color } = this._adapter.getMaterial(node.id, node.type, scale);
 
-        let width = Math.floor(node.leftSideLength);
-        let height = Math.floor(node.rightSideLength);
+        // side lengths stay fractional: legacy rasters round(len * px-per-unit), so a
+        // 3.6-unit wall and a 0.25-tile stair strip keep their true proportions
+        let width = node.leftSideLength;
+        let height = node.rightSideLength;
         let tileX = 0;
         let tileY = 0;
 
         switch (node.type) {
             case PLANE_TYPE.FLOOR: {
                 const origin = projection.getScreenPosition(0, 0, 0, this._p0);
-                const yEnd = projection.getScreenPosition(0, height, 0, this._p1);
-                const xEnd = projection.getScreenPosition(width, 0, 0, this._p2);
-
-                width = Math.round(Math.abs(origin.x - xEnd.x));
-                height = Math.round(Math.abs(origin.x - yEnd.x));
-
                 const pixelsPerUnit = Math.abs(
                     origin.x - projection.getScreenPosition(1, 0, 0, this._p3).x,
                 );
+                const raster = computeFloorRaster(
+                    node.leftSideLength,
+                    node.rightSideLength,
+                    node.textureOffsetX,
+                    node.textureOffsetY,
+                    pixelsPerUnit,
+                    texture.width,
+                    texture.height,
+                );
 
-                let x = node.textureOffsetX * pixelsPerUnit;
-                let y = node.textureOffsetY * pixelsPerUnit;
-
-                if (x !== 0 || y !== 0) {
-                    while (x < 0) x += texture.width;
-                    while (y < 0) y += texture.height;
-                }
-
-                tileX = ((x % texture.width) + texture.width) % texture.width;
-                tileY = ((y % texture.height) + texture.height) % texture.height;
+                width = raster.width;
+                height = raster.height;
+                tileX = raster.tileX;
+                tileY = raster.tileY;
                 break;
             }
 
@@ -139,8 +165,10 @@ export class GpuPlaneRasterBackend implements PlaneRasterBackend {
                 width = Math.round(Math.abs((origin.x - xEnd.x) * width));
                 height = Math.round(Math.abs((origin.y - yEnd.y) * height));
 
-                tileX = Math.trunc(node.textureOffsetX * Math.abs(origin.x - xEnd.x));
-                tileY = Math.trunc(node.textureOffsetY * Math.abs(origin.y - yEnd.y));
+                // legacy samples src(x + offset); TilingSprite samples src(x - tilePosition),
+                // so the accumulated panorama offset enters negated
+                tileX = -Math.trunc(node.textureOffsetX * Math.abs(origin.x - xEnd.x));
+                tileY = -Math.trunc(node.textureOffsetY * Math.abs(origin.y - yEnd.y));
                 break;
             }
         }

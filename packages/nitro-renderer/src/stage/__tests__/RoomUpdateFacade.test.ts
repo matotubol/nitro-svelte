@@ -286,11 +286,54 @@ describe('RoomUpdateFacade verb DTOs', () => {
         const update = messages[0] as ObjectAvatarUpdateMessage;
 
         expect(update).toBeInstanceOf(ObjectAvatarUpdateMessage);
-        expect(update.location).toBe(location);
-        expect(update.targetLocation).toBe(target);
+        // locations pass through fixedUserLocation, which re-wraps them
+        expect(update.location).toStrictEqual(location);
+        expect(update.targetLocation).toStrictEqual(target);
         expect(update.canStandUp).toBe(true);
         expect(update.baseY).toBe(0.5);
         expect(update.headDirection).toBe(135);
+    });
+
+    // legacy RoomEngine.fixedUserLocation: standing on the bare floor beside a tile
+    // exactly one level higher lifts the unit by the half-step, on source and target
+    it('updateUser applies the stair half-step from the model + stacking heights', () => {
+        const stage = makeStage();
+
+        stage.parseFloorPlan(['xxxxxxx', 'x00000x', 'x00000x', 'x00001x', 'xxxxxxx'].join('\r'), -1);
+
+        // stacking shorts: 1/256 tile units, negative = not a room tile
+        const shorts: number[] = [];
+
+        for (let y = 0; y < 5; y++) {
+            for (let x = 0; x < 7; x++) {
+                const row = ['xxxxxxx', 'x00000x', 'x00000x', 'x00001x', 'xxxxxxx'][y];
+                const char = row[x];
+
+                shorts.push(char === 'x' ? -1 : parseInt(char, 36) * 0x0100);
+            }
+        }
+
+        stage.update.setStackingHeightMap(7, 5, shorts);
+
+        const { messages } = withFakeObject(stage);
+
+        // (4,3) neighbors the height-1 tile at (5,3); (1,1) does not
+        const direction = new Vector3d(90, 0, 0);
+
+        stage.update.updateUser(5, new Vector3d(4, 3, 0), new Vector3d(1, 1, 0), false, 0, direction, 135);
+
+        const lifted = messages[0] as ObjectAvatarUpdateMessage;
+
+        expect(lifted.location!.z).toBe(0.5);
+        expect(lifted.targetLocation!.z).toBe(0);
+
+        // furniture on the tile (stack height above the model tile) suppresses the lift
+        stage.update.updateStackingHeights([{ x: 4, y: 3, height: 1.5 * 0x0100 }]);
+        stage.update.updateUser(5, new Vector3d(4, 3, 0), undefined, false, 0, direction, 135);
+
+        const onFurni = messages[1] as ObjectAvatarUpdateMessage;
+
+        expect(onFurni.location!.z).toBe(0);
     });
 
     it('addFloorItem routes by type name when present, else by type id', () => {

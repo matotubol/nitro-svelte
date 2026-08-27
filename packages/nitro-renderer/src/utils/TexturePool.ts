@@ -3,6 +3,7 @@ import { RenderTexture } from 'pixi.js';
 
 import { DeferredGpuDisposal } from './DeferredGpuDisposal';
 import { GetTicker } from './GetTicker';
+import { TextureUtils } from './TextureUtils';
 
 export class TexturePool {
     private static _texturePool: Record<number, Record<number, RenderTexture[]>> = {};
@@ -131,11 +132,9 @@ export class TexturePool {
 
                         this._pooled.delete(texture);
 
-                        DeferredGpuDisposal.defer(() => {
-                            if (!texture.destroyed) texture.destroy();
-
-                            if (!source.destroyed) source.destroy();
-                        });
+                        DeferredGpuDisposal.defer(() =>
+                            TextureUtils.destroyTexture(texture),
+                        );
 
                         this._totalTextures--;
 

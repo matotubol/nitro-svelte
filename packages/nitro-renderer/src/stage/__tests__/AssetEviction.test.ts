@@ -17,6 +17,8 @@ type FakeSource = {
     pixelWidth: number;
     pixelHeight: number;
     resource: { close: ReturnType<typeof vi.fn> };
+    off: (event: string) => void;
+    style: null;
     destroy: () => void;
 };
 
@@ -27,6 +29,8 @@ const makeFakeSource = (): FakeSource => {
         pixelWidth: 64,
         pixelHeight: 64,
         resource: { close: vi.fn() },
+        off: () => undefined,
+        style: null,
         destroy: () => {
             source.destroyed = true;
         },

@@ -13,7 +13,7 @@ path. The sanctioned paths, and the only ones:
 | resource                       | owner / release                                                                                                    |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | per-frame render targets       | `GpuService.lease()` → refcounted `TextureLease`, freed through the reclaim queue                                   |
-| one-off render targets         | `TextureUtils.createRenderTexture()` + `destroy(true)` on the creator's dispose path                                |
+| one-off render targets         | `TextureUtils.createRenderTexture()` + `TextureUtils.destroyTexture()` on the creator's dispose path                |
 | imager render targets          | `TexturePool` (self-arms its idle cleanup on first release)                                                        |
 | asset atlases + their bitmaps  | `GraphicAssetCollection`, evicted by `AssetManager`'s budgeted sweep (below)                                        |
 | downloaded page images (URL)   | `AssetManager`'s reference-dropping LRU — never destroyed, only dereferenced; GC + pixi's texture GC do the rest    |
@@ -24,7 +24,13 @@ pixi facts these paths encode — do not relearn them the hard way: RenderTextur
 `generateTexture` results are never auto-freed (atlas sources additionally opt out of
 pixi's texture GC); `Texture.from(resource)` without `skipCache` writes into a global
 cache keyed by the resource; `sprite.destroy()` keeps its texture; `createImageBitmap`
-pins decoded pixels until `close()`.
+pins decoded pixels until `close()`; the WebGPU batcher caches its texture-batch
+BindGroups in an immortal module-level map, and every cached group keeps a `'change'`
+listener on each source and style it ever held — so a raw `destroy` of anything that
+ever rendered warns "[BindGroup] ... destroyed while still bound to a shader" once
+per cached combo. Texture death therefore goes through `TextureUtils.destroyTexture`
+/ `destroySource`, which detach exactly those listeners first (`'destroy'`-keyed
+teardown still runs); `TextureDestroy.test.ts` pins the fact against pixi upgrades.
 
 ## Collections are the unit of asset memory
 
@@ -81,6 +87,7 @@ collection map is a byte-budgeted cache, not a permanent registry:
 | invariant                                              | enforced by                                                                                     |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
 | ticker / RenderTexture / Texture.from / ImageBitmap / AnimatedGIF patterns | `eslint.config.js` `no-restricted-syntax` (owner files: `FrameDriver`, `DeferredGpuDisposal`, `TexturePool`, `TextureArena`, `TextureUtils`) |
+| texture death routes through `TextureUtils.destroyTexture`/`destroySource` (bind-group warn spam) | `eslint.config.js` `no-restricted-syntax` (`destroy(true)` / `source.destroy()` banned outside `TextureUtils`), `stage/__tests__/TextureDestroy.test.ts` |
 | lease refcount misuse                                  | `TextureLease` throws in dev (`TextureLease.test.ts`, `TextureArena.test.ts`)                    |
 | collection eviction semantics                          | `stage/__tests__/AssetEviction.test.ts`                                                          |
 | restart destroys the replaced renderer, retries, never resumes dead | `stage/__tests__/GpuRestart.test.ts`                                                |

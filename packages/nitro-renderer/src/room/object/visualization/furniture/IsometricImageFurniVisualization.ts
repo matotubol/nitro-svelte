@@ -131,7 +131,7 @@ export class IsometricImageFurniVisualization extends FurnitureAnimatedVisualiza
         const result = TextureUtils.generateTexture(sprite);
 
         // the outline pass texture only feeds the final render; drop it here
-        outlined?.destroy(true);
+        TextureUtils.destroyTexture(outlined);
 
         return result;
     }

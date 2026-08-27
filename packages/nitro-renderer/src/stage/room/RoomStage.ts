@@ -525,12 +525,16 @@ export class RoomStage {
         if (this._disposed) return;
 
         const model = modelData.split('\r');
-        const height = model.length;
+
+        let height = model.length;
+
+        // legacy FloorHeightMapMessageParser drops a single trailing empty row
+        if (height > 0 && model[height - 1] === '') height -= 1;
 
         let width = 0;
 
-        for (const row of model) {
-            if (row.length > width) width = row.length;
+        for (let y = 0; y < height; y++) {
+            if (model[y].length > width) width = model[y].length;
         }
 
         const heightMap: number[][] = [];
@@ -1348,10 +1352,11 @@ export class RoomStage {
                 RoomObjectVariableEnum.HeadDirection,
             );
 
+        // legacy updateObjectUser runs source AND walk target through fixedUserLocation
         object.processUpdateMessage(
             new ObjectAvatarUpdateMessage(
-                location,
-                target,
+                location ? this.fixedUserLocation(location) : location,
+                target ? this.fixedUserLocation(target) : target,
                 direction,
                 headDirection,
                 canStandUp,
@@ -1946,18 +1951,19 @@ export class RoomStage {
         return GetRoomContentLoader().getPetNameForType(parseInt(parts[0]));
     }
 
-    // legacy fixedUserLocation: snap z to the floor altitude beside raised neighbors;
-    // tileHeight stays 0 (legacy stacking-height-map TODO carried over)
-    private fixedUserLocation(location: IVector3D): IVector3D | undefined {
+    // legacy RoomEngine.fixedUserLocation: a unit whose server z sits on the bare floor
+    // (stacking height == model tile height, nothing stacked on the tile) takes the
+    // floor altitude instead — the half-step lift beside a tile exactly one level up
+    private fixedUserLocation(location: IVector3D): IVector3D {
         const protocol = this._wallProtocol;
 
-        if (!protocol || !location) return undefined;
+        if (!protocol) return new Vector3d(location.x, location.y, location.z);
 
         let z = location.z;
-        const tileHeight = 0;
-        const wallHeight = protocol.getHeight(location.x, location.y);
+        const stackHeight = this._surfaces.heightMap.getTileHeight(location.x, location.y);
+        const tileHeight = protocol.getHeight(location.x, location.y);
 
-        if (Math.abs(z - tileHeight) < 0.1 && Math.abs(tileHeight - wallHeight) < 0.1) {
+        if (Math.abs(z - stackHeight) < 0.02 && Math.abs(stackHeight - tileHeight) < 0.02) {
             z = protocol.getFloorAltitude(location.x, location.y);
         }
 
@@ -2217,10 +2223,13 @@ export class RoomStage {
             let plane: PlaneNode | undefined = undefined;
 
             if (planeType === RoomPlaneData.PLANE_FLOOR) {
-                const cornerX = location.x + leftSide.x + 0.5;
-                const cornerY = location.y + rightSide.y + 0.5;
-                const textureOffsetX = Math.trunc(cornerX) - cornerX;
-                const textureOffsetY = Math.trunc(cornerY) - cornerY;
+                // world-grid texture anchor: the FULL -(minCorner + 0.5), not just its
+                // fractional part — the raster wraps it by the texture's real period, so
+                // patterns spanning 2+ tiles stay world-aligned on quarter-tile stair
+                // strips. Legacy kept only the fraction and lost tile parity; on a
+                // tile-periodic texture the two are pixel-identical.
+                const textureOffsetX = -(location.x + leftSide.x + 0.5);
+                const textureOffsetY = -(location.y + rightSide.y + 0.5);
 
                 plane = new PlaneNode(
                     PLANE_TYPE.FLOOR,
@@ -2229,8 +2238,8 @@ export class RoomStage {
                     rightSide,
                     secondaryNormals,
                     randomSeed,
-                    -textureOffsetX,
-                    -textureOffsetY,
+                    textureOffsetX,
+                    textureOffsetY,
                 );
                 plane.shadeColor =
                     cross.z !== 0
