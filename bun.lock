@@ -10,6 +10,9 @@
       "devDependencies": {
         "@types/node": "^25.9.1",
         "globals": "^17.6.0",
+        "prettier": "^3.8.3",
+        "prettier-plugin-svelte": "^3.3.3",
+        "prettier-plugin-tailwindcss": "^0.8.0",
         "typescript": "^5.9.3",
       },
     },
@@ -112,7 +115,6 @@
       "name": "@nitrodevco/nitro-renderer",
       "dependencies": {
         "@nitrodevco/nitro-api": "workspace:*",
-        "@pixi/gif": "^3.0.1",
         "jszip": "^3.10.1",
         "pixi-filters": "^6.1.5",
         "pixi.js": "^8.18.1",
@@ -329,8 +331,6 @@
     "@oxc-project/types": ["@oxc-project/types@0.146.0", "", {}, "sha512-XC0QsnnhVe7sLIWmYmdPw7x5P0h4W8vUU3Nv1ySgWXtvCz8NizoAEpGXA0sOYoJQV2Rl13LgURAHQ5cI5ILCSA=="],
 
     "@pixi/colord": ["@pixi/colord@2.9.6", "", {}, "sha512-nezytU2pw587fQstUu1AsJZDVEynjskwOL+kibwcdxsMBFqPsFFNA7xl0ii/gXuDi6M0xj3mfRJj8pBSc2jCfA=="],
-
-    "@pixi/gif": ["@pixi/gif@3.0.1", "", { "peerDependencies": { "pixi.js": "^8.0.0" } }, "sha512-oGl0nkbFAe1vaRLyIvGbJc3fcIrS8vF1E00cwjiV+9f1pYe072D+yijJxHsgYnXs6jdzERh+D0MqSrEag0jRzg=="],
 
     "@pixi/node": ["@pixi/node@8.0.0", "", { "peerDependencies": { "@xmldom/xmldom": "^0.8.11", "canvas": "^3.2.0", "cross-fetch": "^4.1.0", "gl": "^8.1.6", "pixi.js": "^8.18.1" } }, "sha512-7Kv9s6qnDWz8/g0crcFIjoiMuGaJZvGx599d3V3+iVqAfEM/didUSPKWVRHurfvzhEHFPKu9HKjTIjwYwSRrdA=="],
 

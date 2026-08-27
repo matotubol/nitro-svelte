@@ -11,6 +11,11 @@ import { createFakeTexture, type FakeTexture } from './FakeTexture';
     globalThis as unknown as { window: { NitroParsedConfig: Record<string, unknown> } }
 ).window ??= { NitroParsedConfig: {} };
 
+// node has no canvas 2d, so the gif decode is faked; each test wires the frame set
+const gifSourceFrom = vi.hoisted(() => vi.fn());
+
+vi.mock('pixi.js/gif', () => ({ GifSource: { from: gifSourceFrom } }));
+
 type FakeSource = {
     autoGarbageCollect: boolean;
     destroyed: boolean;
@@ -260,5 +265,37 @@ describe('AssetManager url texture LRU', () => {
 
         expect(manager.getTexture('http://x/keep.png')).toBeDefined();
         expect(manager.getTexture('http://x/f0.png')).toBeUndefined();
+    });
+});
+
+describe('AssetManager gif download', () => {
+    it('keeps only the first composited frame and destroys the rest', async () => {
+        const frames = [
+            createFakeTexture(8, 8),
+            createFakeTexture(8, 8),
+            createFakeTexture(8, 8),
+        ];
+
+        gifSourceFrom.mockReturnValue({ textures: frames });
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve({
+                    ok: true,
+                    arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)),
+                }),),
+        );
+
+        try {
+            const manager = new AssetManager();
+
+            expect(await manager.downloadAsset('http://x/anim.gif')).toBe(true);
+            expect(manager.getTexture('http://x/anim.gif')).toBe(frames[0]);
+            expect(frames[0].destroyed).toBe(false);
+            expect(frames[1].destroyed).toBe(true);
+            expect(frames[2].destroyed).toBe(true);
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 });

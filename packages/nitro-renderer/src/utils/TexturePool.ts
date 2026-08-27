@@ -132,9 +132,9 @@ export class TexturePool {
 
                         this._pooled.delete(texture);
 
-                        DeferredGpuDisposal.defer(() =>
-                            TextureUtils.destroyTexture(texture),
-                        );
+                        DeferredGpuDisposal.defer(() => {
+                            TextureUtils.destroyTexture(texture);
+                        });
 
                         this._totalTextures--;
 

@@ -6,10 +6,10 @@ import {
     type IGraphicAssetCollection,
     NitroLogger,
 } from '@nitrodevco/nitro-api';
-import { AnimatedGIF } from '@pixi/gif';
 import JSZip from 'jszip';
 import type { SpritesheetData, Texture } from 'pixi.js';
 import { Spritesheet } from 'pixi.js';
+import { GifSource } from 'pixi.js/gif';
 
 import { NitroBundle, TextureUtils } from '../utils';
 import { GraphicAssetCollection } from './GraphicAssetCollection';
@@ -369,16 +369,18 @@ export class AssetManager implements IAssetManager {
                     break;
                 }
                 case 'gif': {
-                    // paused and un-ticked: the default autoPlay/autoUpdate would park
-                    // the instance on Ticker.shared forever, pinning a decoded
-                    // ImageData per frame; only the composited texture is wanted here
-                    const animatedGif = AnimatedGIF.fromBuffer(responseData, {
-                        autoPlay: false,
-                        autoUpdate: false,
-                    });
-                    const texture = animatedGif.texture;
+                    // GifSource.from eagerly composites every frame into its own
+                    // full-size canvas texture; keeping the source (or a GifSprite
+                    // over it) would pin all of them for as long as the stored
+                    // texture lives. Gifs are served as static images here, so keep
+                    // only frame 0 — self-contained, like the png path — and free
+                    // the rest through the sanctioned path as the source is dropped.
+                    const source = GifSource.from(responseData);
+                    const [firstFrame, ...rest] = source.textures;
 
-                    this.setUrlTexture(url, texture);
+                    for (const texture of rest) TextureUtils.destroyTexture(texture);
+
+                    this.setUrlTexture(url, firstFrame);
                     break;
                 }
                 case 'png': {

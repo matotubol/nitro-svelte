@@ -27,7 +27,10 @@ export const createFakeTexture = (width: number, height: number): FakeTexture =>
     return texture;
 };
 
-export const createFakeFactory = (): { factory: TextureFactory; created: FakeTexture[] } => {
+export const createFakeFactory = (): {
+    factory: TextureFactory;
+    created: FakeTexture[];
+} => {
     const created: FakeTexture[] = [];
 
     const factory: TextureFactory = (width, height) => {

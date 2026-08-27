@@ -120,9 +120,9 @@ function lifetimeRules(...exempt) {
             selector: "CallExpression[callee.name='createImageBitmap']",
             message: 'Decoded ImageBitmaps pin their pixels until close(). Decode through TextureUtils.createPngTexture so collection unload can close them.',
         },
-        gifDefaultOptions: {
-            selector: "CallExpression[callee.object.name='AnimatedGIF'][callee.property.name='fromBuffer'][arguments.length<2]",
-            message: 'AnimatedGIF defaults autoPlay/autoUpdate to true and parks itself on Ticker.shared forever, pinning one decoded ImageData per frame. Pass { autoPlay: false, autoUpdate: false } and drive it explicitly.',
+        gifSprite: {
+            selector: "NewExpression[callee.name='GifSprite']",
+            message: 'GifSprite defaults autoPlay/autoUpdate to true and parks itself on Ticker.shared forever, pinning every decoded frame canvas of its GifSource. Gifs are static images here: decode with GifSource.from, keep the one frame texture needed, and destroy the rest through TextureUtils.destroyTexture.',
         },
     };
 

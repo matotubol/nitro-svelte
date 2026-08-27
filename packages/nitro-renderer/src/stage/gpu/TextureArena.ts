@@ -26,9 +26,15 @@ export class TextureArena implements LeaseBackend {
     private _liveLeases = 0;
     private _bytes = 0;
 
-    constructor(reclaim: ReclaimQueue, createTexture?: TextureFactory, idleEvictFrames: number = 300) {
+    constructor(
+        reclaim: ReclaimQueue,
+        createTexture?: TextureFactory,
+        idleEvictFrames: number = 300,
+    ) {
         this._reclaim = reclaim;
-        this._createTexture = createTexture ?? ((width, height) => RenderTexture.create({ width, height }));
+        this._createTexture =
+            createTexture ??
+            ((width, height) => RenderTexture.create({ width, height }));
         this._idleEvictFrames = idleEvictFrames;
     }
 
@@ -66,7 +72,7 @@ export class TextureArena implements LeaseBackend {
 
         const texture = this._createTexture(width, height);
 
-        this._bytes += (width * height * 4);
+        this._bytes += width * height * 4;
         this._liveLeases++;
 
         return new TextureLease(texture, this, this._generation);
@@ -79,7 +85,7 @@ export class TextureArena implements LeaseBackend {
         this._liveLeases--;
 
         const texture = lease.texture;
-        const bytes = (texture.width * texture.height * 4);
+        const bytes = texture.width * texture.height * 4;
 
         this._reclaim.add(() => {
             if (lease.generation !== this._generation) return;
@@ -111,10 +117,10 @@ export class TextureArena implements LeaseBackend {
     // runs inside the reclaim phase; destroys are queued so they land on the NEXT flush
     public evictIdle(): void {
         for (const [key, bucket] of this._free) {
-            for (let i = (bucket.length - 1); i >= 0; i--) {
+            for (let i = bucket.length - 1; i >= 0; i--) {
                 const entry = bucket[i];
 
-                if ((this._frame - entry.idleSince) < this._idleEvictFrames) continue;
+                if (this._frame - entry.idleSince < this._idleEvictFrames) continue;
 
                 bucket.splice(i, 1);
 

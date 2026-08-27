@@ -86,10 +86,11 @@ collection map is a byte-budgeted cache, not a permanent registry:
 
 | invariant                                              | enforced by                                                                                     |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| ticker / RenderTexture / Texture.from / ImageBitmap / AnimatedGIF patterns | `eslint.config.js` `no-restricted-syntax` (owner files: `FrameDriver`, `DeferredGpuDisposal`, `TexturePool`, `TextureArena`, `TextureUtils`) |
+| ticker / RenderTexture / Texture.from / ImageBitmap / GifSprite patterns | `eslint.config.js` `no-restricted-syntax` (owner files: `FrameDriver`, `DeferredGpuDisposal`, `TexturePool`, `TextureArena`, `TextureUtils`) |
 | texture death routes through `TextureUtils.destroyTexture`/`destroySource` (bind-group warn spam) | `eslint.config.js` `no-restricted-syntax` (`destroy(true)` / `source.destroy()` banned outside `TextureUtils`), `stage/__tests__/TextureDestroy.test.ts` |
 | lease refcount misuse                                  | `TextureLease` throws in dev (`TextureLease.test.ts`, `TextureArena.test.ts`)                    |
 | collection eviction semantics                          | `stage/__tests__/AssetEviction.test.ts`                                                          |
+| gif downloads store one self-contained frame; the other decoded frames destroyed at decode | `stage/__tests__/AssetEviction.test.ts`                                      |
 | restart destroys the replaced renderer, retries, never resumes dead | `stage/__tests__/GpuRestart.test.ts`                                                |
 | reclaim drains without frames (hidden tab / dead device) | `stage/__tests__/FrameStallPump.test.ts`                                                       |
 | avatar lease balance across figure churn and dispose   | `stage/__tests__/AvatarImageLifecycle.test.ts`, `SharedFullImageCache.test.ts`                   |
