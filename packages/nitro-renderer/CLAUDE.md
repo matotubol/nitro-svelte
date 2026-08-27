@@ -1,0 +1,93 @@
+# nitro-renderer
+
+Binding for any change under `packages/nitro-renderer`. Sits under the root
+`PACKAGE-CONTRACT.md` (which decides what belongs in this package at all); this file
+decides how code inside it manages lifetime. A client must survive a week: the bar for
+every rule here is "does this hold at hour 160", not "does it work in a demo".
+
+## The ownership model
+
+Every GPU-backed or decoded-pixel resource has exactly one owner with a named release
+path. The sanctioned paths, and the only ones:
+
+| resource                       | owner / release                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| per-frame render targets       | `GpuService.lease()` → refcounted `TextureLease`, freed through the reclaim queue                                   |
+| one-off render targets         | `TextureUtils.createRenderTexture()` + `destroy(true)` on the creator's dispose path                                |
+| imager render targets          | `TexturePool` (self-arms its idle cleanup on first release)                                                        |
+| asset atlases + their bitmaps  | `GraphicAssetCollection`, evicted by `AssetManager`'s budgeted sweep (below)                                        |
+| downloaded page images (URL)   | `AssetManager`'s reference-dropping LRU — never destroyed, only dereferenced; GC + pixi's texture GC do the rest    |
+| throwaway scene trees          | `gpu.reclaimTree()` (destroys children, never textures)                                                             |
+| the on-screen avatar frame     | `AvatarVisualization._presentedImage` — survives every reset; disposed only at the replacement's first successful compose, or with the visualization. The sprite's texture only ever advances (nothing → placeholder → real), never back to empty |
+
+pixi facts these paths encode — do not relearn them the hard way: RenderTextures and
+`generateTexture` results are never auto-freed (atlas sources additionally opt out of
+pixi's texture GC); `Texture.from(resource)` without `skipCache` writes into a global
+cache keyed by the resource; `sprite.destroy()` keeps its texture; `createImageBitmap`
+pins decoded pixels until `close()`.
+
+## Collections are the unit of asset memory
+
+Every loaded library is double-pinned (decoded ImageBitmap + GPU copy), so the
+collection map is a byte-budgeted cache, not a permanent registry:
+
+- Use through the manager **touches** the collection (`getCollection`, `getAsset`).
+- A minute-cadence sweep unloads collections that are **unreferenced**
+  (`referenceCount <= 0`), **cold** (untouched ≥ 5 min) and over budget
+  (`renderer.asset.cacheBudgetBytes`, default 512 MB). `unload()` destroys frames and
+  source, closes the bitmap, and purges every manager index in the same step.
+- The six boot-time base collections are pinned by exact name — `room`,
+  `tile_cursor`, `selection_arrow`, `place_holder`, `wall_place_holder`,
+  `pet_place_holder` — because nothing re-downloads them after boot, so eviction
+  would be permanent for the session (`room` is additionally read outside the
+  manager). Everything else is evictable.
+- Anything that remembers "library X is loaded" must derive that from
+  `getCollection(X)` presence, never from a sticky flag — eviction relies on the
+  re-download self-triggering (`AvatarAssetDownloadLibrary.isLoaded` is the model).
+
+## Frames, reclaim and the device
+
+- `FrameDriver` owns the ONE shared-ticker callback; every frame ends in
+  `gpu.flushFrame()` (arena idle-evict + double-buffered destroy flush). A timer pump
+  backs it for hidden tabs and dead devices — rAF stops there while socket-driven
+  disposals keep queueing, so reclaim must never depend on frames alone.
+- Device restart (`GpuService.restart`) destroys the replaced renderer BEFORE creating
+  the new one — the old `SchedulerSystem` (static `Ticker.system`) and `EventSystem`
+  (document listeners) are page-lifetime pins, and `EventsTicker` is a pixi module
+  singleton the new renderer must re-initialize. A failed restart leaves frames paused
+  (nothing to draw with), schedules a backoff retry, and lets the pump drain reclaim.
+
+## The leak rules (numbered; code comments cite them)
+
+1. **Every lease mint sits in a try/finally** that releases on throw — retry loops
+   (raster signatures, avatar repaints) turn a single stranded lease into a per-tick
+   leak amplifier. `PlaneRasterizer.buildMergedMask` and
+   `AvatarImage.composeBodyParts` are the models.
+2. **`dispose()` subsumes `tearDown()`** (`RoomObjectLogicBase`) — logic replacement
+   reaches only dispose, and a surviving listener pins its closure in the room
+   dispatcher for the room's life.
+3. **Async settle callbacks re-check their owner** (`_disposed`, URL identity) before
+   creating anything — downloads and image loads outlive visualizations.
+4. **Caches state their bound where they are declared** — an entry cap, a byte
+   budget, an idle window, or a WeakMap key. A collection with none of these is a
+   finding, not a cache.
+5. **Nothing outside the owner files below registers on the shared ticker, mints
+   RenderTextures raw, writes cache-keyed `Texture.from` entries, or decodes
+   ImageBitmaps.** Enforced by lint; widening an exemption means adding the matching
+   release path first.
+
+## Enforcement map
+
+| invariant                                              | enforced by                                                                                     |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| ticker / RenderTexture / Texture.from / ImageBitmap / AnimatedGIF patterns | `eslint.config.js` `no-restricted-syntax` (owner files: `FrameDriver`, `DeferredGpuDisposal`, `TexturePool`, `TextureArena`, `TextureUtils`) |
+| lease refcount misuse                                  | `TextureLease` throws in dev (`TextureLease.test.ts`, `TextureArena.test.ts`)                    |
+| collection eviction semantics                          | `stage/__tests__/AssetEviction.test.ts`                                                          |
+| restart destroys the replaced renderer, retries, never resumes dead | `stage/__tests__/GpuRestart.test.ts`                                                |
+| reclaim drains without frames (hidden tab / dead device) | `stage/__tests__/FrameStallPump.test.ts`                                                       |
+| avatar lease balance across figure churn and dispose   | `stage/__tests__/AvatarImageLifecycle.test.ts`, `SharedFullImageCache.test.ts`                   |
+| avatar frame only advances; retired image disposed at swap or dispose | `stage/__tests__/AvatarVisualizationSwap.test.ts`                                 |
+| raster lease swap and signature self-heal              | `stage/__tests__/PlaneRasterizer.test.ts`, `PlaneRasterSignature.test.ts`                        |
+
+Keep this file and the eslint rules in sync in the same change, per the root
+`CLAUDE.md` rule.

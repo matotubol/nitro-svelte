@@ -1,0 +1,58 @@
+<script lang="ts">
+    import { NitroLogger } from '@nitrodevco/nitro-api';
+    import { onMount } from 'svelte';
+
+    import { boot } from '#base/core/boot/boot.svelte';
+    import { room } from '#base/core/room/room.state.svelte';
+
+    import LoadingScreen from './app/LoadingScreen.svelte';
+    import MainView from './app/MainView.svelte';
+
+    onMount(() => {
+        boot.start().catch(err => NitroLogger.error('Boot failed', err));
+    });
+
+    /*
+     * Refresh into a room (?room=): the shell must mount — its handlers drive the
+     * auto-entry — but the loading screen keeps covering it until the room's floor
+     * plan is parsed and the avatar structure has settled, so the first paint is a
+     * finished room. Navigator entries never arm this.
+     */
+    const holdForInitialRoom = $derived(
+        room.initialEntryPending &&
+            (!boot.isAvatarSettled ||
+                room.phase === 'entering' ||
+                room.phase === 'loading' ||
+                room.phase === 'failed'),
+    );
+</script>
+
+{#if boot.isReady}
+    <svelte:boundary onerror={error => NitroLogger.error('Client crashed', error)}>
+        <MainView />
+
+        {#snippet failed(error: unknown, reset: () => void)}
+            <div
+                class="flex size-full flex-col items-center justify-center gap-2 bg-black text-white"
+            >
+                <div class="text-red-400">The client stopped running</div>
+                <div class="max-w-md text-center text-xs break-all text-white/50">
+                    {String(error)}
+                </div>
+                <button
+                    type="button"
+                    class="cursor-pointer rounded bg-neutral-700 px-4 py-1.5 text-sm hover:bg-neutral-600"
+                    onclick={reset}
+                >
+                    Try again
+                </button>
+            </div>
+        {/snippet}
+    </svelte:boundary>
+{/if}
+
+{#if !boot.isReady || holdForInitialRoom}
+    <div class="absolute inset-0 z-[10001]">
+        <LoadingScreen />
+    </div>
+{/if}

@@ -1,0 +1,357 @@
+import { GetConfigValue, NitroLogger } from '@nitrodevco/nitro-api';
+import type { AutoDetectOptions, Renderer } from 'pixi.js';
+import { Container } from 'pixi.js';
+
+import { SetAvatarRasterHost } from '../avatar/host/GetAvatarRasterHost';
+import { PrepareRenderer } from '../utils/GetRenderer';
+import { GetTicker } from '../utils/GetTicker';
+import { StageAvatarRasterHost } from './adapters/StageAvatarRasterHost';
+import type { StageConfig, StageInitOptions } from './config/StageConfig';
+import { DEFAULT_STAGE_CONFIG, resolveMaxFPS } from './config/StageConfig';
+import { FrameDriver } from './frame/FrameDriver';
+import { GpuService } from './gpu/GpuService';
+import { RoomStage } from './room/RoomStage';
+import { PreviewerService } from './services/PreviewerService';
+import { SnapshotService } from './services/SnapshotService';
+
+export type StageEventName = 'frame' | 'device-lost' | 'device-restored';
+
+// tiny typed emitter; the richer per-room event bus arrives in M1
+class StageEventEmitter {
+    private _listeners = new Map<StageEventName, Set<() => void>>();
+
+    public on(name: StageEventName, cb: () => void): () => void {
+        let set = this._listeners.get(name);
+
+        if (!set) {
+            set = new Set();
+
+            this._listeners.set(name, set);
+        }
+
+        set.add(cb);
+
+        return () => set.delete(cb);
+    }
+
+    public emit(name: StageEventName): void {
+        const set = this._listeners.get(name);
+
+        if (!set) return;
+
+        for (const cb of set) {
+            try {
+                cb();
+            } catch (err) {
+                NitroLogger.error(err);
+            }
+        }
+    }
+}
+
+// Singleton owner of the stage core: renderer boot, FrameDriver, GpuService, room registry.
+export class NitroStage {
+    private _config: StageConfig = { ...DEFAULT_STAGE_CONFIG };
+    private _rendererOptions: Partial<AutoDetectOptions> = {};
+    private _renderer: Renderer | null = null;
+    private _canvas: HTMLCanvasElement | null = null;
+    private _gpu = new GpuService();
+    private _events = new StageEventEmitter();
+    private _driver: FrameDriver | null = null;
+    // the ONE Map<roomId, RoomStage>; the registry is the single owner of rooms
+    private _rooms = new Map<number, RoomStage>();
+    private _activeRoomId: number | null = null;
+    // pixi root for the active room's SceneRoot; rendered once per frame
+    private _root = new Container();
+    private _host: HTMLElement | null = null;
+    private _observer: ResizeObserver | null = null;
+    private _hud: HTMLDivElement | null = null;
+    private _hudNextUpdate = 0;
+    private _lastSize = { width: 0, height: 0, resolution: 0 };
+    private _initialized = false;
+    private _lastGpuRecovery = 0;
+    private _previewer: PreviewerService | null = null;
+    private _snapshots: SnapshotService | null = null;
+    // render-on-demand memo: dirty covers inputs with no stamp (resize/attach/restore)
+    private _renderDirty = true;
+    private _lastRenderedStamp = NaN;
+    private _lastRenderedRoomId: number | null = null;
+
+    public get gpu(): GpuService {
+        return this._gpu;
+    }
+
+    public get events(): StageEventEmitter {
+        return this._events;
+    }
+
+    public get previewer(): PreviewerService {
+        if (!this._previewer) throw new Error('NitroStage.previewer: call init() first');
+
+        return this._previewer;
+    }
+
+    public get snapshots(): SnapshotService {
+        if (!this._snapshots) throw new Error('NitroStage.snapshots: call init() first');
+
+        return this._snapshots;
+    }
+
+    public async init(options: StageInitOptions = {}): Promise<void> {
+        if (this._initialized) return;
+
+        this._initialized = true;
+
+        const { maxFPS, rasterBudgetPerFrame, gpuAutoRestart, renderOnDemand, ...rendererOptions } = options;
+
+        // 'fps.limit' config: absent/0 = uncapped (display refresh, 120Hz+ smooth pan);
+        // N caps the shared ticker. Animations keep their own 24fps visualization gates.
+        this._config.maxFPS = resolveMaxFPS(GetConfigValue<number>('fps.limit'), maxFPS);
+        if (rasterBudgetPerFrame !== undefined) this._config.rasterBudgetPerFrame = rasterBudgetPerFrame;
+        if (gpuAutoRestart !== undefined) this._config.gpuAutoRestart = gpuAutoRestart;
+        if (renderOnDemand !== undefined) this._config.renderOnDemand = renderOnDemand;
+        if (rendererOptions.resolution !== undefined) this._config.resolution = rendererOptions.resolution;
+        if (rendererOptions.backgroundAlpha !== undefined) this._config.backgroundAlpha = rendererOptions.backgroundAlpha;
+
+        this._rendererOptions = {
+            resolution: this._config.resolution,
+            backgroundAlpha: this._config.backgroundAlpha,
+            ...rendererOptions,
+        };
+
+        // skipEvents: false keeps pixi's federated event system alive for the Picker (M4)
+        const renderer = await PrepareRenderer({ ...this._rendererOptions, skipEvents: false });
+
+        this._renderer = renderer;
+        this._canvas = renderer.canvas;
+
+        GetTicker().maxFPS = this._config.maxFPS;
+
+        this._driver = new FrameDriver(this._gpu, () => this.handleFrame(), this._config.rasterBudgetPerFrame);
+
+        this._previewer = new PreviewerService({
+            gpu: this._gpu,
+            createRoom: roomId => this.createRoom(roomId),
+        });
+        this._snapshots = new SnapshotService({ gpu: this._gpu, raster: this._driver.raster });
+
+        // previews render FIRST: the main render must stay renderer.lastObjectRendered
+        // (pixi's event root), or federated pointer events would hit-test a preview
+        this._driver.renderHooks.push(this._previewer.renderHook);
+
+        // render phase: the ONE full-stage render of the active room
+        this._driver.renderHooks.push(() => this.renderStage());
+
+        this._gpu.init(renderer, {
+            getInitOptions: () => ({ ...this._rendererOptions }),
+            pauseFrames: () => this._driver?.pause(),
+            resumeFrames: () => this._driver?.resume(),
+            swapCanvas: swapped => this.swapCanvas(swapped),
+            emitDeviceLost: () => this._events.emit('device-lost'),
+            emitDeviceRestored: () => this._events.emit('device-restored'),
+            shouldAutoRestart: () => this._config.gpuAutoRestart,
+        });
+
+        // E2: avatar imaging leases its composed textures from the stage arena
+        SetAvatarRasterHost(new StageAvatarRasterHost(this._gpu));
+
+        this._driver.start();
+
+        // device restore invalidates every room's plane leases; they re-raster next frames
+        this._events.on('device-restored', () => {
+            this._renderDirty = true;
+
+            for (const room of this._rooms.values()) room.invalidateGpu();
+        });
+
+        const hud = GetConfigValue<boolean | string>('renderer.debug.hud');
+        const hudEnabled = (hud === true) || (hud === 'true');
+
+        // a silently-failed GPU submission (WebGPU validation/OOM, no JS throw) can leave
+        // a plane's lease blank yet sealed clean; re-raster everything, throttled per burst
+        this._gpu.onValidationError(message => {
+            if (hudEnabled) NitroLogger.warn(`stage gpu error, re-rastering planes: ${message}`);
+
+            // the presented frame may be blank even inside the re-raster throttle
+            this._renderDirty = true;
+
+            const now = performance.now();
+
+            if ((now - this._lastGpuRecovery) < 3000) return;
+
+            this._lastGpuRecovery = now;
+
+            for (const room of this._rooms.values()) room.invalidateGpu();
+        });
+
+        if (hudEnabled) this.installHud();
+    }
+
+    public attach(host: HTMLElement): void {
+        if (!this._canvas) throw new Error('NitroStage.attach: call init() first');
+
+        this._host = host;
+
+        // WebGPU canvases can present blank after a DOM reparent until the next submit
+        this._renderDirty = true;
+
+        host.appendChild(this._canvas);
+
+        // ResizeObserver fires once on observe, giving the initial size
+        this._observer = new ResizeObserver(entries => {
+            const rect = entries[0]?.contentRect;
+
+            if (!rect) return;
+
+            this.resize(rect.width, rect.height, this._config.resolution);
+        });
+
+        this._observer.observe(host);
+    }
+
+    public detach(): void {
+        this._observer?.disconnect();
+
+        this._observer = null;
+
+        if (this._canvas && this._host && (this._canvas.parentElement === this._host)) this._host.removeChild(this._canvas);
+
+        this._host = null;
+    }
+
+    public resize(width: number, height: number, resolution: number = this._config.resolution): void {
+        if (!this._renderer || !this._canvas) return;
+
+        const w = Math.floor(width);
+        const h = Math.floor(height);
+
+        if (!w || !h) return;
+
+        this._lastSize = { width: w, height: h, resolution };
+        this._renderDirty = true;
+
+        this._canvas.style.width = `${w}px`;
+        this._canvas.style.height = `${h}px`;
+
+        this._renderer.resize(w, h, resolution);
+    }
+
+    public createRoom(roomId: number): RoomStage {
+        if (!this._driver) throw new Error('NitroStage.createRoom: call init() first');
+
+        // same-id re-entry: the registry owns rooms, so the stale one dies here
+        this._rooms.get(roomId)?.dispose();
+
+        const room = new RoomStage(roomId, {
+            gpu: this._gpu,
+            driver: this._driver,
+            unregister: r => this.unregisterRoom(r),
+        });
+
+        this._rooms.set(roomId, room);
+
+        return room;
+    }
+
+    public getRoom(roomId: number): RoomStage | undefined {
+        return this._rooms.get(roomId);
+    }
+
+    public get activeRoom(): RoomStage | undefined {
+        return (this._activeRoomId === null) ? undefined : this._rooms.get(this._activeRoomId);
+    }
+
+    public setActiveRoom(roomId: number | null): void {
+        const current = this.activeRoom;
+
+        if (current) current.scene.container.removeFromParent();
+
+        this._activeRoomId = roomId;
+
+        const next = this.activeRoom;
+
+        if (next) this._root.addChild(next.scene.container);
+    }
+
+    private unregisterRoom(room: RoomStage): void {
+        if (this._rooms.get(room.id) === room) this._rooms.delete(room.id);
+
+        if (this._activeRoomId === room.id) this._activeRoomId = null;
+
+        room.scene.container.removeFromParent();
+    }
+
+    // GpuService.restart hands us the fresh renderer; we own the host and sizing
+    private swapCanvas(renderer: Renderer): void {
+        const oldCanvas = this._canvas;
+
+        this._renderer = renderer;
+        this._canvas = renderer.canvas;
+
+        if (this._host) {
+            if (oldCanvas && (oldCanvas.parentElement === this._host)) oldCanvas.remove();
+
+            this._host.appendChild(this._canvas);
+        }
+
+        if (this._lastSize.width) this.resize(this._lastSize.width, this._lastSize.height, this._lastSize.resolution);
+
+        this._renderDirty = true;
+    }
+
+    // submit only when a screen input moved: active room's frame stamp, active-room
+    // identity, raster completions this tick, or a dirty (resize/attach/restore).
+    // The lastObjectRendered check forces the first submit on any fresh renderer —
+    // pixi's event system hit-tests from it, and only main-canvas renders set it,
+    // so on skipped frames picking keeps reading the retained _root graph.
+    private renderStage(): void {
+        const renderer = this._renderer;
+        const driver = this._driver;
+
+        if (!renderer || !driver) return;
+
+        const stamp = this.activeRoom?.frameStamp ?? 0;
+
+        if (
+            this._config.renderOnDemand &&
+            !this._renderDirty &&
+            (this._activeRoomId === this._lastRenderedRoomId) &&
+            (stamp === this._lastRenderedStamp) &&
+            (driver.raster.lastFlushed === 0) &&
+            (renderer.lastObjectRendered === this._root)
+        ) return;
+
+        this._renderDirty = false;
+        this._lastRenderedRoomId = this._activeRoomId;
+        this._lastRenderedStamp = stamp;
+
+        renderer.render(this._root);
+    }
+
+    private handleFrame(): void {
+        this._events.emit('frame');
+
+        if (!this._hud) return;
+
+        // debug HUD: DOM write + stats alloc at ~4Hz, not per tick (120Hz uncapped)
+        const now = performance.now();
+
+        if (now < this._hudNextUpdate) return;
+
+        this._hudNextUpdate = now + 250;
+        this._hud.textContent = `gpu errors: ${this._gpu.stats.errorCount}`;
+    }
+
+    private installHud(): void {
+        if (this._hud || (typeof document === 'undefined')) return;
+
+        const div = document.createElement('div');
+
+        div.style.cssText = 'position:absolute;top:4px;left:4px;z-index:9999;pointer-events:none;font:11px monospace;color:#0f0;background:rgba(0,0,0,.6);padding:2px 6px;';
+        div.textContent = 'gpu errors: 0';
+
+        document.body.appendChild(div);
+
+        this._hud = div;
+    }
+}

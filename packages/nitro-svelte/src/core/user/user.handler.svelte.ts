@@ -1,0 +1,37 @@
+import { ChangeUserNameResultMessageCode } from '@nitrodevco/nitro-api';
+import { ChangeUserNameResultMessage, EmailStatusResultEventMessage, FigureUpdateEventMessage, NoobnessLevelMessage, PetRespectFailedMessage, UserNameChangedMessage, UserObjectMessage, UserRightsMessage } from '@nitrodevco/nitro-packets';
+
+import { listen } from '#base/core/net/listen.svelte';
+import { user } from '#base/core/user/user.state.svelte';
+
+/*
+ * Packet → state bridge for the own user. Handlers are plain functions built
+ * on listen(), called during a component's init — MainView owns this one, so
+ * every subscription dies with MainView. This is the template for the other
+ * app-level handlers (room presence, wallet, room-stage bridges).
+ */
+export const userHandler = (): void => {
+    listen(FigureUpdateEventMessage, data => user.setFigure(data.figure, data.gender));
+
+    listen(UserObjectMessage, data => user.setUserInfo(data.userInfo));
+
+    listen(NoobnessLevelMessage, data => user.setNoobnessLevel(data.noobnessLevel));
+
+    listen(UserRightsMessage, data => user.setRights(data.clubLevel, data.securityLevel, data.isAmbassador));
+
+    listen(PetRespectFailedMessage, () => user.decreasePetRespects());
+
+    listen(ChangeUserNameResultMessage, data => {
+        if (data.resultCode !== ChangeUserNameResultMessageCode.NameOk) return;
+
+        user.setName(data.name, false);
+    });
+
+    listen(UserNameChangedMessage, data => {
+        if (data.webId !== user.userId) return;
+
+        user.setName(data.newName, false);
+    });
+
+    listen(EmailStatusResultEventMessage, data => user.setEmailVerified(data.isVerified));
+};

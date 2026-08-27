@@ -1,0 +1,131 @@
+[
+    {
+        "name": "dance.1",
+        "desc": "dance.1",
+        "frames": [
+            {
+                "bodyparts": [
+                    { "id": "torso", "action": "Move", "frame": 0 },
+                    { "id": "leftarm", "action": "Move", "frame": 0 },
+                    { "id": "rightarm", "action": "Move", "frame": 0 }
+                ]
+            },
+            {
+                "bodyparts": [
+                    { "id": "torso", "action": "Move", "frame": 1, "dx": 1 },
+                    { "id": "leftarm", "action": "Move", "frame": 1 },
+                    { "id": "rightarm", "action": "Move", "frame": 1 }
+                ]
+            },
+            {
+                "bodyparts": [
+                    { "id": "torso", "action": "Move", "frame": 2 },
+                    { "id": "leftarm", "action": "Move", "frame": 2, "dy": -1 },
+                    { "id": "rightarm", "action": "Move", "frame": 2 }
+                ]
+            },
+            {
+                "bodyparts": [
+                    { "id": "torso", "action": "Move", "frame": 3 },
+                    { "id": "leftarm", "action": "Move", "frame": 3 },
+                    { "id": "rightarm", "action": "Move", "frame": 3, "dx": -1, "dy": 1 }
+                ]
+            }
+        ]
+    },
+    {
+        "name": "fx.101",
+        "desc": "test effect with adds/removes/overrides",
+        "resetOnToggle": true,
+        "directions": [
+            { "offset": 2 }
+        ],
+        "adds": [
+            { "id": "cape", "align": "behind", "base": "1", "ink": 33, "blend": "90" },
+            { "id": "halo", "align": "top", "base": "" }
+        ],
+        "removes": [
+            { "id": "ri" }
+        ],
+        "sprites": [
+            {
+                "id": "cape",
+                "member": "cape_sprite",
+                "directions": 1,
+                "staticY": 1,
+                "ink": 33,
+                "directionList": [
+                    { "id": 0, "dx": 3, "dy": -2, "dz": 1 },
+                    { "id": 2, "dx": 1, "dy": 0, "dz": -1 },
+                    { "id": 4, "dx": -3, "dy": 2 }
+                ]
+            }
+        ],
+        "frames": [
+            {
+                "repeats": 2,
+                "bodyparts": [
+                    { "id": "torso", "action": "Dance", "frame": 1, "dx": 2, "dy": 1, "dd": 1 },
+                    { "id": "head", "action": "Default", "frame": 0, "dd": -1 }
+                ],
+                "fxs": [
+                    { "id": "cape", "action": "Default", "frame": 0, "base": "2" },
+                    { "id": "halo", "action": "Default", "frame": 0 }
+                ]
+            },
+            {
+                "bodyparts": [
+                    {
+                        "id": "torso",
+                        "action": "Default",
+                        "frame": 1,
+                        "items": [
+                            { "id": "ri", "base": "3" }
+                        ]
+                    }
+                ],
+                "fxs": [
+                    { "id": "cape", "action": "Default", "frame": 1, "base": "2" }
+                ]
+            }
+        ],
+        "overrides": [
+            {
+                "name": "fx.101.sit",
+                "override": "sit",
+                "frames": [
+                    {
+                        "bodyparts": [
+                            { "id": "torso", "action": "Sit", "frame": 0, "dy": 3 }
+                        ],
+                        "fxs": [
+                            { "id": "cape", "action": "Default", "frame": 1, "base": "2" }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "name": "fx.160",
+        "desc": "plain effect without adds",
+        "frames": [
+            {
+                "bodyparts": [
+                    { "id": "torso", "action": "Default", "frame": 0, "dx": 0, "dy": -4 },
+                    { "id": "head", "action": "Default", "frame": 0, "dy": -4 },
+                    { "id": "leftarm", "action": "Default", "frame": 0, "dy": -4 },
+                    { "id": "rightarm", "action": "Default", "frame": 0, "dy": -4 }
+                ]
+            },
+            {
+                "bodyparts": [
+                    { "id": "torso", "action": "Default", "frame": 0, "dy": -5 },
+                    { "id": "head", "action": "Default", "frame": 0, "dy": -5 },
+                    { "id": "leftarm", "action": "Default", "frame": 0, "dy": -5 },
+                    { "id": "rightarm", "action": "Default", "frame": 0, "dy": -5 }
+                ]
+            }
+        ]
+    }
+]

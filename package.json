@@ -1,0 +1,35 @@
+{
+    "name": "nitro-svelte",
+    "packageManager": "bun@1.4.0",
+    "private": true,
+    "type": "module",
+    "workspaces": [
+        "packages/*"
+    ],
+    "trustedDependencies": [
+        "canvas",
+        "gl"
+    ],
+    "scripts": {
+        "build": "bunx update-browserslist-db@latest && bun run --filter './packages/*' build",
+        "typecheck": "bun run --filter './packages/*' typecheck",
+        "lint": "bun run --filter '@nitrodevco/nitro-imager' --filter '@nitrodevco/nitro-react' --filter '@nitrodevco/nitro-renderer' --filter '@nitrodevco/nitro-svelte' lint",
+        "clean": "bun run --filter './packages/*' clean",
+        "dev": "bun run --filter '@nitrodevco/nitro-react' dev",
+        "format": "prettier --write .",
+        "format:check": "prettier --check .",
+        "contract": "node scripts/contract.mjs",
+        "verify": "bun run contract && bun run lint && bun run typecheck"
+    },
+    "dependencies": {
+        "pixi.js": "^8.18.1"
+    },
+    "devDependencies": {
+        "@types/node": "^25.9.1",
+        "globals": "^17.6.0",
+        "prettier": "^3.8.3",
+        "prettier-plugin-svelte": "^3.3.3",
+        "prettier-plugin-tailwindcss": "^0.8.0",
+        "typescript": "^5.9.3"
+    }
+}

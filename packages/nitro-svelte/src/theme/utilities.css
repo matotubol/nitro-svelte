@@ -1,0 +1,182 @@
+@utility nine-slice-border {
+    @apply [border-image-repeat:stretch] pixel-art;
+}
+
+@utility sprite {
+    @apply inline-block bg-no-repeat pixel-art;
+}
+
+@utility pixel-art {
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -o-crisp-edges;
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: pixelated;
+}
+
+@utility pixel-text {
+    -webkit-font-smoothing: none;
+    -moz-osx-font-smoothing: unset;
+    font-smooth: never;
+    text-rendering: optimizeSpeed;
+}
+
+@utility font-ubuntu {
+    font-family: Ubuntu;
+    @apply pixel-text;
+}
+
+@utility font-ubuntu-bold {
+    font-family: UbuntuBold;
+    @apply pixel-text;
+}
+
+@utility font-ubuntu-italic {
+    font-family: UbuntuItalics;
+    @apply pixel-text;
+}
+
+@utility font-goldfish {
+    font-family: Goldfish;
+    @apply pixel-text;
+}
+
+@utility font-goldfish-bold {
+    font-family: GoldfishBold;
+    @apply pixel-text;
+}
+
+@utility font-aa {
+    text-shadow: 1px 1px rgba(0, 0, 0, 0.3);
+}
+
+@utility text-style-regular {
+    @apply font-goldfish text-[0.68rem];
+}
+
+@utility text-style-headline-big {
+    @apply font-ubuntu-bold text-[18px];
+}
+
+@utility text-style-u-regular {
+    @apply font-ubuntu text-[12px];
+}
+
+@utility text-style-u-bold {
+    @apply font-ubuntu-bold text-[12px];
+}
+
+@utility text-style-u-italic {
+    @apply font-ubuntu-italic text-[12px];
+}
+
+@utility text-style-u-tool-tip {
+    @apply font-ubuntu text-[11px] text-white;
+}
+
+@utility text-style-u-frame-title {
+    @apply font-ubuntu-bold text-[12px];
+}
+
+@utility text-style-button-regular {
+    @apply font-goldfish text-[9px];
+}
+
+@utility text-style-button-bold {
+    @apply font-goldfish-bold text-[9px];
+}
+
+@utility text-style-button-shiny-regular {
+    @apply font-ubuntu text-[12px];
+}
+
+@utility text-style-button-shiny-bold {
+    @apply font-ubuntu-bold text-[12px];
+}
+
+@utility text-style-il-regular {
+    @apply font-ubuntu text-[11px];
+}
+
+@utility text-style-il-button {
+    @apply font-ubuntu-bold text-[10px];
+}
+
+@utility text-style-id-button {
+    @apply font-ubuntu-bold text-[10px] text-white;
+}
+
+@utility text-style-button-tab {
+    @apply font-goldfish text-[9px];
+}
+
+@utility text-style-il-frame-title {
+    @apply font-ubuntu-bold text-[10px];
+}
+
+@utility text-style-frame-title {
+    @apply font-goldfish-bold text-[9px] text-white;
+}
+
+@utility text-style-u-small {
+    @apply font-ubuntu text-[10px];
+}
+
+@utility text-style-u-headline-small {
+    @apply font-ubuntu-bold text-[14px];
+}
+
+@utility text-style-u-headline-medium {
+    @apply font-ubuntu-bold text-[16px];
+}
+
+@utility text-style-id-heading-2 {
+    @apply font-ubuntu-bold text-[12px] text-white;
+}
+
+/*
+ * Form vocabulary shared by every dialog and panel (navigator creator + settings,
+ * catalog purchase, door prompts). Styling only, so it belongs to theme/ rather than a
+ * ui/ component: there is no behaviour here, and eight local copies of the same border
+ * radius is exactly the drift PACKAGE-CONTRACT.md warns about.
+ */
+@utility nitro-button {
+    @apply cursor-pointer rounded border border-black/40 bg-white/10 px-3 py-1 text-[11px] font-bold text-white;
+
+    &:hover:not(:disabled) {
+        @apply bg-white/20;
+    }
+
+    &:disabled {
+        @apply cursor-default opacity-40;
+    }
+
+    &:focus-visible {
+        outline: 2px solid #21c1e2;
+        outline-offset: 1px;
+    }
+}
+
+@utility nitro-button-primary {
+    @apply border-black/40 bg-[#4b8c2e] text-white;
+
+    &:hover:not(:disabled) {
+        @apply bg-[#5aa437];
+    }
+}
+
+@utility nitro-field {
+    @apply w-full rounded border border-black/40 bg-black/30 px-1.5 py-1 text-[11px] text-white outline-0;
+
+    &::placeholder {
+        @apply text-white/40;
+    }
+
+    &:focus-visible {
+        outline: 2px solid #21c1e2;
+        outline-offset: -1px;
+    }
+}
+
+@utility nitro-label {
+    @apply mb-0.5 block text-[10px] font-bold text-white/55 uppercase;
+}

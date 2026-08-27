@@ -1,0 +1,17 @@
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
+
+export type ShoutComposerType = {
+    text: string;
+    styleId: number;
+};
+
+export class ShoutComposer implements IOutgoingPacket<ShoutComposerType> {
+    public constructor(private params: ShoutComposerType) { }
+
+    public compose(): (number | string | boolean)[] {
+        return [
+            this.params.text,
+            this.params.styleId
+        ];
+    }
+}

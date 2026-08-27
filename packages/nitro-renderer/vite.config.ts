@@ -1,0 +1,37 @@
+import path from 'node:path';
+
+import { defineConfig } from 'vite';
+
+const r = (p: string) => path.resolve(__dirname, p);
+
+export default defineConfig({
+    build: {
+        target: 'es2022',
+        sourcemap: true,
+        outDir: 'dist',
+        emptyOutDir: true,
+        lib: {
+            entry: r('src/index.ts'),
+            formats: ['es'],
+            fileName: () => 'index.js',
+        },
+        rollupOptions: {
+            output: {
+                manualChunks: id => {
+                    if (id.includes('/packages/nitro-api/')) {
+                        return 'nitro-api';
+                    }
+                    if (id.includes('node_modules')) return 'vendor';
+                },
+            },
+        },
+    },
+    plugins: [],
+    resolve: {
+        tsconfigPaths: true,
+        dedupe: ['pixi.js'],
+        alias: {
+            '@nitrodevco/nitro-api': path.resolve(__dirname, '../nitro-api/src')
+        },
+    },
+});

@@ -1,0 +1,23 @@
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "outDir": "./.tsbuild"
+    },
+    "references": [
+        {
+            "path": "../nitro-api"
+        },
+        {
+            "path": "../nitro-renderer"
+        }
+    ],
+    "include": [
+        "src/**/*"
+    ],
+    "exclude": [
+        "dist",
+        "node_modules",
+        "eslint.config.js",
+        "prettier.config.js"
+    ]
+}

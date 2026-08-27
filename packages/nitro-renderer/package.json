@@ -1,0 +1,46 @@
+{
+    "name": "@nitrodevco/nitro-renderer",
+    "private": true,
+    "type": "module",
+    "imports": {
+        "#renderer/assets": "./src/assets/index.ts",
+        "#renderer/avatar": "./src/avatar/index.ts",
+        "#renderer/room": "./src/room/index.ts",
+        "#renderer/session": "./src/session/index.ts",
+        "#renderer/stage": "./src/stage/index.ts",
+        "#renderer/utils": "./src/utils/index.ts"
+    },
+    "exports": {
+        ".": "./src/index.ts"
+    },
+    "scripts": {
+        "build": "vite build",
+        "lint": "eslint src",
+        "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
+        "test": "vitest run"
+    },
+    "dependencies": {
+        "@nitrodevco/nitro-api": "workspace:*",
+        "@pixi/gif": "^3.0.1",
+        "jszip": "^3.10.1",
+        "pixi-filters": "^6.1.5",
+        "pixi.js": "^8.18.1"
+    },
+    "devDependencies": {
+        "@eslint/js": "^10.0.1",
+        "@stylistic/eslint-plugin": "^5.10.0",
+        "eslint": "^10.6.0",
+        "eslint-config-prettier": "^10.1.8",
+        "eslint-plugin-import": "^2.32.0",
+        "eslint-plugin-react-compiler": "^19.1.0-rc.2",
+        "eslint-plugin-react-hooks": "^7.1.1",
+        "eslint-plugin-react-refresh": "^0.5.3",
+        "eslint-plugin-simple-import-sort": "^13.0.0",
+        "eslint-plugin-unused-imports": "^4.4.1",
+        "prettier": "^3.8.3",
+        "typescript": "^5.9.3",
+        "typescript-eslint": "^8.21.1",
+        "vite": "^8.0.14",
+        "vitest": "^4.1.11"
+    }
+}

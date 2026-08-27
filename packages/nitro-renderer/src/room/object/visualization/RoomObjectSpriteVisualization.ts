@@ -1,0 +1,264 @@
+import {
+    type IGraphicAssetCollection,
+    type IObjectVisualizationData,
+    type IRoomGeometry,
+    type IRoomObjectController,
+    type IRoomObjectSprite,
+    type IRoomObjectSpriteVisualization,
+    RoomGeometryScaleType,
+    type RoomObjectSpriteData,
+} from '@nitrodevco/nitro-api';
+import type { ImageLike } from 'pixi.js';
+import { Container, Point, Rectangle, Sprite } from 'pixi.js';
+
+import { TextureUtils } from '../../../utils';
+import { RoomObjectSprite } from './RoomObjectSprite';
+
+export class RoomObjectSpriteVisualization implements IRoomObjectSpriteVisualization {
+    private static VISUALIZATION_COUNTER: number = 0;
+    protected static UPDATE_TIME_INCREASER: number = 41;
+
+    private _id: number = RoomObjectSpriteVisualization.VISUALIZATION_COUNTER++;
+    private _object: IRoomObjectController;
+    private _asset: IGraphicAssetCollection | undefined = undefined;
+    protected _sprites: IRoomObjectSprite[] = [];
+
+    protected _scale: RoomGeometryScaleType = RoomGeometryScaleType.ZoomedIn;
+
+    private _updateObjectCounter: number = -1;
+    private _updateModelCounter: number = -1;
+    // derived sprite counter: record property bumps + slot-list changes + explicit bumps
+    private _spriteVersion: number = -1;
+    private _structuralVersion: number = 0;
+    private _onSpriteChange = (): void => {
+        this._spriteVersion++;
+    };
+
+    public initialize(data: IObjectVisualizationData): boolean {
+        return false;
+    }
+
+    public update(geometry: IRoomGeometry, time: number, update: boolean, skipUpdate: boolean): void {
+        return;
+    }
+
+    protected reset(): void {
+        this._scale = RoomGeometryScaleType.ZoomedIn;
+    }
+
+    public dispose(): void {
+        if (this._sprites) {
+            while (this._sprites.length) {
+                this._sprites[0]?.dispose();
+
+                this._sprites.shift();
+            }
+        }
+
+        this._object = undefined!;
+        this._asset = undefined!;
+    }
+
+    public getSprite(index: number): IRoomObjectSprite | undefined {
+        return this._sprites[index];
+    }
+
+    public getSpriteList(): RoomObjectSpriteData[] {
+        return [];
+    }
+
+    public createSprite(): IRoomObjectSprite {
+        return this.createSpriteAtIndex(this._sprites.length);
+    }
+
+    public createSpriteAtIndex(index: number): IRoomObjectSprite {
+        const sprite = new RoomObjectSprite(this._onSpriteChange);
+
+        if (index >= this._sprites.length) {
+            this._sprites.push(sprite);
+        } else {
+            this._sprites.splice(index, 0, sprite);
+        }
+
+        this.markStructuralChange();
+
+        return sprite;
+    }
+
+    protected createSprites(count: number): void {
+        if (this._sprites.length !== count) this.markStructuralChange();
+
+        while (this._sprites.length > count) {
+            const sprite = this._sprites[this._sprites.length - 1] as RoomObjectSprite;
+
+            if (sprite) sprite.dispose();
+
+            this._sprites.pop();
+        }
+
+        while (this._sprites.length < count) {
+            this._sprites.push(new RoomObjectSprite(this._onSpriteChange));
+        }
+    }
+
+    // slot-list shape changed: new structural version, derived counter moves with it
+    private markStructuralChange(): void {
+        this._structuralVersion++;
+        this._spriteVersion++;
+    }
+
+    public async getImage(): Promise<ImageLike | undefined> {
+        const boundingRectangle = this.getBoundingRectangle();
+
+        if (boundingRectangle.width * boundingRectangle.height === 0) return undefined;
+
+        const spriteCount = this.totalSprites;
+        const spriteList: IRoomObjectSprite[] = [];
+
+        let index = 0;
+
+        while (index < spriteCount) {
+            const objectSprite = this.getSprite(index);
+
+            if (objectSprite && objectSprite.visible && objectSprite.texture) spriteList.push(objectSprite);
+
+            index++;
+        }
+
+        spriteList.sort((a, b) => b.relativeDepth - a.relativeDepth);
+
+        const container = new Container();
+
+        index = 0;
+
+        while (index < spriteList.length) {
+            const objectSprite = spriteList[index];
+            const texture = objectSprite.texture;
+
+            if (texture) {
+                const sprite = new Sprite(texture);
+
+                sprite.alpha = objectSprite.alpha / 255;
+                sprite.tint = objectSprite.color;
+                sprite.x = objectSprite.offsetX;
+                sprite.y = objectSprite.offsetY;
+                sprite.blendMode = objectSprite.blendMode;
+                sprite.filters = objectSprite.filters;
+
+                if (objectSprite.flipH) sprite.scale.x = -1;
+
+                if (objectSprite.flipV) sprite.scale.y = -1;
+
+                container.addChild(sprite);
+            }
+
+            index++;
+        }
+
+        return TextureUtils.generateImage({ target: container });
+    }
+
+    public getBoundingRectangle(): Rectangle {
+        const totalSprites = this.totalSprites;
+        const rectangle = new Rectangle();
+
+        let iterator = 0;
+
+        while (iterator < totalSprites) {
+            const sprite = this.getSprite(iterator);
+
+            if (sprite && sprite.texture && sprite.visible) {
+                const offsetX = sprite.flipH ? -sprite.width + sprite.offsetX : sprite.offsetX;
+                const offsetY = sprite.flipV ? -sprite.height + sprite.offsetY : sprite.offsetY;
+                const point = new Point(offsetX, offsetY);
+
+                if (iterator === 0) {
+                    rectangle.x = point.x;
+                    rectangle.y = point.y;
+                    rectangle.width = sprite.width;
+                    rectangle.height = sprite.height;
+                } else {
+                    if (point.x < rectangle.x) rectangle.x = point.x;
+
+                    if (point.y < rectangle.y) rectangle.y = point.y;
+
+                    if (point.x + sprite.width > rectangle.right)
+                        rectangle.width = point.x + sprite.width - rectangle.x;
+
+                    if (point.y + sprite.height > rectangle.bottom)
+                        rectangle.height = point.y + sprite.height - rectangle.y;
+                }
+            }
+
+            iterator++;
+        }
+
+        return rectangle;
+    }
+
+    public get instanceId(): number {
+        return this._id;
+    }
+
+    public get object(): IRoomObjectController {
+        return this._object;
+    }
+
+    public set object(object: IRoomObjectController) {
+        this._object = object;
+    }
+
+    public get asset(): IGraphicAssetCollection | undefined {
+        return this._asset;
+    }
+
+    public set asset(asset: IGraphicAssetCollection | undefined) {
+        if (this._asset) this._asset.removeReference();
+
+        this._asset = asset;
+
+        if (this._asset) this._asset.addReference();
+    }
+
+    public get sprites(): IRoomObjectSprite[] {
+        return this._sprites;
+    }
+
+    public get totalSprites(): number {
+        return this._sprites.length;
+    }
+
+    public get updateObjectCounter(): number {
+        return this._updateObjectCounter;
+    }
+
+    public set updateObjectCounter(count: number) {
+        this._updateObjectCounter = count;
+    }
+
+    public get updateModelCounter(): number {
+        return this._updateModelCounter;
+    }
+
+    public set updateModelCounter(count: number) {
+        this._updateModelCounter = count;
+    }
+
+    public get updateSpriteCounter(): number {
+        return this._spriteVersion;
+    }
+
+    // explicit bump path: subclasses `updateSpriteCounter++` to flag in-place texture
+    // repaints (AvatarImage re-renders into the same pooled RenderTexture, no setter fires)
+    public set updateSpriteCounter(count: number) {
+        this._spriteVersion = count;
+    }
+
+    public get structuralVersion(): number {
+        return this._structuralVersion;
+    }
+
+    public get spriteCount(): number {
+        return this._sprites.length;
+    }
+}

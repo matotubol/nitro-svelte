@@ -1,0 +1,361 @@
+{
+    "palettes": [
+        {
+            "id": 1,
+            "colors": [
+                { "id": 1, "index": 1, "club": 0, "selectable": true, "hexCode": "FFCB98" },
+                { "id": 2, "index": 2, "club": 0, "selectable": true, "hexCode": "F4AC54" },
+                { "id": 3, "index": 3, "club": 2, "selectable": true, "hexCode": "B87560" }
+            ]
+        },
+        {
+            "id": 2,
+            "colors": [
+                { "id": 40, "index": 1, "club": 0, "selectable": true, "hexCode": "D8D3D9" },
+                { "id": 45, "index": 2, "club": 0, "selectable": true, "hexCode": "FFB366" },
+                { "id": 48, "index": 3, "club": 1, "selectable": false, "hexCode": "9A5D2E" }
+            ]
+        },
+        {
+            "id": 3,
+            "colors": [
+                { "id": 61, "index": 1, "club": 0, "selectable": true, "hexCode": "1E7295" },
+                { "id": 62, "index": 2, "club": 0, "selectable": true, "hexCode": "F7EB88" },
+                { "id": 92, "index": 3, "club": 0, "selectable": true, "hexCode": "9F2B31" },
+                { "id": 100, "index": 4, "club": 2, "selectable": true, "hexCode": "623C1C" }
+            ]
+        }
+    ],
+    "setTypes": [
+        {
+            "type": "hd",
+            "paletteId": 1,
+            "mandatory_f_0": true,
+            "mandatory_f_1": true,
+            "mandatory_m_0": true,
+            "mandatory_m_1": true,
+            "sets": [
+                {
+                    "id": 180,
+                    "gender": "M",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 1, "type": "bd", "colorable": true, "index": 0, "colorindex": 1 },
+                        { "id": 180, "type": "hd", "colorable": true, "index": 1, "colorindex": 1 },
+                        { "id": 180, "type": "fc", "colorable": true, "index": 2, "colorindex": 1 },
+                        { "id": 180, "type": "ey", "colorable": true, "index": 3, "colorindex": 1 },
+                        { "id": 1, "type": "lh", "colorable": true, "index": 4, "colorindex": 1 },
+                        { "id": 1, "type": "rh", "colorable": true, "index": 5, "colorindex": 1 }
+                    ]
+                },
+                {
+                    "id": 600,
+                    "gender": "F",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 2, "type": "bd", "colorable": true, "index": 0, "colorindex": 1 },
+                        { "id": 600, "type": "hd", "colorable": true, "index": 1, "colorindex": 1 },
+                        { "id": 600, "type": "fc", "colorable": true, "index": 2, "colorindex": 1 },
+                        { "id": 600, "type": "ey", "colorable": true, "index": 3, "colorindex": 1 },
+                        { "id": 2, "type": "lh", "colorable": true, "index": 4, "colorindex": 1 },
+                        { "id": 2, "type": "rh", "colorable": true, "index": 5, "colorindex": 1 }
+                    ]
+                },
+                {
+                    "id": 185,
+                    "gender": "M",
+                    "club": 2,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 1, "type": "bd", "colorable": true, "index": 0, "colorindex": 1 },
+                        { "id": 185, "type": "hd", "colorable": true, "index": 1, "colorindex": 1 },
+                        { "id": 185, "type": "fc", "colorable": true, "index": 2, "colorindex": 1 },
+                        { "id": 1, "type": "lh", "colorable": true, "index": 3, "colorindex": 1 },
+                        { "id": 1, "type": "rh", "colorable": true, "index": 4, "colorindex": 1 }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "hr",
+            "paletteId": 2,
+            "mandatory_f_0": true,
+            "mandatory_f_1": true,
+            "mandatory_m_0": true,
+            "mandatory_m_1": true,
+            "sets": [
+                {
+                    "id": 100,
+                    "gender": "M",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 100, "type": "hr", "colorable": true, "index": 0, "colorindex": 1 }
+                    ]
+                },
+                {
+                    "id": 500,
+                    "gender": "F",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 500, "type": "hr", "colorable": true, "index": 0, "colorindex": 1 }
+                    ]
+                },
+                {
+                    "id": 828,
+                    "gender": "U",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 828, "type": "hr", "colorable": true, "index": 0, "colorindex": 1 },
+                        { "id": 828, "type": "hrb", "colorable": true, "index": 1, "colorindex": 1 }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "ch",
+            "paletteId": 3,
+            "mandatory_f_0": true,
+            "mandatory_f_1": false,
+            "mandatory_m_0": false,
+            "mandatory_m_1": false,
+            "sets": [
+                {
+                    "id": 210,
+                    "gender": "M",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 210, "type": "ch", "colorable": true, "index": 0, "colorindex": 1 },
+                        { "id": 210, "type": "ls", "colorable": true, "index": 1, "colorindex": 1 },
+                        { "id": 210, "type": "rs", "colorable": true, "index": 2, "colorindex": 1 }
+                    ]
+                },
+                {
+                    "id": 665,
+                    "gender": "F",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 665, "type": "ch", "colorable": true, "index": 0, "colorindex": 1 },
+                        { "id": 665, "type": "ls", "colorable": true, "index": 1, "colorindex": 1 },
+                        { "id": 665, "type": "rs", "colorable": true, "index": 2, "colorindex": 1 }
+                    ]
+                },
+                {
+                    "id": 3030,
+                    "gender": "U",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 3030, "type": "ch", "colorable": true, "index": 0, "colorindex": 1 },
+                        { "id": 3030, "type": "cp", "colorable": true, "index": 1, "colorindex": 2 },
+                        { "id": 3030, "type": "ls", "colorable": true, "index": 2, "colorindex": 1 },
+                        { "id": 3030, "type": "rs", "colorable": true, "index": 3, "colorindex": 1 }
+                    ]
+                },
+                {
+                    "id": 267,
+                    "gender": "U",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 267, "type": "ch", "colorable": true, "index": 0, "colorindex": 1 }
+                    ],
+                    "hiddenLayers": [
+                        { "partType": "ls" },
+                        { "partType": "rs" }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "lg",
+            "paletteId": 3,
+            "mandatory_f_0": true,
+            "mandatory_f_1": true,
+            "mandatory_m_0": true,
+            "mandatory_m_1": true,
+            "sets": [
+                {
+                    "id": 270,
+                    "gender": "M",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 270, "type": "lg", "colorable": true, "index": 0, "colorindex": 1 }
+                    ]
+                },
+                {
+                    "id": 700,
+                    "gender": "F",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 700, "type": "lg", "colorable": true, "index": 0, "colorindex": 1 }
+                    ]
+                },
+                {
+                    "id": 275,
+                    "gender": "U",
+                    "club": 2,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 275, "type": "lg", "colorable": true, "index": 0, "colorindex": 1 }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "sh",
+            "paletteId": 3,
+            "mandatory_f_0": false,
+            "mandatory_f_1": true,
+            "mandatory_m_0": false,
+            "mandatory_m_1": true,
+            "sets": [
+                {
+                    "id": 300,
+                    "gender": "M",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 300, "type": "sh", "colorable": true, "index": 0, "colorindex": 1 }
+                    ]
+                },
+                {
+                    "id": 730,
+                    "gender": "F",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 730, "type": "sh", "colorable": true, "index": 0, "colorindex": 1 }
+                    ]
+                },
+                {
+                    "id": 290,
+                    "gender": "U",
+                    "club": 0,
+                    "colorable": false,
+                    "selectable": false,
+                    "parts": [
+                        { "id": 290, "type": "sh", "colorable": false, "index": 0, "colorindex": 0 }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "ha",
+            "paletteId": 3,
+            "mandatory_f_0": false,
+            "mandatory_f_1": false,
+            "mandatory_m_0": false,
+            "mandatory_m_1": false,
+            "sets": [
+                {
+                    "id": 1002,
+                    "gender": "U",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 1002, "type": "ha", "colorable": true, "index": 0, "colorindex": 1 }
+                    ]
+                },
+                {
+                    "id": 1013,
+                    "gender": "U",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 1013, "type": "ha", "colorable": true, "index": 0, "colorindex": 1 }
+                    ],
+                    "hiddenLayers": [
+                        { "partType": "hr" },
+                        { "partType": "hrb" }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "wa",
+            "paletteId": 3,
+            "mandatory_f_0": false,
+            "mandatory_f_1": false,
+            "mandatory_m_0": false,
+            "mandatory_m_1": false,
+            "sets": [
+                {
+                    "id": 2007,
+                    "gender": "U",
+                    "club": 0,
+                    "colorable": false,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 2007, "type": "wa", "colorable": false, "index": 0, "colorindex": 0 }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "ca",
+            "paletteId": 3,
+            "mandatory_f_0": false,
+            "mandatory_f_1": false,
+            "mandatory_m_0": false,
+            "mandatory_m_1": false,
+            "sets": [
+                {
+                    "id": 1801,
+                    "gender": "U",
+                    "club": 0,
+                    "colorable": true,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 1801, "type": "ca", "colorable": true, "index": 0, "colorindex": 1 }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "ea",
+            "paletteId": 3,
+            "mandatory_f_0": false,
+            "mandatory_f_1": false,
+            "mandatory_m_0": false,
+            "mandatory_m_1": false,
+            "sets": [
+                {
+                    "id": 1401,
+                    "gender": "U",
+                    "club": 0,
+                    "colorable": false,
+                    "selectable": true,
+                    "parts": [
+                        { "id": 1401, "type": "ea", "colorable": false, "index": 0, "colorindex": 0 }
+                    ]
+                }
+            ]
+        }
+    ]
+}

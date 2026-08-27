@@ -1,0 +1,37 @@
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "outDir": "./.tsbuild",
+        "strict": true,
+        "verbatimModuleSyntax": true,
+        "isolatedModules": true,
+        "types": [
+            "vite/client"
+        ],
+        "paths": {
+            "#base/*": [
+                "./src/*"
+            ]
+        }
+    },
+    "references": [
+        {
+            "path": "../nitro-api"
+        },
+        {
+            "path": "../nitro-packets"
+        },
+        {
+            "path": "../nitro-renderer"
+        }
+    ],
+    "include": [
+        "src/**/*",
+        "src/**/*.svelte"
+    ],
+    "exclude": [
+        "dist",
+        "node_modules",
+        "vite.config.ts"
+    ]
+}

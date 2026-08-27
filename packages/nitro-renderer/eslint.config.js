@@ -1,0 +1,126 @@
+import js from '@eslint/js';
+import stylistic from "@stylistic/eslint-plugin";
+import prettier from 'eslint-config-prettier';
+import importPlugin from "eslint-plugin-import";
+import simpleImportSort from 'eslint-plugin-simple-import-sort';
+import unusedImports from 'eslint-plugin-unused-imports';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+/** @type {import('eslint').Linter.Config[]} */
+const config = [
+    { 
+        ignores: [
+            '**/node_modules/**',
+            '**/dist/**',
+            '**/build/**',
+            '**/.turbo/**',
+            '**/.vite/**',
+            '**/coverage/**',
+            '**/*.d.ts',
+            'eslint.config.js',
+            'prettier.config.js',
+            'vite.config.js'
+        ]
+    },
+    js.configs.recommended,
+    ...tseslint.configs.recommendedTypeChecked,
+    prettier,
+    {
+        plugins: {
+            "import": importPlugin,
+            'simple-import-sort': simpleImportSort,
+            'unused-imports': unusedImports,
+            '@stylistic': stylistic
+        },
+        languageOptions: {
+            parserOptions: {
+                projectService: true,
+                tsconfigRootDir: import.meta.dirname,
+            },
+            globals: {
+                ...globals.browser,
+            },
+        },
+        rules: {
+            'no-console': 'off',
+            'no-debugger': 'warn',
+            'no-else-return': 'warn',
+            'no-lonely-if': 'warn',
+            "no-useless-assignment": "off",
+            "import/no-duplicates": "warn",
+            'simple-import-sort/imports': 'warn',
+            'simple-import-sort/exports': 'warn',
+            'unused-imports/no-unused-imports': 'warn',
+            '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+            "@stylistic/function-paren-newline": ["error", "multiline-arguments"],
+            "@typescript-eslint/no-unsafe-call": "off",
+            "@typescript-eslint/no-unsafe-member-access": "off",
+            "@typescript-eslint/no-unsafe-argument": "off",
+            "@typescript-eslint/no-unsafe-return": "off",
+            "@typescript-eslint/no-unsafe-assignment": "off"
+        },
+    },
+    // The lifetime contract (see packages/nitro-renderer/CLAUDE.md). Each rule bans a
+    // pattern that produced a real leak; the owner files exempted below are the ONLY
+    // places the pattern has a matching release path.
+    {
+        files: ['src/**/*.ts'],
+        ignores: ['src/**/__tests__/**'],
+        rules: {
+            'no-restricted-syntax': ['error', ...lifetimeRules()],
+        },
+    },
+    {
+        files: ['src/stage/frame/FrameDriver.ts', 'src/utils/DeferredGpuDisposal.ts'],
+        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('tickerAdd')] },
+    },
+    {
+        files: ['src/utils/TexturePool.ts'],
+        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('tickerAdd', 'renderTextureCreate')] },
+    },
+    {
+        files: ['src/stage/gpu/TextureArena.ts'],
+        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('renderTextureCreate')] },
+    },
+    {
+        files: ['src/utils/TextureUtils.ts'],
+        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('renderTextureCreate', 'createImageBitmap')] },
+    }
+];
+
+// Selectors keyed so owner files can subtract exactly the pattern they own.
+function lifetimeRules(...exempt) {
+    const rules = {
+        tickerAdd: {
+            selector: "CallExpression[callee.property.name='add'][callee.object.callee.name='GetTicker']",
+            message: 'Ticker.shared callbacks live for the page. Frame work runs through FrameDriver hooks; anything else needs its own owner file exempted in eslint.config.js with a guaranteed remove path.',
+        },
+        tickerSharedAdd: {
+            selector: "CallExpression[callee.property.name='add'][callee.object.property.name='shared'][callee.object.object.name='Ticker']",
+            message: 'Ticker.shared callbacks live for the page. Register through GetTicker() in an exempted owner file, or use FrameDriver hooks.',
+        },
+        renderTextureCreate: {
+            selector: "CallExpression[callee.object.name='RenderTexture'][callee.property.name='create']",
+            message: 'RenderTextures are never auto-freed. Lease from GpuService/TextureArena (refcounted, reclaimed), or mint through TextureUtils.createRenderTexture and destroy(true) on your dispose path.',
+        },
+        textureFromCached: {
+            selector: "CallExpression[callee.object.name='Texture'][callee.property.name='from'][arguments.length<2]",
+            message: "Texture.from without skipCache writes into pixi's global Cache keyed by the resource — a fresh canvas/image per call grows it forever. Pass `true` as the second argument and own the destroy.",
+        },
+        createImageBitmap: {
+            selector: "CallExpression[callee.name='createImageBitmap']",
+            message: 'Decoded ImageBitmaps pin their pixels until close(). Decode through TextureUtils.createPngTexture so collection unload can close them.',
+        },
+        gifDefaultOptions: {
+            selector: "CallExpression[callee.object.name='AnimatedGIF'][callee.property.name='fromBuffer'][arguments.length<2]",
+            message: 'AnimatedGIF defaults autoPlay/autoUpdate to true and parks itself on Ticker.shared forever, pinning one decoded ImageData per frame. Pass { autoPlay: false, autoUpdate: false } and drive it explicitly.',
+        },
+    };
+
+    return Object.entries(rules)
+        .filter(([key]) => !exempt.includes(key))
+        .map(([, rule]) => rule);
+}
+
+export default config;

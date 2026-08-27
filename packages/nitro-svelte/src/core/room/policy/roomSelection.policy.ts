@@ -1,0 +1,50 @@
+import { RoomObjectCategoryEnum, RoomObjectMouseEvent } from '@nitrodevco/nitro-api';
+
+import { roomSelection } from '../roomSelection.state.svelte';
+import type { RoomPolicyModule } from './RoomPolicy';
+
+/*
+ * Translates pointer intent into calls on roomSelection.state, and is the only producer
+ * of the five widget events on the room bus. Nothing here needs the disposer: both
+ * subscriptions are on the room bus, which RoomStage.dispose() clears unconditionally.
+ */
+export const roomSelectionPolicy: RoomPolicyModule = ctx => {
+    const stage = ctx.stage;
+
+    ctx.on('object-mouse', event => {
+        const category = stage.objects.categoryForType(event.objectType);
+
+        switch (event.type) {
+            case RoomObjectMouseEvent.CLICK:
+                // a click on the room reads as "clicked away" — except while build mode
+                // has an operation in flight, where it is the click that commits it
+                if (category === RoomObjectCategoryEnum.Room) {
+                    if (!roomSelection.isOperationActive) roomSelection.deselect(stage);
+
+                    return;
+                }
+
+                // modifier-key clicks (rotate, pick up) select first either way
+                roomSelection.select(stage, event.objectId, category);
+
+                return;
+            case RoomObjectMouseEvent.DOUBLE_CLICK:
+                stage.events.emit('object-double-clicked', { objectId: event.objectId, category });
+
+                return;
+            case RoomObjectMouseEvent.MOUSE_ENTER:
+                stage.events.emit('object-roll-over', { objectId: event.objectId, category });
+
+                return;
+            case RoomObjectMouseEvent.MOUSE_LEAVE:
+                stage.events.emit('object-roll-out', { objectId: event.objectId, category });
+
+                return;
+        }
+    });
+
+    /* Furniture picked up, or a user who walked out, takes the selection with it. */
+    ctx.on('object-removed', ({ objectId, category }) => {
+        if (roomSelection.isSelected(objectId, category)) roomSelection.deselect(stage);
+    });
+};

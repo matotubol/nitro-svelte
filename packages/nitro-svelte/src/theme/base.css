@@ -1,0 +1,20 @@
+@layer base {
+    /*
+     * The game fills the viewport. Without an explicit height here the whole
+     * `size-full` chain (#root -> RoomStageHost -> the stage host div) collapses
+     * to 0, NitroStage.resize() bails on the zero-size host, and #root's
+     * overflow-hidden clips the canvas away — a black screen with a working
+     * toolbar, because absolutely-positioned UI sizes against the viewport
+     * instead.
+     */
+    html,
+    body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        font-family: var(--font-sans);
+        user-select: none;
+    }
+}

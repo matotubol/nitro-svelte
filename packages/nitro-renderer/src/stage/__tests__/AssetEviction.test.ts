@@ -1,0 +1,260 @@
+import type { IAssetData } from '@nitrodevco/nitro-api';
+import type { Texture, TextureSource } from 'pixi.js';
+import { describe, expect, it, vi } from 'vitest';
+
+import { AssetManager } from '../../assets/AssetManager';
+import { GraphicAssetCollection } from '../../assets/GraphicAssetCollection';
+import { createFakeTexture, type FakeTexture } from './FakeTexture';
+
+// GetConfigValue reads window.NitroParsedConfig; node tests stub it empty
+(
+    globalThis as unknown as { window: { NitroParsedConfig: Record<string, unknown> } }
+).window ??= { NitroParsedConfig: {} };
+
+type FakeSource = {
+    autoGarbageCollect: boolean;
+    destroyed: boolean;
+    pixelWidth: number;
+    pixelHeight: number;
+    resource: { close: ReturnType<typeof vi.fn> };
+    destroy: () => void;
+};
+
+const makeFakeSource = (): FakeSource => {
+    const source: FakeSource = {
+        autoGarbageCollect: true,
+        destroyed: false,
+        pixelWidth: 64,
+        pixelHeight: 64,
+        resource: { close: vi.fn() },
+        destroy: () => {
+            source.destroyed = true;
+        },
+    };
+
+    return source;
+};
+
+const makeData = (type: string): IAssetData => ({
+    type,
+    assets: [{ name: `${type}_a`, source: `${type}_a`, x: 0, y: 0 }],
+});
+
+const makeCollection = (type: string) => {
+    const source = makeFakeSource();
+    const frame = createFakeTexture(8, 8);
+    const collection = new GraphicAssetCollection(
+        makeData(type),
+        source as unknown as TextureSource,
+        { [`${type}_a`]: frame as unknown as Texture },
+    );
+
+    return { collection, source, frame };
+};
+
+// createCollection needs a Spritesheet-shaped { textureSource, textures } carrier
+const makeSheet = (source: FakeSource, textures: Record<string, FakeTexture>) => ({
+    textureSource: source as unknown as TextureSource,
+    textures: textures as unknown as Record<string, Texture>,
+});
+
+describe('GraphicAssetCollection.unload', () => {
+    it('destroys frames and the source, and eagerly closes the decoded bitmap', () => {
+        const { collection, source, frame } = makeCollection('lib_a');
+
+        expect(source.autoGarbageCollect).toBe(false);
+
+        collection.unload();
+
+        expect(collection.unloaded).toBe(true);
+        expect(frame.destroyed).toBe(true);
+        expect(source.destroyed).toBe(true);
+        expect(source.resource.close).toHaveBeenCalledTimes(1);
+        expect(collection.getAsset('lib_a_a')).toBeUndefined();
+        expect(collection.getTexture('lib_a_a')).toBeUndefined();
+    });
+
+    it('is idempotent', () => {
+        const { collection, source } = makeCollection('lib_b');
+
+        collection.unload();
+        collection.unload();
+
+        expect(source.resource.close).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('AssetManager collection eviction', () => {
+    const setup = () => {
+        const manager = new AssetManager();
+
+        manager.setCollectionBudgetBytes(0);
+
+        return manager;
+    };
+
+    const load = (manager: AssetManager, type: string) => {
+        const source = makeFakeSource();
+        const frame = createFakeTexture(8, 8);
+
+        manager.createCollection(
+            makeData(type),
+            makeSheet(source, { [`${type}_a`]: frame }) as never,
+        );
+
+        return { source, frame };
+    };
+
+    const WELL_PAST_COLD = 10 * 60_000;
+
+    it('evicts a cold, unreferenced collection over budget and purges every index', () => {
+        const manager = setup();
+        const { source, frame } = load(manager, 'lib_c');
+
+        // the flat asset index and texture map are fed before eviction
+        expect(manager.getAsset('lib_c_a')).toBeDefined();
+        expect(manager.getTexture('lib_c_a')).toBeDefined();
+
+        const evicted = manager.evictColdCollections(Date.now() + WELL_PAST_COLD);
+
+        expect(evicted).toBe(1);
+        expect(manager.getCollection('lib_c')).toBeUndefined();
+        expect(manager.getAsset('lib_c_a')).toBeUndefined();
+        expect(manager.getTexture('lib_c_a')).toBeUndefined();
+        expect(source.destroyed).toBe(true);
+        expect(frame.destroyed).toBe(true);
+        expect(source.resource.close).toHaveBeenCalled();
+    });
+
+    it('never evicts a referenced collection', () => {
+        const manager = setup();
+
+        load(manager, 'lib_d');
+
+        const collection = manager.getCollection('lib_d');
+
+        collection?.addReference();
+
+        expect(manager.evictColdCollections(Date.now() + WELL_PAST_COLD)).toBe(0);
+        expect(manager.getCollection('lib_d')).toBeDefined();
+
+        collection?.removeReference();
+
+        expect(manager.evictColdCollections(Date.now() + WELL_PAST_COLD)).toBe(1);
+    });
+
+    it('never evicts pinned collections (room planes, cursor, arrow, placeholders)', () => {
+        const manager = setup();
+        const pinned = [
+            'room',
+            'tile_cursor',
+            'selection_arrow',
+            'place_holder',
+            'wall_place_holder',
+            'pet_place_holder',
+        ];
+
+        for (const name of pinned) load(manager, name);
+
+        expect(manager.evictColdCollections(Date.now() + WELL_PAST_COLD)).toBe(0);
+
+        for (const name of pinned) expect(manager.getCollection(name)).toBeDefined();
+    });
+
+    it('pins by exact name, not by prefix', () => {
+        const manager = setup();
+
+        // a furni library that merely shares the 'room' prefix must stay evictable
+        load(manager, 'roomdivider');
+
+        expect(manager.evictColdCollections(Date.now() + WELL_PAST_COLD)).toBe(1);
+        expect(manager.getCollection('roomdivider')).toBeUndefined();
+    });
+
+    it('never evicts a collection touched inside the cold window', () => {
+        const manager = setup();
+
+        load(manager, 'lib_e');
+
+        // a fresh touch resets the clock even when over budget
+        manager.getCollection('lib_e');
+
+        expect(manager.evictColdCollections(Date.now() + 1000)).toBe(0);
+    });
+
+    it('a re-download after eviction registers a fresh collection cleanly', () => {
+        const manager = setup();
+
+        load(manager, 'lib_f');
+        manager.evictColdCollections(Date.now() + WELL_PAST_COLD);
+
+        expect(manager.getCollection('lib_f')).toBeUndefined();
+
+        const second = load(manager, 'lib_f');
+
+        expect(manager.getCollection('lib_f')).toBeDefined();
+        expect(manager.getAsset('lib_f_a')).toBeDefined();
+        expect(second.frame.destroyed).toBe(false);
+    });
+
+    it('respects the budget: within budget nothing is evicted', () => {
+        const manager = setup();
+
+        manager.setCollectionBudgetBytes(1024 * 1024 * 1024);
+        load(manager, 'lib_g');
+
+        expect(manager.evictColdCollections(Date.now() + WELL_PAST_COLD)).toBe(0);
+    });
+});
+
+describe('AssetManager url texture LRU', () => {
+    type WithUrlStore = { setUrlTexture(url: string, texture: Texture): void };
+
+    it('caps by dropping the oldest reference, never destroying', () => {
+        const manager = new AssetManager();
+        const store = manager as unknown as WithUrlStore;
+        const first = createFakeTexture(4, 4);
+
+        store.setUrlTexture('http://x/0.png', first as unknown as Texture);
+
+        for (let i = 1; i <= 48; i++) {
+            store.setUrlTexture(
+                `http://x/${i}.png`,
+                createFakeTexture(4, 4) as unknown as Texture,
+            );
+        }
+
+        // 49 inserted, cap 48: the oldest reference is gone but was not destroyed
+        expect(manager.getTexture('http://x/0.png')).toBeUndefined();
+        expect(first.destroyed).toBe(false);
+        expect(manager.getTexture('http://x/48.png')).toBeDefined();
+    });
+
+    it('a get refreshes recency', () => {
+        const manager = new AssetManager();
+        const store = manager as unknown as WithUrlStore;
+
+        store.setUrlTexture(
+            'http://x/keep.png',
+            createFakeTexture(4, 4) as unknown as Texture,
+        );
+
+        for (let i = 0; i < 47; i++) {
+            store.setUrlTexture(
+                `http://x/f${i}.png`,
+                createFakeTexture(4, 4) as unknown as Texture,
+            );
+        }
+
+        // touching moves it to the young end before the cap-crossing insert
+        expect(manager.getTexture('http://x/keep.png')).toBeDefined();
+
+        store.setUrlTexture(
+            'http://x/last.png',
+            createFakeTexture(4, 4) as unknown as Texture,
+        );
+
+        expect(manager.getTexture('http://x/keep.png')).toBeDefined();
+        expect(manager.getTexture('http://x/f0.png')).toBeUndefined();
+    });
+});

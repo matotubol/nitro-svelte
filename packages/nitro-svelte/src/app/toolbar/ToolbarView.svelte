@@ -1,0 +1,274 @@
+<script lang="ts">
+    import { i18n } from '#base/core/i18n.state.svelte';
+    import { user } from '#base/core/user/user.state.svelte';
+    import { windows } from '#base/core/windows.state.svelte';
+    import { onDismiss } from '#base/lib/onDismiss.svelte';
+    import AvatarImage from '#base/ui/AvatarImage.svelte';
+
+    import ToolbarIcon from './ToolbarIcon.svelte';
+    import ToolbarMeMenu from './ToolbarMeMenu.svelte';
+    import ToolbarProgressionMenu from './ToolbarProgressionMenu.svelte';
+    import { toolbar } from './toolbar.state.svelte';
+
+    const MENU_IDS = {
+        me: 'toolbar-menu-me',
+        progression: 'toolbar-menu-progression',
+    } as const;
+
+    let menuElement = $state<HTMLElement>();
+    let meTrigger = $state<HTMLElement>();
+    let progressionTrigger = $state<HTMLElement>();
+
+    const openTrigger = $derived(
+        toolbar.openMenu === 'me' ? meTrigger : progressionTrigger,
+    );
+
+    // Outside-press and Escape both close; Escape also hands focus back to the
+    // trigger, so keyboard users are not dropped at the top of the document.
+    // (nitro-react creates refs for exactly this and then never reads them, so its
+    // menus only close by pressing the same icon again.)
+    onDismiss(
+        () => toolbar.openMenu !== null,
+        () => [menuElement, openTrigger],
+        reason => {
+            const trigger = openTrigger;
+
+            toolbar.closeMenu();
+
+            if (reason === 'escape') trigger?.focus();
+        },
+    );
+</script>
+
+{#if toolbar.openMenu === 'me'}
+    <ToolbarMeMenu id={MENU_IDS.me} bind:ref={menuElement} />
+{:else if toolbar.openMenu === 'progression'}
+    <ToolbarProgressionMenu id={MENU_IDS.progression} bind:ref={menuElement} />
+{/if}
+
+<div class="nitro-toolbar">
+    <div class="toolbar-left">
+        <button
+            type="button"
+            class="toolbar-collapse"
+            class:active={toolbar.isCollapsed('left')}
+            aria-label={i18n.t('toolbar.collapse.left', 'Collapse left icons')}
+            aria-expanded={!toolbar.isCollapsed('left')}
+            onclick={() => toolbar.toggleSide('left')}
+        ></button>
+
+        <div class="toolbar-collapsible" data-collapsed={toolbar.isCollapsed('left')}>
+            <div class="toolbar-group">
+                <ToolbarIcon icon="icon-habbo" />
+                <ToolbarIcon
+                    icon="icon-rooms"
+                    label={i18n.t('navigator.title', 'Navigator')}
+                    onclick={() => windows.toggle('navigator')}
+                />
+                <ToolbarIcon
+                    icon="icon-progression"
+                    label={i18n.t('widget.progmenu.title', 'Progress')}
+                    expanded={toolbar.isMenuOpen('progression')}
+                    controls={MENU_IDS.progression}
+                    bind:ref={progressionTrigger}
+                    onclick={() => toolbar.toggleMenu('progression')}
+                />
+            </div>
+        </div>
+
+        <div class="toolbar-group">
+            <ToolbarIcon
+                icon="icon-catalog"
+                label={i18n.t('catalog.title', 'Shop')}
+                onclick={() => windows.toggle('catalog')}
+            />
+            <ToolbarIcon icon="icon-builders-club" />
+            <ToolbarIcon icon="icon-inventory" />
+            <ToolbarIcon
+                icon="icon-me-circle"
+                label={i18n.t('widget.memenu.title', 'Me')}
+                expanded={toolbar.isMenuOpen('me')}
+                controls={MENU_IDS.me}
+                bind:ref={meTrigger}
+                onclick={() => toolbar.toggleMenu('me')}
+            >
+                <AvatarImage
+                    figure={user.figure}
+                    gender={user.gender}
+                    direction={3}
+                    crop="face"
+                />
+            </ToolbarIcon>
+            <ToolbarIcon icon="icon-wired" />
+            <ToolbarIcon icon="icon-camera" />
+        </div>
+    </div>
+
+    <!--
+        Chat slot. nitro-react measures the two icon groups here and drops the chat
+        bar below the toolbar when the gap cannot hold its 471px. That measurement
+        lands with the chat feature — running a ResizeObserver against an empty slot
+        today would be dead code.
+    -->
+
+    <div class="toolbar-right">
+        <div class="toolbar-collapsible" data-collapsed={toolbar.isCollapsed('right')}>
+            <div class="toolbar-group">
+                <ToolbarIcon icon="icon-friendall" />
+                <ToolbarIcon icon="icon-friendsearch" />
+            </div>
+        </div>
+
+        <button
+            type="button"
+            class="toolbar-collapse"
+            class:active={toolbar.isCollapsed('right')}
+            aria-label={i18n.t('toolbar.collapse.right', 'Collapse right icons')}
+            aria-expanded={!toolbar.isCollapsed('right')}
+            onclick={() => toolbar.toggleSide('right')}
+        ></button>
+    </div>
+</div>
+
+<style>
+    .nitro-toolbar {
+        --toolbar-gap: calc(var(--spacing) * var(--toolbar-icons-spacing));
+
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        height: var(--spacing-toolbar-h);
+        /* only the top edge is ever on screen on a full-width bottom bar */
+        border-top: 1px solid var(--toolbar-border);
+        background: var(--toolbar-bg);
+        box-shadow:
+            inset 0 5px 0 -3px var(--toolbar-shadow-top),
+            inset 0 -4px 0 -3px var(--toolbar-shadow-down);
+        pointer-events: auto;
+    }
+
+    .toolbar-left,
+    .toolbar-right {
+        display: flex;
+        align-items: center;
+        border-color: var(--color-neutral-600);
+    }
+
+    .toolbar-left {
+        border-right: 1px solid var(--color-neutral-600);
+        padding-right: var(--toolbar-gap);
+    }
+
+    .toolbar-right {
+        border-left: 1px solid var(--color-neutral-600);
+        padding-left: var(--toolbar-gap);
+    }
+
+    .toolbar-group {
+        display: flex;
+        align-items: center;
+        gap: var(--toolbar-gap);
+    }
+
+    /*
+        Collapse animates a grid track from 1fr to 0fr. The group's width is never
+        named, so adding or removing an icon needs no new constant — nitro-react
+        hardcodes every collapsible icon's pixel width a second time as a negative
+        margin (.icon-habbo -28px, .icon-rooms -44px, .icon-progression -32px),
+        which silently rots the moment an icon changes size.
+    */
+    .toolbar-collapsible {
+        display: grid;
+        grid-template-columns: 1fr;
+        /* the group's own trailing gap collapses with it, leaving no dead space */
+        margin-right: var(--toolbar-gap);
+        transition:
+            grid-template-columns 180ms ease-out,
+            margin-right 180ms ease-out,
+            opacity 120ms ease-out;
+    }
+
+    .toolbar-collapsible > .toolbar-group {
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .toolbar-collapsible[data-collapsed='true'] {
+        grid-template-columns: 0fr;
+        margin-right: 0;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .toolbar-collapse {
+        position: relative;
+        z-index: 10;
+        width: 14px;
+        height: 43px;
+        padding: 0;
+        border: 0;
+        background-color: transparent;
+        background-repeat: no-repeat;
+        background-position: center;
+        cursor: pointer;
+        image-rendering: pixelated;
+    }
+
+    .toolbar-collapse:focus-visible {
+        outline: 2px solid #21c1e2;
+        outline-offset: 2px;
+    }
+
+    .toolbar-left .toolbar-collapse {
+        margin-right: var(--toolbar-gap);
+        background-image: url('/assets/flash/toolbar/collapse_left.png');
+    }
+
+    .toolbar-left .toolbar-collapse.active {
+        background-image: url('/assets/flash/toolbar/collapse_left_active.png');
+    }
+
+    .toolbar-right .toolbar-collapse {
+        background-image: url('/assets/flash/toolbar/collapse_right.png');
+    }
+
+    .toolbar-right .toolbar-collapse.active {
+        background-image: url('/assets/flash/toolbar/collapse_right_active.png');
+    }
+
+    /*
+        The me button is the one icon whose sprite is an overlay: the avatar face is
+        rendered underneath and the ring is drawn on top of it. Reached with :global
+        because both the button and the avatar are rendered by child components.
+    */
+    .nitro-toolbar :global(.icon-me-circle) {
+        position: relative;
+        width: 45px;
+        height: 45px;
+        overflow: hidden;
+        border-radius: 9999px;
+        background-color: #262016;
+        filter: none;
+    }
+
+    .nitro-toolbar :global(.icon-me-circle::after) {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: url('/assets/flash/toolbar/icons/me_circle.png');
+        pointer-events: none;
+    }
+
+    /* the face viewport is 50x50, centred in the 45px ring */
+    .nitro-toolbar :global(.icon-me-circle .avatar-image) {
+        position: absolute;
+        top: -2.5px;
+        left: -2.5px;
+        clip-path: circle(20px at 25px 25px);
+    }
+</style>
