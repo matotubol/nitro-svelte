@@ -1,7 +1,7 @@
 # nitro-next
 
 A Habbo-style client, rebuilt as a bun workspace. The active work is porting
-`packages/nitro-react` (read-only reference, not in the dependency graph) to
+`packages/nitro-react` (read-only reference, not a workspace member) to
 `packages/nitro-svelte` on top of a cleanly layered engine.
 
 ## The three contracts — read before writing code
@@ -29,7 +29,7 @@ eslint rules that enforce it (same commit).
 | `nitro-renderer` | pixels, geometry, scene, assets                            | nitro-api, pixi           |
 | `nitro-svelte`   | UI + session orchestration                                 | all three                 |
 | `nitro-imager`   | headless avatar rendering                                  | nitro-api, nitro-renderer |
-| `nitro-react`    | reference implementation                                   | — (never imported)        |
+| `nitro-react`    | reference implementation, not a workspace member           | — (never imported)        |
 
 ## Commands
 
@@ -42,7 +42,7 @@ bun run --filter '@nitrodevco/nitro-svelte' test    # vitest
 ```
 
 `verify` is not fully green yet: `contract` passes and `nitro-svelte` is clean, but
-`nitro-renderer`/`nitro-react` carry pre-existing lint debt and several packages have
+`nitro-renderer` carries pre-existing lint debt and several packages have
 pre-existing type errors. Never add to that debt; shrinking it is always in scope.
 
 ## How to work

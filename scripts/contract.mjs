@@ -118,6 +118,45 @@ const checks = [
             return bad;
         },
     },
+    {
+        name: 'every shared dependency version comes from the catalog',
+        roots: packageRoots,
+        hits: roots => {
+            const manifests = [
+                ['<root>', JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))],
+                ...roots.map(dir => {
+                    const name = path.basename(path.dirname(dir));
+
+                    return [name, JSON.parse(readFileSync(path.join(pkg(name), 'package.json'), 'utf8'))];
+                }),
+            ];
+
+            const catalog = manifests[0][1].workspaces?.catalog ?? {};
+            const bad = [];
+            const pinned = new Map();
+
+            for (const [name, manifest] of manifests) {
+                const deps = { ...manifest.dependencies, ...manifest.peerDependencies, ...manifest.devDependencies };
+
+                for (const [dep, range] of Object.entries(deps)) {
+                    if (range.startsWith('workspace:') || range === 'catalog:') continue;
+
+                    if (dep in catalog) {
+                        bad.push(`${name} pins ${dep} to ${range}, but the catalog owns that version — use "catalog:"`);
+                        continue;
+                    }
+
+                    pinned.set(dep, [...(pinned.get(dep) ?? []), `${name}=${range}`]);
+                }
+            }
+
+            for (const [dep, where] of pinned) {
+                if (where.length > 1) bad.push(`${dep} is pinned by ${where.length} packages (${where.join(', ')}) — move it to the root catalog`);
+            }
+
+            return bad;
+        },
+    },
 ];
 
 /* A check that searches nothing reports "ok" forever, so prove the paths are live first. */

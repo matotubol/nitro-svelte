@@ -79,6 +79,28 @@ and the drift is silent.
 - **Pure value types and math** (`Vector3d`, `BinaryReader`, `ColorConverter`) ->
   `nitro-api/utils`. They must stay dependency-free.
 
+## Dependencies
+
+Every third-party version lives in exactly one place: the `catalog` in the root
+`package.json`. A package that needs one declares it as `"catalog:"` — the
+declaration stays where the dependency is used, the version does not.
+
+- **Needed by two or more graph packages** -> the root catalog, referenced as
+  `"catalog:"`. Two literal ranges for one name is how `eslint` came to sit at
+  `^10.6.0` in three packages and `^10.9.1` in a fourth.
+- **Needed by one package** -> that package, pinned literally. `pixi-filters`,
+  `svelte`, `tsx`, `canvas`.
+- **Repo-wide tooling with no per-package config** -> the root manifest alone.
+  `prettier` and its plugins are configured once in `prettier.config.js` and run
+  once from `bun run format`; no graph package declares them.
+- A package declares what its own source or its own config files reference, and
+  nothing else.
+- No `peerDependencies`. Every package here is private and resolves through
+  `exports: ./src/index.ts`, so nothing is ever published to peer against; a
+  type-only dependency is a `devDependency`.
+
+`nitro-react` is not a workspace member, so none of this reaches it.
+
 ## Enforcement
 
 This document is executable. `scripts/contract.mjs` exits non-zero on a violation:
@@ -87,7 +109,7 @@ This document is executable. `scripts/contract.mjs` exits non-zero on a violatio
 bun run contract
 ```
 
-It checks seven things:
+It checks eight things:
 
 - `nitro-renderer` imports `nitro-packets` in no import form, static or dynamic.
 - `nitro-api` imports no sibling.
@@ -98,21 +120,23 @@ It checks seven things:
 - No room geometry identifier appears in `nitro-svelte/src`, outside `__tests__`.
 - `nitro-svelte` imports no `nitro-react`.
 - Every sibling a package in the graph imports is declared in that package's manifest.
-  The five graph packages are covered; `nitro-react` is not, it is not in the graph.
+  All five workspace members are covered.
+- No graph package pins a version the root catalog owns, and no name outside the
+  catalog is pinned by two of them.
 
 Each check first asserts that its search paths exist and hold files, so a check can
 never pass by searching nothing.
 
 `bun run verify` runs the contract script, then `lint`, then `typecheck`. `lint`
-covers the four packages that carry an eslint config — `nitro-imager`,
-`nitro-react`, `nitro-renderer`, `nitro-svelte`. `typecheck` covers all six.
+covers the three packages that carry an eslint config — `nitro-imager`,
+`nitro-renderer`, `nitro-svelte`. `typecheck` covers all five.
 Formatting is separate: `bun run format` and `bun run format:check`.
 
 `verify` is not green yet: `contract` passes and `nitro-svelte` is clean on both
-`lint` and `typecheck`, but `nitro-renderer` and `nitro-react` carry pre-existing
-lint errors and `nitro-packets`, `nitro-renderer`, `nitro-imager` and `nitro-react`
-pre-existing type errors. `lint` failing means `typecheck` never runs — a green
-`verify` is the goal, not a description of today.
+`lint` and `typecheck`, but `nitro-renderer` carries pre-existing lint errors and
+`nitro-packets`, `nitro-renderer` and `nitro-imager` pre-existing type errors.
+`lint` failing means `typecheck` never runs — a green `verify` is the goal, not a
+description of today.
 
 `nitro-svelte`'s lint clean is measured against `packages/nitro-svelte/eslint-suppressions.json`,
 which holds a per-file count of pre-existing `@typescript-eslint/no-unnecessary-condition`

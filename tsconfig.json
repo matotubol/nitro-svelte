@@ -7,9 +7,6 @@
             "@nitrodevco/nitro-packets": [
                 "./packages/nitro-packets/src"
             ],
-            "@nitrodevco/nitro-react": [
-                "./packages/nitro-react/src"
-            ],
             "@nitrodevco/nitro-renderer": [
                 "./packages/nitro-renderer/src"
             ]
@@ -22,9 +19,6 @@
         },
         {
             "path": "./packages/nitro-packets"
-        },
-        {
-            "path": "./packages/nitro-react"
         },
         {
             "path": "./packages/nitro-renderer"

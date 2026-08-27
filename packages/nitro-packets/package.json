@@ -16,6 +16,6 @@
         "@nitrodevco/nitro-api": "workspace:*"
     },
     "devDependencies": {
-        "typescript": "^5.9.3"
+        "typescript": "catalog:"
     }
 }
