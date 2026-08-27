@@ -1,15 +1,35 @@
 <script lang="ts">
     import { NitroLogger } from '@nitrodevco/nitro-api';
     import { onMount } from 'svelte';
+    import { on } from 'svelte/events';
 
     import { boot } from '#base/core/boot/boot.svelte';
     import { room } from '#base/core/room/room.state.svelte';
+    import { socket } from '#base/core/net/socket.svelte';
 
     import LoadingScreen from './app/LoadingScreen.svelte';
     import MainView from './app/MainView.svelte';
 
     onMount(() => {
         boot.start().catch(err => NitroLogger.error('Boot failed', err));
+    });
+
+    /*
+     * The page's goodbye: pagehide closes the socket with a clean 1000 so the
+     * server tears the session down immediately (a reload otherwise leaves it
+     * to be discovered by missed pings); a bfcache restore revives it. Rule 3:
+     * the effect returns both releases.
+     */
+    $effect(() => {
+        const offHide = on(window, 'pagehide', () => socket.shutdown());
+        const offShow = on(window, 'pageshow', (event: PageTransitionEvent) => {
+            if (event.persisted) socket.retryNow();
+        });
+
+        return () => {
+            offHide();
+            offShow();
+        };
     });
 
     /*

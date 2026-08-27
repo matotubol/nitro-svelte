@@ -41,9 +41,11 @@ bun run --filter '@nitrodevco/nitro-svelte' dev     # client on :3001
 bun run --filter '@nitrodevco/nitro-svelte' test    # vitest
 ```
 
-`verify` is not fully green yet: `contract` passes and `nitro-svelte` is clean, but
-`nitro-renderer` carries pre-existing lint debt and several packages have
-pre-existing type errors. Never add to that debt; shrinking it is always in scope.
+`verify` is not fully green yet: `contract` passes, every package typechecks clean
+(per-package `bun run typecheck` and root `tsc -b` are green — the `#api/*`-style
+aliases are package.json `imports` fields, resolved by Node semantics, never
+tsconfig `paths`), but `nitro-renderer` still carries pre-existing lint debt. Never
+add to that debt; shrinking it is always in scope.
 
 ## How to work
 

@@ -1,15 +1,14 @@
 import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import { ClubOfferRequestSourceType } from './ClubOfferRequestSourceType';
 
 export type GetClubOffersComposerType = {
     requestSource: ClubOfferRequestSourceType;
 };
 
 export class GetClubOffersComposer implements IOutgoingPacket<GetClubOffersComposerType> {
-    public constructor(private params: GetClubOffersComposerType) { }
+    public constructor(private params: GetClubOffersComposerType) {}
 
     public compose(): (number | string | boolean)[] {
-        return [
-            this.params.requestSource,
-        ];
+        return [this.params.requestSource];
     }
 }

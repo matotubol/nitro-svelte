@@ -6,6 +6,19 @@
     "exports": {
         ".": "./src/index.ts"
     },
+    "imports": {
+        "#api/asset": "./src/asset/index.ts",
+        "#api/asset/avatar": "./src/asset/avatar/index.ts",
+        "#api/avatar": "./src/avatar/index.ts",
+        "#api/avatar/enum": "./src/avatar/enum/index.ts",
+        "#api/communication": "./src/communication/index.ts",
+        "#api/events": "./src/events/index.ts",
+        "#api/room": "./src/room/index.ts",
+        "#api/room/enum": "./src/room/enum/index.ts",
+        "#api/session": "./src/session/index.ts",
+        "#api/utils": "./src/utils/index.ts",
+        "#api/*": "./src/*.ts"
+    },
     "files": [
         "dist"
     ],

@@ -1,6 +1,25 @@
-import type { IBinaryWriter, IMessageDataWrapper, IncomingPacketConstructor, IOutgoingPacket, OutgoingPacketConstructor } from '@nitrodevco/nitro-api';
-import { BinaryReader, BinaryWriter, Byte, EvaWireDataWrapper, NitroLogger, Short } from '@nitrodevco/nitro-api';
-import { AuthenticationOKMessage, ClientHelloComposer, GetIncomingPackets, GetOutgoingPackets, SSOTicketComposer } from '@nitrodevco/nitro-packets';
+import type {
+    IBinaryWriter,
+    IMessageDataWrapper,
+    IncomingPacketConstructor,
+    IOutgoingPacket,
+    OutgoingPacketConstructor,
+} from '@nitrodevco/nitro-api';
+import {
+    BinaryReader,
+    BinaryWriter,
+    Byte,
+    EvaWireDataWrapper,
+    NitroLogger,
+    Short,
+} from '@nitrodevco/nitro-api';
+import {
+    AuthenticationOKMessage,
+    ClientHelloComposer,
+    GetIncomingPackets,
+    GetOutgoingPackets,
+    SSOTicketComposer,
+} from '@nitrodevco/nitro-packets';
 
 import { droppedPackets, packetLog } from '../diagnostics/packetLog';
 import { connectionScope } from '#base/lib/Scope';
@@ -8,7 +27,14 @@ import { TimerBag } from '#base/lib/TimerBag';
 import type { Transport, TransportFactory } from './transport';
 import { webSocketTransport } from './transport';
 
-export type ConnectionPhase = 'idle' | 'connecting' | 'authenticating' | 'awaitingHandlers' | 'ready' | 'reconnecting' | 'closed';
+export type ConnectionPhase =
+    | 'idle'
+    | 'connecting'
+    | 'authenticating'
+    | 'awaitingHandlers'
+    | 'ready'
+    | 'reconnecting'
+    | 'closed';
 
 export type ConnectOptions = {
     socketUrl: string;
@@ -19,6 +45,30 @@ export type ConnectOptions = {
 const MAX_RECONNECT_ATTEMPTS = 8;
 const RECONNECT_BASE_DELAY_MS = 1_000;
 const RECONNECT_MAX_DELAY_MS = 30_000;
+
+/*
+ * Close codes the server sends when reconnecting cannot possibly help
+ * (turbo-cloud, Turbo.Primitives/Networking/SessionCloseReason.cs). The SSO
+ * ticket is consumed by its first successful login, so replaying it after any
+ * of these can only fail again — and the retry chain it would start is exactly
+ * the population of never-authenticated sessions the server then has to sweep.
+ * Every other code (1006 dropped, 1001 server restart, …) still reconnects.
+ */
+const TERMINAL_CLOSE_REASONS = new Map<number, string>([
+    [4001, 'Logged in from another connection'],
+    [4002, 'The session was never authenticated'],
+    [4003, 'The login ticket was refused'],
+    [4004, 'The hotel is full'],
+]);
+
+/*
+ * Ceilings for the awaitingHandlers staging buffers. They only fill between
+ * AuthenticationOK and setReady() — a window of one effect flush — so reaching
+ * either means the handshake stalled and setReady() never ran. The cap turns
+ * silent unbounded growth into one loud error and bounded memory.
+ */
+const MAX_PENDING_SERVER_MESSAGES = 4096;
+const MAX_PENDING_CLIENT_MESSAGES = 1024;
 
 /*
  * Ceiling for one EvaWire packet body: past this the four bytes we read are
@@ -60,7 +110,12 @@ export class SocketClient {
     reconnectAttempt = $state(0);
     hasEverAuthenticated = $state(false);
 
-    readonly isAuthenticated: boolean = $derived(this.phase === 'awaitingHandlers' || this.phase === 'ready');
+    /* Why the server ended the session, when it said so — for the overlay's 'closed' card. */
+    closeReason: string | undefined = $state(undefined);
+
+    readonly isAuthenticated: boolean = $derived(
+        this.phase === 'awaitingHandlers' || this.phase === 'ready',
+    );
     readonly isReconnecting: boolean = $derived(this.phase === 'reconnecting');
     readonly isDisconnected: boolean = $derived(this.phase === 'closed');
 
@@ -70,9 +125,13 @@ export class SocketClient {
     private disposed = false;
     private wsBuffer: ArrayBuffer = new ArrayBuffer(0);
     private readonly timers = new TimerBag();
-    private readonly listeners = new Map<IncomingPacketConstructor<object>, Array<(data: object) => void>>();
+    private readonly listeners = new Map<
+        IncomingPacketConstructor<object>,
+        Array<(data: object) => void>
+    >();
     private pendingClientMessages: IOutgoingPacket<object>[] = [];
     private pendingServerMessages: IMessageDataWrapper[] = [];
+    private handshakeOverflowWarned = false;
 
     /*
      * A transport may open — and deliver — from inside its factory, before the
@@ -82,19 +141,32 @@ export class SocketClient {
      */
     private preflightMessages: IOutgoingPacket<object>[] = [];
 
-    private readonly incomingByHeader = new Map<number, IncomingPacketConstructor<object>>();
-    private readonly incomingCtors = new Set<IncomingPacketConstructor<object>>();
-    private readonly incomingHeaderByCtor = new Map<IncomingPacketConstructor<object>, number>();
-    private readonly outgoingHeaderByCtor = new Map<OutgoingPacketConstructor<object>, number>();
+    private readonly incomingByHeader = new Map<
+        number,
+        IncomingPacketConstructor<object>
+    >();
+    private readonly incomingHeaderByCtor = new Map<
+        IncomingPacketConstructor<object>,
+        number
+    >();
+    private readonly outgoingHeaderByCtor = new Map<
+        OutgoingPacketConstructor<object>,
+        number
+    >();
 
-    constructor(private readonly transportFactory: TransportFactory = webSocketTransport) {
-        for (const [header, ctor] of Object.entries(GetIncomingPackets() as Record<number, IncomingPacketConstructor<object>>)) {
+    constructor(
+        private readonly transportFactory: TransportFactory = webSocketTransport,
+    ) {
+        for (const [header, ctor] of Object.entries(
+            GetIncomingPackets() as Record<number, IncomingPacketConstructor<object>>,
+        )) {
             this.incomingByHeader.set(Number(header), ctor);
-            this.incomingCtors.add(ctor);
             this.incomingHeaderByCtor.set(ctor, Number(header));
         }
 
-        for (const [header, ctor] of Object.entries(GetOutgoingPackets() as Record<number, OutgoingPacketConstructor<object>>)) {
+        for (const [header, ctor] of Object.entries(
+            GetOutgoingPackets() as Record<number, OutgoingPacketConstructor<object>>,
+        )) {
             this.outgoingHeaderByCtor.set(ctor, Number(header));
         }
 
@@ -122,7 +194,7 @@ export class SocketClient {
         this.openConnection();
     }
 
-    /** Manual retry after reconnection gave up (phase 'closed'). */
+    /** Manual retry after reconnection gave up or the server said stop (phase 'closed'). */
     retryNow(): void {
         if (this.disposed || !this.opts) return;
         if (this.phase !== 'closed') return;
@@ -132,17 +204,41 @@ export class SocketClient {
         this.openConnection();
     }
 
-    subscribe<T extends object>(packet: IncomingPacketConstructor<T>, handler: (data: T) => void): () => void {
-        if (!this.incomingCtors.has(packet)) {
-            const header = this.incomingHeaderByCtor.get(packet);
+    /*
+     * The page is going away (pagehide): close NOW with a clean 1000 so the
+     * server tears the session down at once, instead of discovering a corpse
+     * by missed pings. Unlike dispose() this is revivable — a bfcache restore
+     * calls retryNow() and gets a fresh epoch.
+     */
+    shutdown(): void {
+        if (this.disposed) return;
 
+        // the epoch moves first, so the closing socket's own onClose sees a
+        // stale epoch and declines to start a reconnect chain (openConnection's
+        // replace pattern)
+        this.epoch += 1;
+        this.timers.disposeAll();
+
+        const transport = this.transport;
+
+        this.resetTransportState();
+
+        transport?.close(1000, 'Page unloading');
+
+        this.phase = 'closed';
+    }
+
+    subscribe<T extends object>(
+        packet: IncomingPacketConstructor<T>,
+        handler: (data: T) => void,
+    ): () => void {
+        if (!this.incomingHeaderByCtor.has(packet)) {
             NitroLogger.error(
                 'SocketClient',
-                `Invalid listener: packet ${packet?.name ?? '(unknown)'} is not registered.` +
-                (header != null ? ` (header: ${header})` : ''),
+                `Invalid listener: packet ${packet?.name ?? '(unknown)'} is not registered.`,
             );
 
-            return () => { };
+            return () => {};
         }
 
         const key = packet as IncomingPacketConstructor<object>;
@@ -163,6 +259,12 @@ export class SocketClient {
         if (!packets?.length) return;
 
         if (this.phase === 'awaitingHandlers') {
+            if (this.pendingClientMessages.length >= MAX_PENDING_CLIENT_MESSAGES) {
+                this.warnHandshakeOverflow('outgoing');
+
+                return;
+            }
+
             this.pendingClientMessages.push(...packets);
 
             return;
@@ -197,12 +299,26 @@ export class SocketClient {
 
         const transport = this.transport;
 
-        this.transport = undefined;
-        this.transportOpen = false;
+        this.resetTransportState();
 
         transport?.close(1000, 'Client shutting down');
 
         this.phase = 'closed';
+    }
+
+    /*
+     * Forgets the transport and everything staged for or against it — the
+     * shared tail of close, dispose, shutdown and reconnect. Callers own their
+     * own phase and epoch moves.
+     */
+    private resetTransportState(): void {
+        this.transport = undefined;
+        this.transportOpen = false;
+        this.wsBuffer = new ArrayBuffer(0);
+        this.pendingClientMessages = [];
+        this.pendingServerMessages = [];
+        this.preflightMessages = [];
+        this.handshakeOverflowWarned = false;
     }
 
     private openConnection(): void {
@@ -211,13 +327,11 @@ export class SocketClient {
         const opts = this.opts;
         const replaced = this.transport;
 
-        this.transport = undefined;
-        this.transportOpen = false;
+        this.resetTransportState();
 
         this.epoch += 1;
         this.phase = this.epoch === 1 ? 'connecting' : 'reconnecting';
-        this.wsBuffer = new ArrayBuffer(0);
-        this.preflightMessages = [];
+        this.closeReason = undefined;
 
         const epoch = this.epoch;
 
@@ -235,27 +349,41 @@ export class SocketClient {
                     this.reconnectAttempt = 0;
                     this.phase = 'authenticating';
 
-                    this.send(new ClientHelloComposer({
-                        production: opts.production,
-                        platform: 'WEB',
-                        clientPlatform: 0,
-                        deviceCategory: 0,
-                    }));
+                    this.send(
+                        new ClientHelloComposer({
+                            production: opts.production,
+                            platform: 'WEB',
+                            clientPlatform: 0,
+                            deviceCategory: 0,
+                        }),
+                    );
 
-                    if (opts.ssoTicket && opts.ssoTicket.length) this.send(new SSOTicketComposer({
-                        ssoTicket: opts.ssoTicket,
-                        elapsedMilliseconds: Math.round(performance.now()),
-                    }));
+                    if (opts.ssoTicket && opts.ssoTicket.length)
+                        this.send(
+                            new SSOTicketComposer({
+                                ssoTicket: opts.ssoTicket,
+                                elapsedMilliseconds: Math.round(performance.now()),
+                            }),
+                        );
                 },
                 onMessage: data => {
                     if (this.disposed || this.epoch !== epoch) return;
 
-                    const array = new Uint8Array(this.wsBuffer.byteLength + data.byteLength);
+                    if (this.wsBuffer.byteLength === 0) {
+                        // steady state: the last message drained fully, so adopt
+                        // this one without copying — the concat below exists
+                        // only for packets that straddle messages
+                        this.wsBuffer = data;
+                    } else {
+                        const array = new Uint8Array(
+                            this.wsBuffer.byteLength + data.byteLength,
+                        );
 
-                    array.set(new Uint8Array(this.wsBuffer), 0);
-                    array.set(new Uint8Array(data), this.wsBuffer.byteLength);
+                        array.set(new Uint8Array(this.wsBuffer), 0);
+                        array.set(new Uint8Array(data), this.wsBuffer.byteLength);
 
-                    this.wsBuffer = array.buffer;
+                        this.wsBuffer = array.buffer;
+                    }
 
                     this.processBuffer();
                 },
@@ -271,6 +399,15 @@ export class SocketClient {
                     this.pendingServerMessages = [];
 
                     if (this.disposed) {
+                        this.phase = 'closed';
+
+                        return;
+                    }
+
+                    const terminal = TERMINAL_CLOSE_REASONS.get(code);
+
+                    if (terminal) {
+                        this.closeReason = reason.length ? reason : terminal;
                         this.phase = 'closed';
 
                         return;
@@ -306,9 +443,19 @@ export class SocketClient {
         this.reconnectAttempt += 1;
         this.phase = 'reconnecting';
 
-        const delay = Math.min(RECONNECT_BASE_DELAY_MS * 2 ** (this.reconnectAttempt - 1), RECONNECT_MAX_DELAY_MS);
+        const backoff = Math.min(
+            RECONNECT_BASE_DELAY_MS * 2 ** (this.reconnectAttempt - 1),
+            RECONNECT_MAX_DELAY_MS,
+        );
 
-        NitroLogger.warn(`Socket reconnect attempt ${this.reconnectAttempt}/${MAX_RECONNECT_ATTEMPTS} in ${delay}ms`);
+        // half-open jitter (50–100% of the backoff): a server restart drops
+        // every client in the same instant, and without this they would all
+        // knock again in the same instant too
+        const delay = Math.round(backoff * (0.5 + Math.random() * 0.5));
+
+        NitroLogger.warn(
+            `Socket reconnect attempt ${this.reconnectAttempt}/${MAX_RECONNECT_ATTEMPTS} in ${delay}ms`,
+        );
 
         this.timers.timeout(() => this.openConnection(), delay);
     }
@@ -365,6 +512,12 @@ export class SocketClient {
     private dispatchWrappers(wrappers: IMessageDataWrapper[]): void {
         for (let index = 0; index < wrappers.length; index++) {
             if (this.phase === 'awaitingHandlers') {
+                if (this.pendingServerMessages.length >= MAX_PENDING_SERVER_MESSAGES) {
+                    this.warnHandshakeOverflow('incoming');
+
+                    return;
+                }
+
                 this.pendingServerMessages.push(...wrappers.slice(index));
 
                 return;
@@ -372,6 +525,17 @@ export class SocketClient {
 
             this.processWrapper(wrappers[index]);
         }
+    }
+
+    /** Once per connection: a full staging buffer means setReady() never ran and traffic is now being dropped. */
+    private warnHandshakeOverflow(direction: 'incoming' | 'outgoing'): void {
+        if (this.handshakeOverflowWarned) return;
+
+        this.handshakeOverflowWarned = true;
+
+        NitroLogger.error(
+            `SocketClient: the ${direction} handshake buffer overflowed — setReady() never ran; dropping traffic`,
+        );
     }
 
     private processWrapper(wrapper: IMessageDataWrapper): void {
@@ -449,9 +613,15 @@ export class SocketClient {
         return wrappers;
     }
 
-    private encode(header: number, messages: (number | string | boolean | Byte | Short | ArrayBuffer)[]): IBinaryWriter {
+    private encode(
+        header: number,
+        messages: (number | string | boolean | Byte | Short | ArrayBuffer)[],
+    ): IBinaryWriter {
         const writer = new BinaryWriter();
 
+        // length prefix, patched once the body size is known — one buffer, not
+        // a second writer copying the whole packet just to put four bytes first
+        writer.writeInt(0);
         writer.writeShort(header);
 
         for (const value of messages) {
@@ -491,10 +661,27 @@ export class SocketClient {
             }
         }
 
-        const buffer = writer.getBuffer();
+        const end = writer.position;
 
-        return new BinaryWriter().writeInt(buffer.byteLength).writeBytes(buffer);
+        writer.position = 0;
+        writer.writeInt(end - 4);
+        writer.position = end;
+
+        return writer;
     }
 }
 
 export const socket = new SocketClient();
+
+if (import.meta.hot) {
+    /*
+     * The socket singleton cannot survive a hot swap: a replaced module would
+     * strand this instance's live WebSocket and reconnect timers as an
+     * invisible second session fighting the new one for the login. Invalidate
+     * every hot update so an edit here reloads the page instead — pagehide
+     * then closes the socket cleanly on the way out (App.svelte).
+     */
+    import.meta.hot.accept(() => {
+        import.meta.hot?.invalidate();
+    });
+}

@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { LatencyPingResponseMessage } from '@nitrodevco/nitro-packets';
+import {
+    LatencyPingResponseMessage,
+    SSOTicketComposer,
+} from '@nitrodevco/nitro-packets';
 import { SocketClient } from '../socket.svelte';
 import type { Transport, TransportHandlers } from '../transport';
 
@@ -11,10 +14,16 @@ import type { Transport, TransportHandlers } from '../transport';
  */
 
 const PING_HEADER = 1084;
+const SSO_TICKET_HEADER = 749;
 const MAX_PACKET_BYTES = 1_048_576;
+const MAX_PENDING_SERVER_MESSAGES = 4096;
 
 /** One frame on the wire: int32 body length, int16 header, body. */
-const frame = (header: number, bodyBytes: number, requestId = 0): Uint8Array<ArrayBuffer> => {
+const frame = (
+    header: number,
+    bodyBytes: number,
+    requestId = 0,
+): Uint8Array<ArrayBuffer> => {
     const length = 2 + bodyBytes;
     const wire = new Uint8Array(4 + length);
     const view = new DataView(wire.buffer);
@@ -70,9 +79,18 @@ const connected = () => {
 
     client.subscribe(LatencyPingResponseMessage, data => received.push(data.requestId));
 
-    const buffered = () => (client as unknown as { wsBuffer: ArrayBuffer }).wsBuffer.byteLength;
+    const buffered = () =>
+        (client as unknown as { wsBuffer: ArrayBuffer }).wsBuffer.byteLength;
 
-    return { client, handlers, current: () => handlers, close, received, buffered, opened };
+    return {
+        client,
+        handlers,
+        current: () => handlers,
+        close,
+        received,
+        buffered,
+        opened,
+    };
 };
 
 describe('socket framing', () => {
@@ -98,7 +116,9 @@ describe('socket framing', () => {
     it('accepts a body of exactly the ceiling and rejects one byte more', () => {
         const atCeiling = connected();
 
-        atCeiling.handlers.onMessage(frame(PING_HEADER, MAX_PACKET_BYTES - 2, 1).buffer);
+        atCeiling.handlers.onMessage(
+            frame(PING_HEADER, MAX_PACKET_BYTES - 2, 1).buffer,
+        );
         expect(atCeiling.received).toEqual([1]);
         expect(atCeiling.close).not.toHaveBeenCalled();
 
@@ -122,23 +142,30 @@ describe('socket framing', () => {
         expect(buffered()).toBeLessThanOrEqual(16);
     });
 
-    it.each([0, 1, -1])('treats a length of %i as a desync, not a short packet', length => {
-        const { handlers, close, buffered } = connected();
+    it.each([0, 1, -1])(
+        'treats a length of %i as a desync, not a short packet',
+        length => {
+            const { handlers, close, buffered } = connected();
 
-        handlers.onMessage(concat(frame(PING_HEADER, 4, 3), lengthPrefixOf(length)).buffer);
+            handlers.onMessage(
+                concat(frame(PING_HEADER, 4, 3), lengthPrefixOf(length)).buffer,
+            );
 
-        expect(close).toHaveBeenCalled();
-        expect(buffered()).toBe(0);
-    });
+            expect(close).toHaveBeenCalled();
+            expect(buffered()).toBe(0);
+        },
+    );
 
     it('delivers the packets framed before a bogus length', () => {
         const { handlers, close, received, buffered } = connected();
 
-        handlers.onMessage(concat(
-            frame(PING_HEADER, 4, 11),
-            frame(PING_HEADER, 4, 22),
-            lengthPrefixOf(2 ** 30),
-        ).buffer);
+        handlers.onMessage(
+            concat(
+                frame(PING_HEADER, 4, 11),
+                frame(PING_HEADER, 4, 22),
+                lengthPrefixOf(2 ** 30),
+            ).buffer,
+        );
 
         expect(received).toEqual([11, 22]);
         expect(close).toHaveBeenCalled();
@@ -159,6 +186,59 @@ describe('socket framing', () => {
 
         expect(received).toEqual([5]);
         expect(buffered()).toBe(0);
+    });
+});
+
+describe('outbound framing', () => {
+    it('writes one length-prefixed buffer per composer', () => {
+        const { client, opened } = connected();
+        const send = vi.mocked(opened[0].send);
+
+        send.mockClear(); // drop the ClientHello the harness's onOpen composed
+
+        client.send(
+            new SSOTicketComposer({ ssoTicket: 'tick', elapsedMilliseconds: 42 }),
+        );
+
+        expect(send).toHaveBeenCalledTimes(1);
+
+        const wire = send.mock.calls[0][0] as ArrayBuffer;
+        const view = new DataView(wire);
+
+        // int32 length prefix counts everything behind it: header + body
+        expect(view.getInt32(0)).toBe(wire.byteLength - 4);
+        expect(view.getInt16(4)).toBe(SSO_TICKET_HEADER);
+        expect(view.getInt16(6)).toBe(4);
+        expect(new TextDecoder().decode(wire.slice(8, 12))).toBe('tick');
+        expect(view.getInt32(12)).toBe(42);
+    });
+});
+
+describe('handshake staging', () => {
+    it('caps the awaitingHandlers buffer instead of growing without bound', () => {
+        const { client, handlers, received } = connected();
+
+        client.phase = 'awaitingHandlers';
+
+        const flood = concat(
+            ...Array.from({ length: MAX_PENDING_SERVER_MESSAGES }, (_, index) =>
+                frame(PING_HEADER, 4, index),
+            ),
+        );
+
+        handlers.onMessage(flood.buffer);
+
+        const pending = () =>
+            (client as unknown as { pendingServerMessages: unknown[] })
+                .pendingServerMessages.length;
+
+        expect(pending()).toBe(MAX_PENDING_SERVER_MESSAGES);
+
+        // past the cap the stall is loud-and-dropped, not silently accumulated
+        handlers.onMessage(frame(PING_HEADER, 4, 1).buffer);
+
+        expect(pending()).toBe(MAX_PENDING_SERVER_MESSAGES);
+        expect(received).toHaveLength(0);
     });
 });
 

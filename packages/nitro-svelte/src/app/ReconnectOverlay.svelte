@@ -15,7 +15,7 @@
                 Reconnecting… (attempt {socket.reconnectAttempt})
             </div>
         {:else}
-            <div class="text-red-400">Connection lost</div>
+            <div class="text-red-400">{socket.closeReason ?? 'Connection lost'}</div>
             <button
                 type="button"
                 class="cursor-pointer rounded bg-neutral-700 px-4 py-1.5 text-sm hover:bg-neutral-600"
