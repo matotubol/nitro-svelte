@@ -3,11 +3,11 @@ import {
     AvatarGenderType,
     AvatarScaleType,
     AvatarSetType,
+    type ExtractedImage,
     type IFigurePart,
     type IFigurePartSet,
     type IGraphicAsset,
 } from '@nitrodevco/nitro-api';
-import type { ImageLike } from 'pixi.js';
 import { Container, Sprite } from 'pixi.js';
 
 import { GetAvatarRenderManager } from './GetAvatarRenderManager';
@@ -59,7 +59,7 @@ export class AvatarPartImageView {
     public static async renderImage(
         partSet: IFigurePartSet,
         colorIds: readonly number[],
-    ): Promise<ImageLike | undefined> {
+    ): Promise<ExtractedImage | undefined> {
         if (partSet.type === AvatarFigurePartType.Head) {
             return this.renderHeadImage(partSet, colorIds);
         }
@@ -136,7 +136,7 @@ export class AvatarPartImageView {
         try {
             host.render(container, target.texture);
 
-            return await host.extractImage(target.texture);
+            return await host.extract(target.texture);
         } finally {
             host.reclaimTree(container);
             target.release();
@@ -147,7 +147,7 @@ export class AvatarPartImageView {
     private static async renderHeadImage(
         partSet: IFigurePartSet,
         colorIds: readonly number[],
-    ): Promise<ImageLike | undefined> {
+    ): Promise<ExtractedImage | undefined> {
         const manager = GetAvatarRenderManager();
         const colors = colorIds.length ? `-${colorIds.join('-')}` : '';
         const figure = `${AvatarFigurePartType.Head}-${partSet.id}${colors}`;

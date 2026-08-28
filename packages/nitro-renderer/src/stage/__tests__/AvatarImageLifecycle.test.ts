@@ -79,11 +79,7 @@ class FakeHost implements AvatarRasterHost {
         }
     }
 
-    public extractImage(): Promise<never> {
-        return Promise.reject(new Error('not used'));
-    }
-
-    public extractBase64(): Promise<never> {
+    public extract(): Promise<never> {
         return Promise.reject(new Error('not used'));
     }
 

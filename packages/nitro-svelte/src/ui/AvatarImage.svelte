@@ -1,20 +1,11 @@
 <script lang="ts">
     import type { AvatarGenderType } from '@nitrodevco/nitro-api';
-    import { AvatarScaleType, AvatarSetType, NitroLogger } from '@nitrodevco/nitro-api';
-    import {
-        AvatarImageView,
-        GetAvatarRenderManager,
-    } from '@nitrodevco/nitro-renderer';
+    import { NitroLogger } from '@nitrodevco/nitro-api';
 
     import { boot } from '#base/core/boot/boot.svelte';
 
-    /**
-     * 'avatar' crops to the figure's visible bounds, so the image size changes with
-     * the figure (taller hair -> taller image). 'imager' renders into the fixed Habbo
-     * imager viewport, so every figure comes back the same size and stays put. 'face'
-     * is the 50x50 head viewport — directions 2 and 3 only.
-     */
-    type AvatarCrop = 'avatar' | 'face' | 'imager';
+    import type { AvatarCrop } from './avatarImagery';
+    import { avatarImagery } from './avatarImagery';
 
     type Props = {
         figure: string;
@@ -43,23 +34,24 @@
     >(undefined);
 
     /*
-     * createAvatarImageAsync resolves only once the figure's libraries have downloaded,
-     * so there is no placeholder frame to swap out. Every prop is captured BEFORE the
-     * first await — reads after one are not tracked and would silently stop being
-     * dependencies.
+     * The imagery cache composes each figure|crop key ONCE for the whole client; a
+     * chat room's worth of bubbles resolves from the same entry. The request object
+     * captures every prop synchronously, so all of them stay tracked dependencies.
      */
     $effect(() => {
-        const currentFigure = figure;
-        const currentGender = gender;
-        const currentDirection = direction;
-        const currentScale = scale;
-        const currentCrop = crop;
-        const setType = headOnly ? AvatarSetType.Head : AvatarSetType.Full;
+        const request = {
+            figure,
+            gender,
+            headOnly,
+            direction,
+            scale,
+            crop,
+        };
         // avatar assets stream in after the socket connects; asking earlier only
         // yields a placeholder figure
         const isReady = boot.isAvatarReady;
 
-        if (!currentFigure) {
+        if (!request.figure) {
             rendered = undefined;
 
             return;
@@ -67,52 +59,19 @@
 
         if (!isReady) return;
 
-        // AbortController rather than a captured boolean, read through a call: TS
-        // narrows both a captured boolean and a readonly property to constant-false
-        // across the awaits, and a function result is the honest "check again"
         const controller = new AbortController();
-        const aborted = (): boolean => controller.signal.aborted;
 
-        (async () => {
-            let avatar;
-
-            try {
-                avatar = await GetAvatarRenderManager().createAvatarImageAsync(
-                    currentFigure,
-                    AvatarScaleType.Large,
-                    currentGender,
-                );
-
-                if (!avatar || aborted()) return;
-
-                avatar.setDirection(AvatarSetType.Full, currentDirection);
-                avatar.setDirection(AvatarSetType.Head, currentDirection);
-
-                const image =
-                    currentCrop === 'avatar'
-                        ? await avatar.getCroppedImageAsync(
-                              setType,
-                              false,
-                              currentScale,
-                          )
-                        : await AvatarImageView.renderImage(avatar, {
-                              type: currentCrop,
-                              setType,
-                              scale: currentScale,
-                          });
-
-                if (!image || aborted()) return;
-
+        avatarImagery
+            .load(request)
+            .then(image => {
                 // hold the previous frame until this one is ready: blanking between
                 // figures collapses the element to 0x0, and any parent centring on it
                 // would snap the avatar to a new position and back
-                rendered = { width: image.width, height: image.height, url: image.src };
-            } finally {
-                // rule 5 — whoever creates a pixi-backed object destroys it, including
-                // on the cancelled path where nothing consumed the result
-                avatar?.dispose();
-            }
-        })().catch(err => NitroLogger.error('AvatarImage: render failed', err));
+                if (!image || controller.signal.aborted) return;
+
+                rendered = { width: image.width, height: image.height, url: image.url };
+            })
+            .catch(err => NitroLogger.error('AvatarImage: render failed', err));
 
         return () => controller.abort();
     });

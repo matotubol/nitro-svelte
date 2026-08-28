@@ -23,6 +23,8 @@ src/
               single-file domains (config, i18n, furniData, windows) flat at the root.
   ui/         THE shared-component home: chrome more than one owner renders
               (FloatingPanel, AvatarImage). Flat — ui/ IS the components folder.
+              A component's plain-ts backing lives beside it (avatarImagery.ts,
+              the figure-keyed cache behind AvatarImage) — never a second home.
   theme/      styling vocabulary only: css tokens, fonts, utilities. No components.
   lib/        game-agnostic infrastructure. May import nitro-api utils; nothing else
               from this repo.
@@ -136,7 +138,7 @@ editing `eslint.config.js` and this row together.
 | capability                          | confined to                                                                                      | everyone else uses                                                                            |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
 | `GetNitroStage()` / `GetRenderer()` | boot, diagnostics, stage primitives, `RoomStageHost`, `room.state` + `roomBuild.state`, policies | `room.stage` handle                                                                           |
-| `GetAvatarRenderManager()`          | `ui/AvatarImage.svelte`                                                                          | `<AvatarImage>`                                                                               |
+| `GetAvatarRenderManager()`          | `ui/avatarImagery.ts` — the figure-keyed LRU (bounded, single-flight) behind `<AvatarImage>`; one compose + readback per unique figure | `<AvatarImage>`                                                                               |
 | composer construction               | `*.state.svelte.ts`, `socket.svelte.ts`                                                          | state action methods                                                                          |
 | `listen()`                          | `*.handler.svelte.ts`, `features/background.svelte.ts`                                           | state written by handlers                                                                     |
 | `socket.subscribe()`                | `listen.svelte.ts` internals                                                                     | `listen()`                                                                                    |
@@ -144,7 +146,7 @@ editing `eslint.config.js` and this row together.
 | raw `setTimeout`/`setInterval`      | `lib/TimerBag.ts`                                                                                | a `TimerBag`, or `$effect` teardown                                                           |
 | `WebSocket`/`Worker`/`EventSource`  | `core/net/transport.ts`                                                                          | the transport seam                                                                            |
 | `fetch()`                           | `core/boot/loaders.ts`                                                                           | a loader function                                                                             |
-| `localStorage`/`sessionStorage`     | nobody yet                                                                                       | when persistence becomes real it gets ONE owner module first                                  |
+| `localStorage`/`sessionStorage`     | `lib/tabStorage.ts`                                                                              | `readTabValue`/`writeTabValue`; every key is declared in its schema                           |
 | `addEventListener`                  | nobody                                                                                           | `on()` from `svelte/events`, or an `on*` attribute                                            |
 | `requestAnimationFrame`             | nobody                                                                                           | `onStageEvent('frame', …)` — one ticker, not N                                                |
 | `onMount`                           | `App.svelte` (boot is a one-shot)                                                                | `$effect` — the leak rule watches `$effect`, and `onMount` would smuggle acquisitions past it |

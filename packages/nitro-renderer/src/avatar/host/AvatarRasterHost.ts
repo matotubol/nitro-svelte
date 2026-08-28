@@ -1,4 +1,5 @@
-import type { Container, ImageLike, RenderTexture, Texture } from 'pixi.js';
+import type { ExtractedImage } from '@nitrodevco/nitro-api';
+import type { Container, RenderTexture, Texture } from 'pixi.js';
 
 // Refcounted handle for a composed avatar texture; the avatar system owns the lifetime.
 export interface AvatarTextureHandle {
@@ -17,7 +18,7 @@ export interface AvatarRasterHost {
     render(container: Container, target: RenderTexture): void;
     // destroy a detached throwaway scene tree; shared textures are never destroyed by this
     reclaimTree(tree: Container): void;
-    extractImage(source: Container | Texture): Promise<ImageLike>;
-    extractBase64(source: Container | Texture): Promise<string>;
+    // GPU -> data URL through TextureReadback; never pixi's extract surface
+    extract(source: Container | Texture): Promise<ExtractedImage>;
     now(): number;
 }

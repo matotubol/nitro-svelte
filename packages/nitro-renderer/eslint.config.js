@@ -86,6 +86,10 @@ const config = [
     {
         files: ['src/utils/TextureUtils.ts'],
         rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('renderTextureCreate', 'createImageBitmap', 'textureDestroyTrue', 'sourceDestroy')] },
+    },
+    {
+        files: ['src/utils/TextureReadback.ts'],
+        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('pixiGetPixels')] },
     }
 ];
 
@@ -123,6 +127,20 @@ function lifetimeRules(...exempt) {
         gifSprite: {
             selector: "NewExpression[callee.name='GifSprite']",
             message: 'GifSprite defaults autoPlay/autoUpdate to true and parks itself on Ticker.shared forever, pinning every decoded frame canvas of its GifSource. Gifs are static images here: decode with GifSource.from, keep the one frame texture needed, and destroy the rest through TextureUtils.destroyTexture.',
+        },
+        // renderer.extract.X(...) chained calls, aliasing the extract system, and
+        // GetRenderer().extract — the raster hosts' own extract() method stays legal
+        pixiExtract: {
+            selector: ":matches(CallExpression[callee.object.property.name='extract'], VariableDeclarator[init.property.name='extract'], MemberExpression[property.name='extract'][object.callee.name='GetRenderer'])",
+            message: "pixi's extract surface (extract.image/base64/canvas/pixels) configures a NEW WebGPU canvas context per call and abandons it to the JS GC, which cannot see its swap-chain + descriptor cost — sustained extraction exhausts the D3D12 descriptor heap and kills the device (the 200-user chat crash). Read pixels through TextureReadback.",
+        },
+        pixiGetPixels: {
+            selector: "CallExpression[callee.property.name='getPixels']",
+            message: 'renderer.texture.getPixels churns a WebGPU canvas per call on the GPU backend. TextureReadback owns the backend split (buffer readback on WebGPU, this call on WebGL).',
+        },
+        pixiGenerateCanvas: {
+            selector: "CallExpression[callee.property.name='generateCanvas']",
+            message: 'texture.generateCanvas creates and configures a new WebGPU canvas per call, abandoned to the GC. Read pixels through TextureReadback and encode with its pooled canvas.',
         },
     };
 

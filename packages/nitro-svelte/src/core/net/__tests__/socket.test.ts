@@ -80,7 +80,8 @@ const concat = (...parts: Uint8Array<ArrayBuffer>[]): Uint8Array<ArrayBuffer> =>
     return out;
 };
 
-const authOk = (): Uint8Array<ArrayBuffer> => frame(AUTH_HEADER, 1, 2);
+// body: [accountId][suggestedLoginActions count = 0][identityId]
+const authOk = (): Uint8Array<ArrayBuffer> => frame(AUTH_HEADER, 1, 0, 2);
 const pingResponse = (requestId: number): Uint8Array<ArrayBuffer> => frame(PING_RESPONSE_HEADER, requestId);
 
 type OpenedSocket = {
@@ -296,6 +297,90 @@ describe('reconnect backoff', () => {
 
         expect(opened).toHaveLength(MAX_RECONNECT_ATTEMPTS + 2);
         expect(client.reconnectAttempt).toBe(0);
+        expect(client.phase).toBe('reconnecting');
+    });
+});
+
+describe('liveness watchdog', () => {
+    /** connect, authenticate, setReady — the only phase the watchdog guards */
+    const readyClient = () => {
+        const made = sockets();
+
+        made.opened[0].handlers.onOpen();
+        made.opened[0].handlers.onMessage(authOk().buffer);
+        made.client.setReady();
+
+        return made;
+    };
+
+    const pingsSent = (socket: OpenedSocket): number =>
+        headersSent(socket).filter(header => header === PING_REQUEST_HEADER).length;
+
+    it('stays quiet while traffic flows, probes once the silence threshold passes', () => {
+        vi.useFakeTimers();
+
+        const { opened } = readyClient();
+
+        // traffic every 10s: silence never reaches the 15s threshold
+        for (let i = 0; i < 3; i++) {
+            vi.advanceTimersByTime(10_000);
+            opened[0].handlers.onMessage(pingResponse(99).buffer);
+        }
+
+        expect(pingsSent(opened[0])).toBe(0);
+
+        vi.advanceTimersByTime(15_000);
+
+        expect(pingsSent(opened[0])).toBe(1);
+    });
+
+    it('an answered probe keeps the connection alive', () => {
+        vi.useFakeTimers();
+
+        const { client, opened } = readyClient();
+
+        vi.advanceTimersByTime(15_000);
+
+        expect(pingsSent(opened[0])).toBe(1);
+
+        opened[0].handlers.onMessage(pingResponse(1).buffer);
+
+        vi.advanceTimersByTime(14_000);
+
+        expect(client.phase).toBe('ready');
+        expect(pingsSent(opened[0])).toBe(1);
+    });
+
+    it('an unanswered probe declares the half-open socket dead and reconnects', () => {
+        vi.useFakeTimers();
+
+        const { client, opened } = readyClient();
+
+        vi.advanceTimersByTime(15_000);
+
+        expect(pingsSent(opened[0])).toBe(1);
+
+        vi.advanceTimersByTime(5_000);
+
+        expect(client.phase).toBe('reconnecting');
+
+        vi.advanceTimersByTime(PAST_BACKOFF_MS);
+
+        expect(opened).toHaveLength(2);
+    });
+
+    it('probeLiveness (tab return) probes at once and detects death on the short deadline', () => {
+        vi.useFakeTimers();
+
+        const { client, opened } = readyClient();
+
+        vi.advanceTimersByTime(5_000);
+        client.probeLiveness();
+
+        expect(pingsSent(opened[0])).toBe(1);
+
+        vi.advanceTimersByTime(5_000);
+
         expect(client.phase).toBe('reconnecting');
     });
 });

@@ -11,6 +11,7 @@ import type {
 } from '@nitrodevco/nitro-api';
 import {
     EventDispatcher,
+    type ExtractedImage,
     RoomObjectCategoryEnum,
     RoomObjectUserTypeName,
     RoomObjectVariableEnum,
@@ -22,6 +23,7 @@ import { GetRoomContentLoader } from '../../room/GetRoomContentLoader';
 import { ObjectDataUpdateMessage } from '../../room/messages';
 import { RoomObject } from '../../room/object';
 import { PetFigureData } from '../../session';
+import { TextureReadback } from '../../utils/TextureReadback';
 import { IsoProjection } from '../coords/IsoProjection';
 import type { RasterQueue } from '../frame/RasterQueue';
 import type { GpuService } from '../gpu/GpuService';
@@ -45,7 +47,7 @@ export type SnapshotRequest = {
     posture?: string;
 };
 
-export type SnapshotImage = { url: string; width: number; height: number };
+export type SnapshotImage = ExtractedImage;
 
 // the loader surface snapshots touch; injectable so tests run without downloads
 export type SnapshotLoader = {
@@ -174,7 +176,7 @@ export class SnapshotService {
         });
     }
 
-    // convenience for react: data-url image, lease lifecycle stays inside the stage
+    // convenience for the UI: data-url image, lease lifecycle stays inside the stage
     public async renderObjectImageUrl(request: SnapshotRequest): Promise<SnapshotImage | undefined> {
         const lease = await this.renderObjectImage(request);
 
@@ -185,9 +187,7 @@ export class SnapshotService {
 
             if (!renderer) return undefined;
 
-            const url = await renderer.extract.base64(lease.texture);
-
-            return { url, width: lease.texture.width, height: lease.texture.height };
+            return await TextureReadback.readTextureImage(renderer, lease.texture);
         } finally {
             lease.release();
         }

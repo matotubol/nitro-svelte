@@ -186,6 +186,7 @@ import {
     OpenConnectionMessage,
     OpenPetPackageRequestedMessage,
     OpenPetPackageResultMessage,
+    PerkAllowancesMessage,
     PetAddedToInventoryEventMessage,
     PetBreedingEventMessage,
     PetBreedingResultEventMessage,
@@ -209,6 +210,7 @@ import {
     PurchaseErrorMessage,
     PurchaseNotAllowedMessage,
     PurchaseOKMessage,
+    ReconnectTokenMessage,
     RemainingMutePeriodMessage,
     RentableSpaceRentFailedMessage,
     RentableSpaceRentOkMessage,
@@ -308,6 +310,7 @@ export const GetIncomingPackets = () => {
         [IncomingHeader.IsFirstLoginOfDayMessage]: IsFirstLoginOfDayMessage,
         [IncomingHeader.NoobnessLevelMessage]: NoobnessLevelMessage,
         [IncomingHeader.PingMessage]: PingMessage,
+        [IncomingHeader.ReconnectTokenMessage]: ReconnectTokenMessage,
         [IncomingHeader.UniqueMachineIDMessage]: UniqueMachineIdMessage,
         [IncomingHeader.UserObjectMessage]: UserObjectMessage,
         [IncomingHeader.UserRightsMessage]: UserRightsMessage,
@@ -586,6 +589,9 @@ export const GetIncomingPackets = () => {
         [IncomingHeader.CreditVaultStatusMessage]: CreditVaultStatusMessage,
         [IncomingHeader.IncomeRewardClaimResponseMessage]: IncomeRewardClaimResponseMessage,
         [IncomingHeader.IncomeRewardStatusMessage]: IncomeRewardStatusMessage,
+
+        // Perk
+        [IncomingHeader.PerkAllowancesMessage]: PerkAllowancesMessage,
 
         // Room Action
         [IncomingHeader.AvatarEffectMessage]: AvatarEffectMessage,

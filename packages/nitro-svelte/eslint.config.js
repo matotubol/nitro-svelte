@@ -52,7 +52,7 @@ const S = {
     avatarManager: {
         selector: "CallExpression[callee.name='GetAvatarRenderManager']",
         message:
-            'Avatar rendering is confined to AvatarImage.svelte, which every avatar in the UI goes through. A second renderer re-does a GPU readback per instance.',
+            'Avatar rendering is confined to ui/avatarImagery.ts, the figure-keyed cache every UI avatar goes through (one compose + GPU readback per unique figure, ever). Render through <AvatarImage>.',
     },
     legacyReactive: {
         selector: "LabeledStatement[label.name='$']",
@@ -510,7 +510,7 @@ export default defineConfig([
     },
 
     {
-        files: ['src/ui/AvatarImage.svelte'],
+        files: ['src/ui/avatarImagery.ts'],
         rules: { 'no-restricted-syntax': syntax({ allow: ['avatarManager'] }) },
     },
     {
@@ -520,6 +520,10 @@ export default defineConfig([
     {
         files: ['src/core/net/transport.ts'],
         rules: { 'no-restricted-syntax': syntax({ allow: ['rawConnection'] }) },
+    },
+    {
+        files: ['src/lib/tabStorage.ts'],
+        rules: { 'no-restricted-syntax': syntax({ allow: ['storage'] }) },
     },
 
     {

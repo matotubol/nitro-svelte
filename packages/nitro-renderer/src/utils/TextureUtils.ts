@@ -1,10 +1,4 @@
-import type {
-    Container,
-    ExtractImageOptions,
-    ExtractOptions,
-    GenerateTextureOptions,
-    TextureSource,
-} from 'pixi.js';
+import type { Container, GenerateTextureOptions, TextureSource } from 'pixi.js';
 import {
     getCanvasTexture,
     hasCachedCanvasTexture,
@@ -31,22 +25,6 @@ export class TextureUtils {
         );
 
         return new Texture({ source: new ImageSource({ resource }) });
-    }
-
-    public static async generateImage(
-        options: ExtractImageOptions | Container | Texture,
-    ) {
-        return this.getExtractor().image(options);
-    }
-
-    public static async generateImageUrl(
-        options: ExtractImageOptions | Container | Texture,
-    ) {
-        return this.getExtractor().base64(options);
-    }
-
-    public static generateCanvas(options: ExtractOptions | Container | Texture) {
-        return this.getExtractor().canvas(options);
     }
 
     public static createRenderTexture(width: number, height: number) {
@@ -196,9 +174,5 @@ export class TextureUtils {
 
     public static getRenderer() {
         return GetRenderer();
-    }
-
-    public static getExtractor() {
-        return this.getRenderer().extract;
     }
 }

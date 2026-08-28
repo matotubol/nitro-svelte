@@ -1,6 +1,8 @@
 import type { Renderer, TextureSource } from 'pixi.js';
 import { Texture } from 'pixi.js';
 
+import { TextureReadback } from '../../utils/TextureReadback';
+
 type MaskStatus = 'pending' | 'ready' | 'failed';
 
 type MaskState = {
@@ -148,7 +150,9 @@ export class AlphaHitmapCache {
         });
     }
 
-    // render-target sources (billboard leases): deferred extract, never in an event handler
+    // render-target sources (billboard leases): deferred buffer readback, never in an
+    // event handler. Async settles re-check ownership (leak rule 3): a newer content
+    // version, or a source death, while the copy was in flight must not write back.
     private buildFromGpu(source: TextureSource, state: MaskState): void {
         const renderer = this._getRenderer();
 
@@ -161,14 +165,21 @@ export class AlphaHitmapCache {
         // whole-source wrapper so all frames of the source share one mask (legacy parity)
         const wrapper = new Texture({ source });
 
-        try {
-            const result = renderer.extract.pixels({ target: wrapper });
+        TextureReadback.readTexturePixels(renderer, wrapper)
+            .then(result => {
+                if ((STATES.get(source) !== state) || source.destroyed) return;
 
-            storeAlpha(state, result.pixels, result.width, result.height);
-        } finally {
-            // CPU-side wrapper only; the source stays untouched
-            wrapper.destroy(false);
-        }
+                storeAlpha(state, result.pixels, result.width, result.height);
+            })
+            .catch(() => {
+                if (STATES.get(source) !== state) return;
+
+                state.status = 'failed';
+            })
+            .finally(() => {
+                // CPU-side wrapper only; the source stays untouched
+                wrapper.destroy(false);
+            });
     }
 }
 

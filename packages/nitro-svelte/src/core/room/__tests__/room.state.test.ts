@@ -108,6 +108,34 @@ describe('RoomState session handshake', () => {
 
         expect(entered()).toEqual([ROOM_ID]);
     });
+
+    it('replays the password that opened the room', () => {
+        room.enter(OTHER_ROOM_ID, 'hunter2');
+        room.open(OTHER_ROOM_ID);
+
+        socket.epoch += 1;
+        room.resumeSession();
+
+        const last = sent[sent.length - 1];
+
+        expect(last).toBeInstanceOf(OpenFlatConnectionComposer);
+        expect(last.compose()).toEqual([OTHER_ROOM_ID, 'hunter2', -1]);
+    });
+
+    it('does not carry a password into a room the server forwarded us to', () => {
+        room.enter(OTHER_ROOM_ID, 'hunter2');
+        room.open(OTHER_ROOM_ID);
+
+        // a server forward: open() with no enter() of ours in flight
+        room.open(ROOM_ID);
+
+        socket.epoch += 1;
+        room.resumeSession();
+
+        const last = sent[sent.length - 1];
+
+        expect(last.compose()).toEqual([ROOM_ID, '', -1]);
+    });
 });
 
 describe('RoomState phase machine', () => {

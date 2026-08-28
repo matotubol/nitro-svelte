@@ -1,8 +1,8 @@
-import type { ImageLike, RenderTexture } from 'pixi.js';
+import type { RenderTexture } from 'pixi.js';
 import { BufferImageSource, Container, Sprite, Texture, TextureSource } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 
-import type { AvatarRasterHost, AvatarTextureHandle } from '../../avatar/host/AvatarRasterHost';
+import type { AvatarRasterHost } from '../../avatar/host/AvatarRasterHost';
 import { GetAvatarRasterHost, SetAvatarRasterHost } from '../../avatar/host/GetAvatarRasterHost';
 import { AvatarHitmaskRegistry, ensureAvatarHitCapture } from '../interaction/AvatarHitmask';
 
@@ -265,11 +265,10 @@ describe('ensureAvatarHitCapture', () => {
         const registry = new AvatarHitmaskRegistry();
         const rendered: Container[] = [];
         const fakeHost: AvatarRasterHost = {
-            lease: () => ({ texture: null as unknown as RenderTexture, alive: true, retain() { return this; }, release() { /* noop */ } } as AvatarTextureHandle),
+            lease: () => ({ texture: null as unknown as RenderTexture, alive: true, retain() { return this; }, release() { /* noop */ } }),
             render: container => { rendered.push(container); },
             reclaimTree: () => undefined,
-            extractImage: () => Promise.resolve(null as unknown as ImageLike),
-            extractBase64: () => Promise.resolve(''),
+            extract: () => Promise.resolve({ url: '', width: 0, height: 0 }),
             now: () => 0,
         };
 

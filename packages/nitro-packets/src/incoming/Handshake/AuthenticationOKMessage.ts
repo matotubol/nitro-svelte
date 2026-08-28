@@ -10,8 +10,15 @@ export class AuthenticationOKMessage implements IIncomingPacket<AuthenticationOK
   public parse(wrapper: IMessageDataWrapper): AuthenticationOKMessageType
   {
 
+    const accountId = wrapper.readInt();
+
+    // [int length][short×n] suggestedLoginActions sit between the two ids
+    const suggestedLoginActionCount = wrapper.readInt();
+
+    for (let i = 0; i < suggestedLoginActionCount; i++) wrapper.readShort();
+
     const packet: AuthenticationOKMessageType = {
-      accountId: wrapper.readInt(),
+      accountId,
       identityId: wrapper.readInt(),
     };
 

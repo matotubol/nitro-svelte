@@ -19,6 +19,7 @@ path. The sanctioned paths, and the only ones:
 | downloaded page images (URL)   | `AssetManager`'s reference-dropping LRU — never destroyed, only dereferenced; GC + pixi's texture GC do the rest    |
 | throwaway scene trees          | `gpu.reclaimTree()` (destroys children, never textures)                                                             |
 | the on-screen avatar frame     | `AvatarVisualization._presentedImage` — survives every reset; disposed only at the replacement's first successful compose, or with the visualization. The sprite's texture only ever advances (nothing → placeholder → real), never back to empty |
+| pixels leaving the GPU         | `TextureReadback` — mapped-buffer copy on WebGPU, pixi `readPixels` on WebGL, one reusable encode canvas; the hosts' `extract`, snapshots and hit-mask readbacks all route here |
 
 pixi facts these paths encode — do not relearn them the hard way: RenderTextures and
 `generateTexture` results are never auto-freed (atlas sources additionally opt out of
@@ -31,6 +32,16 @@ ever rendered warns "[BindGroup] ... destroyed while still bound to a shader" on
 per cached combo. Texture death therefore goes through `TextureUtils.destroyTexture`
 / `destroySource`, which detach exactly those listeners first (`'destroy'`-keyed
 teardown still runs); `TextureDestroy.test.ts` pins the fact against pixi upgrades.
+One more: pixi's entire extract surface (`extract.image/base64/canvas/pixels`,
+`texture.generateCanvas`, WebGPU `texture.getPixels`) creates a NEW `<canvas>` and
+configures a NEW WebGPU context (swap-chain + descriptor allocations) per call, then
+abandons it to the JS GC — which never feels the GPU-side weight, so sustained
+extraction (one chat-bubble face per message) exhausts the D3D12 descriptor heap,
+removes the device, and keeps `requestDevice` failing until the canvases are finally
+collected. Pixels leave the GPU only through `TextureReadback` (mapped-buffer copy on
+WebGPU, pixi's plain `readPixels` path on WebGL, one reusable module-owned encode
+canvas), and hosts expose it as `extract()` returning a data URL plus readback-time
+dimensions.
 
 ## Collections are the unit of asset memory
 
@@ -86,8 +97,9 @@ collection map is a byte-budgeted cache, not a permanent registry:
 
 | invariant                                              | enforced by                                                                                     |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| ticker / RenderTexture / Texture.from / ImageBitmap / GifSprite patterns | `eslint.config.js` `no-restricted-syntax` (owner files: `FrameDriver`, `DeferredGpuDisposal`, `TexturePool`, `TextureArena`, `TextureUtils`) |
+| ticker / RenderTexture / Texture.from / ImageBitmap / GifSprite patterns | `eslint.config.js` `no-restricted-syntax` (owner files: `FrameDriver`, `DeferredGpuDisposal`, `TexturePool`, `TextureArena`, `TextureUtils`, `TextureReadback`) |
 | texture death routes through `TextureUtils.destroyTexture`/`destroySource` (bind-group warn spam) | `eslint.config.js` `no-restricted-syntax` (`destroy(true)` / `source.destroy()` banned outside `TextureUtils`), `stage/__tests__/TextureDestroy.test.ts` |
+| pixel readback routes through `TextureReadback` (extract-canvas churn) | `eslint.config.js` `no-restricted-syntax` (`.extract`, `getPixels`, `generateCanvas` banned; `getPixels` owner: `TextureReadback`), `stage/__tests__/TextureReadback.test.ts` |
 | lease refcount misuse                                  | `TextureLease` throws in dev (`TextureLease.test.ts`, `TextureArena.test.ts`)                    |
 | collection eviction semantics                          | `stage/__tests__/AssetEviction.test.ts`                                                          |
 | gif downloads store one self-contained frame; the other decoded frames destroyed at decode | `stage/__tests__/AssetEviction.test.ts`                                      |

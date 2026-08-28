@@ -65,6 +65,32 @@ describe('roomPointerPolicy', () => {
         expect(events).toEqual(['front', 'front']);
     });
 
+    it('a second gesture still walks even inside the same frame: ids are per gesture', () => {
+        const walkTo = vi.spyOn(room, 'walkTo').mockImplementation(() => undefined);
+        const stage = new FakeRoomStage();
+
+        makePolicy(stage);
+
+        // the room object relays canvas hits into tile clicks, echoing the gesture id
+        const roomTile = {
+            type: 'room',
+            mouseHandler: {
+                mouseEvent: (event: IRoomSpriteMouseEvent) => stage.fire('object-mouse', tileClick(4, 7, event.eventId)),
+            },
+        };
+
+        // one gesture delivered twice (stacked sprites): deduped to one walk
+        stage.fire('canvas-mouse', { event: spriteEvent(MouseEventType.MOUSE_CLICK, 7), object: roomTile as never });
+        stage.fire('canvas-mouse', { event: spriteEvent(MouseEventType.MOUSE_CLICK, 7), object: roomTile as never });
+
+        expect(walkTo).toHaveBeenCalledTimes(1);
+
+        // the next gesture carries the next id — same frame or not, it walks
+        stage.fire('canvas-mouse', { event: spriteEvent(MouseEventType.MOUSE_CLICK, 8), object: roomTile as never });
+
+        expect(walkTo).toHaveBeenCalledTimes(2);
+    });
+
     it('writes the canvas cursor only when the owner set empties or fills', () => {
         const stage = new FakeRoomStage();
         const writes: string[] = [];

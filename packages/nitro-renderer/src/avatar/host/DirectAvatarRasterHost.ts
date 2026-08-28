@@ -1,10 +1,12 @@
+import type { ExtractedImage } from '@nitrodevco/nitro-api';
 import { NitroLogger } from '@nitrodevco/nitro-api';
-import type { Container, ImageLike, RenderTexture, Texture } from 'pixi.js';
+import type { Container, RenderTexture, Texture } from 'pixi.js';
 
 import { GetRenderer } from '../../utils/GetRenderer';
 import { GetTickerTime } from '../../utils/GetTickerTime';
 import { TexturePool } from '../../utils/TexturePool';
 import type { AvatarRasterHost, AvatarTextureHandle } from './AvatarRasterHost';
+import { extractHostImage } from './HostImageExtract';
 
 class DirectTextureHandle implements AvatarTextureHandle {
     private _texture: RenderTexture;
@@ -56,12 +58,8 @@ export class DirectAvatarRasterHost implements AvatarRasterHost {
         tree.destroy({ children: true });
     }
 
-    public extractImage(source: Container | Texture): Promise<ImageLike> {
-        return GetRenderer().extract.image(source);
-    }
-
-    public extractBase64(source: Container | Texture): Promise<string> {
-        return GetRenderer().extract.base64(source);
+    public extract(source: Container | Texture): Promise<ExtractedImage> {
+        return extractHostImage(this, GetRenderer(), source);
     }
 
     public now(): number {

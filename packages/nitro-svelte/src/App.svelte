@@ -17,18 +17,23 @@
     /*
      * The page's goodbye: pagehide closes the socket with a clean 1000 so the
      * server tears the session down immediately (a reload otherwise leaves it
-     * to be discovered by missed pings); a bfcache restore revives it. Rule 3:
-     * the effect returns both releases.
+     * to be discovered by missed pings); a bfcache restore revives it. Tab
+     * return probes liveness at once, so a socket that died while hidden is
+     * caught in seconds, not never. Rule 3: the effect returns every release.
      */
     $effect(() => {
         const offHide = on(window, 'pagehide', () => socket.shutdown());
         const offShow = on(window, 'pageshow', (event: PageTransitionEvent) => {
             if (event.persisted) socket.retryNow();
         });
+        const offVisible = on(document, 'visibilitychange', () => {
+            if (document.visibilityState === 'visible') socket.probeLiveness();
+        });
 
         return () => {
             offHide();
             offShow();
+            offVisible();
         };
     });
 

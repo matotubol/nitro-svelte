@@ -1841,7 +1841,7 @@ export class RoomStage {
         if (renderer)
             this.scene.setViewport(renderer.screen.width, renderer.screen.height);
 
-        // per-frame pointer bucket: eventId advance + move throttle reset
+        // per-frame pointer upkeep: move throttle reset + stale-hover retest
         this._picker.onFrame();
 
         const geometryUpdateId = this._geometry.updateId;

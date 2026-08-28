@@ -4,6 +4,7 @@ export * from './DisconnectComposer';
 export * from './InfoRetrieveComposer';
 export * from './InitDiffieHandshakeComposer';
 export * from './PongComposer';
+export * from './ReconnectComposer';
 export * from './SSOTicketComposer';
 export * from './UniqueIdComposer';
 export * from './VersionCheckComposer';

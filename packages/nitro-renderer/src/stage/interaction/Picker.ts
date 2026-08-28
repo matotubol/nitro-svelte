@@ -79,7 +79,7 @@ export class Picker {
     private _avatarMasks: AvatarHitmaskRegistry;
     private _container: Container | null = null;
 
-    // per-frame event id + move throttle (legacy RoomSpriteCanvas.update)
+    // per-gesture event id (advanced in dispatch) + per-frame move throttle
     private _eventId = 0;
     private _mouseCheckCount = 0;
     private _mouseSpriteWasHit = false;
@@ -109,6 +109,10 @@ export class Picker {
     private _isMouseDown = false;
     private _lastClick = 0;
     private _clickCount = 0;
+
+    // one gesture's resolved hit walk, shared by its synchronous UP/CLICK/DOUBLE_CLICK
+    private _walkScope = false;
+    private _walkCache: { x: number; y: number; hits: SpriteHit[] } | null = null;
 
     // stale-hover retest state: a throttled move or a scene change under a stationary
     // pointer re-runs the hit test next frame so hover enter/leave never goes stale
@@ -212,11 +216,10 @@ export class Picker {
         this._container = null;
     }
 
-    // once per frame: new eventId bucket, move throttle reset (legacy update()), then a
-    // stale-hover retest when the throttle ate a trailing move or the scene changed
-    // under a stationary pointer — a roll-out must never wait for the next real move
+    // once per frame: move throttle reset (legacy update()), then a stale-hover retest
+    // when the throttle ate a trailing move or the scene changed under a stationary
+    // pointer — a roll-out must never wait for the next real move
     public onFrame(): void {
-        this._eventId++;
         this._mouseCheckCount = 0;
 
         // every dispatch that reads the top hit re-derives it first; holding it across
@@ -308,47 +311,72 @@ export class Picker {
     ): void {
         this._isMouseDown = false;
 
-        this.dispatch(
-            MouseEventType.MOUSE_UP,
-            canvasX,
-            canvasY,
-            mods.alt,
-            mods.ctrl,
-            mods.shift,
-            this._isMouseDown,
-            button,
-        );
+        // UP, CLICK and DOUBLE_CLICK land at one coordinate in one synchronous burst;
+        // no scene work can run between them, so one hit walk serves them all
+        this._walkScope = true;
 
-        if (button !== 0) return;
+        try {
+            this.dispatch(
+                MouseEventType.MOUSE_UP,
+                canvasX,
+                canvasY,
+                mods.alt,
+                mods.ctrl,
+                mods.shift,
+                this._isMouseDown,
+                button,
+            );
 
-        // legacy 300ms timer, guarded by "no move since the last press"
-        let type: string = MouseEventType.MOUSE_CLICK;
+            if (button !== 0) return;
 
-        if (this._lastClick) {
-            this._clickCount = 1;
+            // legacy 300ms pair timer, guarded by "no move since the last press"
+            let isDoubleClick = false;
 
-            if (this._lastClick >= Date.now() - DOUBLE_CLICK_MS) this._clickCount++;
+            if (this._lastClick) {
+                this._clickCount = 1;
+
+                if (this._lastClick >= Date.now() - DOUBLE_CLICK_MS) this._clickCount++;
+            }
+
+            this._lastClick = Date.now();
+
+            if (this._clickCount === 2) {
+                if (!this._didMove) isDoubleClick = true;
+
+                this._clickCount = 0;
+                this._lastClick = 0;
+            }
+
+            this.dispatch(
+                MouseEventType.MOUSE_CLICK,
+                canvasX,
+                canvasY,
+                mods.alt,
+                mods.ctrl,
+                mods.shift,
+                this._isMouseDown,
+                button,
+            );
+
+            // the pair's second click is still a click — a rapid tile click must still
+            // walk. DOUBLE_CLICK follows for the consumers that want the pair; none of
+            // them relied on that click being swallowed (RoomLogic drops it, furni use
+            // repeats the first click's own select/walk before using).
+            if (isDoubleClick)
+                this.dispatch(
+                    MouseEventType.DOUBLE_CLICK,
+                    canvasX,
+                    canvasY,
+                    mods.alt,
+                    mods.ctrl,
+                    mods.shift,
+                    this._isMouseDown,
+                    button,
+                );
+        } finally {
+            this._walkScope = false;
+            this._walkCache = null;
         }
-
-        this._lastClick = Date.now();
-
-        if (this._clickCount === 2) {
-            if (!this._didMove) type = MouseEventType.DOUBLE_CLICK;
-
-            this._clickCount = 0;
-            this._lastClick = 0;
-        }
-
-        this.dispatch(
-            type,
-            canvasX,
-            canvasY,
-            mods.alt,
-            mods.ctrl,
-            mods.shift,
-            this._isMouseDown,
-            button,
-        );
     }
 
     public pointerUpOutside(): void {
@@ -386,6 +414,11 @@ export class Picker {
         buttonDown: boolean,
         button: number = 0,
     ): void {
+        // a fresh id per dispatched gesture: everything one gesture reaches shares it
+        // (that is what lets a furni claim the tile click under it), but two gestures
+        // never do — a second click inside one slow frame must still act
+        this._eventId++;
+
         const dragConsumed = this.handleDragging(
             canvasX,
             canvasY,
@@ -533,25 +566,9 @@ export class Picker {
         this._checked.clear();
         this._topHit = null;
 
-        const children = this._deps.layerChildren();
+        const hits = this.resolveHits(x, y);
 
-        for (let i = children.length - 1; i >= 0; i--) {
-            const sprite = children[i] as Sprite;
-
-            if (!sprite.visible) continue;
-
-            const ref = getHitRef(sprite);
-
-            if (!ref) continue;
-
-            const hit =
-                ref.kind === 'plane'
-                    ? this.hitPlane(ref.plane, ref.index, x, y)
-                    : this.hitObjectSprite(ref.node, ref.slot, sprite, x, y);
-
-            if (!hit) continue;
-            if (hit.skip) continue;
-
+        for (const hit of hits) {
             // clickHandling sprites swallow clicks without hitting (legacy quirk kept)
             if (
                 hit.clickHandling &&
@@ -664,6 +681,40 @@ export class Picker {
         this._mouseOldY = y;
 
         return didHitSprite;
+    }
+
+    // the depth walk itself — every non-skip sprite under (x, y), topmost first; the
+    // expensive half of a hit test, which is why a pointer-up burst reuses one walk
+    private resolveHits(x: number, y: number): SpriteHit[] {
+        const cache = this._walkScope ? this._walkCache : null;
+
+        if (cache && cache.x === x && cache.y === y) return cache.hits;
+
+        const hits: SpriteHit[] = [];
+        const children = this._deps.layerChildren();
+
+        for (let i = children.length - 1; i >= 0; i--) {
+            const sprite = children[i] as Sprite;
+
+            if (!sprite.visible) continue;
+
+            const ref = getHitRef(sprite);
+
+            if (!ref) continue;
+
+            const hit =
+                ref.kind === 'plane'
+                    ? this.hitPlane(ref.plane, ref.index, x, y)
+                    : this.hitObjectSprite(ref.node, ref.slot, sprite, x, y);
+
+            if (!hit || hit.skip) continue;
+
+            hits.push(hit);
+        }
+
+        if (this._walkScope) this._walkCache = { x, y, hits };
+
+        return hits;
     }
 
     // buffered ROLL_OUT plus, when the logic is already disposed and can no longer

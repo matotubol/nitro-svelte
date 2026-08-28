@@ -82,6 +82,10 @@ export class RoomState {
      * would be left in no room at all.
      */
     private lastRoomId: number | undefined;
+    /** the password that got us into lastRoomId, so re-entry clears the same door */
+    private lastEntryPassword = '';
+    /** the password riding the in-flight enter; promoted to lastEntryPassword by open() */
+    private pendingEntryPassword = '';
     /*
      * The epoch whose handshake has been served, deliberately NOT cleared by reset():
      * reset() runs on every room change within one connection, so clearing it there
@@ -99,6 +103,7 @@ export class RoomState {
     enter(roomId: number, password = ''): void {
         if (roomId <= 0) return;
 
+        this.pendingEntryPassword = password;
         this.phase = 'entering';
 
         socket.send(
@@ -178,7 +183,9 @@ export class RoomState {
         this.resumedEpoch = socket.epoch;
 
         if (this.lastRoomId) {
-            this.enter(this.lastRoomId);
+            // the avatar was removed server-side with the old session; walk back
+            // in through the same door with the same credentials
+            this.enter(this.lastRoomId, this.lastEntryPassword);
 
             return;
         }
@@ -217,6 +224,10 @@ export class RoomState {
         this.stage = stage;
         this.id = roomId;
         this.lastRoomId = roomId;
+        // the entry the server just accepted: a server forward had no enter(),
+        // so the consumed slot leaves '' behind for it
+        this.lastEntryPassword = this.pendingEntryPassword;
+        this.pendingEntryPassword = '';
         this.phase = 'loading';
 
         this.policy = new RoomPolicy(stage, ROOM_POLICY_MODULES);
@@ -225,6 +236,8 @@ export class RoomState {
     close(): void {
         // a deliberate leave (or a server kick): nothing to resume into
         this.lastRoomId = undefined;
+        this.lastEntryPassword = '';
+        this.pendingEntryPassword = '';
         this.initialEntryPending = false;
 
         roomScope.reset();

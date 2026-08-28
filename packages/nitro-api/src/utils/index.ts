@@ -4,6 +4,7 @@ export * from './BinaryReader';
 export * from './BinaryWriter';
 export * from './Byte';
 export * from './ColorConverter';
+export * from './ExtractedImage';
 export * from './GetConfigValue';
 export * from './IAdvancedMap';
 export * from './IBinaryReader';

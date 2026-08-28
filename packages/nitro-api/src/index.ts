@@ -80,6 +80,7 @@ export * from './utils/BinaryReader';
 export * from './utils/BinaryWriter';
 export * from './utils/Byte';
 export * from './utils/ColorConverter';
+export * from './utils/ExtractedImage';
 export * from './utils/GetConfigValue';
 export * from './utils/IAdvancedMap';
 export * from './utils/IBinaryReader';

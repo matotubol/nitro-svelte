@@ -116,6 +116,7 @@ export * from './Handshake/InitDiffieHandshakeMessage';
 export * from './Handshake/IsFirstLoginOfDayMessage';
 export * from './Handshake/NoobnessLevelMessage';
 export * from './Handshake/PingMessage';
+export * from './Handshake/ReconnectTokenMessage';
 export * from './Handshake/UniqueMachineIdMessage';
 export * from './Handshake/UserObjectMessage';
 export * from './Handshake/UserRightsMessage';

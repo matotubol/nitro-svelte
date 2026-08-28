@@ -1,4 +1,5 @@
-import type { Container, ImageLike, RenderTexture, TextureSource } from 'pixi.js';
+import type { ExtractedImage } from '@nitrodevco/nitro-api';
+import type { Container, RenderTexture, TextureSource } from 'pixi.js';
 import { Matrix, Sprite, Texture } from 'pixi.js';
 
 import type { AvatarRasterHost, AvatarTextureHandle } from '../../avatar/host/AvatarRasterHost';
@@ -78,7 +79,7 @@ const collectParts = (node: Container, parent: Matrix, parts: PartPlacement[]): 
         }
     }
 
-    for (const child of node.children) collectParts(child as Container, m, parts);
+    for (const child of node.children) collectParts(child, m, parts);
 };
 
 // CPU-composed avatar pose masks, keyed by the composed RenderTexture's source. capture()
@@ -362,12 +363,8 @@ class CapturingAvatarRasterHost implements AvatarRasterHost {
         this._inner.reclaimTree(tree);
     }
 
-    public extractImage(source: Container | Texture): Promise<ImageLike> {
-        return this._inner.extractImage(source);
-    }
-
-    public extractBase64(source: Container | Texture): Promise<string> {
-        return this._inner.extractBase64(source);
+    public extract(source: Container | Texture): Promise<ExtractedImage> {
+        return this._inner.extract(source);
     }
 
     public now(): number {

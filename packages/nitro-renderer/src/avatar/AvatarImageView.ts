@@ -1,5 +1,5 @@
-import { AvatarGeometryType, AvatarScaleType, AvatarSetType, type IAvatarImage } from '@nitrodevco/nitro-api';
-import type { ImageLike, RenderTexture } from 'pixi.js';
+import { AvatarGeometryType, AvatarScaleType, AvatarSetType, type ExtractedImage, type IAvatarImage } from '@nitrodevco/nitro-api';
+import type { RenderTexture } from 'pixi.js';
 import { Container, Rectangle, Sprite } from 'pixi.js';
 
 import type { AvatarTextureHandle } from './host/AvatarRasterHost';
@@ -21,25 +21,13 @@ export class AvatarImageView {
         3: { x: 21, y: 30 },
     };
 
-    public static async renderImage(avatar: IAvatarImage, options: AvatarImageViewOptions): Promise<ImageLike | undefined> {
+    public static async render(avatar: IAvatarImage, options: AvatarImageViewOptions): Promise<ExtractedImage | undefined> {
         const handle = this.createTexture(avatar, options);
 
         if (!handle) return undefined;
 
         try {
-            return await GetAvatarRasterHost().extractImage(handle.texture);
-        } finally {
-            handle.release();
-        }
-    }
-
-    public static async renderBase64(avatar: IAvatarImage, options: AvatarImageViewOptions): Promise<string | undefined> {
-        const handle = this.createTexture(avatar, options);
-
-        if (!handle) return undefined;
-
-        try {
-            return await GetAvatarRasterHost().extractBase64(handle.texture);
+            return await GetAvatarRasterHost().extract(handle.texture);
         } finally {
             handle.release();
         }

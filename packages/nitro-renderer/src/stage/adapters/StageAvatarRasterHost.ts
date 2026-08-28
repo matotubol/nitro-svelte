@@ -1,6 +1,8 @@
-import type { Container, ImageLike, RenderTexture, Texture } from 'pixi.js';
+import type { ExtractedImage } from '@nitrodevco/nitro-api';
+import type { Container, RenderTexture, Texture } from 'pixi.js';
 
 import type { AvatarRasterHost, AvatarTextureHandle } from '../../avatar/host/AvatarRasterHost';
+import { extractHostImage } from '../../avatar/host/HostImageExtract';
 import { GetTickerTime } from '../../utils/GetTickerTime';
 import type { GpuService } from '../gpu/GpuService';
 import type { TextureLease } from '../gpu/TextureLease';
@@ -56,12 +58,8 @@ export class StageAvatarRasterHost implements AvatarRasterHost {
         this._gpu.reclaimTree(tree);
     }
 
-    public extractImage(source: Container | Texture): Promise<ImageLike> {
-        return this.renderer.extract.image(source);
-    }
-
-    public extractBase64(source: Container | Texture): Promise<string> {
-        return this.renderer.extract.base64(source);
+    public extract(source: Container | Texture): Promise<ExtractedImage> {
+        return extractHostImage(this, this.renderer, source);
     }
 
     public now(): number {

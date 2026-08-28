@@ -112,6 +112,7 @@ export * from './Handshake/DisconnectComposer';
 export * from './Handshake/InfoRetrieveComposer';
 export * from './Handshake/InitDiffieHandshakeComposer';
 export * from './Handshake/PongComposer';
+export * from './Handshake/ReconnectComposer';
 export * from './Handshake/SSOTicketComposer';
 export * from './Handshake/UniqueIdComposer';
 export * from './Handshake/VersionCheckComposer';

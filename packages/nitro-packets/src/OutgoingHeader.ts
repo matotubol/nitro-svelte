@@ -187,6 +187,7 @@ export class OutgoingHeader {
     public static InfoRetrieveComposer = 3241;
     public static InitDiffieHandshakeComposer = 3644;
     public static PongComposer = 2134;
+    public static ReconnectComposer = 4050;
     public static SSOTicketComposer = 749;
     public static UniqueIDComposer = 2920;
     public static VersionCheckComposer = 3517;

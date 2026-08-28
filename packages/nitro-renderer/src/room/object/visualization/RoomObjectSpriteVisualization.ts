@@ -8,10 +8,8 @@ import {
     RoomGeometryScaleType,
     type RoomObjectSpriteData,
 } from '@nitrodevco/nitro-api';
-import type { ImageLike } from 'pixi.js';
-import { Container, Point, Rectangle, Sprite } from 'pixi.js';
+import { Point, Rectangle } from 'pixi.js';
 
-import { TextureUtils } from '../../../utils';
 import { RoomObjectSprite } from './RoomObjectSprite';
 
 export class RoomObjectSpriteVisualization implements IRoomObjectSpriteVisualization {
@@ -105,57 +103,6 @@ export class RoomObjectSpriteVisualization implements IRoomObjectSpriteVisualiza
     private markStructuralChange(): void {
         this._structuralVersion++;
         this._spriteVersion++;
-    }
-
-    public async getImage(): Promise<ImageLike | undefined> {
-        const boundingRectangle = this.getBoundingRectangle();
-
-        if (boundingRectangle.width * boundingRectangle.height === 0) return undefined;
-
-        const spriteCount = this.totalSprites;
-        const spriteList: IRoomObjectSprite[] = [];
-
-        let index = 0;
-
-        while (index < spriteCount) {
-            const objectSprite = this.getSprite(index);
-
-            if (objectSprite && objectSprite.visible && objectSprite.texture) spriteList.push(objectSprite);
-
-            index++;
-        }
-
-        spriteList.sort((a, b) => b.relativeDepth - a.relativeDepth);
-
-        const container = new Container();
-
-        index = 0;
-
-        while (index < spriteList.length) {
-            const objectSprite = spriteList[index];
-            const texture = objectSprite.texture;
-
-            if (texture) {
-                const sprite = new Sprite(texture);
-
-                sprite.alpha = objectSprite.alpha / 255;
-                sprite.tint = objectSprite.color;
-                sprite.x = objectSprite.offsetX;
-                sprite.y = objectSprite.offsetY;
-                sprite.blendMode = objectSprite.blendMode;
-                sprite.filters = objectSprite.filters;
-
-                if (objectSprite.flipH) sprite.scale.x = -1;
-
-                if (objectSprite.flipV) sprite.scale.y = -1;
-
-                container.addChild(sprite);
-            }
-
-            index++;
-        }
-
-        return TextureUtils.generateImage({ target: container });
     }
 
     public getBoundingRectangle(): Rectangle {

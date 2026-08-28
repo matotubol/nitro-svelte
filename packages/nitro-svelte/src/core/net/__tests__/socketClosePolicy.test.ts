@@ -4,18 +4,19 @@ import { SocketClient } from '../socket.svelte';
 import type { Transport, TransportHandlers } from '../transport';
 
 /*
- * What a close code means for the reconnect chain. The server's 4001..4004
- * family says "reconnecting cannot help" (the ticket is spent, the login was
- * displaced, the hotel is full): those must go terminal on the first close,
- * because a client that retries them is the machine that manufactures
- * never-authenticated sessions for the server to sweep. Everything else keeps
- * the existing backoff chain.
+ * What a close code means for the reconnect chain. Every private-range code
+ * (4000-4999) says "the server chose to end this session": those must go
+ * terminal on the first close, known code or not, because a client that
+ * retries them replays a spent ticket and manufactures never-authenticated
+ * sessions for the server to sweep. Everything else keeps the backoff chain.
  */
 
 type OpenedSocket = {
     handlers: TransportHandlers;
     close: ReturnType<typeof vi.fn>;
 };
+
+const clients: SocketClient[] = [];
 
 const sockets = () => {
     const opened: OpenedSocket[] = [];
@@ -29,19 +30,32 @@ const sockets = () => {
         return transport;
     });
 
+    clients.push(client);
+
     client.connect({ socketUrl: 'ws://test', production: 'TEST' });
 
     return { client, opened };
 };
 
 describe('socket close policy', () => {
-    afterEach(() => vi.useRealTimers());
+    // dispose stops each client's liveness watchdog along with any reconnect timer
+    afterEach(() => {
+        for (const client of clients) client.dispose();
+
+        clients.length = 0;
+
+        vi.useRealTimers();
+    });
 
     it.each([
         [4001, 'Logged in from another connection'],
-        [4002, 'The session was never authenticated'],
-        [4003, 'The login ticket was refused'],
+        [4002, 'The session was never authenticated — refresh the page to log in again'],
+        [4003, 'The login ticket was refused — refresh the page to log in again'],
         [4004, 'The hotel is full'],
+        [4005, 'The connection fell too far behind the server'],
+        [4006, 'The server refused the connection (protocol error)'],
+        // unknown private-range codes are still the server's word: terminal
+        [4042, 'The server ended the session (4042)'],
     ])('goes terminal on server code %i instead of reconnecting', (code, fallback) => {
         vi.useFakeTimers();
 
@@ -65,6 +79,15 @@ describe('socket close policy', () => {
         opened[0].handlers.onClose(4001, 'Logged in elsewhere');
 
         expect(client.closeReason).toBe('Logged in elsewhere');
+    });
+
+    it('keeps the refresh hint on spent-ticket codes even over a server-sent reason', () => {
+        const { client, opened } = sockets();
+
+        opened[0].handlers.onOpen();
+        opened[0].handlers.onClose(4003, 'Ticket already used');
+
+        expect(client.closeReason).toBe('Ticket already used — refresh the page to log in again');
     });
 
     it('still reconnects on an abnormal drop', () => {

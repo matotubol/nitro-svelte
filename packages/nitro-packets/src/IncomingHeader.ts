@@ -318,6 +318,7 @@ export class IncomingHeader {
     public static WiredRoomStatsMessage = 3238;
     public static WiredVariablesForObjectMessage = 216;
     public static AuthenticationOKMessage = 3014;
+    public static ReconnectTokenMessage = 4051;
     public static CompleteDiffieHandshakeMessage = 3034;
     public static DisconnectReasonMessage = 4000;
     public static GenericErrorMessage = 195;

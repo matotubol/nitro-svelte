@@ -52,7 +52,8 @@ const makeSprite = (node: ObjectNode, slot: number, width: number, height: numbe
     return sprite as unknown as Container;
 };
 
-const makeHarness = (children: Container[], avatarMasks?: AvatarHitmaskRegistry, frameStamp?: () => number) => {
+const makeHarness = (childrenOrThunk: Container[] | (() => Container[]), avatarMasks?: AvatarHitmaskRegistry, frameStamp?: () => number) => {
+    const layerChildren = typeof childrenOrThunk === 'function' ? childrenOrThunk : () => childrenOrThunk;
     const events = new RoomEventBus();
     const canvasCalls: { event: IRoomSpriteMouseEvent; object: IRoomObject }[] = [];
     const objectCalls: IRoomObjectEvent[] = [];
@@ -75,7 +76,7 @@ const makeHarness = (children: Container[], avatarMasks?: AvatarHitmaskRegistry,
         avatarMasks,
         resolver: new CoordResolver(() => IsoProjection.createSceneProjection(64), () => []),
         getRoomObject: () => roomObject,
-        layerChildren: () => children,
+        layerChildren,
         frameStamp,
     });
 
@@ -430,6 +431,66 @@ describe('Picker', () => {
             const types = canvasCalls.map(call => call.event.type);
 
             expect(types).toContain(MouseEventType.DOUBLE_CLICK);
+        });
+
+        it('two rapid clicks inside one frame are distinct gestures with distinct ids', () => {
+            const object = makeObject(1, 101);
+            const children = [makeSprite(makeNode(object, 10, 0, 0, [makeRecord()]), 0, 500, 500)];
+            const { picker, canvasCalls } = makeHarness(children);
+
+            // no onFrame between them: a slow frame in a crowded room spans both clicks
+            picker.pointerDown(10, 10, NO_MODS);
+            picker.pointerUp(10, 10, NO_MODS);
+
+            vi.setSystemTime(1_000_400); // past the pair window: two singles
+            picker.pointerDown(10, 10, NO_MODS);
+            picker.pointerUp(10, 10, NO_MODS);
+
+            const clicks = canvasCalls.filter(call => call.event.type === MouseEventType.MOUSE_CLICK);
+
+            expect(clicks).toHaveLength(2);
+            expect(clicks[0].event.eventId).not.toBe(clicks[1].event.eventId);
+        });
+
+        it('the second click of a double-click still clicks, then double-clicks', () => {
+            const object = makeObject(1, 101);
+            const children = [makeSprite(makeNode(object, 10, 0, 0, [makeRecord()]), 0, 500, 500)];
+            const { picker, canvasCalls } = makeHarness(children);
+
+            picker.pointerDown(10, 10, NO_MODS);
+            picker.pointerUp(10, 10, NO_MODS);
+
+            vi.setSystemTime(1_000_100);
+            picker.onFrame();
+            picker.pointerDown(10, 10, NO_MODS);
+            picker.pointerUp(10, 10, NO_MODS);
+
+            const types = canvasCalls.map(call => call.event.type);
+
+            // rapid clicking loses no click: both walk-producing CLICKs are delivered…
+            expect(types.filter(type => type === MouseEventType.MOUSE_CLICK)).toHaveLength(2);
+            // …and the pair's DOUBLE_CLICK follows its own click
+            expect(types.indexOf(MouseEventType.DOUBLE_CLICK)).toBeGreaterThan(types.lastIndexOf(MouseEventType.MOUSE_CLICK));
+        });
+
+        it('a pointer-up burst hits the sprite list once; a new gesture walks again', () => {
+            let walks = 0;
+            const object = makeObject(1, 101);
+            const children = [makeSprite(makeNode(object, 10, 0, 0, [makeRecord()]), 0, 500, 500)];
+            const { picker } = makeHarness(() => {
+                walks++;
+
+                return children;
+            });
+
+            // UP + CLICK share one walk
+            picker.pointerUp(10, 10, NO_MODS);
+            expect(walks).toBe(1);
+
+            // second up inside the pair window: UP + CLICK + DOUBLE_CLICK, still one walk
+            vi.setSystemTime(1_000_100);
+            picker.pointerUp(10, 10, NO_MODS);
+            expect(walks).toBe(2);
         });
 
         it('slow clicks stay single clicks', () => {

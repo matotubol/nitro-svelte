@@ -1,6 +1,7 @@
 import type {
     AvatarBodyPartType,
     AvatarFigurePartType,
+    ExtractedImage,
     IActiveActionData,
     IAnimationLayerData,
     IAvatarCanvas,
@@ -19,7 +20,7 @@ import {
     AvatarScaleType,
     AvatarSetType,
 } from '@nitrodevco/nitro-api';
-import type { ImageLike, RenderTexture } from 'pixi.js';
+import type { RenderTexture } from 'pixi.js';
 import { Container } from 'pixi.js';
 
 import { ActiveActionData } from './actions';
@@ -369,29 +370,13 @@ export class AvatarImage implements IAvatarImage, IAvatarEffectListener {
         setType: AvatarSetType,
         hightlight: boolean,
         _scale: number = 1,
-    ): Promise<ImageLike | undefined> {
+    ): Promise<ExtractedImage | undefined> {
         const composed = this.composeCropped(setType, _scale);
 
         if (!composed) return undefined;
 
         try {
-            return await this._host.extractImage(composed.container);
-        } finally {
-            this.disposeComposed(composed);
-        }
-    }
-
-    public async getCroppedBase64Async(
-        setType: AvatarSetType,
-        hightlight: boolean,
-        _scale: number = 1,
-    ): Promise<string | undefined> {
-        const composed = this.composeCropped(setType, _scale);
-
-        if (!composed) return undefined;
-
-        try {
-            return await this._host.extractBase64(composed.container);
+            return await this._host.extract(composed.container);
         } finally {
             this.disposeComposed(composed);
         }

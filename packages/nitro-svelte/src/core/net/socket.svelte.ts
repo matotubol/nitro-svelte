@@ -18,11 +18,15 @@ import {
     ClientHelloComposer,
     GetIncomingPackets,
     GetOutgoingPackets,
+    LatencyPingRequestComposer,
+    ReconnectComposer,
+    ReconnectTokenMessage,
     SSOTicketComposer,
 } from '@nitrodevco/nitro-packets';
 
 import { droppedPackets, packetLog } from '../diagnostics/packetLog';
 import { connectionScope } from '#base/lib/Scope';
+import { readTabValue, writeTabValue } from '#base/lib/tabStorage';
 import { TimerBag } from '#base/lib/TimerBag';
 import type { Transport, TransportFactory } from './transport';
 import { webSocketTransport } from './transport';
@@ -47,19 +51,105 @@ const RECONNECT_BASE_DELAY_MS = 1_000;
 const RECONNECT_MAX_DELAY_MS = 30_000;
 
 /*
- * Close codes the server sends when reconnecting cannot possibly help
- * (turbo-cloud, Turbo.Primitives/Networking/SessionCloseReason.cs). The SSO
- * ticket is consumed by its first successful login, so replaying it after any
- * of these can only fail again — and the retry chain it would start is exactly
- * the population of never-authenticated sessions the server then has to sweep.
- * Every other code (1006 dropped, 1001 server restart, …) still reconnects.
+ * Every private-range close (4000-4999) is terminal by default: the server
+ * chose to end the session (turbo-cloud, Turbo.Primitives/Networking/
+ * SessionCloseReason.cs), and the SSO ticket was consumed by its first
+ * successful login, so an automatic reconnect can only replay a spent ticket,
+ * be refused, and join the population of never-authenticated sessions the
+ * server has to sweep. A 4xxx code that SHOULD reconnect goes on the
+ * allowlist below; today none do unconditionally. The one conditional
+ * exception is 4005 (fell behind): while a reconnect token is held it can be
+ * redeemed for a fresh session, so it retries — token-gated and capped, see
+ * isTerminalClose(). Standard codes (1006 dropped, 1001 server restart, …)
+ * still reconnect.
  */
-const TERMINAL_CLOSE_REASONS = new Map<number, string>([
+const CLOSE_REASONS = new Map<number, string>([
     [4001, 'Logged in from another connection'],
     [4002, 'The session was never authenticated'],
     [4003, 'The login ticket was refused'],
     [4004, 'The hotel is full'],
+    [4005, 'The connection fell too far behind the server'],
+    [4006, 'The server refused the connection (protocol error)'],
 ]);
+
+/** Private-range codes that may still reconnect automatically — currently none. */
+const RETRYABLE_CLOSE_CODES = new Set<number>();
+
+/** Private-range codes that may retry, but only while a reconnect token is in hand. */
+const TOKEN_RETRYABLE_CLOSE_CODES = new Set<number>([4005]);
+
+/*
+ * Ceiling on consecutive token-gated retries. Each SUCCESS rotates the token
+ * and resets this, so a healthy session can ride out any number of 4005s over
+ * its life — the cap only stops a server that closes 4005 over and over
+ * without ever completing an auth.
+ */
+const MAX_TOKEN_RETRIES = 2;
+
+/* The single-use ticket is the casualty here: only a fresh page load (which the
+ * hotel page answers with a fresh ticket) can log in again. */
+const TICKET_SPENT_CODES = new Set<number>([4002, 4003]);
+const REFRESH_HINT = 'refresh the page to log in again';
+
+/*
+ * Closes that mean this tab's credential (ticket or token) is dead: displaced
+ * by another login (4001, whose rotation killed our token), never
+ * authenticated (4002), or refused outright (4003 — redemption is single-use
+ * even on failure). The stored token is cleared so a reload does not replay it.
+ */
+const AUTH_FAILED_CLOSE_CODES = new Set<number>([4001, 4002, 4003]);
+
+/*
+ * The reconnect token is stored per tab (tabStorage, sessionStorage) on
+ * purpose: the server keeps ONE live token per player and rotates it on every
+ * auth, so a shared localStorage slot would let two tabs overwrite — and
+ * poison — each other, while per-tab storage still survives a same-tab
+ * reload, which is exactly the shape of the server's guarantee. Storage can
+ * be refused outright (privacy modes); the in-memory mirror carries this
+ * page's life regardless.
+ */
+const readStoredToken = (): string | undefined => readTabValue('reconnectToken');
+
+const writeStoredToken = (token: string | undefined): void =>
+    writeTabValue('reconnectToken', token);
+
+/*
+ * The URL's ?sso= is spent the moment a login succeeds, but boot re-reads it
+ * on every load (boot.svelte.ts) — so a manual F5 would replay the dead ticket
+ * ahead of the live sessionStorage token. Strip it once authenticated; history
+ * keeps the rest of the URL (?room= forwards included) intact.
+ */
+const stripSpentTicketFromUrl = (): void => {
+    try {
+        const url = new URL(window.location.href);
+
+        if (!url.searchParams.has('sso')) return;
+
+        url.searchParams.delete('sso');
+        window.history.replaceState(window.history.state, '', url);
+    } catch {
+        // no window (tests) or a history refusal: the URL keeps its ticket
+    }
+};
+
+/*
+ * Liveness watchdog. The server's keep-alive is WS protocol-level, and the
+ * browser answers those pings from its network process without waking the tab
+ * — so a backgrounded tab looks alive while the server's outbound queue fills,
+ * and a server that then aborts without a close frame leaves this side
+ * readyState OPEN forever: onclose never fires and every send is silently
+ * dropped at the readyState guards. The page-level answer: after
+ * WATCHDOG_SILENCE_MS with no inbound traffic at all, send a
+ * LatencyPingRequest (a live server always echoes, so a quiet navigator idle
+ * never false-positives); a probe unanswered for WATCHDOG_PROBE_TIMEOUT_MS
+ * declares the connection dead. The tick is a plain interval, never rAF: rAF
+ * stops entirely while hidden, an interval still fires (~1/min under
+ * throttling), and the checks compare timestamps, so an arbitrarily late tick
+ * still lands correctly.
+ */
+const WATCHDOG_TICK_MS = 1_000;
+const WATCHDOG_SILENCE_MS = 15_000;
+const WATCHDOG_PROBE_TIMEOUT_MS = 5_000;
 
 /*
  * Ceilings for the awaitingHandlers staging buffers. They only fill between
@@ -96,9 +186,13 @@ const MAX_PACKET_BYTES = 1_048_576;
  * store starts the new session clean while the UI stays mounted.
  *
  * An unexpected close triggers automatic reconnection with exponential
- * backoff (the stored SSO ticket is replayed; if the server refuses it the
- * retries exhaust and phase becomes 'closed' — retryNow() is the manual
- * escape hatch). dispose() is the only path that closes without retrying.
+ * backoff. Each attempt authenticates token-first: the reconnect token the
+ * server issued after the last successful auth (4051, rotated every time) is
+ * redeemed in place of the spent SSO ticket; with no token in hand the ticket
+ * is replayed as a last resort, and a refusal is a terminal 4003 with phase
+ * 'closed' — retryNow() is the manual escape hatch. dispose() is the only
+ * path that closes without retrying. A liveness watchdog (see WATCHDOG_*
+ * above) turns a half-open socket into an ordinary close.
  *
  * The transport is injected (see transport.ts), so the whole client logic
  * can run headless against a fake server in tests.
@@ -113,11 +207,21 @@ export class SocketClient {
     /* Why the server ended the session, when it said so — for the overlay's 'closed' card. */
     closeReason: string | undefined = $state(undefined);
 
+    /* The terminal close code itself: 4001 (displaced) draws a different card. */
+    closeCode: number | undefined = $state(undefined);
+
     readonly isAuthenticated: boolean = $derived(
         this.phase === 'awaitingHandlers' || this.phase === 'ready',
     );
     readonly isReconnecting: boolean = $derived(this.phase === 'reconnecting');
     readonly isDisconnected: boolean = $derived(this.phase === 'closed');
+
+    /*
+     * Displaced by a second login (4001). Its rotation killed this tab's token,
+     * so a retry from here is a guaranteed dead end — the overlay offers a
+     * refresh instead of the Try again button.
+     */
+    readonly isDisplaced: boolean = $derived(this.closeCode === 4001);
 
     private opts: ConnectOptions | undefined;
     private transport: Transport | undefined;
@@ -132,6 +236,22 @@ export class SocketClient {
     private pendingClientMessages: IOutgoingPacket<object>[] = [];
     private pendingServerMessages: IMessageDataWrapper[] = [];
     private handshakeOverflowWarned = false;
+
+    /*
+     * The live reconnect token — in-memory mirror of the sessionStorage slot,
+     * seeded from it so a same-tab reload redeems the previous session.
+     * Rotated on every 4051, cleared on any auth-failed close.
+     */
+    private reconnectToken: string | undefined = readStoredToken();
+    private tokenRetryCount = 0;
+
+    // liveness watchdog state; its own bag, so retryNow()'s disposeAll() can
+    // clear the reconnect timers without taking the watchdog with them
+    private readonly watchdogTimers = new TimerBag();
+    private watchdogArmed = false;
+    private lastInboundAt = 0;
+    private probeSentAt = 0;
+    private probeId = 0;
 
     /*
      * A transport may open — and deliver — from inside its factory, before the
@@ -178,6 +298,17 @@ export class SocketClient {
 
             this.hasEverAuthenticated = true;
             this.phase = 'awaitingHandlers';
+            this.tokenRetryCount = 0;
+
+            // the URL's ticket is spent now; an F5 must redeem the token instead
+            stripSpentTicketFromUrl();
+        });
+
+        // eslint-disable-next-line svelte/no-ignored-unsubscribe -- the client's own listener: it outlives every caller and dies with dispose()
+        this.subscribe(ReconnectTokenMessage, data => {
+            // rotation: the previous token died the moment this arrived
+            this.reconnectToken = data.token;
+            writeStoredToken(data.token);
         });
     }
 
@@ -201,6 +332,7 @@ export class SocketClient {
 
         this.timers.disposeAll();
         this.reconnectAttempt = 0;
+        this.tokenRetryCount = 0;
         this.openConnection();
     }
 
@@ -218,6 +350,7 @@ export class SocketClient {
         // replace pattern)
         this.epoch += 1;
         this.timers.disposeAll();
+        this.stopWatchdog();
 
         const transport = this.transport;
 
@@ -226,6 +359,19 @@ export class SocketClient {
         transport?.close(1000, 'Page unloading');
 
         this.phase = 'closed';
+    }
+
+    /*
+     * Tab returned to the foreground: probe NOW, so a socket that died while
+     * the tab was hidden (silent abort — no close frame ever) is detected in
+     * ~WATCHDOG_PROBE_TIMEOUT_MS instead of never. A live server answers with
+     * one cheap echo and nothing else happens.
+     */
+    probeLiveness(): void {
+        if (this.disposed || this.phase !== 'ready' || !this.transportOpen) return;
+        if (this.probeSentAt) return;
+
+        this.sendProbe(Date.now());
     }
 
     subscribe<T extends object>(
@@ -296,6 +442,7 @@ export class SocketClient {
     dispose(): void {
         this.disposed = true;
         this.timers.disposeAll();
+        this.stopWatchdog();
 
         const transport = this.transport;
 
@@ -304,6 +451,29 @@ export class SocketClient {
         transport?.close(1000, 'Client shutting down');
 
         this.phase = 'closed';
+    }
+
+    /*
+     * A 4xxx close is the server's word and terminal — except a token-gated
+     * 4005, where the held token can be redeemed for a fresh session. Capped:
+     * rotation resets the count on every successful auth, so the cap only
+     * bites a server that never lets an auth complete.
+     */
+    private isTerminalClose(code: number): boolean {
+        if (code < 4000 || code > 4999) return false;
+        if (RETRYABLE_CLOSE_CODES.has(code)) return false;
+
+        return !(
+            TOKEN_RETRYABLE_CLOSE_CODES.has(code) &&
+            this.reconnectToken !== undefined &&
+            this.tokenRetryCount < MAX_TOKEN_RETRIES
+        );
+    }
+
+    /** Drops the token everywhere it lives: the mirror and the per-tab store. */
+    private clearReconnectToken(): void {
+        this.reconnectToken = undefined;
+        writeStoredToken(undefined);
     }
 
     /*
@@ -319,10 +489,76 @@ export class SocketClient {
         this.pendingServerMessages = [];
         this.preflightMessages = [];
         this.handshakeOverflowWarned = false;
+        this.probeSentAt = 0;
+    }
+
+    /** Armed for the client's whole life; each tick no-ops unless phase is 'ready'. */
+    private ensureWatchdog(): void {
+        if (this.watchdogArmed) return;
+
+        this.watchdogArmed = true;
+        this.watchdogTimers.interval(() => this.watchdogTick(), WATCHDOG_TICK_MS);
+    }
+
+    private stopWatchdog(): void {
+        if (!this.watchdogArmed) return;
+
+        this.watchdogArmed = false;
+        this.watchdogTimers.disposeAll();
+    }
+
+    /** One watchdog step — pure timestamp math, so a throttled late tick still judges correctly. */
+    private watchdogTick(): void {
+        if (this.disposed || this.phase !== 'ready' || !this.transportOpen) return;
+
+        const now = Date.now();
+
+        if (this.probeSentAt) {
+            // ANY inbound traffic since the probe answers it, echo or not
+            if (this.lastInboundAt >= this.probeSentAt) this.probeSentAt = 0;
+            else if (now - this.probeSentAt >= WATCHDOG_PROBE_TIMEOUT_MS)
+                this.declareDead();
+
+            return;
+        }
+
+        if (now - this.lastInboundAt >= WATCHDOG_SILENCE_MS) this.sendProbe(now);
+    }
+
+    private sendProbe(now: number): void {
+        this.probeSentAt = now;
+        this.probeId += 1;
+
+        this.send(new LatencyPingRequestComposer({ requestId: this.probeId }));
+    }
+
+    /*
+     * A half-open socket: readyState says OPEN, sends go nowhere, and the
+     * close frame that would end it is never coming. Drop it locally and hand
+     * the aftermath to the ordinary reconnect/close machinery.
+     */
+    private declareDead(): void {
+        NitroLogger.warn(
+            'Socket watchdog: no traffic despite a ping probe — declaring the connection dead',
+        );
+
+        // the epoch moves first so the zombie socket's eventual onClose sees a
+        // stale epoch and stands down (shutdown's replace pattern)
+        this.epoch += 1;
+
+        const transport = this.transport;
+
+        this.resetTransportState();
+
+        transport?.close(1000, 'Liveness probe timed out');
+
+        this.scheduleReconnect();
     }
 
     private openConnection(): void {
         if (this.disposed || !this.opts) return;
+
+        this.ensureWatchdog();
 
         const opts = this.opts;
         const replaced = this.transport;
@@ -332,6 +568,7 @@ export class SocketClient {
         this.epoch += 1;
         this.phase = this.epoch === 1 ? 'connecting' : 'reconnecting';
         this.closeReason = undefined;
+        this.closeCode = undefined;
 
         const epoch = this.epoch;
 
@@ -347,6 +584,7 @@ export class SocketClient {
 
                     this.transportOpen = true;
                     this.reconnectAttempt = 0;
+                    this.lastInboundAt = Date.now();
                     this.phase = 'authenticating';
 
                     this.send(
@@ -358,7 +596,13 @@ export class SocketClient {
                         }),
                     );
 
-                    if (opts.ssoTicket && opts.ssoTicket.length)
+                    // token first: the ticket is single-use and long spent by
+                    // the login that issued the token
+                    const token = this.reconnectToken;
+
+                    if (token)
+                        this.send(new ReconnectComposer({ token }));
+                    else if (opts.ssoTicket && opts.ssoTicket.length)
                         this.send(
                             new SSOTicketComposer({
                                 ssoTicket: opts.ssoTicket,
@@ -368,6 +612,8 @@ export class SocketClient {
                 },
                 onMessage: data => {
                     if (this.disposed || this.epoch !== epoch) return;
+
+                    this.lastInboundAt = Date.now();
 
                     if (this.wsBuffer.byteLength === 0) {
                         // steady state: the last message drained fully, so adopt
@@ -404,14 +650,26 @@ export class SocketClient {
                         return;
                     }
 
-                    const terminal = TERMINAL_CLOSE_REASONS.get(code);
+                    // the credential this tab held is dead; a reload must not replay it
+                    if (AUTH_FAILED_CLOSE_CODES.has(code)) this.clearReconnectToken();
 
-                    if (terminal) {
-                        this.closeReason = reason.length ? reason : terminal;
+                    if (this.isTerminalClose(code)) {
+                        const base = reason.length
+                            ? reason
+                            : (CLOSE_REASONS.get(code) ??
+                              `The server ended the session (${code})`);
+
+                        // a spent ticket has one way out, and Try Again is not it
+                        this.closeReason = TICKET_SPENT_CODES.has(code)
+                            ? `${base} — ${REFRESH_HINT}`
+                            : base;
+                        this.closeCode = code;
                         this.phase = 'closed';
 
                         return;
                     }
+
+                    if (TOKEN_RETRYABLE_CLOSE_CODES.has(code)) this.tokenRetryCount += 1;
 
                     this.scheduleReconnect();
                 },

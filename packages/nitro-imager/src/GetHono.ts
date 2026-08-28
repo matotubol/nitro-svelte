@@ -221,13 +221,12 @@ hono.get('/avatar', async (c) => {
 
         if (frameNumber > 0) avatar.updateAnimationByFrames(frameNumber);
 
-        let buffer = await AvatarImageView.renderBase64(avatar, { type: 'imager', setType, scale: outputScale });
+        const rendered = await AvatarImageView.render(avatar, { type: 'imager', setType, scale: outputScale });
 
-        if (!buffer) return c.json({ error: '' }, 400);
+        if (!rendered) return c.json({ error: '' }, 400);
 
-        buffer = buffer.includes(',') ? buffer.split(',')[1] : buffer;
-
-        const body = Uint8Array.from(Buffer.from(buffer, 'base64')).buffer;
+        const base64 = rendered.url.includes(',') ? rendered.url.split(',')[1] : rendered.url;
+        const body = Uint8Array.from(Buffer.from(base64, 'base64')).buffer;
 
         cacheAvatar(cacheKey, body);
 
