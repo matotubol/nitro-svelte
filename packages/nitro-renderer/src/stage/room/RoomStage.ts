@@ -30,7 +30,7 @@ import {
     ToInt32,
     Vector3d,
 } from '@nitrodevco/nitro-api';
-import type { Renderer } from 'pixi.js';
+import type { Renderer, Texture } from 'pixi.js';
 import { Culler } from 'pixi.js';
 
 import { GetRoomContentLoader } from '../../room/GetRoomContentLoader';
@@ -482,6 +482,35 @@ export class RoomStage {
     // this tick's visualStamp, captured after the visuals phase settled the counters
     public get frameStamp(): number {
         return this._frameStamp;
+    }
+
+    // dev displayed-probe walk (TextureDeathAudit): names the owner of a sprite
+    // record or plane sprite still referencing a texture that is being destroyed —
+    // matched by source so a different Texture wrapper over the dying source hits
+    public findDisplayedTexture(texture: Texture): string | undefined {
+        for (const entry of this._registry.all()) {
+            const visualization = entry.object.visualization as
+                IRoomObjectSpriteVisualization | undefined;
+
+            if (!visualization?.sprites) continue;
+
+            for (const record of visualization.sprites) {
+                const held = record.texture;
+
+                if (!held) continue;
+
+                if (held === texture || held.source === texture.source)
+                    return `${entry.object.type}#${entry.object.id} sprite '${record.name}'`;
+            }
+        }
+
+        for (let i = 0; i < this._planes.length; i++) {
+            const held = this._planes[i].sprite.texture;
+
+            if (held === texture || held.source === texture.source) return `plane#${i}`;
+        }
+
+        return undefined;
     }
 
     // ordered teardown: unregister -> detach scene -> dispose CPU state -> release leases
@@ -1960,10 +1989,16 @@ export class RoomStage {
         if (!protocol) return new Vector3d(location.x, location.y, location.z);
 
         let z = location.z;
-        const stackHeight = this._surfaces.heightMap.getTileHeight(location.x, location.y);
+        const stackHeight = this._surfaces.heightMap.getTileHeight(
+            location.x,
+            location.y,
+        );
         const tileHeight = protocol.getHeight(location.x, location.y);
 
-        if (Math.abs(z - stackHeight) < 0.02 && Math.abs(stackHeight - tileHeight) < 0.02) {
+        if (
+            Math.abs(z - stackHeight) < 0.02 &&
+            Math.abs(stackHeight - tileHeight) < 0.02
+        ) {
             z = protocol.getFloorAltitude(location.x, location.y);
         }
 

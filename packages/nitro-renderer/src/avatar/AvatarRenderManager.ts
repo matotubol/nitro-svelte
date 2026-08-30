@@ -104,6 +104,13 @@ export class AvatarRenderManager implements IAvatarRenderManager {
         this.updateReadyState();
     }
 
+    // Device loss drops the cross-avatar L2 wholesale: every cached handle wraps a
+    // texture of the dead device. The clear is release-only — in-use frames survive
+    // via their users' refs and die deferred, exactly like an ordinary eviction.
+    public clearSharedComposedFrames(): void {
+        this._sharedFullImages.clear();
+    }
+
     public createFigureContainer(figure: string): IAvatarFigureContainer {
         return new AvatarFigureContainer(figure);
     }

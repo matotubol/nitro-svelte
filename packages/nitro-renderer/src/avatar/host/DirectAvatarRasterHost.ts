@@ -2,8 +2,9 @@ import type { ExtractedImage } from '@nitrodevco/nitro-api';
 import { NitroLogger } from '@nitrodevco/nitro-api';
 import type { Container, RenderTexture, Texture } from 'pixi.js';
 
-import { GetRenderer } from '../../utils/GetRenderer';
+import { RequireRenderer } from '../../utils/GetRenderer';
 import { GetTickerTime } from '../../utils/GetTickerTime';
+import { SubmitTally } from '../../utils/SubmitTally';
 import { TexturePool } from '../../utils/TexturePool';
 import type { AvatarRasterHost, AvatarTextureHandle } from './AvatarRasterHost';
 import { extractHostImage } from './HostImageExtract';
@@ -21,11 +22,12 @@ class DirectTextureHandle implements AvatarTextureHandle {
     }
 
     public get alive(): boolean {
-        return (this._refs > 0) && !this._texture.destroyed;
+        return this._refs > 0 && !this._texture.destroyed;
     }
 
     public retain(): AvatarTextureHandle {
-        if (this._refs <= 0) NitroLogger.warn('[AvatarRasterHost] retain after final release');
+        if (this._refs <= 0)
+            NitroLogger.warn('[AvatarRasterHost] retain after final release');
         else this._refs++;
 
         return this;
@@ -38,7 +40,8 @@ class DirectTextureHandle implements AvatarTextureHandle {
             return;
         }
 
-        if ((--this._refs === 0) && !this._texture.destroyed) TexturePool.releaseTexture(this._texture);
+        if (--this._refs === 0 && !this._texture.destroyed)
+            TexturePool.releaseTexture(this._texture);
     }
 }
 
@@ -46,11 +49,14 @@ class DirectTextureHandle implements AvatarTextureHandle {
 // nitro-imager and other headless consumers run on this without any wiring.
 export class DirectAvatarRasterHost implements AvatarRasterHost {
     public lease(width: number, height: number): AvatarTextureHandle {
-        return new DirectTextureHandle(TexturePool.createRenderTexture(Math.max(1, width), Math.max(1, height))!);
+        return new DirectTextureHandle(
+            TexturePool.createRenderTexture(Math.max(1, width), Math.max(1, height))!,
+        );
     }
 
     public render(container: Container, target: RenderTexture): void {
-        GetRenderer().render({ container, target, clear: true });
+        SubmitTally.note();
+        RequireRenderer().render({ container, target, clear: true });
     }
 
     public reclaimTree(tree: Container): void {
@@ -59,7 +65,7 @@ export class DirectAvatarRasterHost implements AvatarRasterHost {
     }
 
     public extract(source: Container | Texture): Promise<ExtractedImage> {
-        return extractHostImage(this, GetRenderer(), source);
+        return extractHostImage(this, RequireRenderer(), source);
     }
 
     public now(): number {

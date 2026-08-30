@@ -32,6 +32,7 @@ import { AvatarImageCache } from './cache';
 import type { SharedFullImageCache } from './cache/SharedFullImageCache';
 import type { EffectAssetDownloadManager } from './EffectAssetDownloadManager';
 import type { AvatarRasterHost, AvatarTextureHandle } from './host/AvatarRasterHost';
+import { ComposeTally } from './host/ComposeTally';
 import { GetAvatarRasterHost } from './host/GetAvatarRasterHost';
 
 // One assembled render pass: throwaway wrappers around cached body-part trees.
@@ -334,6 +335,9 @@ export class AvatarImage implements IAvatarImage, IAvatarEffectListener {
 
             this.setCurrentImage(target, false);
         }
+
+        // both caches missed: this is a real compose — the H6 health metric
+        ComposeTally.note();
 
         const composed = this.composeBodyParts(setType, avatarCanvas);
 

@@ -14,7 +14,11 @@ export class ExperienceData {
     }
 
     public renderBubble(amount: number): Texture | undefined {
-        if (!this._sprite || this._amount === amount) return undefined;
+        if (!this._sprite) return undefined;
+
+        // the bubble is re-requested every visible frame; only an amount change
+        // pays for a Text rasterize + GPU submit — otherwise serve the last render
+        if (this._amount === amount) return this._texture;
 
         const container = new Container();
 
@@ -49,6 +53,9 @@ export class ExperienceData {
         container.removeChild(this._sprite);
         container.destroy({ children: true });
 
+        // latch AFTER the successful render so a throw above retries next frame
+        this._amount = amount;
+
         return this._texture;
     }
 
@@ -63,10 +70,6 @@ export class ExperienceData {
 
     public get amount(): number {
         return this._amount;
-    }
-
-    public set amount(amount: number) {
-        this._amount = amount;
     }
 
     public get alpha(): number {

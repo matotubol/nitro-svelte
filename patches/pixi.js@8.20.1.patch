@@ -1,0 +1,456 @@
+diff --git a/lib/rendering/batcher/gpu/getTextureBatchBindGroup.js b/lib/rendering/batcher/gpu/getTextureBatchBindGroup.js
+index c87625041835cbaf9d1280d6eaef70a3feccf4d2..ac09d6719db1db8012010c0f61ce125df2b7696a 100644
+--- a/lib/rendering/batcher/gpu/getTextureBatchBindGroup.js
++++ b/lib/rendering/batcher/gpu/getTextureBatchBindGroup.js
+@@ -4,7 +4,45 @@ var BindGroup = require('../../renderers/gpu/shader/BindGroup.js');
+ var Texture = require('../../renderers/shared/texture/Texture.js');
+ 
+ "use strict";
+-const cachedGroups = {};
++// [nitro patch] Bounded texture-batch bind-group cache.
++//
++// Stock pixi keeps this cache as an immortal module-level object: every distinct
++// FNV-1a key over batched source uids parks a BindGroup (plus its 'change'
++// listeners on every member source/style and on Texture.EMPTY padding) forever,
++// so a feed of churning render-target uids grows the cache — and the GPU
++// descriptor heap behind its bind groups — without bound. Replaced internals:
++// - an LRU Map bounded at MAX_ENTRIES (the bound lives at its declaration);
++// - per-hit uid verification: a 32-bit FNV collision overwrites the entry
++//   instead of serving a wrong bind group — structurally impossible, not
++//   improbable, at any cardinality;
++// - a bySource index so a dying source's entries are evicted BEFORE its
++//   destroy runs. Safety argument: BindGroup.destroy() detaches only that
++//   group's own listeners and nulls its resources — harmless before the
++//   source's own destroy; no 'change'/'destroy' event-ordering subtlety is
++//   involved because eviction precedes the destroy call entirely;
++// - a graveyard deferring LRU-evictee destruction by two flushes, because
++//   GpuBatchAdaptor caches batch.bindGroup across frames without re-calling
++//   this function. Destroying a still-held group is render-benign (_touch
++//   for-ins over null, _key stays cached, BindGroupSystem._hash still serves
++//   the live GPUBindGroup); the only hazard needs a triple coincidence —
++//   batch static across flushes AND LRU-evicted AND a member destroyed while
++//   displayed later — and that last leg is a loud '[BindGroup] destroyed'
++//   warn, never silence;
++// - a miss-path strip of the 'change' listeners padding slots attach to
++//   Texture.EMPTY's source/style (EMPTY is immortal and immutable; those
++//   listeners are an immortality chain from every cached group);
++// - a control surface (getTextureBatchBindGroup.cache), consumed exclusively
++//   by nitro-renderer's BatchGroupCacheControl: evictBySource at sanctioned
++//   texture death, flushGraveyard once per frame flush, clear on device
++//   restart (module state must never cross devices).
++// Import-safe on WebGL/headless: no device or DOM access at module scope; on
++// those backends the cache manages inert JS objects harmlessly.
++const MAX_ENTRIES = 4096;
++const entries = new Map();
++const bySource = new Map();
++const graveyard = [];
++const counters = { evictions: 0, collisions: 0 };
++let lruTick = 0;
+ function getTextureBatchBindGroup(textures, size, maxTextures) {
+   let uid = 2166136261;
+   for (let i = 0; i < size; i++) {
+@@ -12,7 +50,37 @@ function getTextureBatchBindGroup(textures, size, maxTextures) {
+     uid = Math.imul(uid, 16777619);
+     uid >>>= 0;
+   }
+-  return cachedGroups[uid] || generateTextureBatchBindGroup(textures, size, uid, maxTextures);
++  const entry = entries.get(uid);
++  if (entry && verifyEntry(entry, textures, size)) {
++    entry.lastUsed = ++lruTick;
++    entries.delete(uid);
++    entries.set(uid, entry);
++    return entry.group;
++  }
++  if (entry) {
++    counters.collisions++;
++    removeEntry(uid, entry);
++    graveyard.push({ group: entry.group, flushesLeft: 2 });
++  }
++  return generateTextureBatchBindGroup(textures, size, uid, maxTextures);
++}
++function verifyEntry(entry, textures, size) {
++  const uids = entry.uids;
++  if (uids.length !== size) return false;
++  for (let i = 0; i < size; i++) {
++    if (uids[i] !== textures[i].uid) return false;
++  }
++  return true;
++}
++function removeEntry(key, entry) {
++  entries.delete(key);
++  const uids = entry.uids;
++  for (let i = 0; i < uids.length; i++) {
++    const keys = bySource.get(uids[i]);
++    if (!keys) continue;
++    keys.delete(key);
++    if (keys.size === 0) bySource.delete(uids[i]);
++  }
+ }
+ function generateTextureBatchBindGroup(textures, size, key, maxTextures) {
+   const bindGroupResources = {};
+@@ -23,9 +91,72 @@ function generateTextureBatchBindGroup(textures, size, key, maxTextures) {
+     bindGroupResources[bindIndex++] = texture.style;
+   }
+   const bindGroup = new BindGroup.BindGroup(bindGroupResources);
+-  cachedGroups[key] = bindGroup;
++  if (size < maxTextures) {
++    const empty = Texture.Texture.EMPTY.source;
++    empty.off?.("change", bindGroup.onResourceChange, bindGroup);
++    empty.style?.off?.("change", bindGroup.onResourceChange, bindGroup);
++  }
++  const uids = [];
++  for (let i = 0; i < size; i++) {
++    const sourceUid = textures[i].uid;
++    uids.push(sourceUid);
++    let keys = bySource.get(sourceUid);
++    if (!keys) {
++      keys = new Set();
++      bySource.set(sourceUid, keys);
++    }
++    keys.add(key);
++  }
++  entries.set(key, { group: bindGroup, uids, lastUsed: ++lruTick });
++  if (entries.size > MAX_ENTRIES) {
++    const oldestKey = entries.keys().next().value;
++    const oldest = entries.get(oldestKey);
++    removeEntry(oldestKey, oldest);
++    graveyard.push({ group: oldest.group, flushesLeft: 2 });
++    counters.evictions++;
++  }
+   return bindGroup;
+ }
++getTextureBatchBindGroup.cache = {
++  get size() {
++    return entries.size;
++  },
++  stats() {
++    return {
++      size: entries.size,
++      evictions: counters.evictions,
++      collisions: counters.collisions,
++      graveyard: graveyard.length
++    };
++  },
++  evictBySource(source) {
++    const keys = bySource.get(source.uid);
++    if (!keys) return;
++    for (const key of [...keys]) {
++      const entry = entries.get(key);
++      if (!entry) continue;
++      removeEntry(key, entry);
++      entry.group.destroy();
++    }
++    bySource.delete(source.uid);
++  },
++  flushGraveyard() {
++    for (let i = graveyard.length - 1; i >= 0; i--) {
++      const item = graveyard[i];
++      if (--item.flushesLeft <= 0) {
++        item.group.destroy();
++        graveyard.splice(i, 1);
++      }
++    }
++  },
++  clear() {
++    for (const entry of entries.values()) entry.group.destroy();
++    entries.clear();
++    bySource.clear();
++    for (const item of graveyard) item.group.destroy();
++    graveyard.length = 0;
++  }
++};
+ 
+ exports.getTextureBatchBindGroup = getTextureBatchBindGroup;
+ //# sourceMappingURL=getTextureBatchBindGroup.js.map
+diff --git a/lib/rendering/batcher/gpu/getTextureBatchBindGroup.mjs b/lib/rendering/batcher/gpu/getTextureBatchBindGroup.mjs
+index 433fedc5a99dea5dd01d0f55f0aba7dffdb6c795..944b98aec5d70d44242b5469e01fa9e020744d87 100644
+--- a/lib/rendering/batcher/gpu/getTextureBatchBindGroup.mjs
++++ b/lib/rendering/batcher/gpu/getTextureBatchBindGroup.mjs
+@@ -2,7 +2,45 @@ import { BindGroup } from '../../renderers/gpu/shader/BindGroup.mjs';
+ import { Texture } from '../../renderers/shared/texture/Texture.mjs';
+ 
+ "use strict";
+-const cachedGroups = {};
++// [nitro patch] Bounded texture-batch bind-group cache.
++//
++// Stock pixi keeps this cache as an immortal module-level object: every distinct
++// FNV-1a key over batched source uids parks a BindGroup (plus its 'change'
++// listeners on every member source/style and on Texture.EMPTY padding) forever,
++// so a feed of churning render-target uids grows the cache — and the GPU
++// descriptor heap behind its bind groups — without bound. Replaced internals:
++// - an LRU Map bounded at MAX_ENTRIES (the bound lives at its declaration);
++// - per-hit uid verification: a 32-bit FNV collision overwrites the entry
++//   instead of serving a wrong bind group — structurally impossible, not
++//   improbable, at any cardinality;
++// - a bySource index so a dying source's entries are evicted BEFORE its
++//   destroy runs. Safety argument: BindGroup.destroy() detaches only that
++//   group's own listeners and nulls its resources — harmless before the
++//   source's own destroy; no 'change'/'destroy' event-ordering subtlety is
++//   involved because eviction precedes the destroy call entirely;
++// - a graveyard deferring LRU-evictee destruction by two flushes, because
++//   GpuBatchAdaptor caches batch.bindGroup across frames without re-calling
++//   this function. Destroying a still-held group is render-benign (_touch
++//   for-ins over null, _key stays cached, BindGroupSystem._hash still serves
++//   the live GPUBindGroup); the only hazard needs a triple coincidence —
++//   batch static across flushes AND LRU-evicted AND a member destroyed while
++//   displayed later — and that last leg is a loud '[BindGroup] destroyed'
++//   warn, never silence;
++// - a miss-path strip of the 'change' listeners padding slots attach to
++//   Texture.EMPTY's source/style (EMPTY is immortal and immutable; those
++//   listeners are an immortality chain from every cached group);
++// - a control surface (getTextureBatchBindGroup.cache), consumed exclusively
++//   by nitro-renderer's BatchGroupCacheControl: evictBySource at sanctioned
++//   texture death, flushGraveyard once per frame flush, clear on device
++//   restart (module state must never cross devices).
++// Import-safe on WebGL/headless: no device or DOM access at module scope; on
++// those backends the cache manages inert JS objects harmlessly.
++const MAX_ENTRIES = 4096;
++const entries = new Map();
++const bySource = new Map();
++const graveyard = [];
++const counters = { evictions: 0, collisions: 0 };
++let lruTick = 0;
+ function getTextureBatchBindGroup(textures, size, maxTextures) {
+   let uid = 2166136261;
+   for (let i = 0; i < size; i++) {
+@@ -10,7 +48,37 @@ function getTextureBatchBindGroup(textures, size, maxTextures) {
+     uid = Math.imul(uid, 16777619);
+     uid >>>= 0;
+   }
+-  return cachedGroups[uid] || generateTextureBatchBindGroup(textures, size, uid, maxTextures);
++  const entry = entries.get(uid);
++  if (entry && verifyEntry(entry, textures, size)) {
++    entry.lastUsed = ++lruTick;
++    entries.delete(uid);
++    entries.set(uid, entry);
++    return entry.group;
++  }
++  if (entry) {
++    counters.collisions++;
++    removeEntry(uid, entry);
++    graveyard.push({ group: entry.group, flushesLeft: 2 });
++  }
++  return generateTextureBatchBindGroup(textures, size, uid, maxTextures);
++}
++function verifyEntry(entry, textures, size) {
++  const uids = entry.uids;
++  if (uids.length !== size) return false;
++  for (let i = 0; i < size; i++) {
++    if (uids[i] !== textures[i].uid) return false;
++  }
++  return true;
++}
++function removeEntry(key, entry) {
++  entries.delete(key);
++  const uids = entry.uids;
++  for (let i = 0; i < uids.length; i++) {
++    const keys = bySource.get(uids[i]);
++    if (!keys) continue;
++    keys.delete(key);
++    if (keys.size === 0) bySource.delete(uids[i]);
++  }
+ }
+ function generateTextureBatchBindGroup(textures, size, key, maxTextures) {
+   const bindGroupResources = {};
+@@ -21,9 +89,72 @@ function generateTextureBatchBindGroup(textures, size, key, maxTextures) {
+     bindGroupResources[bindIndex++] = texture.style;
+   }
+   const bindGroup = new BindGroup(bindGroupResources);
+-  cachedGroups[key] = bindGroup;
++  if (size < maxTextures) {
++    const empty = Texture.EMPTY.source;
++    empty.off?.("change", bindGroup.onResourceChange, bindGroup);
++    empty.style?.off?.("change", bindGroup.onResourceChange, bindGroup);
++  }
++  const uids = [];
++  for (let i = 0; i < size; i++) {
++    const sourceUid = textures[i].uid;
++    uids.push(sourceUid);
++    let keys = bySource.get(sourceUid);
++    if (!keys) {
++      keys = new Set();
++      bySource.set(sourceUid, keys);
++    }
++    keys.add(key);
++  }
++  entries.set(key, { group: bindGroup, uids, lastUsed: ++lruTick });
++  if (entries.size > MAX_ENTRIES) {
++    const oldestKey = entries.keys().next().value;
++    const oldest = entries.get(oldestKey);
++    removeEntry(oldestKey, oldest);
++    graveyard.push({ group: oldest.group, flushesLeft: 2 });
++    counters.evictions++;
++  }
+   return bindGroup;
+ }
++getTextureBatchBindGroup.cache = {
++  get size() {
++    return entries.size;
++  },
++  stats() {
++    return {
++      size: entries.size,
++      evictions: counters.evictions,
++      collisions: counters.collisions,
++      graveyard: graveyard.length
++    };
++  },
++  evictBySource(source) {
++    const keys = bySource.get(source.uid);
++    if (!keys) return;
++    for (const key of [...keys]) {
++      const entry = entries.get(key);
++      if (!entry) continue;
++      removeEntry(key, entry);
++      entry.group.destroy();
++    }
++    bySource.delete(source.uid);
++  },
++  flushGraveyard() {
++    for (let i = graveyard.length - 1; i >= 0; i--) {
++      const item = graveyard[i];
++      if (--item.flushesLeft <= 0) {
++        item.group.destroy();
++        graveyard.splice(i, 1);
++      }
++    }
++  },
++  clear() {
++    for (const entry of entries.values()) entry.group.destroy();
++    entries.clear();
++    bySource.clear();
++    for (const item of graveyard) item.group.destroy();
++    graveyard.length = 0;
++  }
++};
+ 
+ export { getTextureBatchBindGroup };
+ //# sourceMappingURL=getTextureBatchBindGroup.mjs.map
+diff --git a/lib/rendering/renderers/gpu/BindGroupSystem.js b/lib/rendering/renderers/gpu/BindGroupSystem.js
+index cf112cbd76444455eb2e435ac6526002514ab722..5773d8a3bd954b17aaa17326f02e742c11066038 100644
+--- a/lib/rendering/renderers/gpu/BindGroupSystem.js
++++ b/lib/rendering/renderers/gpu/BindGroupSystem.js
+@@ -3,9 +3,24 @@
+ var Extensions = require('../../../extensions/Extensions.js');
+ 
+ "use strict";
++// [nitro patch] Stock pixi never removes a _hash entry, so the GPUBindGroup
++// wrapper of every batch key that ever existed pins its descriptors for the
++// device's life. Entries gain a per-key lastUsed ms stamp (written on every
++// getBindGroup) and a postrender() sweep — auto-joined to the renderer's
++// postrender runner by method name, mirroring the GC registration idiom of
++// GpuTextureSystem/RenderTargetSystem — prunes entries unused for over 60 s at
++// a 30 s cadence (the bound of this cache; leak rule 4). Live batches call
++// getBindGroup on every execute, so only orphaned keys can age past the
++// window; a pruned key that comes back simply recreates on the next miss.
++// Import-safe headless: no device access outside _createBindGroup.
++const PRUNE_INTERVAL_MS = 3e4;
++const MAX_UNUSED_MS = 6e4;
+ class BindGroupSystem {
+   constructor(renderer) {
+     this._hash = /* @__PURE__ */ Object.create(null);
++    this._lastUsed = /* @__PURE__ */ Object.create(null);
++    this._lastPrune = 0;
++    this._pruned = 0;
+     this._renderer = renderer;
+   }
+   contextChange(gpu) {
+@@ -14,8 +29,34 @@ class BindGroupSystem {
+   getBindGroup(bindGroup, program, groupIndex) {
+     const key = `${bindGroup._key}:${program._layoutKey << 4 | groupIndex}`;
+     const gpuBindGroup = this._hash[key] || this._createBindGroup(key, bindGroup, program, groupIndex);
++    this._lastUsed[key] = Date.now();
+     return gpuBindGroup;
+   }
++  postrender() {
++    const now = Date.now();
++    if (now - this._lastPrune < PRUNE_INTERVAL_MS) return;
++    this._lastPrune = now;
++    const hash = this._hash;
++    if (!hash) return;
++    for (const key in hash) {
++      const last = this._lastUsed[key];
++      if (last === void 0) {
++        this._lastUsed[key] = now;
++        continue;
++      }
++      if (now - last > MAX_UNUSED_MS) {
++        delete hash[key];
++        delete this._lastUsed[key];
++        this._pruned++;
++      }
++    }
++  }
++  get cacheStats() {
++    return {
++      size: this._hash ? Object.keys(this._hash).length : 0,
++      pruned: this._pruned
++    };
++  }
+   _createBindGroup(key, group, program, groupIndex) {
+     const device = this._gpu.device;
+     const groupLayout = program.layout[groupIndex];
+diff --git a/lib/rendering/renderers/gpu/BindGroupSystem.mjs b/lib/rendering/renderers/gpu/BindGroupSystem.mjs
+index afe9053c7c07a2bf5d8749b51c5efb5c5150192d..6e2bae9bc24b321110798f204889f154d0aec297 100644
+--- a/lib/rendering/renderers/gpu/BindGroupSystem.mjs
++++ b/lib/rendering/renderers/gpu/BindGroupSystem.mjs
+@@ -1,9 +1,24 @@
+ import { ExtensionType } from '../../../extensions/Extensions.mjs';
+ 
+ "use strict";
++// [nitro patch] Stock pixi never removes a _hash entry, so the GPUBindGroup
++// wrapper of every batch key that ever existed pins its descriptors for the
++// device's life. Entries gain a per-key lastUsed ms stamp (written on every
++// getBindGroup) and a postrender() sweep — auto-joined to the renderer's
++// postrender runner by method name, mirroring the GC registration idiom of
++// GpuTextureSystem/RenderTargetSystem — prunes entries unused for over 60 s at
++// a 30 s cadence (the bound of this cache; leak rule 4). Live batches call
++// getBindGroup on every execute, so only orphaned keys can age past the
++// window; a pruned key that comes back simply recreates on the next miss.
++// Import-safe headless: no device access outside _createBindGroup.
++const PRUNE_INTERVAL_MS = 3e4;
++const MAX_UNUSED_MS = 6e4;
+ class BindGroupSystem {
+   constructor(renderer) {
+     this._hash = /* @__PURE__ */ Object.create(null);
++    this._lastUsed = /* @__PURE__ */ Object.create(null);
++    this._lastPrune = 0;
++    this._pruned = 0;
+     this._renderer = renderer;
+   }
+   contextChange(gpu) {
+@@ -12,8 +27,34 @@ class BindGroupSystem {
+   getBindGroup(bindGroup, program, groupIndex) {
+     const key = `${bindGroup._key}:${program._layoutKey << 4 | groupIndex}`;
+     const gpuBindGroup = this._hash[key] || this._createBindGroup(key, bindGroup, program, groupIndex);
++    this._lastUsed[key] = Date.now();
+     return gpuBindGroup;
+   }
++  postrender() {
++    const now = Date.now();
++    if (now - this._lastPrune < PRUNE_INTERVAL_MS) return;
++    this._lastPrune = now;
++    const hash = this._hash;
++    if (!hash) return;
++    for (const key in hash) {
++      const last = this._lastUsed[key];
++      if (last === void 0) {
++        this._lastUsed[key] = now;
++        continue;
++      }
++      if (now - last > MAX_UNUSED_MS) {
++        delete hash[key];
++        delete this._lastUsed[key];
++        this._pruned++;
++      }
++    }
++  }
++  get cacheStats() {
++    return {
++      size: this._hash ? Object.keys(this._hash).length : 0,
++      pruned: this._pruned
++    };
++  }
+   _createBindGroup(key, group, program, groupIndex) {
+     const device = this._gpu.device;
+     const groupLayout = program.layout[groupIndex];

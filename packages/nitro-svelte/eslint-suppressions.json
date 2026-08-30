@@ -19,11 +19,6 @@
       "count": 7
     }
   },
-  "src/core/room/policy/RoomPolicy.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "src/core/room/policy/roomBuildIcon.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1

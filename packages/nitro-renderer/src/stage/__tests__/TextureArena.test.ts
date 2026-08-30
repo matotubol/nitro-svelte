@@ -4,19 +4,30 @@ import { ReclaimQueue } from '../gpu/ReclaimQueue';
 import { TextureArena } from '../gpu/TextureArena';
 import { createFakeFactory } from './FakeTexture';
 
-// mirrors GpuService.flushFrame: advance, evict, then flush the reclaim queue
+// mirrors GpuService.flushFrame: evict, then flush the reclaim queue
 const flushFrame = (arena: TextureArena, reclaim: ReclaimQueue) => {
-    arena.advanceFrame();
     arena.evictIdle();
     reclaim.flush();
 };
 
-const createArena = (idleEvictFrames?: number) => {
+// fake wall clock injected as the arena's `now`; frames and time advance independently
+const createArena = (idleEvictMs?: number) => {
     const reclaim = new ReclaimQueue();
     const fakes = createFakeFactory();
-    const arena = new TextureArena(reclaim, fakes.factory, idleEvictFrames);
+    const clock = { now: 0 };
+    const arena = new TextureArena(
+        reclaim,
+        fakes.factory,
+        idleEvictMs,
+        () => clock.now,
+    );
 
-    return { arena, reclaim, ...fakes };
+    return {
+        arena,
+        reclaim,
+        advanceClock: (ms: number) => (clock.now += ms),
+        ...fakes,
+    };
 };
 
 describe('TextureArena', () => {
@@ -99,8 +110,8 @@ describe('TextureArena', () => {
         expect(arena.leaseCount).toBe(1);
     });
 
-    it('evicts pooled textures idle past the threshold, destroying them one flush later', () => {
-        const { arena, reclaim } = createArena(2);
+    it('evicts pooled textures idle past the ms window, destroying them one flush later', () => {
+        const { arena, reclaim, advanceClock } = createArena(3000);
         const lease = arena.lease(32, 32);
         const texture = lease.texture;
 
@@ -109,13 +120,67 @@ describe('TextureArena', () => {
         flushFrame(arena, reclaim);
         flushFrame(arena, reclaim);
 
-        // pooled now; idle for 2 more frames triggers eviction
-        flushFrame(arena, reclaim);
+        // pooled now; sitting idle past the window triggers eviction
+        advanceClock(3000);
         flushFrame(arena, reclaim);
 
         // eviction queued the destroy this frame; it must not have run yet
         expect(texture.destroyed).toBe(false);
+        expect(arena.bytes).toBe(0);
 
+        flushFrame(arena, reclaim);
+
+        expect(texture.destroyed).toBe(true);
+    });
+
+    it('frame rate does not shrink the idle window: many flushes, no time, no evict', () => {
+        const { arena, reclaim, advanceClock } = createArena(3000);
+        const lease = arena.lease(32, 32);
+        const texture = lease.texture;
+
+        lease.release();
+
+        flushFrame(arena, reclaim);
+        flushFrame(arena, reclaim);
+
+        // the >100 fps edge: hundreds of frames inside the window must not evict
+        advanceClock(2999);
+        for (let i = 0; i < 500; i++) flushFrame(arena, reclaim);
+
+        expect(texture.destroyed).toBe(false);
+        expect(arena.lease(32, 32).texture).toBe(texture);
+    });
+
+    it('a pooled texture re-leased within the window restarts its idle clock', () => {
+        const { arena, reclaim, advanceClock } = createArena(3000);
+        const first = arena.lease(32, 32);
+        const texture = first.texture;
+
+        first.release();
+
+        flushFrame(arena, reclaim);
+        flushFrame(arena, reclaim);
+
+        advanceClock(2000);
+
+        const second = arena.lease(32, 32);
+
+        expect(second.texture).toBe(texture);
+
+        second.release();
+
+        flushFrame(arena, reclaim);
+        flushFrame(arena, reclaim);
+
+        // 2000ms from the ORIGINAL pooling would now be 4000ms total — but the
+        // re-lease reset idleSince, so the texture survives
+        advanceClock(2000);
+        flushFrame(arena, reclaim);
+        flushFrame(arena, reclaim);
+
+        expect(texture.destroyed).toBe(false);
+
+        advanceClock(1000);
         flushFrame(arena, reclaim);
         flushFrame(arena, reclaim);
 
@@ -128,7 +193,7 @@ describe('TextureArena', () => {
         const leaseB = arena.lease(16, 16);
 
         expect(arena.leaseCount).toBe(2);
-        expect(arena.bytes).toBe((32 * 32 * 4) + (16 * 16 * 4));
+        expect(arena.bytes).toBe(32 * 32 * 4 + 16 * 16 * 4);
 
         leaseA.release();
         leaseB.release();
@@ -138,6 +203,6 @@ describe('TextureArena', () => {
 
         // pooled textures still count as owned bytes, but not as live leases
         expect(arena.leaseCount).toBe(0);
-        expect(arena.bytes).toBe((32 * 32 * 4) + (16 * 16 * 4));
+        expect(arena.bytes).toBe(32 * 32 * 4 + 16 * 16 * 4);
     });
 });

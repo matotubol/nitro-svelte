@@ -1,7 +1,8 @@
 import { RoomId, RoomObjectCategoryEnum, Vector3d } from '@nitrodevco/nitro-api';
 import { type Container, Ticker } from 'pixi.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { TextureUtils } from '../../utils/TextureUtils';
 import { FrameClock } from '../frame/FrameClock';
 import { FrameDriver } from '../frame/FrameDriver';
 import { GpuService } from '../gpu/GpuService';
@@ -10,19 +11,25 @@ import type { PreviewBlitBackend } from '../services/PreviewerService';
 import { PreviewerService } from '../services/PreviewerService';
 
 // GetConfigValue reads window.NitroParsedConfig; node tests stub it empty
-(globalThis as unknown as { window: { NitroParsedConfig: Record<string, unknown> } }).window ??= { NitroParsedConfig: {} };
+(
+    globalThis as unknown as { window: { NitroParsedConfig: Record<string, unknown> } }
+).window ??= { NitroParsedConfig: {} };
 
 const FAKE_TICKER = {} as Ticker;
 
 const makeHarness = () => {
     const gpu = new GpuService();
-    const driver = new FrameDriver(gpu, () => { }, 32);
+    const driver = new FrameDriver(gpu, () => {}, 32);
     const unregistered: RoomStage[] = [];
     const createdIds: number[] = [];
     const createRoom = (roomId: number): RoomStage => {
         createdIds.push(roomId);
 
-        return new RoomStage(roomId, { gpu, driver, unregister: room => unregistered.push(room) });
+        return new RoomStage(roomId, {
+            gpu,
+            driver,
+            unregister: room => unregistered.push(room),
+        });
     };
     const blits: { scene: Container; canvas: HTMLCanvasElement }[] = [];
     const released: HTMLCanvasElement[] = [];
@@ -33,12 +40,25 @@ const makeHarness = () => {
     const previewer = new PreviewerService({ gpu, createRoom, blitter });
     const tick = () => previewer.renderHook(driver.clock, FAKE_TICKER);
     // FrameClock.time reads the shared ticker; stamp checks are animation-cadence gated
-    const advance = (ms: number) => { Ticker.shared.lastTime += ms; };
+    const advance = (ms: number) => {
+        Ticker.shared.lastTime += ms;
+    };
 
-    return { gpu, driver, previewer, tick, advance, blits, released, createdIds, unregistered };
+    return {
+        gpu,
+        driver,
+        previewer,
+        tick,
+        advance,
+        blits,
+        released,
+        createdIds,
+        unregistered,
+    };
 };
 
-const fakeCanvas = (): HTMLCanvasElement => ({ width: 170, height: 130 } as HTMLCanvasElement);
+const fakeCanvas = (): HTMLCanvasElement =>
+    ({ width: 170, height: 130 }) as HTMLCanvasElement;
 
 describe('PreviewerService', () => {
     it('creates rooms in the previewer id namespace, detached from any stage root', () => {
@@ -91,7 +111,9 @@ describe('PreviewerService', () => {
         expect(blits).toHaveLength(1);
 
         // updateCounter bump = what an animating/moving object does every frame
-        handle.room.getObject(RoomSpecialIds.ROOM, RoomObjectCategoryEnum.Room)?.setLocation(new Vector3d(1, 1, 0));
+        handle.room
+            .getObject(RoomSpecialIds.ROOM, RoomObjectCategoryEnum.Room)
+            ?.setLocation(new Vector3d(1, 1, 0));
 
         // same-tick check is gated: implicit changes surface at the animation cadence
         tick();
@@ -194,6 +216,39 @@ describe('PreviewerService', () => {
         expect(blits).toHaveLength(before);
     });
 
+    it('device loss releases every bound canvas texture but keeps the binding', () => {
+        const { previewer, tick, blits } = makeHarness();
+        const bound = previewer.create({ roomId: 8, width: 170, height: 130 });
+        const unbound = previewer.create({ roomId: 9, width: 170, height: 130 });
+        const canvas = fakeCanvas();
+
+        bound.bindCanvas(canvas);
+        tick();
+
+        expect(blits).toHaveLength(1);
+
+        const release = vi
+            .spyOn(TextureUtils, 'releaseCanvas')
+            .mockImplementation(() => undefined);
+
+        previewer.handleDeviceLost();
+
+        // only the bound canvas had a CanvasSource configured against the dead device
+        expect(release).toHaveBeenCalledTimes(1);
+        expect(release).toHaveBeenCalledWith(canvas);
+
+        // the binding survives and the preview is dirty: the next tick repaints into
+        // the same canvas (which now mints a fresh CanvasSource on blit)
+        tick();
+
+        expect(blits).toHaveLength(2);
+        expect(blits[1]?.canvas).toBe(canvas);
+
+        release.mockRestore();
+        unbound.dispose();
+        bound.dispose();
+    });
+
     it('getObjectBounds ports the legacy formula: zoom around the world origin', () => {
         const { previewer } = makeHarness();
         const handle = previewer.create({ roomId: 5, width: 170, height: 130 });
@@ -201,7 +256,12 @@ describe('PreviewerService', () => {
 
         // fake a handle with known unzoomed canvas bounds
         (handle.room.objects as { get: unknown }).get = () => ({
-            screenBounds: () => ({ x: world.position.x + 40, y: world.position.y + 20, width: 30, height: 10 }),
+            screenBounds: () => ({
+                x: world.position.x + 40,
+                y: world.position.y + 20,
+                width: 30,
+                height: 10,
+            }),
         });
 
         handle.setZoom(0.5);

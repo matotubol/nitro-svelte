@@ -3,6 +3,7 @@ import type { Container } from 'pixi.js';
 import { getCanvasTexture } from 'pixi.js';
 
 import { TextureUtils } from '../../utils';
+import { SubmitTally } from '../../utils/SubmitTally';
 import { FrameClock } from '../frame/FrameClock';
 import type { FrameHook } from '../frame/FrameDriver';
 import type { GpuService } from '../gpu/GpuService';
@@ -56,8 +57,10 @@ class GpuPreviewBlitBackend implements PreviewBlitBackend {
         const width = Math.max(1, canvas.width);
         const height = Math.max(1, canvas.height);
 
-        if ((target.source.pixelWidth !== width) || (target.source.pixelHeight !== height)) target.source.resize(width, height, 1);
+        if (target.source.pixelWidth !== width || target.source.pixelHeight !== height)
+            target.source.resize(width, height, 1);
 
+        SubmitTally.note();
         renderer.render({ container: scene, target, clear: true });
     }
 
@@ -74,7 +77,12 @@ export type PreviewerDeps = {
     blitter?: PreviewBlitBackend;
 };
 
-export type PreviewScreenBounds = { x: number; y: number; width: number; height: number };
+export type PreviewScreenBounds = {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+};
 
 // One live preview: a detached RoomStage rendered into a bound 2D canvas on dirty frames.
 // The handle owns the scene world transform (zoom/offset/anchor) — RoomStage camera
@@ -102,7 +110,13 @@ export class PreviewRoomHandle {
     private _disposed = false;
     private _onDispose: (handle: PreviewRoomHandle) => void;
 
-    constructor(room: RoomStage, blitter: PreviewBlitBackend, width: number, height: number, onDispose: (handle: PreviewRoomHandle) => void) {
+    constructor(
+        room: RoomStage,
+        blitter: PreviewBlitBackend,
+        width: number,
+        height: number,
+        onDispose: (handle: PreviewRoomHandle) => void,
+    ) {
         this.room = room;
         this._blitter = blitter;
         this._width = Math.max(1, width);
@@ -172,7 +186,7 @@ export class PreviewRoomHandle {
         width = Math.max(1, Math.floor(width));
         height = Math.max(1, Math.floor(height));
 
-        if ((width === this._width) && (height === this._height)) return;
+        if (width === this._width && height === this._height) return;
 
         this._width = width;
         this._height = height;
@@ -216,7 +230,7 @@ export class PreviewRoomHandle {
         x = ~~x;
         y = ~~y;
 
-        if ((x === this._offsetX) && (y === this._offsetY)) return false;
+        if (x === this._offsetX && y === this._offsetY) return false;
 
         this._offsetX = x;
         this._offsetY = y;
@@ -239,7 +253,10 @@ export class PreviewRoomHandle {
     }
 
     // port of Room.getRoomObjectBoundingRectangle: canvas-space AABB incl. zoom + offset
-    public getObjectBounds(objectId: number, category: number): PreviewScreenBounds | undefined {
+    public getObjectBounds(
+        objectId: number,
+        category: number,
+    ): PreviewScreenBounds | undefined {
         const handle = this.room.objects.get(category, objectId);
         const bounds = handle?.screenBounds();
 
@@ -248,8 +265,8 @@ export class PreviewRoomHandle {
         const world = this.room.scene.world;
 
         return {
-            x: ((bounds.x - world.position.x) * this._zoom) + world.position.x,
-            y: ((bounds.y - world.position.y) * this._zoom) + world.position.y,
+            x: (bounds.x - world.position.x) * this._zoom + world.position.x,
+            y: (bounds.y - world.position.y) * this._zoom + world.position.y,
             width: bounds.width * this._zoom,
             height: bounds.height * this._zoom,
         };
@@ -263,6 +280,18 @@ export class PreviewRoomHandle {
     }
 
     public markDirty(): void {
+        this._dirty = true;
+    }
+
+    // Device loss: a surviving CanvasSource keeps its _gpuContext configured against
+    // the dead device, and pixi only configures a context when it is null — so the
+    // cached canvas texture must die now (device gone: immediate, not via reclaim).
+    // The canvas stays bound; the next dirty blit re-creates a fresh CanvasSource.
+    public handleDeviceLost(): void {
+        if (!this._canvas) return;
+
+        TextureUtils.releaseCanvas(this._canvas);
+
         this._dirty = true;
     }
 
@@ -285,7 +314,9 @@ export class PreviewRoomHandle {
         if (geometry.updateId !== this._anchorUpdateId) {
             this._anchorUpdateId = geometry.updateId;
 
-            const anchor = geometry.getScreenPoint(new Vector3d(this._anchor.x, this._anchor.y, this._anchor.z));
+            const anchor = geometry.getScreenPoint(
+                new Vector3d(this._anchor.x, this._anchor.y, this._anchor.z),
+            );
 
             this._anchorScreen.x = anchor.x;
             this._anchorScreen.y = anchor.y;
@@ -295,8 +326,12 @@ export class PreviewRoomHandle {
 
         world.scale.set(this._zoom);
         world.position.set(
-            Math.round(this._width / 2) + this._offsetX - (this._anchorScreen.x * this._zoom),
-            Math.round(this._height / 2) + this._offsetY - (this._anchorScreen.y * this._zoom),
+            Math.round(this._width / 2) +
+                this._offsetX -
+                this._anchorScreen.x * this._zoom,
+            Math.round(this._height / 2) +
+                this._offsetY -
+                this._anchorScreen.y * this._zoom,
         );
     }
 
@@ -322,13 +357,17 @@ export class PreviewRoomHandle {
 
         // stamp check at the animation cadence — sprite animation only steps at 24fps;
         // explicit changes set _dirty and blit the same frame regardless of the window
-        if (!this._dirty && ((time - this._stampCheckAt) < FrameClock.ANIMATION_INTERVAL_MS)) return;
+        if (
+            !this._dirty &&
+            time - this._stampCheckAt < FrameClock.ANIMATION_INTERVAL_MS
+        )
+            return;
 
         this._stampCheckAt = time;
 
         const stamp = this.room.visualStamp();
 
-        if (!this._dirty && (stamp === this._lastStamp)) return;
+        if (!this._dirty && stamp === this._lastStamp) return;
 
         this._dirty = false;
         this._lastStamp = stamp;
@@ -360,15 +399,30 @@ export class PreviewerService {
         return this._handles.size;
     }
 
+    // wired to GpuService.onDeviceLost by NitroStage.init
+    public handleDeviceLost(): void {
+        for (const handle of this._handles) handle.handleDeviceLost();
+    }
+
     public create(options: PreviewCreateOptions): PreviewRoomHandle {
         const room = this._deps.createRoom(RoomId.makeRoomPreviewerId(options.roomId));
 
         // legacy previewCanvas.setBackground(false): previews sit over UI, no black quad
         room.scene.setBackgroundVisible(false);
         room.parseFloorPlan(buildPreviewModel(PREVIEW_MAP_SIZE), -1);
-        room.setPlaneTypes(PREVIEW_FLOOR_TYPE, PREVIEW_WALL_TYPE, PREVIEW_LANDSCAPE_TYPE);
+        room.setPlaneTypes(
+            PREVIEW_FLOOR_TYPE,
+            PREVIEW_WALL_TYPE,
+            PREVIEW_LANDSCAPE_TYPE,
+        );
 
-        const handle = new PreviewRoomHandle(room, this._blitter, options.width, options.height, h => this._handles.delete(h));
+        const handle = new PreviewRoomHandle(
+            room,
+            this._blitter,
+            options.width,
+            options.height,
+            h => this._handles.delete(h),
+        );
 
         this._handles.add(handle);
 

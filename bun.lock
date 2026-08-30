@@ -93,6 +93,7 @@
       },
       "devDependencies": {
         "@eslint/js": "catalog:",
+        "@pixi/devtools": "^2.0.1",
         "@sveltejs/vite-plugin-svelte": "^6.2.1",
         "@tailwindcss/forms": "^0.5.11",
         "@tailwindcss/vite": "^4.3.2",
@@ -114,6 +115,9 @@
     "gl",
     "canvas",
   ],
+  "patchedDependencies": {
+    "pixi.js@8.20.1": "patches/pixi.js@8.20.1.patch",
+  },
   "catalog": {
     "@eslint/js": "^10.0.1",
     "@stylistic/eslint-plugin": "^5.10.0",
@@ -243,6 +247,8 @@
     "@oxc-project/types": ["@oxc-project/types@0.146.0", "", {}, "sha512-XC0QsnnhVe7sLIWmYmdPw7x5P0h4W8vUU3Nv1ySgWXtvCz8NizoAEpGXA0sOYoJQV2Rl13LgURAHQ5cI5ILCSA=="],
 
     "@pixi/colord": ["@pixi/colord@2.9.6", "", {}, "sha512-nezytU2pw587fQstUu1AsJZDVEynjskwOL+kibwcdxsMBFqPsFFNA7xl0ii/gXuDi6M0xj3mfRJj8pBSc2jCfA=="],
+
+    "@pixi/devtools": ["@pixi/devtools@2.0.1", "", { "peerDependencies": { "pixi.js": "^7 || ^8" } }, "sha512-TFCqNkJoLNYHDELgQ3bKWvA33twWpoUhQB8Y+hneBdDBunRsqZ5ZzwH7+6E5eVaVn7eeLAXHs9QGRGsxM0fRlw=="],
 
     "@pixi/node": ["@pixi/node@8.0.0", "", { "peerDependencies": { "@xmldom/xmldom": "^0.8.11", "canvas": "^3.2.0", "cross-fetch": "^4.1.0", "gl": "^8.1.6", "pixi.js": "^8.18.1" } }, "sha512-7Kv9s6qnDWz8/g0crcFIjoiMuGaJZvGx599d3V3+iVqAfEM/didUSPKWVRHurfvzhEHFPKu9HKjTIjwYwSRrdA=="],
 

@@ -2,6 +2,8 @@ import type { ExtractedImage } from '@nitrodevco/nitro-api';
 import type { Renderer, Texture, TextureSource } from 'pixi.js';
 import { DOMAdapter } from 'pixi.js';
 
+import { SubmitTally } from './SubmitTally';
+
 /*
  * The ONE way pixels leave the GPU (see CLAUDE.md "pixi facts"): pixi's extract
  * surface (extract.image/base64/canvas/pixels, texture.generateCanvas/getPixels on
@@ -38,7 +40,11 @@ type GpuBufferLike = {
 type GpuCommandEncoderLike = {
     copyTextureToBuffer(
         source: { texture: unknown; origin: { x: number; y: number } },
-        destination: { buffer: GpuBufferLike; bytesPerRow: number; rowsPerImage: number },
+        destination: {
+            buffer: GpuBufferLike;
+            bytesPerRow: number;
+            rowsPerImage: number;
+        },
         copySize: { width: number; height: number; depthOrArrayLayers: number },
     ): void;
     finish(): unknown;
@@ -52,7 +58,11 @@ type GpuDeviceLike = {
 
 type GpuTextureAccess = {
     getGpuSource(source: TextureSource): unknown;
-    getPixels(texture: Texture): { pixels: Uint8ClampedArray | Uint8Array; width: number; height: number };
+    getPixels(texture: Texture): {
+        pixels: Uint8ClampedArray | Uint8Array;
+        width: number;
+        height: number;
+    };
 };
 
 export const alignedBytesPerRow = (width: number): number =>
@@ -74,8 +84,8 @@ export const unpackReadbackRows = (
         const outStart = y * width * 4;
 
         for (let x = 0; x < width; x++) {
-            const src = rowStart + (x * 4);
-            const dst = outStart + (x * 4);
+            const src = rowStart + x * 4;
+            const dst = outStart + x * 4;
             const alpha = mapped[src + 3];
 
             if (!alpha) continue;
@@ -99,7 +109,7 @@ export const unpremultiplyInPlace = (pixels: Uint8ClampedArray): Uint8ClampedArr
     for (let i = 0; i < pixels.length; i += 4) {
         const alpha = pixels[i + 3];
 
-        if (!alpha || (alpha === 255)) continue;
+        if (!alpha || alpha === 255) continue;
 
         pixels[i] = Math.min(255, Math.round((pixels[i] * 255) / alpha));
         pixels[i + 1] = Math.min(255, Math.round((pixels[i + 1] * 255) / alpha));
@@ -115,32 +125,56 @@ export class TextureReadback {
     // split keys on device presence, not RendererType: a numeric-enum comparison trips
     // either no-unsafe-enum-comparison or no-unnecessary-type-assertion, and the
     // device is what the copy actually needs.
-    public static async readTexturePixels(renderer: Renderer, texture: Texture): Promise<ReadbackPixels> {
+    public static async readTexturePixels(
+        renderer: Renderer,
+        texture: Texture,
+    ): Promise<ReadbackPixels> {
         const source = texture.source;
 
-        if (!source || source.destroyed) throw new Error('TextureReadback: source destroyed');
+        if (!source || source.destroyed)
+            throw new Error('TextureReadback: source destroyed');
 
-        const device = (renderer as unknown as { gpu?: { device?: GpuDeviceLike } }).gpu?.device;
+        const device = (renderer as unknown as { gpu?: { device?: GpuDeviceLike } }).gpu
+            ?.device;
 
         if (!device) {
-            const result = (renderer.texture as unknown as GpuTextureAccess).getPixels(texture);
-            const pixels = result.pixels instanceof Uint8ClampedArray
-                ? result.pixels
-                : new Uint8ClampedArray(result.pixels.buffer, result.pixels.byteOffset, result.pixels.byteLength);
+            const result = (renderer.texture as unknown as GpuTextureAccess).getPixels(
+                texture,
+            );
+            const pixels =
+                result.pixels instanceof Uint8ClampedArray
+                    ? result.pixels
+                    : new Uint8ClampedArray(
+                          result.pixels.buffer,
+                          result.pixels.byteOffset,
+                          result.pixels.byteLength,
+                      );
 
             // pixi's GL readback returns premultiplied bytes (its unpremultiply is
             // compiled out); straighten so both backends agree
-            return { pixels: unpremultiplyInPlace(pixels), width: result.width, height: result.height };
+            return {
+                pixels: unpremultiplyInPlace(pixels),
+                width: result.width,
+                height: result.height,
+            };
         }
 
         const resolution = source.resolution;
         const frame = texture.frame;
         const x = Math.max(0, Math.round(frame.x * resolution));
         const y = Math.max(0, Math.round(frame.y * resolution));
-        const width = Math.max(1, Math.min(Math.round(frame.width * resolution), source.pixelWidth - x));
-        const height = Math.max(1, Math.min(Math.round(frame.height * resolution), source.pixelHeight - y));
+        const width = Math.max(
+            1,
+            Math.min(Math.round(frame.width * resolution), source.pixelWidth - x),
+        );
+        const height = Math.max(
+            1,
+            Math.min(Math.round(frame.height * resolution), source.pixelHeight - y),
+        );
         const bytesPerRow = alignedBytesPerRow(width);
-        const gpuTexture = (renderer.texture as unknown as GpuTextureAccess).getGpuSource(source);
+        const gpuTexture = (
+            renderer.texture as unknown as GpuTextureAccess
+        ).getGpuSource(source);
         const buffer = device.createBuffer({
             size: bytesPerRow * height,
             usage: GPU_BUFFER_USAGE_MAP_READ | GPU_BUFFER_USAGE_COPY_DST,
@@ -154,12 +188,19 @@ export class TextureReadback {
                 { buffer, bytesPerRow, rowsPerImage: height },
                 { width, height, depthOrArrayLayers: 1 },
             );
+            SubmitTally.note();
             device.queue.submit([encoder.finish()]);
 
             await buffer.mapAsync(GPU_MAP_READ);
 
             const mapped = new Uint8Array(buffer.getMappedRange());
-            const pixels = unpackReadbackRows(mapped, width, height, bytesPerRow, source.format === 'bgra8unorm');
+            const pixels = unpackReadbackRows(
+                mapped,
+                width,
+                height,
+                bytesPerRow,
+                source.format === 'bgra8unorm',
+            );
 
             buffer.unmap();
 
@@ -183,24 +224,34 @@ export class TextureReadback {
         };
     }
 
-    public static async readTextureImage(renderer: Renderer, texture: Texture): Promise<ExtractedImage> {
+    public static async readTextureImage(
+        renderer: Renderer,
+        texture: Texture,
+    ): Promise<ExtractedImage> {
         return this.encodeImageUrl(await this.readTexturePixels(renderer, texture));
     }
 
     // ONE reusable encode canvas for the page: resized per call, never abandoned. The
     // canvas must be EXACT-size (a pooled larger canvas would encode its padding).
-    private static _canvas: ReturnType<ReturnType<typeof DOMAdapter.get>['createCanvas']> | null = null;
+    private static _canvas: ReturnType<
+        ReturnType<typeof DOMAdapter.get>['createCanvas']
+    > | null = null;
     private static _context: CanvasRenderingContext2D | null = null;
 
-    private static encodeSurface(width: number, height: number): { context: CanvasRenderingContext2D } {
+    private static encodeSurface(
+        width: number,
+        height: number,
+    ): { context: CanvasRenderingContext2D } {
         if (!this._canvas) {
             this._canvas = DOMAdapter.get().createCanvas();
-            this._context = this._canvas.getContext('2d') as CanvasRenderingContext2D | null;
+            this._context = this._canvas.getContext(
+                '2d',
+            ) as CanvasRenderingContext2D | null;
         }
 
         if (!this._context) throw new Error('TextureReadback: 2d context unavailable');
 
-        if ((this._canvas.width !== width) || (this._canvas.height !== height)) {
+        if (this._canvas.width !== width || this._canvas.height !== height) {
             this._canvas.width = width;
             this._canvas.height = height;
         }
@@ -231,13 +282,18 @@ export class TextureReadback {
             });
         }
 
-        if (canvas.toDataURL !== undefined) return Promise.resolve(canvas.toDataURL('image/png'));
+        if (canvas.toDataURL !== undefined)
+            return Promise.resolve(canvas.toDataURL('image/png'));
 
         if (canvas.convertToBlob !== undefined) {
-            return canvas.convertToBlob({ type: 'image/png' }).then(blob => this.blobToDataUrl(blob));
+            return canvas
+                .convertToBlob({ type: 'image/png' })
+                .then(blob => this.blobToDataUrl(blob));
         }
 
-        return Promise.reject(new Error('TextureReadback: no canvas encode capability'));
+        return Promise.reject(
+            new Error('TextureReadback: no canvas encode capability'),
+        );
     }
 
     private static blobToDataUrl(blob: Blob): Promise<string> {
@@ -245,7 +301,8 @@ export class TextureReadback {
             const reader = new FileReader();
 
             reader.onload = () => resolve(reader.result as string);
-            reader.onerror = () => reject(reader.error ?? new Error('TextureReadback: blob read failed'));
+            reader.onerror = () =>
+                reject(reader.error ?? new Error('TextureReadback: blob read failed'));
             reader.readAsDataURL(blob);
         });
     }

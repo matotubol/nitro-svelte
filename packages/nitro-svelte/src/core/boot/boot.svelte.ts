@@ -2,6 +2,7 @@ import { NitroLogger } from '@nitrodevco/nitro-api';
 
 import { socket } from '../net/socket.svelte';
 import { config } from '../config.state.svelte';
+import { installPixiDevtools } from '../diagnostics/pixiDevtools';
 import { room } from '../room/room.state.svelte';
 import { getPixelRatio } from '#base/lib/getPixelRatio';
 import { TimerBag } from '#base/lib/TimerBag';
@@ -72,6 +73,10 @@ class BootController {
                     getPixelRatio(),
                 ),
             );
+
+            // dev-only diagnostics: needs the live renderer, so after engine init;
+            // re-arms itself across device restarts via 'device-restored'
+            installPixiDevtools();
 
             const socketUrl = config.getString('socket.url');
 

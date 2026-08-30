@@ -12,6 +12,7 @@
     import { userHandler } from '#base/core/user/user.handler.svelte';
     import { socket } from '#base/core/net/socket.svelte';
     import { user } from '#base/core/user/user.state.svelte';
+    import GpuStatsOverlay from '#base/core/diagnostics/GpuStatsOverlay.svelte';
     import ChatView from '#base/features/chat';
     import {
         RoomDoorbellView,
@@ -71,4 +72,6 @@
     <ToolbarView />
     <GameDataBanner />
     <ReconnectOverlay />
+    <!-- dev-only, self-gated on config renderer.debug.gpuStats -->
+    <GpuStatsOverlay />
 </div>

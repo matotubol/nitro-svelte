@@ -246,7 +246,7 @@ const imports = (opts = {}) => [
         patterns: [
             I.react,
             I.deepEngine,
-            I.pixi,
+            ...(opts.allowPixi ? [] : [I.pixi]),
             ...(opts.allowListen ? [] : [I.listen]),
             ...(opts.groups ?? []),
         ],
@@ -391,6 +391,17 @@ export default defineConfig([
         rules: {
             'no-restricted-imports': imports({
                 groups: [I.features, I.app, I.theme, I.renderer],
+            }),
+        },
+    },
+    // the ONE sanctioned pixi import in this package: the dev-only devtools
+    // extension wiring — engine chrome, not engine use (CLAUDE.md, Who may do what)
+    {
+        files: ['src/core/diagnostics/pixiDevtools.ts'],
+        rules: {
+            'no-restricted-imports': imports({
+                allowPixi: true,
+                groups: [I.features, I.app, I.theme],
             }),
         },
     },

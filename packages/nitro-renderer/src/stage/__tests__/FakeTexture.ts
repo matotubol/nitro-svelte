@@ -8,7 +8,13 @@ export type FakeTexture = {
     width: number;
     height: number;
     destroyed: boolean;
-    source: { destroyed: boolean; off: (event: string) => void; style: null };
+    source: {
+        destroyed: boolean;
+        off: (event: string) => void;
+        style: null;
+        // pixi default (TextureSource.defaultOptions): false
+        autoGarbageCollect: boolean;
+    };
     destroy: (destroyBase?: boolean) => void;
 };
 
@@ -17,7 +23,12 @@ export const createFakeTexture = (width: number, height: number): FakeTexture =>
         width,
         height,
         destroyed: false,
-        source: { destroyed: false, off: () => undefined, style: null },
+        source: {
+            destroyed: false,
+            off: () => undefined,
+            style: null,
+            autoGarbageCollect: false,
+        },
         destroy: () => {
             texture.destroyed = true;
             texture.source.destroyed = true;

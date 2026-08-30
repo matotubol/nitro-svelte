@@ -5,7 +5,7 @@ export { IsoProjection } from './coords/IsoProjection';
 export type { WallLocation, WallPosition } from './coords/WallProtocol';
 export { WallProtocol } from './coords/WallProtocol';
 export { GetNitroStage } from './GetNitroStage';
-export type { GpuService, GpuStats } from './gpu/GpuService';
+export type { GpuService, GpuServiceStats } from './gpu/GpuService';
 export type { TextureLease } from './gpu/TextureLease';
 export type { Picker } from './interaction/Picker';
 export type {
@@ -17,9 +17,18 @@ export type {
     RoomPointerWall,
     RoomWheelEvent,
 } from './interaction/PointerEvents';
-export type { StackingHeightMap, StackingHeightUpdate } from './interaction/StackingHeightMap';
-export type { PlacementOrigin, SurfacePointer, SurfaceResolver, TilePoint, WallPoint } from './interaction/SurfaceResolver';
-export type { NitroStage, StageEventName } from './NitroStage';
+export type {
+    StackingHeightMap,
+    StackingHeightUpdate,
+} from './interaction/StackingHeightMap';
+export type {
+    PlacementOrigin,
+    SurfacePointer,
+    SurfaceResolver,
+    TilePoint,
+    WallPoint,
+} from './interaction/SurfaceResolver';
+export type { GpuStats, NitroStage, StageEventName } from './NitroStage';
 export type { RoomCamera } from './room/RoomCamera';
 export { ROOM_SCALE_ZOOMED_IN, ROOM_SCALE_ZOOMED_OUT } from './room/RoomCamera';
 export type {
@@ -40,4 +49,8 @@ export type {
     PreviewRoomHandle,
     PreviewScreenBounds,
 } from './services/PreviewerService';
-export type { SnapshotImage, SnapshotRequest, SnapshotService } from './services/SnapshotService';
+export type {
+    SnapshotImage,
+    SnapshotRequest,
+    SnapshotService,
+} from './services/SnapshotService';

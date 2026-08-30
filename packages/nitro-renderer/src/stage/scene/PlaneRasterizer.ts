@@ -1,6 +1,7 @@
 import type { IMaskEntry } from '@nitrodevco/nitro-api';
 import { Container, Matrix, Sprite, Texture, TilingSprite } from 'pixi.js';
 
+import { SubmitTally } from '../../utils/SubmitTally';
 import { IsoProjection, type IsoVec3 } from '../coords/IsoProjection';
 import type { RasterQueue } from '../frame/RasterQueue';
 import type { GpuService } from '../gpu/GpuService';
@@ -86,8 +87,12 @@ export const computeFloorRaster = (
     return {
         width: Math.max(1, Math.round(leftLength * pixelsPerUnit)),
         height: Math.max(1, Math.round(rightLength * pixelsPerUnit)),
-        tileX: textureWidth > 0 ? ((x % textureWidth) + textureWidth) % textureWidth : 0,
-        tileY: textureHeight > 0 ? ((y % textureHeight) + textureHeight) % textureHeight : 0,
+        tileX:
+            textureWidth > 0 ? ((x % textureWidth) + textureWidth) % textureWidth : 0,
+        tileY:
+            textureHeight > 0
+                ? ((y % textureHeight) + textureHeight) % textureHeight
+                : 0,
     };
 };
 
@@ -214,6 +219,7 @@ export class GpuPlaneRasterBackend implements PlaneRasterBackend {
 
             lease.texture.source.label = `stage_plane_${node.type}`;
 
+            SubmitTally.note();
             renderer.render({
                 target: lease.texture,
                 container,
@@ -310,6 +316,7 @@ export class GpuPlaneRasterBackend implements PlaneRasterBackend {
                 container.addChild(sprite);
             }
 
+            SubmitTally.note();
             renderer.render({
                 target: maskLease.texture,
                 container,

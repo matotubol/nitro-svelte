@@ -8,7 +8,12 @@ import {
     Texture,
 } from 'pixi.js';
 
-import { GetRenderer } from './GetRenderer';
+// the accepted small utils->stage import: eviction ordering must sit in the one
+// primitive every texture death routes through (see CLAUDE.md texture-death prose)
+import { BatchGroupCacheControl } from '../stage/gpu/BatchGroupCacheControl';
+import { RequireRenderer } from './GetRenderer';
+import { SubmitTally } from './SubmitTally';
+import { TextureDeathAudit } from './TextureDeathAudit';
 
 export class TextureUtils {
     public static generateTexture(options: GenerateTextureOptions | Container) {
@@ -54,13 +59,15 @@ export class TextureUtils {
         clear: boolean = true,
         transform: Matrix | undefined = undefined,
     ): Texture {
-        if (container && target)
+        if (container && target) {
+            SubmitTally.note();
             this.getRenderer().render({
                 container,
                 target,
                 clear,
                 transform,
             });
+        }
 
         return target;
     }
@@ -94,38 +101,32 @@ export class TextureUtils {
         this.destroyTexture(getCanvasTexture(canvas));
     }
 
-    // The ONE way a texture dies while a renderer lives (see CLAUDE.md "pixi facts"):
-    // the WebGPU batcher parks every batched source+style in cached BindGroups that
-    // are never evicted, each keeping a 'change' listener for the page's life.
-    // destroy() emits 'change' with destroyed=true, so a raw destroy of anything that
-    // ever rendered makes every such group warn "[BindGroup] ... destroyed while
-    // still bound to a shader". Bind groups are the only 'change' subscribers left on
-    // a dying source and style, so dropping that channel first silences exactly them;
-    // every 'destroy'-keyed teardown (managed-texture hashes, GPU data, caller
-    // listeners) still runs. TextureDestroy.test.ts pins this against pixi upgrades.
+    // The ONE way a texture dies while a renderer lives (see CLAUDE.md "pixi facts").
+    // Cached batch BindGroups hold a 'change' listener on each member source and
+    // style — that listener chain is pixi's ONLY self-repair channel ('change' ->
+    // group re-key -> cache miss -> loud fail-fast on a destroyed member) and is
+    // never severed here. Instead the dying source's cached groups are genuinely
+    // destroyed FIRST (evictBySource), which makes a sanctioned death warn-free and
+    // leaves any remaining "[BindGroup] ... destroyed while still bound to a shader"
+    // warn a TRUE positive for the destroy-while-displayed bug class. Every death is
+    // recorded in the TextureDeathAudit ring, and in dev the displayed-probe names
+    // the sprite-record owner of a texture dying while still on screen.
+    // TextureDestroy.test.ts pins the fix against pixi upgrades.
     public static destroyTexture(texture: Texture | undefined | null): void {
         if (!texture || texture.destroyed) return;
 
-        this.detachBindGroupListeners(texture.source);
+        BatchGroupCacheControl.evictBySource(texture.source);
+        TextureDeathAudit.record(texture.source);
+        TextureDeathAudit.probeDisplayed(texture);
         texture.destroy(true);
     }
 
     public static destroySource(source: TextureSource | undefined | null): void {
         if (!source || source.destroyed) return;
 
-        this.detachBindGroupListeners(source);
+        BatchGroupCacheControl.evictBySource(source);
+        TextureDeathAudit.record(source);
         source.destroy();
-    }
-
-    private static detachBindGroupListeners(source: TextureSource): void {
-        source.off('change');
-
-        // mirror of the ownership branch inside TextureSource.destroy(): a shared
-        // style survives the destroy, and its live listeners must survive with it
-        const ownsStyle =
-            (source as unknown as { _ownsStyle?: boolean })._ownsStyle ?? true;
-
-        if (ownsStyle) source.style?.off('change');
     }
 
     public static makeWhiteTransparent(texture: Texture) {
@@ -173,6 +174,6 @@ export class TextureUtils {
     }
 
     public static getRenderer() {
-        return GetRenderer();
+        return RequireRenderer();
     }
 }

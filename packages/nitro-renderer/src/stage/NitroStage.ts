@@ -2,19 +2,81 @@ import { GetConfigValue, NitroLogger } from '@nitrodevco/nitro-api';
 import type { AutoDetectOptions, Renderer } from 'pixi.js';
 import { Container } from 'pixi.js';
 
+import { GetAvatarRenderManager } from '../avatar/GetAvatarRenderManager';
+import { ComposeTally } from '../avatar/host/ComposeTally';
 import { SetAvatarRasterHost } from '../avatar/host/GetAvatarRasterHost';
 import { PrepareRenderer } from '../utils/GetRenderer';
 import { GetTicker } from '../utils/GetTicker';
+import { SubmitTally } from '../utils/SubmitTally';
+import { TextureDeathAudit } from '../utils/TextureDeathAudit';
 import { StageAvatarRasterHost } from './adapters/StageAvatarRasterHost';
 import type { StageConfig, StageInitOptions } from './config/StageConfig';
 import { DEFAULT_STAGE_CONFIG, resolveMaxFPS } from './config/StageConfig';
 import { FrameDriver } from './frame/FrameDriver';
+import { BatchGroupCacheControl } from './gpu/BatchGroupCacheControl';
 import { GpuService } from './gpu/GpuService';
 import { RoomStage } from './room/RoomStage';
 import { PreviewerService } from './services/PreviewerService';
 import { SnapshotService } from './services/SnapshotService';
 
 export type StageEventName = 'frame' | 'device-lost' | 'device-restored';
+
+/*
+ * The in-app observability surface (assembled by NitroStage.getGpuStats — the
+ * lowest package that owns every number). submits/composes are monotonic; the
+ * overlay computes rates. atlas stays all-zero until AtlasArena lands (the
+ * struct is in place so the overlay and soak scripts never change shape).
+ */
+export type GpuStats = {
+    leases: number;
+    arenaBytes: number;
+    errorCount: number;
+    submits: number;
+    composes: number;
+    batchBindGroups: {
+        size: number;
+        evictions: number;
+        collisions: number;
+        graveyard: number;
+    };
+    gpuBindGroupHash: { size: number; pruned: number };
+    managedSources: number;
+    atlas: {
+        pages: number;
+        slotsLive: number;
+        slotsFree: number;
+        spills: number;
+        bytes: number;
+    };
+};
+
+// vite injects import.meta.env; plain node lacks it, so diagnostics default loud (dev)
+const IS_DEV = (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV ?? true;
+
+// dev-only console.warn tap: pixi's '[BindGroup] ... destroyed while still bound'
+// warn is, post-H2, a TRUE positive for destroy-while-displayed — surface the
+// texture death audit ring right beside it so the warn arrives with its trail.
+// Installed once per page (module flag), never uninstalled: the wrapper delegates
+// to the original warn, so it is behavior-transparent for every other message.
+let bindGroupWarnHooked = false;
+
+function installBindGroupWarnHook(): void {
+    if (!IS_DEV || bindGroupWarnHooked || typeof console === 'undefined') return;
+
+    bindGroupWarnHooked = true;
+
+    const original = console.warn.bind(console);
+
+    console.warn = (...args: unknown[]) => {
+        original(...args);
+
+        if (typeof args[0] === 'string' && args[0].includes('[BindGroup]')) {
+            const dump = TextureDeathAudit.dump();
+
+            if (dump) NitroLogger.error(`texture death audit:\n${dump}`);
+        }
+    };
+}
 
 // tiny typed emitter; the richer per-room event bus arrives in M1
 class StageEventEmitter {
@@ -86,13 +148,15 @@ export class NitroStage {
     }
 
     public get previewer(): PreviewerService {
-        if (!this._previewer) throw new Error('NitroStage.previewer: call init() first');
+        if (!this._previewer)
+            throw new Error('NitroStage.previewer: call init() first');
 
         return this._previewer;
     }
 
     public get snapshots(): SnapshotService {
-        if (!this._snapshots) throw new Error('NitroStage.snapshots: call init() first');
+        if (!this._snapshots)
+            throw new Error('NitroStage.snapshots: call init() first');
 
         return this._snapshots;
     }
@@ -102,16 +166,28 @@ export class NitroStage {
 
         this._initialized = true;
 
-        const { maxFPS, rasterBudgetPerFrame, gpuAutoRestart, renderOnDemand, ...rendererOptions } = options;
+        const {
+            maxFPS,
+            rasterBudgetPerFrame,
+            gpuAutoRestart,
+            renderOnDemand,
+            ...rendererOptions
+        } = options;
 
         // 'fps.limit' config: absent/0 = uncapped (display refresh, 120Hz+ smooth pan);
         // N caps the shared ticker. Animations keep their own 24fps visualization gates.
-        this._config.maxFPS = resolveMaxFPS(GetConfigValue<number>('fps.limit'), maxFPS);
-        if (rasterBudgetPerFrame !== undefined) this._config.rasterBudgetPerFrame = rasterBudgetPerFrame;
+        this._config.maxFPS = resolveMaxFPS(
+            GetConfigValue<number>('fps.limit'),
+            maxFPS,
+        );
+        if (rasterBudgetPerFrame !== undefined)
+            this._config.rasterBudgetPerFrame = rasterBudgetPerFrame;
         if (gpuAutoRestart !== undefined) this._config.gpuAutoRestart = gpuAutoRestart;
         if (renderOnDemand !== undefined) this._config.renderOnDemand = renderOnDemand;
-        if (rendererOptions.resolution !== undefined) this._config.resolution = rendererOptions.resolution;
-        if (rendererOptions.backgroundAlpha !== undefined) this._config.backgroundAlpha = rendererOptions.backgroundAlpha;
+        if (rendererOptions.resolution !== undefined)
+            this._config.resolution = rendererOptions.resolution;
+        if (rendererOptions.backgroundAlpha !== undefined)
+            this._config.backgroundAlpha = rendererOptions.backgroundAlpha;
 
         this._rendererOptions = {
             resolution: this._config.resolution,
@@ -120,20 +196,30 @@ export class NitroStage {
         };
 
         // skipEvents: false keeps pixi's federated event system alive for the Picker (M4)
-        const renderer = await PrepareRenderer({ ...this._rendererOptions, skipEvents: false });
+        const renderer = await PrepareRenderer({
+            ...this._rendererOptions,
+            skipEvents: false,
+        });
 
         this._renderer = renderer;
         this._canvas = renderer.canvas;
 
         GetTicker().maxFPS = this._config.maxFPS;
 
-        this._driver = new FrameDriver(this._gpu, () => this.handleFrame(), this._config.rasterBudgetPerFrame);
+        this._driver = new FrameDriver(
+            this._gpu,
+            () => this.handleFrame(),
+            this._config.rasterBudgetPerFrame,
+        );
 
         this._previewer = new PreviewerService({
             gpu: this._gpu,
             createRoom: roomId => this.createRoom(roomId),
         });
-        this._snapshots = new SnapshotService({ gpu: this._gpu, raster: this._driver.raster });
+        this._snapshots = new SnapshotService({
+            gpu: this._gpu,
+            raster: this._driver.raster,
+        });
 
         // previews render FIRST: the main render must stay renderer.lastObjectRendered
         // (pixi's event root), or federated pointer events would hit-test a preview
@@ -155,6 +241,34 @@ export class NitroStage {
         // E2: avatar imaging leases its composed textures from the stage arena
         SetAvatarRasterHost(new StageAvatarRasterHost(this._gpu));
 
+        // device-loss coherence: preview canvas contexts are configured against the
+        // dead device, and the shared composed-frame L2 holds only its textures
+        const avatarManager = GetAvatarRenderManager();
+
+        this._gpu.onDeviceLost(() => this._previewer?.handleDeviceLost());
+        this._gpu.onDeviceLost(() => avatarManager.clearSharedComposedFrames());
+
+        // H2 locator: name the owner BEFORE a destroy-while-displayed becomes a
+        // device symptom — the probe walks every registered room's sprite records
+        TextureDeathAudit.setDisplayedProbe(texture => {
+            for (const room of this._rooms.values()) {
+                const owner = room.findDisplayedTexture(texture);
+
+                if (owner !== undefined) return `room ${room.id}: ${owner}`;
+            }
+
+            return undefined;
+        });
+
+        // a validation error is the other downstream symptom of a bad texture
+        // death; the audit ring names the recent deaths beside it
+        this._gpu.onValidationError(() => {
+            const dump = TextureDeathAudit.dump();
+
+            if (dump) NitroLogger.error(`texture death audit:\n${dump}`);
+        });
+        installBindGroupWarnHook();
+
         this._driver.start();
 
         // device restore invalidates every room's plane leases; they re-raster next frames
@@ -165,19 +279,20 @@ export class NitroStage {
         });
 
         const hud = GetConfigValue<boolean | string>('renderer.debug.hud');
-        const hudEnabled = (hud === true) || (hud === 'true');
+        const hudEnabled = hud === true || hud === 'true';
 
         // a silently-failed GPU submission (WebGPU validation/OOM, no JS throw) can leave
         // a plane's lease blank yet sealed clean; re-raster everything, throttled per burst
         this._gpu.onValidationError(message => {
-            if (hudEnabled) NitroLogger.warn(`stage gpu error, re-rastering planes: ${message}`);
+            if (hudEnabled)
+                NitroLogger.warn(`stage gpu error, re-rastering planes: ${message}`);
 
             // the presented frame may be blank even inside the re-raster throttle
             this._renderDirty = true;
 
             const now = performance.now();
 
-            if ((now - this._lastGpuRecovery) < 3000) return;
+            if (now - this._lastGpuRecovery < 3000) return;
 
             this._lastGpuRecovery = now;
 
@@ -214,12 +329,17 @@ export class NitroStage {
 
         this._observer = null;
 
-        if (this._canvas && this._host && (this._canvas.parentElement === this._host)) this._host.removeChild(this._canvas);
+        if (this._canvas && this._host && this._canvas.parentElement === this._host)
+            this._host.removeChild(this._canvas);
 
         this._host = null;
     }
 
-    public resize(width: number, height: number, resolution: number = this._config.resolution): void {
+    public resize(
+        width: number,
+        height: number,
+        resolution: number = this._config.resolution,
+    ): void {
         if (!this._renderer || !this._canvas) return;
 
         const w = Math.floor(width);
@@ -258,7 +378,9 @@ export class NitroStage {
     }
 
     public get activeRoom(): RoomStage | undefined {
-        return (this._activeRoomId === null) ? undefined : this._rooms.get(this._activeRoomId);
+        return this._activeRoomId === null
+            ? undefined
+            : this._rooms.get(this._activeRoomId);
     }
 
     public setActiveRoom(roomId: number | null): void {
@@ -289,12 +411,17 @@ export class NitroStage {
         this._canvas = renderer.canvas;
 
         if (this._host) {
-            if (oldCanvas && (oldCanvas.parentElement === this._host)) oldCanvas.remove();
+            if (oldCanvas && oldCanvas.parentElement === this._host) oldCanvas.remove();
 
             this._host.appendChild(this._canvas);
         }
 
-        if (this._lastSize.width) this.resize(this._lastSize.width, this._lastSize.height, this._lastSize.resolution);
+        if (this._lastSize.width)
+            this.resize(
+                this._lastSize.width,
+                this._lastSize.height,
+                this._lastSize.resolution,
+            );
 
         this._renderDirty = true;
     }
@@ -315,17 +442,44 @@ export class NitroStage {
         if (
             this._config.renderOnDemand &&
             !this._renderDirty &&
-            (this._activeRoomId === this._lastRenderedRoomId) &&
-            (stamp === this._lastRenderedStamp) &&
-            (driver.raster.lastFlushed === 0) &&
-            (renderer.lastObjectRendered === this._root)
-        ) return;
+            this._activeRoomId === this._lastRenderedRoomId &&
+            stamp === this._lastRenderedStamp &&
+            driver.raster.lastFlushed === 0 &&
+            renderer.lastObjectRendered === this._root
+        )
+            return;
 
         this._renderDirty = false;
         this._lastRenderedRoomId = this._activeRoomId;
         this._lastRenderedStamp = stamp;
 
+        SubmitTally.note();
         renderer.render(this._root);
+    }
+
+    // dev/soak instrument: the patched-cache and hash-prune counters live on the
+    // renderer's WebGPU systems, everything else on module counters — headless or
+    // WebGL, the missing pieces read as zeros, never throw
+    public getGpuStats(): GpuStats {
+        // structural view: cacheStats exists only on the patched WebGPU
+        // BindGroupSystem, managedTextures only on the GL/GPU texture systems
+        const renderer = this._renderer as unknown as {
+            bindGroup?: { cacheStats: { size: number; pruned: number } };
+            texture?: { managedTextures?: { length: number } };
+        } | null;
+
+        return {
+            ...this._gpu.stats,
+            submits: SubmitTally.count(),
+            composes: ComposeTally.count(),
+            batchBindGroups: BatchGroupCacheControl.stats(),
+            gpuBindGroupHash: renderer?.bindGroup?.cacheStats ?? {
+                size: 0,
+                pruned: 0,
+            },
+            managedSources: renderer?.texture?.managedTextures?.length ?? 0,
+            atlas: { pages: 0, slotsLive: 0, slotsFree: 0, spills: 0, bytes: 0 },
+        };
     }
 
     private handleFrame(): void {
@@ -343,11 +497,12 @@ export class NitroStage {
     }
 
     private installHud(): void {
-        if (this._hud || (typeof document === 'undefined')) return;
+        if (this._hud || typeof document === 'undefined') return;
 
         const div = document.createElement('div');
 
-        div.style.cssText = 'position:absolute;top:4px;left:4px;z-index:9999;pointer-events:none;font:11px monospace;color:#0f0;background:rgba(0,0,0,.6);padding:2px 6px;';
+        div.style.cssText =
+            'position:absolute;top:4px;left:4px;z-index:9999;pointer-events:none;font:11px monospace;color:#0f0;background:rgba(0,0,0,.6);padding:2px 6px;';
         div.textContent = 'gpu errors: 0';
 
         document.body.appendChild(div);

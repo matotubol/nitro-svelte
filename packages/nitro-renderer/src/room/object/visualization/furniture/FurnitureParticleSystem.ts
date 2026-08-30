@@ -318,6 +318,16 @@ export class FurnitureParticleSystem {
             if (key !== undefined) emitterId = key;
         }
 
+        // Capture-then-empty BEFORE setAnimation: with the old texture still in the
+        // slot, updateCanvas would keep it (same dimensions) and re-assign it to
+        // _roomSprite.texture, and the destroy below would then kill a texture the
+        // sprite record still displays. With the slot empty, setAnimation mints a
+        // fresh render target and points the sprite at it; only after that
+        // replacement is assigned is the captured old texture safe to destroy.
+        const previousTexture = this._canvasTexture;
+
+        this._canvasTexture = undefined;
+
         this.setAnimation(emitterId);
 
         if (this._currentEmitter && particleSystem._currentEmitter)
@@ -326,10 +336,7 @@ export class FurnitureParticleSystem {
                 particleSystem._size / this._size,
             );
 
-        if (this._canvasTexture) {
-            TextureUtils.destroyTexture(this._canvasTexture);
-            this._canvasTexture = undefined;
-        }
+        TextureUtils.destroyTexture(previousTexture);
     }
 
     private clearCanvas(): void {

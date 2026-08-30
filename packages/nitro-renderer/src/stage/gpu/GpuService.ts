@@ -2,13 +2,16 @@ import { NitroLogger } from '@nitrodevco/nitro-api';
 import type { Renderer, Texture } from 'pixi.js';
 
 import type { PrepareRendererOptions } from '../../utils/GetRenderer';
-import { PrepareRenderer } from '../../utils/GetRenderer';
+import { PrepareRenderer, ReleaseRenderer } from '../../utils/GetRenderer';
 import { TextureUtils } from '../../utils/TextureUtils';
+import { BatchGroupCacheControl } from './BatchGroupCacheControl';
 import { ReclaimQueue } from './ReclaimQueue';
 import { TextureArena } from './TextureArena';
 import { TextureLease } from './TextureLease';
 
-export type GpuStats = {
+// the service's own three numbers; NitroStage.getGpuStats spreads them into the
+// full GpuStats observability surface
+export type GpuServiceStats = {
     leases: number;
     arenaBytes: number;
     errorCount: number;
@@ -17,6 +20,7 @@ export type GpuStats = {
 // minimal structural WebGPU device surface; @webgpu/types are not ambient in this tsconfig
 type GpuDeviceLike = {
     lost?: Promise<unknown>;
+    destroy?: () => void;
     addEventListener?: (
         type: string,
         cb: (event: { error?: { message?: string } }) => void,
@@ -61,7 +65,7 @@ export class GpuService {
         return this._renderer;
     }
 
-    public get stats(): GpuStats {
+    public get stats(): GpuServiceStats {
         return {
             leases: this._arena.leaseCount + this._wrappedLeases,
             arenaBytes: this._arena.bytes,
@@ -128,15 +132,19 @@ export class GpuService {
 
     // called by FrameDriver as the last frame phase; idle eviction runs inside the flush
     public flushFrame(): void {
-        this._arena.advanceFrame();
         this._arena.evictIdle();
         this._reclaim.flush();
+        // LRU-evicted batch bind groups deferred two flushes (GpuBatchAdaptor
+        // caches batch.bindGroup across frames) die here, matching reclaim cadence
+        BatchGroupCacheControl.flushGraveyard();
     }
 
     public async restart(): Promise<void> {
         if (this._restarting || !this._wiring) return;
 
         this._restarting = true;
+
+        let canvas: HTMLCanvasElement | undefined;
 
         try {
             this._wiring.pauseFrames();
@@ -155,9 +163,16 @@ export class GpuService {
 
             if (previous) this.destroyRenderer(previous);
 
+            // Fresh canvas per attempt, never reused across attempts: a canvas whose
+            // WebGPU context was configured against a device that then died cannot be
+            // reconfigured (pixi only configures when the context is null), and the
+            // release below keeps a failed attempt from leaking one canvas per retry.
+            canvas = document.createElement('canvas');
+
             // PrepareRenderer (not bare autoDetectRenderer) so GetRenderer() stays coherent
             const renderer = await PrepareRenderer({
                 ...this._wiring.getInitOptions(),
+                canvas,
                 skipEvents: false,
             });
 
@@ -176,6 +191,9 @@ export class GpuService {
             // path back to a live device. Returning without either would stall
             // reclamation forever.
             NitroLogger.error('GpuService: renderer restart failed, retrying', error);
+
+            if (canvas) TextureUtils.releaseCanvas(canvas);
+
             this.scheduleRestartRetry();
         } finally {
             this._restarting = false;
@@ -203,11 +221,61 @@ export class GpuService {
             // already detached
         }
 
+        let destroyThrew = false;
+
         try {
             previous.destroy();
         } catch {
             // lost device: GPU-side teardown is moot, the JS pins above are gone
+            destroyThrew = true;
         }
+
+        // pixi's destroy runner walks its list in reverse, so a throw above aborts it
+        // before the view teardown ran: hand-destroy the view texture so the
+        // module-level canvasCache 'destroy' eviction the runner skipped still fires
+        if (destroyThrew) {
+            try {
+                TextureUtils.destroyTexture(
+                    (previous as unknown as { view?: { texture?: Texture } }).view
+                        ?.texture,
+                );
+            } catch {
+                // dead device: the JS-side eviction is best-effort here
+            }
+        }
+
+        // unconfigure the old canvas context so no configured context survives its
+        // device; a configured-but-dead context would poison any later reuse
+        try {
+            (
+                previous.canvas as unknown as {
+                    getContext?: (
+                        contextId: string,
+                    ) => { unconfigure?: () => void } | null;
+                }
+            )
+                ?.getContext?.('webgpu')
+                ?.unconfigure?.();
+        } catch {
+            // canvas already detached from the destroyed renderer
+        }
+
+        // spec-guaranteed to free every device allocation regardless of stranded JS
+        // wrappers — the one release path that cannot be defeated by a leaked object
+        try {
+            (
+                previous as unknown as { gpu?: { device?: GpuDeviceLike } }
+            ).gpu?.device?.destroy?.();
+        } catch {
+            // device already lost
+        }
+
+        // module state must not cross devices: the patched batcher's bind-group
+        // cache holds groups of THIS device, destroyed immediately (no graveyard —
+        // there is no next flush for a dead device's groups to be held for)
+        BatchGroupCacheControl.clear();
+
+        ReleaseRenderer(previous);
     }
 
     private scheduleRestartRetry(): void {

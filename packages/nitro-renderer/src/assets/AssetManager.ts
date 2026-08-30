@@ -380,6 +380,11 @@ export class AssetManager implements IAssetManager {
 
                     for (const texture of rest) TextureUtils.destroyTexture(texture);
 
+                    // gif frames are CanvasSources, which keep pixi's default
+                    // autoGarbageCollect=false (unlike ImageSources) — without this
+                    // the GPU copy would outlive the LRU dereference forever
+                    firstFrame.source.autoGarbageCollect = true;
+
                     this.setUrlTexture(url, firstFrame);
                     break;
                 }

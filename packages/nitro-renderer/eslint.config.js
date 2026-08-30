@@ -85,11 +85,28 @@ const config = [
     },
     {
         files: ['src/utils/TextureUtils.ts'],
-        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('renderTextureCreate', 'createImageBitmap', 'textureDestroyTrue', 'sourceDestroy')] },
+        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('renderTextureCreate', 'createImageBitmap', 'textureDestroyTrue', 'sourceDestroy', 'rendererRender')] },
     },
     {
         files: ['src/utils/TextureReadback.ts'],
-        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('pixiGetPixels')] },
+        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('pixiGetPixels', 'rendererRender')] },
+    },
+    {
+        files: ['src/stage/gpu/BatchGroupCacheControl.ts'],
+        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('batchBindGroupImport')] },
+    },
+    // the submit owners: every renderer.render sits beside a SubmitTally.note(),
+    // making the submits counter exhaustive by lint (CLAUDE.md enforcement map)
+    {
+        files: [
+            'src/stage/NitroStage.ts',
+            'src/stage/adapters/StageAvatarRasterHost.ts',
+            'src/avatar/host/DirectAvatarRasterHost.ts',
+            'src/stage/services/SnapshotService.ts',
+            'src/stage/services/PreviewerService.ts',
+            'src/stage/scene/PlaneRasterizer.ts',
+        ],
+        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('rendererRender')] },
     }
 ];
 
@@ -110,11 +127,15 @@ function lifetimeRules(...exempt) {
         },
         textureDestroyTrue: {
             selector: "CallExpression[callee.property.name='destroy'][arguments.0.value=true]",
-            message: "destroy(true) on a texture that ever rendered makes every entry of pixi's immortal WebGPU batch bind-group cache warn '[BindGroup] ... destroyed while still bound to a shader'. Destroy through TextureUtils.destroyTexture, which detaches those listeners first.",
+            message: "destroy(true) outside TextureUtils skips the sanctioned death ordering: the dying source's cached batch BindGroups must be genuinely destroyed first (BatchGroupCacheControl.evictBySource) and the death recorded in the TextureDeathAudit ring — that is what makes a sanctioned death warn-free and any remaining '[BindGroup] ... destroyed while still bound' warn a true destroy-while-displayed positive. Route through TextureUtils.destroyTexture.",
         },
         sourceDestroy: {
             selector: "CallExpression[callee.property.name='destroy']:matches([callee.object.property.name='source'], [callee.object.name='source'])",
-            message: 'Destroying a TextureSource directly trips the same bind-group warn spam as texture.destroy(true). Route through TextureUtils.destroySource.',
+            message: 'Destroying a TextureSource directly skips bind-group eviction and the death audit. Route through TextureUtils.destroySource, which evicts the cached batch groups first (BatchGroupCacheControl.evictBySource) and records the death.',
+        },
+        sourceOffChange: {
+            selector: "CallExpression[callee.property.name='off'][arguments.0.value='change']",
+            message: "Stripping 'change' listeners severs pixi's ONLY self-repair channel: cached BindGroups re-key off 'change' and fail loud on a destroyed member. Group-side BindGroup.destroy() — a retiring group detaching its OWN listeners — is sanctioned pixi teardown and a different thing entirely; source-side .off('change') strips EVERY subscribed group's repair listener and is never allowed, no owner file. Sanctioned texture death evicts the cached groups instead (TextureUtils -> BatchGroupCacheControl.evictBySource).",
         },
         textureFromCached: {
             selector: "CallExpression[callee.object.name='Texture'][callee.property.name='from'][arguments.length<2]",
@@ -137,6 +158,18 @@ function lifetimeRules(...exempt) {
         pixiGetPixels: {
             selector: "CallExpression[callee.property.name='getPixels']",
             message: 'renderer.texture.getPixels churns a WebGPU canvas per call on the GPU backend. TextureReadback owns the backend split (buffer readback on WebGPU, this call on WebGL).',
+        },
+        batchBindGroupImport: {
+            selector: "ImportSpecifier[imported.name='getTextureBatchBindGroup']",
+            message: "The patched batcher cache's control surface (getTextureBatchBindGroup.cache — see patches/pixi.js@8.20.1.patch) is reached only through stage/gpu/BatchGroupCacheControl.ts, so eviction/flush/clear discipline stays in one auditable place. Call BatchGroupCacheControl instead.",
+        },
+        // renderer.render(...) via a local `renderer`, a `.renderer`/`._renderer`
+        // property chain, or a GetRenderer()/RequireRenderer()/getRenderer() call
+        // chain. Deliberately NOT bare `.render(` — host.render, scene renders and
+        // svelte renders are different surfaces and must not trip this.
+        rendererRender: {
+            selector: "CallExpression[callee.property.name='render']:matches([callee.object.name='renderer'], [callee.object.property.name=/^_?renderer$/], [callee.object.callee.name=/^(GetRenderer|RequireRenderer)$/], [callee.object.callee.property.name='getRenderer'])",
+            message: 'Renderer submits live only in the lint-named owner files (NitroStage, StageAvatarRasterHost, DirectAvatarRasterHost, TextureUtils.writeToTexture, SnapshotService, PreviewerService, PlaneRasterizer, TextureReadback), each noting SubmitTally beside the call — that exhaustiveness is what makes the GpuStats submits counter sound. Route the render through an owner, or widen the exemption AND add the tally in the same change.',
         },
         pixiGenerateCanvas: {
             selector: "CallExpression[callee.property.name='generateCanvas']",

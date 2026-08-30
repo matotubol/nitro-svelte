@@ -21,7 +21,7 @@ import {
     AvatarGenderType,
     RoomGeometryScaleType,
 } from '@nitrodevco/nitro-api';
-import type { Filter } from 'pixi.js';
+import { type Filter, Texture } from 'pixi.js';
 
 import { GetAssetManager } from '../../../../assets';
 import { RoomObjectSpriteVisualization } from '../RoomObjectSpriteVisualization';
@@ -98,6 +98,7 @@ export class AvatarVisualization
     private _blink: boolean = false;
     private _gesture: number = 0;
     private _sign: number = -1;
+    private _guideStatus: number = AvatarGuideStatus.NONE;
     private _highlightEnabled: boolean = false;
     private _highlight: boolean = false;
     private _dance: number = 0;
@@ -824,21 +825,30 @@ export class AvatarVisualization
             model.getValue<number>(RoomObjectVariableEnum.FigureGuideStatus) || 0;
 
         if (guideStatusValue !== AvatarGuideStatus.NONE) {
-            this.removeAddition(AvatarVisualization.GUIDE_BUBBLE_ID);
-            this.addAddition(
-                new GuideStatusBubbleAddition(
-                    AvatarVisualization.GUIDE_BUBBLE_ID,
-                    this,
-                    guideStatusValue,
-                ),
-            );
+            // like every sibling: recreate only on an actual status change — an
+            // unguarded recreate per model tick churns a sprite per chat message
+            if (
+                !this.getAddition(AvatarVisualization.GUIDE_BUBBLE_ID) ||
+                this._guideStatus !== guideStatusValue
+            ) {
+                this.removeAddition(AvatarVisualization.GUIDE_BUBBLE_ID);
+                this.addAddition(
+                    new GuideStatusBubbleAddition(
+                        AvatarVisualization.GUIDE_BUBBLE_ID,
+                        this,
+                        guideStatusValue,
+                    ),
+                );
 
-            needsUpdate = true;
+                needsUpdate = true;
+            }
         } else if (this.getAddition(AvatarVisualization.GUIDE_BUBBLE_ID)) {
             this.removeAddition(AvatarVisualization.GUIDE_BUBBLE_ID);
 
             needsUpdate = true;
         }
+
+        this._guideStatus = guideStatusValue;
 
         const isPlayingGame =
             model.getValue<number>(RoomObjectVariableEnum.FigureIsPlayingGame) > 0;
@@ -1127,6 +1137,23 @@ export class AvatarVisualization
         const addition = this.getAddition(id);
 
         if (!addition) return;
+
+        // the addition's sprite slot may still display an addition-owned texture
+        // (GameClickTargetAddition owns a RenderTexture); point the record at EMPTY
+        // before dispose destroys that texture, or it dies while displayed
+        let index = this._extraSpritesStartIndex;
+
+        for (const existing of this._additions.values()) {
+            if (existing === addition) {
+                const sprite = this.getSprite(index);
+
+                if (sprite) sprite.texture = Texture.EMPTY;
+
+                break;
+            }
+
+            index++;
+        }
 
         this._additions.delete(addition.id);
 

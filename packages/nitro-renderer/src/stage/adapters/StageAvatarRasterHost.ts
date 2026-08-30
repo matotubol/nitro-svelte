@@ -1,9 +1,13 @@
 import type { ExtractedImage } from '@nitrodevco/nitro-api';
 import type { Container, RenderTexture, Texture } from 'pixi.js';
 
-import type { AvatarRasterHost, AvatarTextureHandle } from '../../avatar/host/AvatarRasterHost';
+import type {
+    AvatarRasterHost,
+    AvatarTextureHandle,
+} from '../../avatar/host/AvatarRasterHost';
 import { extractHostImage } from '../../avatar/host/HostImageExtract';
 import { GetTickerTime } from '../../utils/GetTickerTime';
+import { SubmitTally } from '../../utils/SubmitTally';
 import type { GpuService } from '../gpu/GpuService';
 import type { TextureLease } from '../gpu/TextureLease';
 
@@ -46,12 +50,19 @@ export class StageAvatarRasterHost implements AvatarRasterHost {
     }
 
     public lease(width: number, height: number): AvatarTextureHandle {
-        return new LeaseHandle(this._gpu.lease(Math.max(1, width), Math.max(1, height)));
+        return new LeaseHandle(
+            this._gpu.lease(Math.max(1, width), Math.max(1, height)),
+        );
     }
 
     public render(container: Container, target: RenderTexture): void {
         // headless (no renderer): skip; leases stay blank, lifetimes still hold
-        this._gpu.renderer?.render({ container, target, clear: true });
+        const renderer = this._gpu.renderer;
+
+        if (!renderer) return;
+
+        SubmitTally.note();
+        renderer.render({ container, target, clear: true });
     }
 
     public reclaimTree(tree: Container): void {

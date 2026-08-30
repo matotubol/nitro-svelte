@@ -23,6 +23,7 @@ import { GetRoomContentLoader } from '../../room/GetRoomContentLoader';
 import { ObjectDataUpdateMessage } from '../../room/messages';
 import { RoomObject } from '../../room/object';
 import { PetFigureData } from '../../session';
+import { SubmitTally } from '../../utils/SubmitTally';
 import { TextureReadback } from '../../utils/TextureReadback';
 import { IsoProjection } from '../coords/IsoProjection';
 import type { RasterQueue } from '../frame/RasterQueue';
@@ -73,13 +74,21 @@ export type SnapshotDeps = {
 class NullRoomEventHandler implements IRoomEventHandler {
     private _dispatcher: IEventDispatcher = new EventDispatcher();
 
-    public handleRoomObjectEvent(_event: IRoomObjectEvent): void { }
+    public handleRoomObjectEvent(_event: IRoomObjectEvent): void {}
 
-    public handleRoomCanvasMouseEvent(_event: IRoomSpriteMouseEvent, _object: IRoomObject): void { }
+    public handleRoomCanvasMouseEvent(
+        _event: IRoomSpriteMouseEvent,
+        _object: IRoomObject,
+    ): void {}
 
-    public setRoomObjectEventHandler(_handler: ((event: IRoomObjectEvent) => void) | undefined): void { }
+    public setRoomObjectEventHandler(
+        _handler: ((event: IRoomObjectEvent) => void) | undefined,
+    ): void {}
 
-    public setRoomCanvasMouseHandler(_handler: ((event: IRoomSpriteMouseEvent, object: IRoomObject) => void) | undefined): void { }
+    public setRoomCanvasMouseHandler(
+        _handler:
+            ((event: IRoomSpriteMouseEvent, object: IRoomObject) => void) | undefined,
+    ): void {}
 
     public get eventDispatcher(): IEventDispatcher {
         return this._dispatcher;
@@ -104,7 +113,7 @@ export class SnapshotService {
     }
 
     private get loader(): SnapshotLoader {
-        return this._deps.loader ? this._deps.loader() : (GetRoomContentLoader());
+        return this._deps.loader ? this._deps.loader() : GetRoomContentLoader();
     }
 
     // ------------------------------------------------------------------
@@ -119,7 +128,10 @@ export class SnapshotService {
         return loader.getAssetIconUrl(type, color);
     }
 
-    public getFurnitureWallIconUrl(typeId: number, extra: string | undefined): string | undefined {
+    public getFurnitureWallIconUrl(
+        typeId: number,
+        extra: string | undefined,
+    ): string | undefined {
         const loader = this.loader;
         const type = loader.getFurnitureWallNameForTypeId(typeId, extra);
         const color = loader.getFurnitureWallColorIndex(typeId).toString();
@@ -132,7 +144,9 @@ export class SnapshotService {
     // ------------------------------------------------------------------
 
     // resolves after asset download + the raster-phase render; caller releases the lease
-    public async renderObjectImage(request: SnapshotRequest): Promise<TextureLease | undefined> {
+    public async renderObjectImage(
+        request: SnapshotRequest,
+    ): Promise<TextureLease | undefined> {
         const { type } = request;
 
         if (!type) return undefined;
@@ -160,7 +174,8 @@ export class SnapshotService {
                 try {
                     visualization.update(geometry, 0, true, false);
 
-                    for (let i = 0; i < frameCount; i++) visualization.update(geometry, 0, true, false);
+                    for (let i = 0; i < frameCount; i++)
+                        visualization.update(geometry, 0, true, false);
 
                     lease = this.composeAndLease(visualization);
                 } finally {
@@ -177,7 +192,9 @@ export class SnapshotService {
     }
 
     // convenience for the UI: data-url image, lease lifecycle stays inside the stage
-    public async renderObjectImageUrl(request: SnapshotRequest): Promise<SnapshotImage | undefined> {
+    public async renderObjectImageUrl(
+        request: SnapshotRequest,
+    ): Promise<SnapshotImage | undefined> {
         const lease = await this.renderObjectImage(request);
 
         if (!lease) return undefined;
@@ -194,7 +211,9 @@ export class SnapshotService {
     }
 
     // port of RoomObjectSpriteVisualization.getImage, minus the container leak
-    public composeAndLease(visualization: IRoomObjectSpriteVisualization): TextureLease | undefined {
+    public composeAndLease(
+        visualization: IRoomObjectSpriteVisualization,
+    ): TextureLease | undefined {
         const records: IRoomObjectSprite[] = [];
 
         for (const record of visualization.sprites) {
@@ -227,7 +246,7 @@ export class SnapshotService {
         const width = Math.max(1, Math.ceil(bounds.width));
         const height = Math.max(1, Math.ceil(bounds.height));
 
-        if ((bounds.width <= 0) || (bounds.height <= 0)) {
+        if (bounds.width <= 0 || bounds.height <= 0) {
             this._deps.gpu.reclaimTree(container);
 
             return undefined;
@@ -237,6 +256,7 @@ export class SnapshotService {
         const renderer = this._deps.gpu.renderer;
 
         if (renderer) {
+            SubmitTally.note();
             renderer.render({
                 container,
                 target: lease.texture,
@@ -253,7 +273,11 @@ export class SnapshotService {
 
     // port of Room.createRoomObjectAndInitalize + the RoomEngine model-value setup;
     // download already awaited, so the placeholder flow never applies here
-    private buildObject(request: SnapshotRequest): { object: RoomObject; visualization: IRoomObjectSpriteVisualization } | undefined {
+    private buildObject(
+        request: SnapshotRequest,
+    ):
+        | { object: RoomObject; visualization: IRoomObjectSpriteVisualization }
+        | undefined {
         const loader = this.loader;
         const { type } = request;
         const category = request.category ?? loader.getCategoryForType(type);
@@ -267,16 +291,23 @@ export class SnapshotService {
 
             if (!collection) return undefined;
 
-            if (collection.data.visualizationType) visualizationType = collection.data.visualizationType;
+            if (collection.data.visualizationType)
+                visualizationType = collection.data.visualizationType;
             if (collection.data.logicType) logicType = collection.data.logicType;
         }
 
         const object = new RoomObject(SNAPSHOT_OBJECT_ID, 1, type);
-        const visualization = new (resolveVisualization(visualizationType).visualization)();
+        const visualization = new (resolveVisualization(
+            visualizationType,
+        ).visualization)();
 
         visualization.asset = collection;
 
-        const visualizationData = this._visualCache.get(type, visualizationType, collection?.data ?? undefined);
+        const visualizationData = this._visualCache.get(
+            type,
+            visualizationType,
+            collection?.data ?? undefined,
+        );
 
         if (!visualizationData || !visualization.initialize(visualizationData)) {
             visualization.asset = undefined;
@@ -302,32 +333,52 @@ export class SnapshotService {
             case RoomObjectCategoryEnum.Floor:
             case RoomObjectCategoryEnum.Wall:
                 model.setValue(RoomObjectVariableEnum.FurnitureColor, parseInt(value));
-                model.setValue(RoomObjectVariableEnum.FurnitureExtras, request.extras ?? NaN);
+                model.setValue(
+                    RoomObjectVariableEnum.FurnitureExtras,
+                    request.extras ?? NaN,
+                );
                 break;
             case RoomObjectCategoryEnum.Unit:
                 if (
-                    (type === RoomObjectUserTypeName.User) ||
-                    (type === RoomObjectUserTypeName.Bot) ||
-                    (type === RoomObjectUserTypeName.RentableBot) ||
-                    (type === RoomObjectUserTypeName.Pet)
+                    type === RoomObjectUserTypeName.User ||
+                    type === RoomObjectUserTypeName.Bot ||
+                    type === RoomObjectUserTypeName.RentableBot ||
+                    type === RoomObjectUserTypeName.Pet
                 ) {
                     model.setValue(RoomObjectVariableEnum.Figure, value);
                 } else {
                     // pet figure string: "typeId paletteId color [head] [customParts...]"
                     const figureData = new PetFigureData(value);
 
-                    model.setValue(RoomObjectVariableEnum.PetPaletteIndex, figureData.paletteId);
+                    model.setValue(
+                        RoomObjectVariableEnum.PetPaletteIndex,
+                        figureData.paletteId,
+                    );
                     model.setValue(RoomObjectVariableEnum.PetColor, figureData.color);
 
-                    if (figureData.headOnly) model.setValue(RoomObjectVariableEnum.PetHeadOnly, 1);
+                    if (figureData.headOnly)
+                        model.setValue(RoomObjectVariableEnum.PetHeadOnly, 1);
 
                     if (figureData.hasCustomParts) {
-                        model.setValue(RoomObjectVariableEnum.PetCustomLayerIds, figureData.customLayerIds);
-                        model.setValue(RoomObjectVariableEnum.PetCustomPartsIds, figureData.customPartIds);
-                        model.setValue(RoomObjectVariableEnum.PetCustomPaletteIds, figureData.customPaletteIds);
+                        model.setValue(
+                            RoomObjectVariableEnum.PetCustomLayerIds,
+                            figureData.customLayerIds,
+                        );
+                        model.setValue(
+                            RoomObjectVariableEnum.PetCustomPartsIds,
+                            figureData.customPartIds,
+                        );
+                        model.setValue(
+                            RoomObjectVariableEnum.PetCustomPaletteIds,
+                            figureData.customPaletteIds,
+                        );
                     }
 
-                    if (request.posture) model.setValue(RoomObjectVariableEnum.FigurePosture, request.posture);
+                    if (request.posture)
+                        model.setValue(
+                            RoomObjectVariableEnum.FigurePosture,
+                            request.posture,
+                        );
                 }
                 break;
         }
@@ -337,11 +388,13 @@ export class SnapshotService {
         object.setDirection(new Vector3d(request.direction ?? 0));
         object.setState(state, 0);
 
-        if ((state > -1) || request.objectData) {
+        if (state > -1 || request.objectData) {
             const legacyState = request.objectData?.getLegacyString();
             const updateState = legacyState?.length ? parseInt(legacyState) : state;
 
-            object.processUpdateMessage(new ObjectDataUpdateMessage(updateState, request.objectData));
+            object.processUpdateMessage(
+                new ObjectDataUpdateMessage(updateState, request.objectData),
+            );
         }
 
         return { object, visualization: visualization };
@@ -354,7 +407,10 @@ export class SnapshotService {
         if (!geometry) {
             const projection = IsoProjection.createSceneProjection(scale);
 
-            geometry = new StageGeometry(() => projection, () => scale);
+            geometry = new StageGeometry(
+                () => projection,
+                () => scale,
+            );
 
             this._geometries.set(scale, geometry);
         }

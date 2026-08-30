@@ -52,5 +52,8 @@
         "prettier-plugin-svelte": "catalog:",
         "prettier-plugin-tailwindcss": "catalog:",
         "typescript": "catalog:"
+    },
+    "patchedDependencies": {
+        "pixi.js@8.20.1": "patches/pixi.js@8.20.1.patch"
     }
 }

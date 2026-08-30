@@ -11,31 +11,35 @@ export type TextureFactory = (width: number, height: number) => Texture;
 type FreeEntry = {
     texture: Texture;
     bytes: number;
-    idleSince: number;
+    idleSince: number; // wall-clock ms (arena `now()`), not frames
 };
 
 // Size-bucketed RenderTexture pool. Released textures re-enter the free list only on the
 // NEXT frame's reclaim flush; invalidateAll drops everything without GPU destroys (device gone).
+// The idle window is wall-clock ms — a frame denomination would shrink the real window
+// on high-refresh displays (>100 fps halves it) and stretch it in hidden tabs.
 export class TextureArena implements LeaseBackend {
     private _free: Map<string, FreeEntry[]> = new Map();
     private _reclaim: ReclaimQueue;
     private _createTexture: TextureFactory;
-    private _idleEvictFrames: number;
+    private _idleEvictMs: number;
+    private _now: () => number;
     private _generation = 0;
-    private _frame = 0;
     private _liveLeases = 0;
     private _bytes = 0;
 
     constructor(
         reclaim: ReclaimQueue,
         createTexture?: TextureFactory,
-        idleEvictFrames: number = 300,
+        idleEvictMs: number = 3000,
+        now: () => number = () => performance.now(),
     ) {
         this._reclaim = reclaim;
         this._createTexture =
             createTexture ??
             ((width, height) => RenderTexture.create({ width, height }));
-        this._idleEvictFrames = idleEvictFrames;
+        this._idleEvictMs = idleEvictMs;
+        this._now = now;
     }
 
     public get generation(): number {
@@ -105,22 +109,19 @@ export class TextureArena implements LeaseBackend {
                 this._free.set(key, bucket);
             }
 
-            bucket.push({ texture, bytes, idleSince: this._frame });
+            bucket.push({ texture, bytes, idleSince: this._now() });
         });
-    }
-
-    // called once per frame from the reclaim phase, before the queue flush
-    public advanceFrame(): void {
-        this._frame++;
     }
 
     // runs inside the reclaim phase; destroys are queued so they land on the NEXT flush
     public evictIdle(): void {
+        const now = this._now();
+
         for (const [key, bucket] of this._free) {
             for (let i = bucket.length - 1; i >= 0; i--) {
                 const entry = bucket[i];
 
-                if (this._frame - entry.idleSince < this._idleEvictFrames) continue;
+                if (now - entry.idleSince < this._idleEvictMs) continue;
 
                 bucket.splice(i, 1);
 

@@ -298,4 +298,30 @@ describe('AssetManager gif download', () => {
             vi.unstubAllGlobals();
         }
     });
+
+    it('marks the kept gif frame GC-eligible for after the LRU dereferences it', async () => {
+        const frames = [createFakeTexture(8, 8), createFakeTexture(8, 8)];
+
+        gifSourceFrom.mockReturnValue({ textures: frames });
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve({
+                    ok: true,
+                    arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)),
+                }),),
+        );
+
+        try {
+            const manager = new AssetManager();
+
+            expect(await manager.downloadAsset('http://x/anim.gif')).toBe(true);
+
+            // gif frames are CanvasSources (pixi default autoGarbageCollect=false);
+            // without the opt-in, the GPU copy would survive the reference drop forever
+            expect(frames[0].source.autoGarbageCollect).toBe(true);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
 });

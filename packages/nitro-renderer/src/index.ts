@@ -280,5 +280,6 @@ export * from './utils/GetRenderer';
 export * from './utils/GetTicker';
 export * from './utils/GetTickerTime';
 export * from './utils/NitroBundle';
+export * from './utils/TextureDeathAudit';
 export * from './utils/TexturePool';
 export * from './utils/TextureUtils';
