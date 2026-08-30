@@ -25,6 +25,7 @@ describe('NitroStage.getGpuStats', () => {
             'gpuBindGroupHash',
             'leases',
             'managedSources',
+            'sourceTombstones',
             'submits',
         ]);
 
@@ -35,6 +36,7 @@ describe('NitroStage.getGpuStats', () => {
         // are unreachable, and both read as zeros instead of throwing
         expect(stats.gpuBindGroupHash).toEqual({ size: 0, pruned: 0 });
         expect(stats.managedSources).toBe(0);
+        expect(stats.sourceTombstones).toBe(0);
         // struct in place for AtlasArena; all-zero until it lands
         expect(stats.atlas).toEqual({
             pages: 0,
@@ -45,6 +47,26 @@ describe('NitroStage.getGpuStats', () => {
         });
         // the patched batcher cache is live even headless (import-safe module)
         expect(stats.batchBindGroups).toEqual(BatchGroupCacheControl.stats());
+    });
+
+    // the managed-texture hash is pixi's GCManagedHash: unload NULLS a slot and the
+    // hash is only compacted at 10k nulls, so a live count must skip the tombstones.
+    // Reading the public managedTextures getter's .length counted them as live.
+    it('counts live managed sources and tombstones separately', () => {
+        const stage = new NitroStage();
+
+        (stage as unknown as { _renderer: unknown })._renderer = {
+            texture: {
+                _managedTextures: {
+                    items: { 1: { uid: 1 }, 2: null, 3: { uid: 3 }, 4: null, 5: null },
+                },
+            },
+        };
+
+        const stats = stage.getGpuStats();
+
+        expect(stats.managedSources).toBe(2);
+        expect(stats.sourceTombstones).toBe(3);
     });
 
     it('reflects SubmitTally and ComposeTally as monotonic counters', () => {

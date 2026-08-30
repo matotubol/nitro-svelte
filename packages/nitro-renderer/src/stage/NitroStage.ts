@@ -24,7 +24,8 @@ export type StageEventName = 'frame' | 'device-lost' | 'device-restored';
 /*
  * The in-app observability surface (assembled by NitroStage.getGpuStats — the
  * lowest package that owns every number). submits/composes are monotonic; the
- * overlay computes rates. atlas stays all-zero until AtlasArena lands (the
+ * overlay computes rates. sourceTombstones is pixi's own eviction debris, not
+ * ours (see getGpuStats). atlas stays all-zero until AtlasArena lands (the
  * struct is in place so the overlay and soak scripts never change shape).
  */
 export type GpuStats = {
@@ -41,6 +42,7 @@ export type GpuStats = {
     };
     gpuBindGroupHash: { size: number; pruned: number };
     managedSources: number;
+    sourceTombstones: number;
     atlas: {
         pages: number;
         slotsLive: number;
@@ -462,11 +464,28 @@ export class NitroStage {
     // WebGL, the missing pieces read as zeros, never throw
     public getGpuStats(): GpuStats {
         // structural view: cacheStats exists only on the patched WebGPU
-        // BindGroupSystem, managedTextures only on the GL/GPU texture systems
+        // BindGroupSystem, the managed-texture hash only on the GL/GPU systems
         const renderer = this._renderer as unknown as {
             bindGroup?: { cacheStats: { size: number; pruned: number } };
-            texture?: { managedTextures?: { length: number } };
+            texture?: { _managedTextures?: { items: Record<number, unknown> } };
         } | null;
+
+        // pixi's GCManagedHash nulls a slot on unload and only compacts the hash
+        // once 10k nulls accumulate (GCSystem.runOnHash), while its public
+        // managedTextures getter rebuilds an array over every slot — so reading
+        // .length counted tombstones AND allocated per poll. Count the live
+        // entries in place, and report the tombstones separately: they are what
+        // eviction leaves behind, and their climb toward 10k is what steps the
+        // cost of a GC pass.
+        let managedSources = 0;
+        let sourceTombstones = 0;
+
+        const items = renderer?.texture?._managedTextures?.items;
+
+        for (const key in items) {
+            if (items[key]) managedSources++;
+            else sourceTombstones++;
+        }
 
         return {
             ...this._gpu.stats,
@@ -477,7 +496,8 @@ export class NitroStage {
                 size: 0,
                 pruned: 0,
             },
-            managedSources: renderer?.texture?.managedTextures?.length ?? 0,
+            managedSources,
+            sourceTombstones,
             atlas: { pages: 0, slotsLive: 0, slotsFree: 0, spills: 0, bytes: 0 },
         };
     }
