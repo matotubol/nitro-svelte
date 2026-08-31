@@ -56,6 +56,11 @@ export class AvatarPartImageView {
         'ri',
     ];
 
+    /**
+     * Figure-part thumbnails. The only caller in the tree today is the reference
+     * implementation being ported (`packages/nitro-react` AvatarPartImage), so this is
+     * live port surface, not dead API — nitro-svelte's wardrobe UI consumes it next.
+     */
     public static async renderImage(
         partSet: IFigurePartSet,
         colorIds: readonly number[],
@@ -65,9 +70,7 @@ export class AvatarPartImageView {
         }
 
         const manager = GetAvatarRenderManager();
-        const figure = manager.createFigureContainer(
-            `${partSet.type}-${partSet.id}`,
-        );
+        const figure = manager.createFigureContainer(`${partSet.type}-${partSet.id}`);
 
         if (!manager.isFigureContainerReady(figure)) {
             await manager.downloadAvatarFigureAsync(figure);
@@ -109,7 +112,6 @@ export class AvatarPartImageView {
         const width = Math.max(1, Math.ceil(maxX - minX));
         const height = Math.max(1, Math.ceil(maxY - minY));
         const host = GetAvatarRasterHost();
-        const target = host.lease(width, height);
         const container = new Container();
         const setType = manager.structureData.getSetType(partSet.type);
         const palette = setType
@@ -132,6 +134,14 @@ export class AvatarPartImageView {
 
             container.addChild(sprite);
         }
+
+        // Lease LAST (leak rule 1): everything above — structure lookups, palette
+        // colouring, the sprite loop — can throw, and a lease minted before them would
+        // be stranded with no release path. leaseScratch, never leaseFrame: this is a
+        // one-shot readback target whose size comes from measured asset bounds, so a
+        // coincidental canonical hit would consume an atlas cell (or mint a whole
+        // 16.8 MB page) for a single extract.
+        const target = host.leaseScratch(width, height);
 
         try {
             host.render(container, target.texture);
@@ -177,7 +187,9 @@ export class AvatarPartImageView {
 
         for (const part of partSet.parts) {
             for (const direction of this.THUMB_DIRECTIONS) {
-                if (manager.getAssetByName(this.getAssetName(part, direction))?.texture) {
+                if (
+                    manager.getAssetByName(this.getAssetName(part, direction))?.texture
+                ) {
                     return direction;
                 }
             }

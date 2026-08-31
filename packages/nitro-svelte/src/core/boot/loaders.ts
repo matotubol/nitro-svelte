@@ -217,6 +217,13 @@ export const initEngine = async (
         autoDensity: false,
         resolution,
         backgroundAlpha: 0,
+        // LOAD-BEARING, and there is no lint rule or test that can see it — this
+        // comment and the row in this package's CLAUDE.md are the enforcement.
+        // nitro-renderer's AtlasArena composes an avatar frame into a sub-rect of a
+        // shared 2048x2048 page, and pixel snapping rounds against the global
+        // uniform's uResolution, which is the PAGE size while the projection spans
+        // only the ~90px slot. `true` would snap every avatar part to a ~22x-too-
+        // coarse grid: blurred and offset parts, no error, no failing gate.
         roundPixels: false,
         preference: 'webgpu',
         preserveDrawingBuffer: false,

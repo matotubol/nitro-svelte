@@ -20,7 +20,7 @@ import {
     AvatarScaleType,
     AvatarSetType,
 } from '@nitrodevco/nitro-api';
-import type { RenderTexture } from 'pixi.js';
+import type { Texture } from 'pixi.js';
 import { Container } from 'pixi.js';
 
 import { ActiveActionData } from './actions';
@@ -276,8 +276,19 @@ export class AvatarImage implements IAvatarImage, IAvatarEffectListener {
         setType: AvatarSetType,
         hightlight: boolean,
         _scale: number = 1,
-    ): RenderTexture | undefined {
-        if (!this._changes) return this._image?.texture;
+        // a composed frame is whatever the host leased: an AtlasArena slot (a view onto
+        // a shared page) for a canonical size, a TextureArena RenderTexture otherwise
+    ): Texture | undefined {
+        // `alive` is checked here for the same reason it is checked on the repaint-in-
+        // place branch below: a lease can be one generation behind a device restart, and
+        // its texture is then a retired corpse over a 1x1 stub source (AtlasArena/
+        // TextureArena.invalidateAll -> TextureUtils.retireLostTexture). This was the one
+        // read of `_image` without that check, and it is the read every NON-animating
+        // holder takes — `FurnitureMannequinVisualization.getTexture` among them. Falling
+        // through re-leases and recomposes on the live device instead of handing back a
+        // dead frame that nothing will ever refresh.
+        if (!this._changes && (!this._image || this._image.alive))
+            return this._image?.texture;
 
         if (!this._mainAction?.definition) return undefined;
 
@@ -331,7 +342,7 @@ export class AvatarImage implements IAvatarImage, IAvatarEffectListener {
             target.texture.width !== avatarCanvas.width ||
             target.texture.height !== avatarCanvas.height
         ) {
-            target = this._host.lease(avatarCanvas.width, avatarCanvas.height);
+            target = this._host.leaseFrame(avatarCanvas.width, avatarCanvas.height);
 
             this.setCurrentImage(target, false);
         }

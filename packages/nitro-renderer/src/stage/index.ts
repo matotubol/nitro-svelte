@@ -5,6 +5,7 @@ export { IsoProjection } from './coords/IsoProjection';
 export type { WallLocation, WallPosition } from './coords/WallProtocol';
 export { WallProtocol } from './coords/WallProtocol';
 export { GetNitroStage } from './GetNitroStage';
+export type { AtlasClassStats, AtlasStats } from './gpu/AtlasArena';
 export type { GpuService, GpuServiceStats } from './gpu/GpuService';
 export type { TextureLease } from './gpu/TextureLease';
 export type { Picker } from './interaction/Picker';

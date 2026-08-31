@@ -80,8 +80,8 @@ const config = [
         rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('tickerAdd', 'renderTextureCreate')] },
     },
     {
-        files: ['src/stage/gpu/TextureArena.ts'],
-        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('renderTextureCreate')] },
+        files: ['src/stage/gpu/TextureArena.ts', 'src/stage/gpu/AtlasArena.ts'],
+        rules: { 'no-restricted-syntax': ['error', ...lifetimeRules('renderTextureCreate', 'retireLostTexture')] },
     },
     {
         files: ['src/utils/TextureUtils.ts'],
@@ -132,6 +132,10 @@ function lifetimeRules(...exempt) {
         sourceDestroy: {
             selector: "CallExpression[callee.property.name='destroy']:matches([callee.object.property.name='source'], [callee.object.name='source'])",
             message: 'Destroying a TextureSource directly skips bind-group eviction and the death audit. Route through TextureUtils.destroySource, which evicts the cached batch groups first (BatchGroupCacheControl.evictBySource) and records the death.',
+        },
+        retireLostTexture: {
+            selector: "CallExpression[callee.property.name='retireLostTexture']",
+            message: 'TextureUtils.retireLostTexture shrinks a texture\'s SOURCE to 1x1 and destroy(false)s the view onto it. On an atlas page that source is shared by ~315 live avatar frames, so it is catastrophic anywhere but the one case it exists for: a lease backend invalidating a generation whose device is gone (AtlasArena/TextureArena.invalidateAll), where the holders cannot be reached and would otherwise resurrect the full texture on the next device. A live texture dies through its lease; a loose one through TextureUtils.destroyTexture.',
         },
         sourceOffChange: {
             selector: "CallExpression[callee.property.name='off'][arguments.0.value='change']",

@@ -61,7 +61,18 @@ export class TexturePool {
             return texture;
         }
 
-        return RenderTexture.create({ width, height });
+        // The fourth of the repo's four RenderTexture factories (TextureArena's pooled
+        // default, TextureUtils.createRenderTexture and AtlasArena's page factory are
+        // the others), and it states `autoGarbageCollect: false` for the same reason
+        // they do rather than inheriting TextureSource.defaultOptions: pixi's texture
+        // GC calls `unload()`, not `destroy()`, so a GC-eligible render target that
+        // nothing redraws comes back BLANK with no error and no failing gate. This pool
+        // is the owner — a pooled target sits idle by design between a release and its
+        // next lease, which is precisely the population pixi's GC targets, and the
+        // pool's own idle sweep (`cleanUpTextures`) is the release path that replaces
+        // it. `DirectAvatarRasterHost` is the sole production caller, so every imager
+        // and pre-stage avatar frame is minted here.
+        return RenderTexture.create({ width, height, autoGarbageCollect: false });
     }
 
     public static releaseTexture(texture: RenderTexture): void {

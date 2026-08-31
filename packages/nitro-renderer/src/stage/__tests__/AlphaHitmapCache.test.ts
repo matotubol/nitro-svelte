@@ -3,16 +3,24 @@ import { BufferImageSource, RenderLayer, Texture } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 
 import { RoomObjectSprite } from '../../room/object/visualization/RoomObjectSprite';
-import { AlphaHitmapCache, warmHitmask } from '../gpu/AlphaHitmapCache';
+import { AlphaHitmapCache, peekHitmask, warmHitmask } from '../gpu/AlphaHitmapCache';
+import type { AtlasPageFactory } from '../gpu/AtlasArena';
+import { AtlasArena } from '../gpu/AtlasArena';
+import { ReclaimQueue } from '../gpu/ReclaimQueue';
 import { ObjectNode } from '../scene/ObjectNode';
 
 const flushIdle = () => new Promise(resolve => setTimeout(resolve, 30));
 
 // CPU-backed fake: physical 4x2 at resolution 2 (logical 2x1) — exercises the stride fix
-const makeSource = (alphas: number[], pixelWidth: number, pixelHeight: number, resolution: number): TextureSource => {
+const makeSource = (
+    alphas: number[],
+    pixelWidth: number,
+    pixelHeight: number,
+    resolution: number,
+): TextureSource => {
     const data = new Uint8Array(pixelWidth * pixelHeight * 4);
 
-    for (let i = 0; i < alphas.length; i++) data[(i * 4) + 3] = alphas[i];
+    for (let i = 0; i < alphas.length; i++) data[i * 4 + 3] = alphas[i];
 
     return {
         pixelWidth,
@@ -26,7 +34,11 @@ const makeSource = (alphas: number[], pixelWidth: number, pixelHeight: number, r
 };
 
 const makeTexture = (source: TextureSource, frameX = 0, frameY = 0): Texture => {
-    return { source, frame: { x: frameX, y: frameY }, trim: null } as unknown as Texture;
+    return {
+        source,
+        frame: { x: frameX, y: frameY },
+        trim: null,
+    } as unknown as Texture;
 };
 
 describe('AlphaHitmapCache', () => {
@@ -114,7 +126,13 @@ describe('AlphaHitmapCache', () => {
 
         data[3] = 255;
 
-        const source = { pixelWidth: 2, pixelHeight: 1, resolution: 1, destroyed: false, resource: data } as unknown as TextureSource;
+        const source = {
+            pixelWidth: 2,
+            pixelHeight: 1,
+            resolution: 1,
+            destroyed: false,
+            resource: data,
+        } as unknown as TextureSource;
         const texture = makeTexture(source);
         const cache = new AlphaHitmapCache(() => null);
 
@@ -140,13 +158,20 @@ describe('warmHitmask', () => {
     });
 
     it('skips render-target-like sources (no CPU bytes, no GPU work)', async () => {
-        const source = { pixelWidth: 2, pixelHeight: 1, resolution: 1, destroyed: false } as unknown as TextureSource;
+        const source = {
+            pixelWidth: 2,
+            pixelHeight: 1,
+            resolution: 1,
+            destroyed: false,
+        } as unknown as TextureSource;
 
         warmHitmask(makeTexture(source));
         await flushIdle();
 
         // still pending on first consult: warming never queued a GPU extract
-        expect(new AlphaHitmapCache(() => null).test(makeTexture(source), 0, 0, 128)).toBeNull();
+        expect(
+            new AlphaHitmapCache(() => null).test(makeTexture(source), 0, 0, 128),
+        ).toBeNull();
     });
 
     it('ObjectNode.sync warms masks at add time', async () => {
@@ -154,7 +179,9 @@ describe('warmHitmask', () => {
 
         bytes[3] = 255;
 
-        const texture = new Texture({ source: new BufferImageSource({ resource: bytes, width: 2, height: 1 }) });
+        const texture = new Texture({
+            source: new BufferImageSource({ resource: bytes, width: 2, height: 1 }),
+        });
         const record = new RoomObjectSprite();
 
         record.texture = texture;
@@ -167,5 +194,48 @@ describe('warmHitmask', () => {
         // first hover after add: the mask is already decided
         expect(new AlphaHitmapCache(() => null).test(texture, 0, 0, 128)).toBe(true);
         expect(new AlphaHitmapCache(() => null).test(texture, 1, 0, 128)).toBe(false);
+    });
+
+    // The store is keyed by TextureSource and shared by every cache instance, room and
+    // preview. An AtlasArena slot's source is a 2048² page carrying ~315 unrelated
+    // avatar frames, so ONE entry here would be a 4 MB whole-page mask serving all of
+    // them — and a slot has no observable content version, so it would never be
+    // rebuilt. Both entry points must refuse a slot; Picker is not the only caller, and
+    // ObjectNode.sync warms every texture-dirty sprite including every avatar's.
+    it('refuses atlas slots at both entry points', async () => {
+        // a CPU-READABLE page, so the guard is the ONLY thing stopping a mask from
+        // being built and served: without it, both calls below decide (true), and the
+        // decision is one page-wide mask shared by every frame on the page
+        const bytes = new Uint8Array(256 * 256 * 4).fill(255);
+        const createPage: AtlasPageFactory = () =>
+            new Texture({
+                source: new BufferImageSource({
+                    resource: bytes,
+                    width: 256,
+                    height: 256,
+                }),
+            });
+        const slot = new AtlasArena(new ReclaimQueue(), { createPage }).lease(
+            90,
+            130,
+        )!.texture;
+
+        warmHitmask(slot);
+        await flushIdle();
+
+        // no page-keyed entry was installed at version 0, which nothing could supersede
+        expect(peekHitmask(slot.source)).toBeNull();
+
+        // and test() stays UNDECIDED rather than aliasing — null means the caller's AABB
+        // result stands, exactly as Picker's own slot branch does. Still null after the
+        // idle window, which is what separates "refused" from "merely pending".
+        const cache = new AlphaHitmapCache(() => null);
+
+        expect(cache.test(slot, 0, 0, 128)).toBeNull();
+
+        await flushIdle();
+
+        expect(cache.test(slot, 0, 0, 128)).toBeNull();
+        expect(peekHitmask(slot.source)).toBeNull();
     });
 });

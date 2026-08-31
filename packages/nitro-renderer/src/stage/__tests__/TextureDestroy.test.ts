@@ -4,12 +4,17 @@ import {
     BindGroupSystem,
     getTextureBatchBindGroup,
     RenderTexture,
+    Texture,
+    TextureSource,
 } from 'pixi.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TextureDeathAudit } from '../../utils/TextureDeathAudit';
 import { TextureUtils } from '../../utils/TextureUtils';
+import type { AtlasPageFactory } from '../gpu/AtlasArena';
+import { AtlasArena } from '../gpu/AtlasArena';
 import { BatchGroupCacheControl } from '../gpu/BatchGroupCacheControl';
+import { ReclaimQueue } from '../gpu/ReclaimQueue';
 
 // Pins the H2 fix TextureUtils.destroyTexture/destroySource encode: a sanctioned
 // texture death EVICTS the dying source's cached batch BindGroups first
@@ -120,13 +125,16 @@ describe('TextureUtils texture death (evict-before-destroy)', () => {
         expect(texture.destroyed).toBe(true);
     });
 
-    it('records every sanctioned death in the audit ring', () => {
+    it('records every sanctioned death in the audit ring, as a SOURCE uid', () => {
         const texture = RenderTexture.create({ width: 8, height: 8 });
-        const uid = texture.source.uid;
+        const srcUid = texture.source.uid;
 
         TextureUtils.destroyTexture(texture);
 
-        expect(TextureDeathAudit.dump()).toContain(`uid=${uid}`);
+        // `srcUid`, not `uid`: pixi counts Texture and TextureSource uids separately,
+        // both from 0, so a bare `uid=` in a post-mortem names two possible objects —
+        // and under the atlas they sit one property apart on every audited texture
+        expect(TextureDeathAudit.dump()).toContain(`srcUid=${srcUid}`);
     });
 
     it('dev displayed-probe: names the owner of a texture dying on screen', () => {
@@ -144,6 +152,53 @@ describe('TextureUtils texture death (evict-before-destroy)', () => {
             '[Nitro]',
             expect.stringContaining('room 1: user#5 sprite avatar'),
         );
+    });
+
+    it('probe names BOTH uids: a page source cannot identify one of its frames', () => {
+        const texture = RenderTexture.create({ width: 8, height: 8 });
+        const expected = `uid=${texture.uid} srcUid=${texture.source.uid}`;
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+        NitroLogger.LOG_ERROR = true;
+        TextureDeathAudit.setDisplayedProbe(() => 'plane#0');
+
+        TextureUtils.destroyTexture(texture);
+
+        expect(error).toHaveBeenCalledWith(
+            '[Nitro]',
+            expect.stringContaining(expected),
+        );
+    });
+
+    // ORDERING, and both boundaries matter. An atlas slot must reach the probe (it is a
+    // live avatar frame, and naming its holder is the whole diagnostic) and must NOT
+    // reach evictBySource (its page source is not dying, and evicting the page's cached
+    // batch groups throws away the identity collapse the atlas exists to create).
+    it('runs the displayed-probe for a refused atlas slot, then refuses before evicting', () => {
+        const createPage: AtlasPageFactory = size =>
+            new Texture({ source: new TextureSource({ width: size, height: size }) });
+        const arena = new AtlasArena(new ReclaimQueue(), { createPage });
+        const slot = arena.lease(90, 130)!.texture;
+        const probe = vi.fn(() => 'user#5 sprite avatar');
+        const evict = vi
+            .spyOn(BatchGroupCacheControl, 'evictBySource')
+            .mockImplementation(() => undefined);
+        const error = vi
+            .spyOn(NitroLogger, 'error')
+            .mockImplementation(() => undefined);
+
+        TextureDeathAudit.setDisplayedProbe(probe);
+
+        TextureUtils.destroyTexture(slot);
+
+        expect(probe).toHaveBeenCalledWith(slot);
+        expect(evict).not.toHaveBeenCalled();
+        expect(slot.destroyed).toBe(false);
+        // and in that order: the probe's answer, then the refusal
+        expect(error.mock.calls.map(call => String(call[0]))).toEqual([
+            expect.stringContaining('while still displayed by user#5 sprite avatar'),
+            expect.stringContaining('refused to destroy an AtlasArena slot texture'),
+        ]);
     });
 
     it('tolerates undefined, null and already-destroyed textures', () => {

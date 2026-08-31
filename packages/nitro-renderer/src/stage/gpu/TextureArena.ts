@@ -15,7 +15,8 @@ type FreeEntry = {
 };
 
 // Size-bucketed RenderTexture pool. Released textures re-enter the free list only on the
-// NEXT frame's reclaim flush; invalidateAll drops everything without GPU destroys (device gone).
+// NEXT frame's reclaim flush; invalidateAll issues no GPU destroy (device gone) but does
+// retire the textures a sprite may still be holding — see the method.
 // The idle window is wall-clock ms — a frame denomination would shrink the real window
 // on high-refresh displays (>100 fps halves it) and stretch it in hidden tabs.
 export class TextureArena implements LeaseBackend {
@@ -26,6 +27,14 @@ export class TextureArena implements LeaseBackend {
     private _now: () => number;
     private _generation = 0;
     private _liveLeases = 0;
+    // Textures handed out and not yet back in a free bucket — what `invalidateAll` has
+    // to retire, because a lease that outlives its device is the one reference the arena
+    // cannot reach by dropping its own. Deliberately NOT the same quantity as
+    // `_liveLeases`: that one is "live composed targets" for the overlay and drops the
+    // moment the holder lets go, while this one has to keep a released texture until the
+    // deferred flush actually returns it to the pool — the window in which a sprite may
+    // still be displaying it is exactly the window in which it still needs retiring.
+    private _leased = new Set<Texture>();
     private _bytes = 0;
 
     constructor(
@@ -37,7 +46,10 @@ export class TextureArena implements LeaseBackend {
         this._reclaim = reclaim;
         this._createTexture =
             createTexture ??
-            ((width, height) => RenderTexture.create({ width, height }));
+            // autoGarbageCollect stated, not inherited: pixi's GC calls unload(), not
+            // destroy(), so a mis-flagged pooled target would silently re-upload blank
+            ((width, height) =>
+                RenderTexture.create({ width, height, autoGarbageCollect: false }));
         this._idleEvictMs = idleEvictMs;
         this._now = now;
     }
@@ -70,6 +82,7 @@ export class TextureArena implements LeaseBackend {
             }
 
             this._liveLeases++;
+            this._leased.add(entry.texture);
 
             return new TextureLease(entry.texture, this, this._generation);
         }
@@ -78,6 +91,7 @@ export class TextureArena implements LeaseBackend {
 
         this._bytes += width * height * 4;
         this._liveLeases++;
+        this._leased.add(texture);
 
         return new TextureLease(texture, this, this._generation);
     }
@@ -93,6 +107,12 @@ export class TextureArena implements LeaseBackend {
 
         this._reclaim.add(() => {
             if (lease.generation !== this._generation) return;
+
+            // it leaves the retire registry at the moment it becomes REUSABLE, not at
+            // release: until this flush a sprite may still be displaying it, which is
+            // the entire reason the return is deferred — and it is exactly the window in
+            // which an `invalidateAll` still has to retire it
+            this._leased.delete(texture);
 
             if (texture.destroyed) {
                 this._bytes -= bytes;
@@ -134,9 +154,29 @@ export class TextureArena implements LeaseBackend {
         }
     }
 
-    // device loss: GPU objects are already gone — bump generation, drop refs, NO destroy calls
+    /**
+     * Device loss: bump the generation, retire the outstanding leases, drop the pool. No
+     * GPU destroy is issued — those objects went with the device.
+     *
+     * Pooled entries are only dropped: nothing is displaying a free texture, so the JS
+     * wrappers are unreferenced and collect. An outstanding lease is the opposite case
+     * and the one the arena cannot fix by dropping its own reference — the holder keeps
+     * the Texture, `handleFinalRelease` returns early for its stale generation, and pixi
+     * checks `destroyed` nowhere on the bind path, so the first frame on the NEW device
+     * re-allocates the full texture for a lease nothing will ever release. Same mechanism
+     * as `AtlasArena.invalidateAll` at a smaller unit (a 90x130 spilled avatar frame is
+     * 46 KB against a page's 16 MiB) and with no shared source, so it leaks only what the
+     * stale sprite is actually displaying — but it is permanent per restart just the
+     * same, and the atlas SPILLS here for the whole restart window, which is what makes
+     * these the stale holders of the next one. `TextureUtils.retireLostTexture` carries
+     * the argument and the pixi citations.
+     */
     public invalidateAll(): void {
         this._generation++;
+
+        for (const texture of this._leased) TextureUtils.retireLostTexture(texture);
+
+        this._leased.clear();
         this._free.clear();
         this._liveLeases = 0;
         this._bytes = 0;

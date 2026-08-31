@@ -1,26 +1,48 @@
-import type { RenderTexture } from 'pixi.js';
 import { BufferImageSource, Container, Sprite, Texture, TextureSource } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 
 import type { AvatarRasterHost } from '../../avatar/host/AvatarRasterHost';
-import { GetAvatarRasterHost, SetAvatarRasterHost } from '../../avatar/host/GetAvatarRasterHost';
-import { AvatarHitmaskRegistry, ensureAvatarHitCapture } from '../interaction/AvatarHitmask';
+import {
+    GetAvatarRasterHost,
+    SetAvatarRasterHost,
+} from '../../avatar/host/GetAvatarRasterHost';
+import type { AtlasPageFactory } from '../gpu/AtlasArena';
+import { AtlasArena } from '../gpu/AtlasArena';
+import { ReclaimQueue } from '../gpu/ReclaimQueue';
+import {
+    AvatarHitmaskRegistry,
+    ensureAvatarHitCapture,
+} from '../interaction/AvatarHitmask';
 
 // two idle rounds: part-mask warm build, then pose composition (setTimeout fallback = 16ms)
 const idle = () => new Promise(resolve => setTimeout(resolve, 40));
 
-const rgba = (width: number, height: number, alphaAt: (x: number, y: number) => number): Uint8Array => {
+const rgba = (
+    width: number,
+    height: number,
+    alphaAt: (x: number, y: number) => number,
+): Uint8Array => {
     const data = new Uint8Array(width * height * 4);
 
     for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) data[((x + (y * width)) * 4) + 3] = alphaAt(x, y);
+        for (let x = 0; x < width; x++) data[(x + y * width) * 4 + 3] = alphaAt(x, y);
     }
 
     return data;
 };
 
-const cpuTexture = (width: number, height: number, alphaAt: (x: number, y: number) => number): Texture =>
-    new Texture({ source: new BufferImageSource({ resource: rgba(width, height, alphaAt), width, height }) });
+const cpuTexture = (
+    width: number,
+    height: number,
+    alphaAt: (x: number, y: number) => number,
+): Texture =>
+    new Texture({
+        source: new BufferImageSource({
+            resource: rgba(width, height, alphaAt),
+            width,
+            height,
+        }),
+    });
 
 // render target stand-in: the registry only reads source identity + logical dims
 const makeTarget = (width: number, height: number): Texture =>
@@ -197,7 +219,9 @@ describe('AvatarHitmaskRegistry', () => {
         const depRoot = new Container();
 
         // only (0,0) opaque: the dep's rect fallback would accept the whole 2x2
-        depRoot.addChild(new Sprite(cpuTexture(2, 2, (x, y) => (((x === 0) && (y === 0)) ? 255 : 0))));
+        depRoot.addChild(
+            new Sprite(cpuTexture(2, 2, (x, y) => (x === 0 && y === 0 ? 255 : 0))),
+        );
         registry.capture(depRoot, depTarget);
 
         const bodyTarget = makeTarget(8, 8);
@@ -226,7 +250,7 @@ describe('AvatarHitmaskRegistry', () => {
         const registry = new AvatarHitmaskRegistry();
         const target = makeTarget(8, 8);
         // same Texture instance across captures: the memo keys on texture uid + transform
-        const tex = cpuTexture(2, 2, (x, y) => (((x === 0) && (y === 0)) ? 255 : 0));
+        const tex = cpuTexture(2, 2, (x, y) => (x === 0 && y === 0 ? 255 : 0));
 
         const pose = (x: number, y: number): Container => {
             const root = new Container();
@@ -260,13 +284,130 @@ describe('AvatarHitmaskRegistry', () => {
     });
 });
 
+// The aliasing hazard the atlas itself created, and the reason the registry keys by
+// Texture rather than TextureSource: every slot of a page reports the SAME source, so
+// source keying would have handed one avatar's pose mask to ~314 other avatars.
+describe('AvatarHitmaskRegistry under AtlasArena slots', () => {
+    it('two slots on one page keep distinct masks', async () => {
+        const registry = new AvatarHitmaskRegistry();
+        const createPage: AtlasPageFactory = size =>
+            new Texture({ source: new TextureSource({ width: size, height: size }) });
+        const arena = new AtlasArena(new ReclaimQueue(), { createPage });
+
+        const left = arena.lease(90, 130)!.texture;
+        const right = arena.lease(90, 130)!.texture;
+
+        // the premise: two distinct Textures, one shared page source
+        expect(left).not.toBe(right);
+        expect(left.source).toBe(right.source);
+
+        const pose = (x: number, y: number): Container => {
+            const wrap = new Container();
+
+            wrap.position.set(x, y);
+            wrap.addChild(new Sprite(cpuTexture(2, 2, () => 255)));
+
+            const root = new Container();
+
+            root.addChild(wrap);
+
+            return root;
+        };
+
+        registry.capture(pose(0, 0), left);
+        registry.capture(pose(40, 60), right);
+
+        await idle();
+        await idle();
+
+        // each slot answers for its own pose; source keying would have made the second
+        // capture overwrite the first and both would report the (40,60) blob
+        expect(registry.test(left, 0, 0, 128)).toBe(true);
+        expect(registry.test(left, 41, 61, 128)).toBe(false);
+        expect(registry.test(right, 41, 61, 128)).toBe(true);
+        expect(registry.test(right, 0, 0, 128)).toBe(false);
+
+        // and a slot the registry never saw is not claimed as avatar-composed at all
+        expect(registry.has(arena.lease(90, 130)!.texture)).toBe(false);
+    });
+
+    // bindPart's non-chained fallback is SOURCE-keyed (`peekHitmask(texture.source)`),
+    // and a slot's source is the shared page. A composed frame can legitimately appear
+    // as a PART (AvatarImageView sprites one), so the fallback must refuse a slot rather
+    // than hand this part one avatar's mask for every frame on the page. It degrades to
+    // the part's rect, exactly as `rectOnly` does — and, critically, the surrounding
+    // pose still COMPOSES: returning null instead would stall the whole mask behind 60
+    // idle retries and leave every other part on its rect too.
+    it('a slot part degrades to its rect without source-keying the page', async () => {
+        const registry = new AvatarHitmaskRegistry();
+        const target = makeTarget(8, 8);
+        // a CPU-readable page whose alpha is 0 everywhere: if the slot part were
+        // source-keyed against it, the composed mask would read 0 through the slot
+        const createPage: AtlasPageFactory = size =>
+            new Texture({
+                source: new BufferImageSource({
+                    resource: new Uint8Array(size * size * 4),
+                    width: size,
+                    height: size,
+                }),
+            });
+        const slot = new AtlasArena(new ReclaimQueue(), { createPage }).lease(
+            90,
+            130,
+        )!.texture;
+
+        // part A covers the whole target and is transparent on its right half
+        const wrapA = new Container();
+
+        wrapA.addChild(new Sprite(cpuTexture(8, 8, x => (x < 4 ? 255 : 0))));
+
+        // part B is the slot, confined to the top-left 2x2
+        const wrapB = new Container();
+        const slotSprite = new Sprite(slot);
+
+        slotSprite.setSize(2, 2);
+        wrapB.addChild(slotSprite);
+
+        const root = new Container();
+
+        root.addChild(wrapA, wrapB);
+        registry.capture(root, target);
+
+        await idle();
+        await idle();
+
+        // the pose composed at all: A's transparent half is a MISS, which the part-rect
+        // fallback (the state if bindPart had returned null for the slot) cannot produce
+        expect(registry.test(target, 6, 6, 128)).toBe(false);
+        // A's opaque half still hits
+        expect(registry.test(target, 1, 5, 128)).toBe(true);
+        // and the slot part contributes its rect, not the page's all-zero alpha
+        expect(registry.test(target, 0, 0, 128)).toBe(true);
+    });
+});
+
 describe('ensureAvatarHitCapture', () => {
     it('wraps the active host once, delegates renders, and captures each one', () => {
         const registry = new AvatarHitmaskRegistry();
         const rendered: Container[] = [];
+        const frameTexture = makeTarget(4, 4);
+        const scratchTexture = makeTarget(4, 4);
+        const handleFor = (texture: Texture) => ({
+            texture,
+            alive: true,
+            retain() {
+                return this;
+            },
+            release() {
+                /* noop */
+            },
+        });
         const fakeHost: AvatarRasterHost = {
-            lease: () => ({ texture: null as unknown as RenderTexture, alive: true, retain() { return this; }, release() { /* noop */ } }),
-            render: container => { rendered.push(container); },
+            leaseFrame: () => handleFor(frameTexture),
+            leaseScratch: () => handleFor(scratchTexture),
+            render: container => {
+                rendered.push(container);
+            },
             reclaimTree: () => undefined,
             extract: () => Promise.resolve({ url: '', width: 0, height: 0 }),
             now: () => 0,
@@ -285,14 +426,23 @@ describe('ensureAvatarHitCapture', () => {
             ensureAvatarHitCapture(registry);
             expect(GetAvatarRasterHost()).toBe(wrapped);
 
-            const target = makeTarget(4, 4);
+            const frame = wrapped.leaseFrame(4, 4).texture;
+            const scratch = wrapped.leaseScratch(4, 4).texture;
             const root = new Container();
 
             root.addChild(new Sprite(cpuTexture(2, 2, () => 255)));
-            wrapped.render(root, target as RenderTexture);
+            wrapped.render(root, frame);
 
             expect(rendered.length).toBe(1);
-            expect(registry.has(target.source)).toBe(true);
+            expect(registry.has(frame)).toBe(true);
+
+            // and the tap is gated on leaseFrame: an intermediate that will be sampled
+            // or read back is never displayed and never picked, so building a pose mask
+            // for it is pure cost (four such renders per composed avatar)
+            wrapped.render(root, scratch);
+
+            expect(rendered.length).toBe(2);
+            expect(registry.has(scratch)).toBe(false);
         } finally {
             SetAvatarRasterHost(null);
         }

@@ -1,3 +1,4 @@
+import { NitroLogger } from '@nitrodevco/nitro-api';
 import type { Container, GenerateTextureOptions, TextureSource } from 'pixi.js';
 import {
     getCanvasTexture,
@@ -8,10 +9,15 @@ import {
     Texture,
 } from 'pixi.js';
 
-// the accepted small utils->stage import: eviction ordering must sit in the one
-// primitive every texture death routes through (see CLAUDE.md texture-death prose)
+// the ONE accepted utils->stage import: eviction ordering must sit in the one primitive
+// every texture death routes through, and the patched cache's control surface is
+// lint-fenced into that file (see CLAUDE.md texture-death prose). The atlas-slot brand
+// used to be a second such import, back from stage/gpu/AtlasArena — a bidirectional
+// cycle, since AtlasArena imports this file; it now lives in the AtlasSlotBrand leaf.
 import { BatchGroupCacheControl } from '../stage/gpu/BatchGroupCacheControl';
+import { isAtlasSlotTexture } from './AtlasSlotBrand';
 import { RequireRenderer } from './GetRenderer';
+import { IS_DEV } from './IsDev';
 import { SubmitTally } from './SubmitTally';
 import { TextureDeathAudit } from './TextureDeathAudit';
 
@@ -32,10 +38,19 @@ export class TextureUtils {
         return new Texture({ source: new ImageSource({ resource }) });
     }
 
+    // The third of the repo's four RenderTexture factories (TextureArena's pooled
+    // default, TexturePool's imager pool and AtlasArena's page factory are the
+    // others), and it states
+    // `autoGarbageCollect: false` for the same reason they do rather than inheriting
+    // TextureSource.defaultOptions: pixi's texture GC calls `unload()`, not `destroy()`,
+    // so a GC-eligible render target that nothing redraws comes back BLANK with no
+    // error and no failing gate. Every target minted here is written once and owned by
+    // its creator's dispose path (that is what the `renderTextureCreate` lint says),
+    // which is precisely the population the GC must never touch.
     public static createRenderTexture(width: number, height: number) {
         if (width < 0 || height < 0) return undefined;
 
-        return RenderTexture.create({ width, height });
+        return RenderTexture.create({ width, height, autoGarbageCollect: false });
     }
 
     public static createAndWriteRenderTexture(
@@ -60,8 +75,18 @@ export class TextureUtils {
         transform: Matrix | undefined = undefined,
     ): Texture {
         if (container && target) {
+            // Accessor FIRST, tally SECOND, exactly as `StageAvatarRasterHost.render`
+            // does it. `getRenderer` is `RequireRenderer`, which THROWS while the
+            // module slot is empty — the whole window after a failed restart, and
+            // every headless/imager path — so noting above it counts a submit that
+            // never reached a device. `AtlasArena`'s page clear is the site that made
+            // this reachable rather than theoretical: it calls this method inside a
+            // `try` and swallows the throw, so a sick generation would inflate
+            // `submits` once per mint attempt with nothing drawn.
+            const renderer = this.getRenderer();
+
             SubmitTally.note();
-            this.getRenderer().render({
+            renderer.render({
                 container,
                 target,
                 clear,
@@ -110,15 +135,119 @@ export class TextureUtils {
     // leaves any remaining "[BindGroup] ... destroyed while still bound to a shader"
     // warn a TRUE positive for the destroy-while-displayed bug class. Every death is
     // recorded in the TextureDeathAudit ring, and in dev the displayed-probe names
-    // the sprite-record owner of a texture dying while still on screen.
+    // the sprite-record owner of a texture reaching this call while still on screen.
     // TextureDestroy.test.ts pins the fix against pixi upgrades.
+    //
+    // The three steps are ordered, and each boundary is load-bearing:
+    //   probe -> slot refusal -> evict + record + destroy.
     public static destroyTexture(texture: Texture | undefined | null): void {
         if (!texture || texture.destroyed) return;
 
+        // ABOVE the refusal. The probe is a read-only diagnostic that names the ONE
+        // owner of a texture reaching this call while still on screen, and a refused
+        // slot is precisely the case worth naming — a stray destroy attempt on a live
+        // avatar frame. Refusing first made the probe unreachable for every atlas
+        // texture, which left RoomStage.findDisplayedTexture's slot handling dead by
+        // construction and its one reachable case (a dying PAGE) answered backwards.
+        TextureDeathAudit.probeDisplayed(texture);
+
+        // The one place in the repo where a single wrong call is catastrophic rather
+        // than local: an atlas slot's source is a shared 2048x2048 page, so
+        // `destroy(true)` here would kill ~300 live avatar frames and the page's
+        // RenderTarget at once. Slots are owned by AtlasArena and released through
+        // their lease; nothing else may end their life. One WeakSet lookup on a path
+        // that already does two map lookups.
+        //
+        // BELOW the probe but strictly ABOVE evictBySource: the page source is not
+        // dying, and evicting its cached batch groups would throw away exactly the
+        // identity collapse the atlas exists to create.
+        if (isAtlasSlotTexture(texture)) {
+            // dev-gated like every other diagnostic in this call. In production a stray
+            // caller would log once per attempt, unrated, on a path hit per frame in the
+            // very case the refusal guards — the refusal itself is what protects the
+            // page, and it runs in both builds.
+            if (IS_DEV)
+                NitroLogger.error(
+                    'TextureUtils: refused to destroy an AtlasArena slot texture; release its lease instead',
+                );
+
+            return;
+        }
+
         BatchGroupCacheControl.evictBySource(texture.source);
         TextureDeathAudit.record(texture.source);
-        TextureDeathAudit.probeDisplayed(texture);
         texture.destroy(true);
+    }
+
+    /**
+     * Retire a texture whose DEVICE is gone, for the one case its owner cannot reach
+     * the holder: `AtlasArena.invalidateAll` and `TextureArena.invalidateAll`, and
+     * nothing else (lint fences it to those two files).
+     *
+     * "The GPU objects died with the device, so drop the references" is true only of
+     * the references the arena itself holds. A slot `Texture` still parked on a sprite
+     * is not one: `FurnitureMannequinVisualization.getTexture` puts a composed 90x130
+     * frame into a FURNITURE sprite record that re-fetches only on an object/model/
+     * animation change, and `AvatarImage.getImage`'s unchanged-early-return hands the
+     * same object to every other non-animating holder. Its `_source` still points at
+     * the dead 2048² page, and pixi checks `destroyed` NOWHERE on the bind path — so
+     * the first frame on the NEW device reaches `GpuTextureSystem.initSource`, finds no
+     * `_gpuData[renderer.uid]` (that hash is keyed by RENDERER uid), and allocates a
+     * fresh 16 MiB page: one the arena no longer references, `atlas.bytes` cannot see,
+     * `destroyTexture` refuses (the slot brand is not generation-scoped) and pixi's GC
+     * will never unload, because `GCSystem` skips `autoGarbageCollect: false` in BOTH
+     * of its sweeps. Permanent, untracked, once per restart per stale holder.
+     *
+     * So the source is SHRUNK before it is abandoned. 1x1 is the whole of what an
+     * unreachable holder can cost, and it is idempotent, which is what lets the atlas
+     * call this once per slot over ONE shared page source. The `destroy(false)` then
+     * detaches this view's `'resize'` listener, so the orphan dies with its last holder
+     * instead of being retained by its own emitter, and marks the corpse plainly dead
+     * for anything that asks. `destroy(true)` is NOT an option here: it nulls `_source`,
+     * and `Batcher.break` reads `texture._source.uid` unconditionally, so a stale sprite
+     * would throw on the first frame after every restart.
+     *
+     * WHAT MAKES THE SHRINK SAFE IS CALL ORDERING IN `GpuService.restart`, and nothing
+     * in this method. `resize` is not an inert JS write: a managed source emits
+     * `'resize'` into `GpuTextureSystem.onSourceResize` (node_modules/pixi.js/lib/
+     * rendering/renderers/gpu/texture/GpuTextureSystem.mjs:138-148), which calls
+     * `gpuData.destroy()` on the 2048² GPUTexture, nulls that source's entry in
+     * `_bindGroupHash` and re-inits at 1x1 — and into `RenderTarget.onSourceResize`
+     * (RenderTarget.mjs:151-153). The device is not always already dead when this runs:
+     * the auto-restart-on-`uncapturederror` path reaches here with a WORKING device, so
+     * the GPU destroy really happens, on a source the cached batch bind groups still
+     * reference at that instant. That is the evict-before-destroy rule reached through
+     * pixi's own listener chain instead of through `destroyTexture`, which is why the
+     * `sourceDestroy` lint rule cannot see it. Two lines in `GpuService.restart` are the
+     * whole of the safety, and both are ordering: `GpuService.restart` calls
+     * `pauseFrames()` BEFORE either `invalidateAll`, so no draw can bind anything
+     * inside the window; and `GpuService.destroyRenderer` runs strictly AFTER them, so
+     * its `BatchGroupCacheControl.clear()` evicts every group that was holding the
+     * shrunken source. (Symbols, not line numbers: the citations here were written
+     * against a pre-edit file once already and landed on the wrong lines.) Move the
+     * retires above the pause, or below the destroy, and this becomes a
+     * destroy-while-bound with no signal — so the order is pinned rather than merely
+     * asserted, by GpuRestart.test.ts's 'retires the atlas inside the paused window,
+     * before the batch-group clear'.
+     *
+     * These deaths deliberately do NOT enter `TextureDeathAudit` — and this clause
+     * alone is an argument for an ABSENCE, not an enforced invariant: adding
+     * `TextureDeathAudit.record(source)` below leaves the suite green, because the
+     * consequence is diagnostic-only ring-wrap rather than a leak. One atlas retire is
+     * ~315 slot `Texture`s plus the page's own, over a single source: `record` would
+     * wrap the 64-entry ring inside that one call and erase every real death the
+     * post-mortem exists to preserve — the argument `recordSlotDeath` already makes for
+     * ordinary slot releases, here as one burst instead of a stream. A generation's
+     * retire is one event with one cause, not 316 independent ones, and it is already
+     * observable as `atlas.pages` and `atlas.bytes` going to 0.
+     */
+    public static retireLostTexture(texture: Texture): void {
+        if (texture.destroyed) return;
+
+        const source = texture.source;
+
+        texture.destroy(false);
+        source.resize(1, 1, 1);
     }
 
     public static destroySource(source: TextureSource | undefined | null): void {

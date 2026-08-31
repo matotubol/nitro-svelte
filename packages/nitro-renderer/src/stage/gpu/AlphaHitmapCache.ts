@@ -1,6 +1,7 @@
 import type { Renderer, TextureSource } from 'pixi.js';
 import { Texture } from 'pixi.js';
 
+import { isAtlasSlotTexture } from '../../utils/AtlasSlotBrand';
 import { TextureReadback } from '../../utils/TextureReadback';
 
 type MaskStatus = 'pending' | 'ready' | 'failed';
@@ -17,16 +18,34 @@ type MaskState = {
 // idle scheduling: never build masks on the event path; the timeout bounds how long a
 // saturated frame loop can starve mask builds (a click could land in that window)
 export const scheduleIdleTask = (cb: () => void): void => {
-    const ric = (globalThis as { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+    const ric = (
+        globalThis as {
+            requestIdleCallback?: (
+                cb: () => void,
+                options?: { timeout: number },
+            ) => number;
+        }
+    ).requestIdleCallback;
 
     if (typeof ric === 'function') ric(cb, { timeout: 100 });
     else setTimeout(cb, 16);
 };
 
-// masks are pure functions of the source: one shared store dedupes rooms/previews
+// masks are pure functions of the source: one shared store dedupes rooms/previews.
+// MODULE-GLOBAL by design (every AlphaHitmapCache instance, every room, every preview
+// shares it), which is exactly why an AtlasArena slot must never reach it: a slot's
+// source is a 2048² page serving ~315 unrelated avatar frames, so one entry would be a
+// 4 MB whole-page mask shared by all of them — and, because a slot's content version is
+// not observable here, never invalidated. Both entry points refuse a branded slot; the
+// avatar path is AvatarHitmaskRegistry, which keys by Texture.
 const STATES = new WeakMap<TextureSource, MaskState>();
 
-const storeAlpha = (state: MaskState, rgba: Uint8Array | Uint8ClampedArray, width: number, height: number): void => {
+const storeAlpha = (
+    state: MaskState,
+    rgba: Uint8Array | Uint8ClampedArray,
+    width: number,
+    height: number,
+): void => {
     const alpha = new Uint8Array(width * height);
 
     for (let i = 0; i < alpha.length; i++) alpha[i] = rgba[(i << 2) + 3];
@@ -41,8 +60,13 @@ const storeAlpha = (state: MaskState, rgba: Uint8Array | Uint8ClampedArray, widt
 const rawBytes = (source: TextureSource): Uint8Array | Uint8ClampedArray | null => {
     const probe = source as unknown as { data?: unknown; resource?: unknown };
 
-    if ((probe.data instanceof Uint8Array) || (probe.data instanceof Uint8ClampedArray)) return probe.data;
-    if ((probe.resource instanceof Uint8Array) || (probe.resource instanceof Uint8ClampedArray)) return probe.resource;
+    if (probe.data instanceof Uint8Array || probe.data instanceof Uint8ClampedArray)
+        return probe.data;
+    if (
+        probe.resource instanceof Uint8Array ||
+        probe.resource instanceof Uint8ClampedArray
+    )
+        return probe.resource;
 
     return null;
 };
@@ -54,7 +78,7 @@ const buildFromCpu = (source: TextureSource, state: MaskState): boolean => {
     const bytes = rawBytes(source);
 
     if (bytes) {
-        if (bytes.length < (width * height * 4)) return false;
+        if (bytes.length < width * height * 4) return false;
 
         storeAlpha(state, bytes, width, height);
 
@@ -63,7 +87,7 @@ const buildFromCpu = (source: TextureSource, state: MaskState): boolean => {
 
     const resource = (source as unknown as { resource?: unknown }).resource;
 
-    if (!resource || (typeof OffscreenCanvas === 'undefined')) return false;
+    if (!resource || typeof OffscreenCanvas === 'undefined') return false;
 
     // ImageBitmap / HTMLImageElement / canvas resources are all drawable
     try {
@@ -98,15 +122,32 @@ export class AlphaHitmapCache {
     // legacy ExtendedSprite.containsXY tail; localX/Y are frame-contained local coords.
     // true/false = decided; null = mask pending (AABB stands). contentVersion invalidates
     // render-target masks whose source is re-blitted in place.
-    public test(texture: Texture, localX: number, localY: number, tolerance: number, contentVersion: number = 0): boolean | null {
+    public test(
+        texture: Texture,
+        localX: number,
+        localY: number,
+        tolerance: number,
+        contentVersion: number = 0,
+    ): boolean | null {
         const source = texture.source;
 
         if (!source) return false;
 
+        // an atlas slot: source keying would alias ~315 avatars onto one page mask.
+        // null = undecided, so the caller's AABB result stands (Picker also intercepts
+        // slots one branch earlier; this is the barrier for every other caller)
+        if (isAtlasSlotTexture(texture)) return null;
+
         let state = STATES.get(source);
 
-        if (!state || (state.version !== contentVersion)) {
-            state = { status: 'pending', version: contentVersion, mask: null, width: 0, height: 0 };
+        if (!state || state.version !== contentVersion) {
+            state = {
+                status: 'pending',
+                version: contentVersion,
+                mask: null,
+                width: 0,
+                height: 0,
+            };
 
             STATES.set(source, state);
             this.schedule(source, state);
@@ -124,12 +165,12 @@ export class AlphaHitmapCache {
             dy -= texture.trim.y;
         }
 
-        dx = ((dx * source.resolution) + 0.5) | 0;
-        dy = ((dy * source.resolution) + 0.5) | 0;
+        dx = (dx * source.resolution + 0.5) | 0;
+        dy = (dy * source.resolution + 0.5) | 0;
 
-        if ((dx < 0) || (dy < 0) || (dx >= state.width) || (dy >= state.height)) return false;
+        if (dx < 0 || dy < 0 || dx >= state.width || dy >= state.height) return false;
 
-        return state.mask[dx + (dy * state.width)] >= tolerance;
+        return state.mask[dx + dy * state.width] >= tolerance;
     }
 
     private schedule(source: TextureSource, state: MaskState): void {
@@ -167,7 +208,7 @@ export class AlphaHitmapCache {
 
         TextureReadback.readTexturePixels(renderer, wrapper)
             .then(result => {
-                if ((STATES.get(source) !== state) || source.destroyed) return;
+                if (STATES.get(source) !== state || source.destroyed) return;
 
                 storeAlpha(state, result.pixels, result.width, result.height);
             })
@@ -186,6 +227,14 @@ export class AlphaHitmapCache {
 // warm at object-add: CPU sources build their mask before the first hover ever asks.
 // Render-target sources are skipped (avatar poses have their own path; the rest stay lazy).
 export const warmHitmask = (texture: Texture | null | undefined): void => {
+    // Highest-frequency write path in the app (ObjectNode runs it on every texture-dirty
+    // apply, for every sprite including every avatar's atlas slot). A slot warmed here
+    // would install a page-keyed entry at version 0, which nothing can ever supersede —
+    // one accidental warm pins the wrong mask for every frame on that page for the whole
+    // session. It currently no-ops for a slot only because a `RenderTexture.create`
+    // source carries neither `.data` nor `.resource`; that is pixi's business, not ours.
+    if (isAtlasSlotTexture(texture)) return;
+
     const source = texture?.source;
 
     if (!source || STATES.has(source)) return;
@@ -194,7 +243,13 @@ export const warmHitmask = (texture: Texture | null | undefined): void => {
 
     if (!probe.data && !probe.resource) return;
 
-    const state: MaskState = { status: 'pending', version: 0, mask: null, width: 0, height: 0 };
+    const state: MaskState = {
+        status: 'pending',
+        version: 0,
+        mask: null,
+        width: 0,
+        height: 0,
+    };
 
     STATES.set(source, state);
     scheduleIdleTask(() => {
@@ -210,10 +265,12 @@ export const warmHitmask = (texture: Texture | null | undefined): void => {
 };
 
 // pose-mask composition support: a ready alpha grid or null; never starts GPU work
-export const peekHitmask = (source: TextureSource): { mask: Uint8Array; width: number; height: number } | null => {
+export const peekHitmask = (
+    source: TextureSource,
+): { mask: Uint8Array; width: number; height: number } | null => {
     const state = STATES.get(source);
 
-    if (!state || (state.status !== 'ready') || !state.mask) return null;
+    if (!state || state.status !== 'ready' || !state.mask) return null;
 
     return { mask: state.mask, width: state.width, height: state.height };
 };

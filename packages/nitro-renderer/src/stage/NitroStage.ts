@@ -7,12 +7,15 @@ import { ComposeTally } from '../avatar/host/ComposeTally';
 import { SetAvatarRasterHost } from '../avatar/host/GetAvatarRasterHost';
 import { PrepareRenderer } from '../utils/GetRenderer';
 import { GetTicker } from '../utils/GetTicker';
+import { IS_DEV } from '../utils/IsDev';
 import { SubmitTally } from '../utils/SubmitTally';
 import { TextureDeathAudit } from '../utils/TextureDeathAudit';
 import { StageAvatarRasterHost } from './adapters/StageAvatarRasterHost';
 import type { StageConfig, StageInitOptions } from './config/StageConfig';
 import { DEFAULT_STAGE_CONFIG, resolveMaxFPS } from './config/StageConfig';
 import { FrameDriver } from './frame/FrameDriver';
+import type { AtlasClassStats, AtlasStats } from './gpu/AtlasArena';
+import { BatchDrawTally } from './gpu/BatchDrawTally';
 import { BatchGroupCacheControl } from './gpu/BatchGroupCacheControl';
 import { GpuService } from './gpu/GpuService';
 import { RoomStage } from './room/RoomStage';
@@ -25,8 +28,28 @@ export type StageEventName = 'frame' | 'device-lost' | 'device-restored';
  * The in-app observability surface (assembled by NitroStage.getGpuStats — the
  * lowest package that owns every number). submits/composes are monotonic; the
  * overlay computes rates. sourceTombstones is pixi's own eviction debris, not
- * ours (see getGpuStats). atlas stays all-zero until AtlasArena lands (the
- * struct is in place so the overlay and soak scripts never change shape).
+ * ours (see getGpuStats). atlas is AtlasArena's occupancy: pages/bytes are the
+ * page budget (10 pages x 16 MiB), slotsLive/slotsFree the cell occupancy rolled
+ * up over every class, and `classes` the per-class breakdown the roll-up cannot
+ * substitute for — at the cap a starving class sits beside thousands of free cells
+ * belonging to another, so the acceptance number is max over classes of used/size.
+ * The two spill counters are split by CAUSE because they mean opposite things:
+ * spillsAtCap is the page budget failing and must stay flat at steady state, while
+ * spillsNoDevice moves on every device restart and is not a finding. invalidateAll
+ * zeroes both, so a delta across polls can go negative there; pagesReclaimed is the
+ * one atlas counter that survives a restart, because its whole job is to prove idle
+ * page reclaim ran at all — flat `pages` alone is equally satisfied by a dead
+ * reclaim path.
+ *
+ * batchDraws/frames are the perf pair, monotonic for the same reason
+ * submits/composes are: the reader differences them. Delta batchDraws over delta
+ * frames IS batches per frame — design §6's perf-regression gate ("overlay
+ * batches/frame + frame time vs the step-5 baseline") and step-8 acceptance signal
+ * (e), the only number the 16-sampler-slot cliff moves while every other counter
+ * reads flat — and delta frames alone gives the frame rate the same row asks for
+ * beside it. `frames` is `FrameDriver.clock.frame`, so it reads 0 before `init`
+ * and stops climbing while the driver is paused (the device-restart window), which
+ * is exactly when `batchDraws` stops climbing too.
  */
 export type GpuStats = {
     leases: number;
@@ -34,6 +57,8 @@ export type GpuStats = {
     errorCount: number;
     submits: number;
     composes: number;
+    batchDraws: number;
+    frames: number;
     batchBindGroups: {
         size: number;
         evictions: number;
@@ -43,17 +68,8 @@ export type GpuStats = {
     gpuBindGroupHash: { size: number; pruned: number };
     managedSources: number;
     sourceTombstones: number;
-    atlas: {
-        pages: number;
-        slotsLive: number;
-        slotsFree: number;
-        spills: number;
-        bytes: number;
-    };
+    atlas: AtlasStats & { classes: AtlasClassStats[] };
 };
-
-// vite injects import.meta.env; plain node lacks it, so diagnostics default loud (dev)
-const IS_DEV = (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV ?? true;
 
 // dev-only console.warn tap: pixi's '[BindGroup] ... destroyed while still bound'
 // warn is, post-H2, a TRUE positive for destroy-while-displayed — surface the
@@ -240,7 +256,23 @@ export class NitroStage {
             shouldAutoRestart: () => this._config.gpuAutoRestart,
         });
 
-        // E2: avatar imaging leases its composed textures from the stage arena
+        // E2: avatar imaging leases its composed textures from the stage arena (and,
+        // for the canonical avatar frame sizes, from the AtlasArena behind it).
+        // ORDER IS LOAD-BEARING: this must run before any RoomStage constructs its
+        // Picker, because Picker.attach wraps whatever host is installed at that moment
+        // with the hitmask capture tap.
+        //
+        // The failure is a PERMANENT PICKING REGRESSION, not a silent fallback that
+        // heals. AvatarImage captures `GetAvatarRasterHost()` at construction and keeps
+        // it for life, so any avatar built before the tap is installed renders through
+        // the untapped host forever: its frames are never captured, Picker's slot branch
+        // refuses the source-keyed generic path (a page readback), and clicks in the
+        // transparent corners of its 90x130 frame select it instead of falling through
+        // to the tile or furni behind. The Picker tripwire in hitSprite is the loud
+        // symptom, and it is the ONLY symptom — nothing else looks wrong.
+        //
+        // Unenforced by anything but this ordering: `init` is the only caller, and no
+        // test constructs a RoomStage before it.
         SetAvatarRasterHost(new StageAvatarRasterHost(this._gpu));
 
         // device-loss coherence: preview canvas contexts are configured against the
@@ -491,6 +523,12 @@ export class NitroStage {
             ...this._gpu.stats,
             submits: SubmitTally.count(),
             composes: ComposeTally.count(),
+            // the batches/frame pair. `frames` comes from the driver's own clock
+            // rather than a second counter here, so it is the same index every
+            // frame-phase consumer already reads — and it is 0 before init, when
+            // there is no driver and nothing has drawn.
+            batchDraws: BatchDrawTally.count(),
+            frames: this._driver?.clock.frame ?? 0,
             batchBindGroups: BatchGroupCacheControl.stats(),
             gpuBindGroupHash: renderer?.bindGroup?.cacheStats ?? {
                 size: 0,
@@ -498,7 +536,10 @@ export class NitroStage {
             },
             managedSources,
             sourceTombstones,
-            atlas: { pages: 0, slotsLive: 0, slotsFree: 0, spills: 0, bytes: 0 },
+            atlas: {
+                ...this._gpu.atlasStats,
+                classes: this._gpu.atlasClassStats(),
+            },
         };
     }
 

@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { RenderTexture } from 'pixi.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { TexturePool } from '../../utils/TexturePool';
+import { TextureUtils } from '../../utils/TextureUtils';
 import { ReclaimQueue } from '../gpu/ReclaimQueue';
 import { TextureArena } from '../gpu/TextureArena';
-import { createFakeFactory } from './FakeTexture';
+import { createFakeFactory, type FakeTexture } from './FakeTexture';
 
 // mirrors GpuService.flushFrame: evict, then flush the reclaim queue
 const flushFrame = (arena: TextureArena, reclaim: ReclaimQueue) => {
@@ -70,11 +73,12 @@ describe('TextureArena', () => {
         expect(created.length).toBe(2);
     });
 
-    it('invalidateAll bumps the generation, kills leases and drops free lists without destroys', () => {
+    it('invalidateAll retires the OUTSTANDING leases and only drops the pool', () => {
         const { arena, reclaim } = createArena();
         const held = arena.lease(32, 32);
+        const heldTexture = held.texture as unknown as FakeTexture;
         const pooledLease = arena.lease(32, 32);
-        const pooledTexture = pooledLease.texture;
+        const pooledTexture = pooledLease.texture as unknown as FakeTexture;
 
         pooledLease.release();
 
@@ -84,8 +88,24 @@ describe('TextureArena', () => {
         arena.invalidateAll();
 
         expect(held.alive).toBe(false);
-        // device gone: dropped, never destroyed
+
+        // An outstanding lease is the ONE reference the arena cannot reach by dropping
+        // its own: the holder keeps the Texture, its stale-generation release is a
+        // no-op, and pixi checks `destroyed` nowhere on the bind path — so a sprite
+        // still displaying it would make the NEXT device re-allocate the full texture
+        // for a lease nothing will ever release.
+        expect(heldTexture.destroyed).toBe(true);
+        expect(heldTexture.source.width).toBe(1);
+        expect(heldTexture.source.height).toBe(1);
+        // destroy(FALSE): destroy(true) nulls `_source`, and Batcher.break reads
+        // `texture._source.uid` unconditionally on a stale sprite
+        expect(heldTexture.source.destroyed).toBe(false);
+
+        // a pooled texture is displayed by nobody, so dropping the reference is the
+        // whole of it — retiring one would be work with no holder to protect
         expect(pooledTexture.destroyed).toBe(false);
+        expect(pooledTexture.source.width).toBe(32);
+
         expect(arena.leaseCount).toBe(0);
         expect(arena.bytes).toBe(0);
 
@@ -93,19 +113,42 @@ describe('TextureArena', () => {
         expect(arena.lease(32, 32).texture).not.toBe(pooledTexture);
     });
 
-    it('releasing a stale-generation lease neither pools nor destroys its texture', () => {
+    // the retire registry deliberately keeps a texture until the deferred flush puts it
+    // back in the pool, NOT until release: that window is exactly when a sprite may
+    // still be displaying it, so it is exactly when it still needs retiring
+    it('a lease released but not yet pooled is still retired by invalidateAll', () => {
         const { arena, reclaim } = createArena();
         const lease = arena.lease(32, 32);
-        const texture = lease.texture;
+        const texture = lease.texture as unknown as FakeTexture;
+
+        lease.release();
 
         arena.invalidateAll();
+
+        flushFrame(arena, reclaim);
+        flushFrame(arena, reclaim);
+
+        expect(texture.destroyed).toBe(true);
+        expect(texture.source.width).toBe(1);
+    });
+
+    it('a lease released AFTER invalidateAll is neither pooled nor retired twice', () => {
+        const { arena, reclaim } = createArena();
+        const lease = arena.lease(32, 32);
+        const texture = lease.texture as unknown as FakeTexture;
+
+        arena.invalidateAll();
+
+        // already retired by the invalidation above; the stale-generation release must
+        // add nothing to it and must never re-list the cell
+        expect(texture.destroyed).toBe(true);
 
         lease.release();
 
         flushFrame(arena, reclaim);
         flushFrame(arena, reclaim);
 
-        expect(texture.destroyed).toBe(false);
+        expect(texture.source.destroyed).toBe(false);
         expect(arena.lease(32, 32).texture).not.toBe(texture);
         expect(arena.leaseCount).toBe(1);
     });
@@ -204,5 +247,61 @@ describe('TextureArena', () => {
         // pooled textures still count as owned bytes, but not as live leases
         expect(arena.leaseCount).toBe(0);
         expect(arena.bytes).toBe(32 * 32 * 4 + 16 * 16 * 4);
+    });
+});
+
+// Every RenderTexture this repo mints is written once and owned by an explicit release
+// path, so none of them may be GC-eligible: pixi's texture GC calls `unload()`, not
+// `destroy()`, and an unloaded render target silently re-uploads BLANK — no error, no
+// failing gate, just a target that stopped having pixels. The rule is stated at all
+// four factories and asserted at all four: the three below, plus AtlasArena's page
+// factory in AvatarRasterHost.test.ts. These run the DEFAULT factories, which the
+// arena's own cases above never touch because they inject `createTexture`.
+describe('the RenderTexture factories opt out of pixi texture GC', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('TextureArena mints its pooled targets with autoGarbageCollect false', () => {
+        const create = vi.spyOn(RenderTexture, 'create');
+        const arena = new TextureArena(new ReclaimQueue());
+        const lease = arena.lease(48, 24);
+
+        expect(create).toHaveBeenCalledWith({
+            width: 48,
+            height: 24,
+            autoGarbageCollect: false,
+        });
+
+        TextureUtils.destroyTexture(lease.texture);
+    });
+
+    it('TextureUtils.createRenderTexture does the same for one-off targets', () => {
+        const create = vi.spyOn(RenderTexture, 'create');
+        const texture = TextureUtils.createRenderTexture(12, 34);
+
+        expect(create).toHaveBeenCalledWith({
+            width: 12,
+            height: 34,
+            autoGarbageCollect: false,
+        });
+
+        TextureUtils.destroyTexture(texture);
+    });
+
+    // TexturePool is the imager's (and every pre-stage avatar render's) backend through
+    // DirectAvatarRasterHost, and a pooled target idles between leases by design — the
+    // exact population pixi's GC unloads. The pool owns the release path itself, so the
+    // GC must never take one out from under it. Size chosen not to collide with any
+    // other case's pool bucket.
+    it('TexturePool does the same for its pooled imager targets', () => {
+        const create = vi.spyOn(RenderTexture, 'create');
+        const texture = TexturePool.createRenderTexture(37, 41);
+
+        expect(create).toHaveBeenCalledWith({
+            width: 37,
+            height: 41,
+            autoGarbageCollect: false,
+        });
+
+        TextureUtils.destroyTexture(texture);
     });
 });

@@ -1,5 +1,5 @@
 import { RoomObjectVariableEnum } from '@nitrodevco/nitro-api';
-import { Texture } from 'pixi.js';
+import { RenderTexture } from 'pixi.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TextureUtils } from '../../utils/TextureUtils';
@@ -35,11 +35,14 @@ describe('AvatarVisualization game click target addition', () => {
         harness.tick();
 
         const sprites = harness.visualization.sprites;
+        // the addition's own click-target quad is the one RenderTexture in the tree:
+        // the composed avatar frame beside it is a plain Texture (an AtlasArena slot in
+        // production, a plain Texture from the harness), so `'source' in texture` no
+        // longer separates them — it matched only while the harness handed out an
+        // object literal that was neither
         const asset = sprites
             .map(sprite => sprite.texture)
-            .find(
-                texture => texture && texture !== Texture.EMPTY && 'source' in texture,
-            );
+            .find(texture => texture instanceof RenderTexture);
 
         expect(asset).toBeDefined();
         expect(asset?.destroyed).toBe(false);

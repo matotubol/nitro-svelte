@@ -1,7 +1,6 @@
 import type { Texture } from 'pixi.js';
 
-// vite injects import.meta.env; plain node lacks it, so invariants default to loud (dev)
-const IS_DEV = (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV ?? true;
+import { IS_DEV } from '../../utils/IsDev';
 
 export type LeaseBackend = {
     readonly generation: number;
@@ -31,7 +30,11 @@ export class TextureLease {
     }
 
     public get alive(): boolean {
-        return (this._refs > 0) && !this._texture.destroyed && (this._generation === this._backend.generation);
+        return (
+            this._refs > 0 &&
+            !this._texture.destroyed &&
+            this._generation === this._backend.generation
+        );
     }
 
     public retain(): TextureLease {

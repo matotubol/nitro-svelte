@@ -6,7 +6,7 @@ import {
     AvatarScaleType,
     AvatarSetType,
 } from '@nitrodevco/nitro-api';
-import type { Container, RenderTexture } from 'pixi.js';
+import type { Container, Texture } from 'pixi.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AssetAliasCollection } from '../../avatar/alias/AssetAliasCollection';
@@ -14,86 +14,16 @@ import { AvatarFigureContainer } from '../../avatar/AvatarFigureContainer';
 import { AvatarImage } from '../../avatar/AvatarImage';
 import { AvatarImageBodyPartContainer } from '../../avatar/AvatarImageBodyPartContainer';
 import { SharedFullImageCache } from '../../avatar/cache/SharedFullImageCache';
-import type {
-    AvatarRasterHost,
-    AvatarTextureHandle,
-} from '../../avatar/host/AvatarRasterHost';
 import { buildStructure } from './avatarResolutionCorpus';
-import { createFakeTexture, type FakeTexture } from './FakeTexture';
-
-// Injectable host double: counts leases/renders, defers every reclaim like the stage
-// host does, and throws on refcount misuse so lifecycle bugs fail loudly.
-class FakeHost implements AvatarRasterHost {
-    public leasesCreated = 0;
-    public leasesLive = 0;
-    public renders = 0;
-    public reclaimed: Container[] = [];
-    public time = 0;
-
-    public lease(width: number, height: number): AvatarTextureHandle {
-        const texture = createFakeTexture(width, height);
-
-        this.leasesCreated++;
-        this.leasesLive++;
-
-        let refs = 1;
-        const onFinalRelease = (): void => {
-            this.leasesLive--;
-        };
-
-        return {
-            get texture() {
-                return texture as unknown as RenderTexture;
-            },
-            get alive() {
-                return refs > 0 && !texture.destroyed;
-            },
-            retain() {
-                if (refs <= 0) throw new Error('retain after final release');
-
-                refs++;
-
-                return this;
-            },
-            release() {
-                if (refs <= 0) throw new Error('double release');
-
-                if (--refs === 0) onFinalRelease();
-            },
-        };
-    }
-
-    public render(): void {
-        this.renders++;
-    }
-
-    public reclaimTree(tree: Container): void {
-        // deferred: nothing may die at the call site
-        this.reclaimed.push(tree);
-    }
-
-    public flushReclaim(): void {
-        for (const tree of this.reclaimed.splice(0)) {
-            if (!(tree as { destroyed?: boolean }).destroyed)
-                tree.destroy?.({ children: true });
-        }
-    }
-
-    public extract(): Promise<never> {
-        return Promise.reject(new Error('not used'));
-    }
-
-    public now(): number {
-        return this.time;
-    }
-}
+import { FakeAvatarRasterHost } from './FakeAvatarRasterHost';
+import { type FakeTexture } from './FakeTexture';
 
 const structure = buildStructure();
 
 const FIG_A = 'hd-180-1.hr-100-40.ch-210-61.lg-270-62.sh-300-61';
 const FIG_B = 'hd-600-2.hr-500-45.ch-665-92.lg-700-100.sh-730-61';
 
-const createAvatar = (host: FakeHost, figure: string = FIG_A) =>
+const createAvatar = (host: FakeAvatarRasterHost, figure: string = FIG_A) =>
     new AvatarImage(
         structure,
         new AssetAliasCollection(),
@@ -112,7 +42,7 @@ const appendPosture = (avatar: AvatarImage, posture: AvatarActionStateType) => {
 
 describe('AvatarImage lifecycle on an injected raster host', () => {
     it('renders through the injected host and returns the host-leased texture', () => {
-        const host = new FakeHost();
+        const host = new FakeAvatarRasterHost();
         const avatar = createAvatar(host);
 
         appendPosture(avatar, AvatarActionStateType.Sit);
@@ -127,8 +57,37 @@ describe('AvatarImage lifecycle on an injected raster host', () => {
         avatar.dispose();
     });
 
+    /**
+     * R2/R5: the one line the whole atlas exists for. `AvatarImage.getImage` is the
+     * ONLY caller of `leaseFrame`, and changing that word to `leaseScratch` left the
+     * entire suite green — `GpuService.leaseAvatarTarget` never called from
+     * production, zero pages, zero slots, every avatar frame back on its own
+     * TextureArena RenderTexture, and the step-8 acceptance list reading BETTER than
+     * green (`atlas.pages` 0 <= 8, `spillsAtCap` 0, `max(used/size)` 0, and
+     * `pagesReclaimed` 0 indistinguishable from "the room never grew").
+     *
+     * The negative half is not decoration: a compose that also took a scratch lease
+     * would mean an intermediate had crept into this path, which is the routing bug
+     * in the other direction.
+     */
+    it('a composed frame leases through leaseFrame, and never through leaseScratch', () => {
+        const host = new FakeAvatarRasterHost();
+        const avatar = createAvatar(host);
+
+        appendPosture(avatar, AvatarActionStateType.Sit);
+
+        expect(avatar.getImage(AvatarSetType.Full, false)).toBeDefined();
+
+        expect(host.frameLeases).toBe(1);
+        expect(host.scratchLeases).toBe(0);
+        // and the two counters account for every lease the compose took
+        expect(host.frameLeases + host.scratchLeases).toBe(host.leasesCreated);
+
+        avatar.dispose();
+    });
+
     it('idle getImage costs zero host work and keeps the texture identity', () => {
-        const host = new FakeHost();
+        const host = new FakeAvatarRasterHost();
         const avatar = createAvatar(host);
 
         appendPosture(avatar, AvatarActionStateType.Sit);
@@ -146,8 +105,40 @@ describe('AvatarImage lifecycle on an injected raster host', () => {
         avatar.dispose();
     });
 
+    // R1: the unchanged-early-return was the ONE read of `_image` with no `alive` check,
+    // and it is the read every non-animating holder takes —
+    // `FurnitureMannequinVisualization.getTexture` parks its result in a furniture
+    // sprite record that re-fetches only on a model/animation change. After a device
+    // restart the handle is a corpse over a 1x1 stub source (the arenas retire every
+    // lease of the dead generation), so handing it back would leave the mannequin blank
+    // forever with nothing left to trigger a recompose.
+    it('a device restart makes an idle getImage recompose instead of handing back a corpse', () => {
+        const host = new FakeAvatarRasterHost();
+        const avatar = createAvatar(host);
+
+        appendPosture(avatar, AvatarActionStateType.Sit);
+
+        const first = avatar.getImage(AvatarSetType.Full, false);
+
+        expect(host.leasesCreated).toBe(1);
+        // nothing changed: the early return serves the same object, as it must
+        expect(avatar.getImage(AvatarSetType.Full, false)).toBe(first);
+        expect(host.renders).toBe(1);
+
+        host.restartDevice();
+
+        const afterRestart = avatar.getImage(AvatarSetType.Full, false);
+
+        expect(afterRestart).toBeDefined();
+        expect(afterRestart).not.toBe(first);
+        expect(host.leasesCreated).toBe(2);
+        expect(host.renders).toBe(2);
+
+        avatar.dispose();
+    });
+
     it('an animation tick costs exactly one render, in place, on the owned texture', () => {
-        const host = new FakeHost();
+        const host = new FakeAvatarRasterHost();
         const avatar = createAvatar(host);
 
         appendPosture(avatar, AvatarActionStateType.Sit);
@@ -165,12 +156,12 @@ describe('AvatarImage lifecycle on an injected raster host', () => {
     });
 
     it('full-image cache serves repeat frames with a single render each (no clone pass)', () => {
-        const host = new FakeHost();
+        const host = new FakeAvatarRasterHost();
         const avatar = createAvatar(host);
 
         appendPosture(avatar, AvatarActionStateType.Stand);
 
-        const frames: (RenderTexture | undefined)[] = [];
+        const frames: (Texture | undefined)[] = [];
 
         // stand keys on frame % 4: first cycle renders once per frame (legacy rendered twice)
         for (let frame = 0; frame < 4; frame++) {
@@ -195,7 +186,7 @@ describe('AvatarImage lifecycle on an injected raster host', () => {
     });
 
     it('full-image cache eviction stays within its budget and releases leases', () => {
-        const host = new FakeHost();
+        const host = new FakeAvatarRasterHost();
         const avatar = createAvatar(host);
 
         appendPosture(avatar, AvatarActionStateType.Stand);
@@ -216,7 +207,7 @@ describe('AvatarImage lifecycle on an injected raster host', () => {
     });
 
     it('figure churn does not leak: lease count returns to baseline after dispose', () => {
-        const host = new FakeHost();
+        const host = new FakeAvatarRasterHost();
         const avatar = createAvatar(host);
 
         appendPosture(avatar, AvatarActionStateType.Stand);
@@ -235,7 +226,7 @@ describe('AvatarImage lifecycle on an injected raster host', () => {
     });
 
     it('dispose is idempotent and never double-releases', () => {
-        const host = new FakeHost();
+        const host = new FakeAvatarRasterHost();
         const avatar = createAvatar(host);
 
         appendPosture(avatar, AvatarActionStateType.Stand);
@@ -249,7 +240,7 @@ describe('AvatarImage lifecycle on an injected raster host', () => {
     });
 
     it('dispose unpins the avatar from the shared structure dynamic-part registry', () => {
-        const host = new FakeHost();
+        const host = new FakeAvatarRasterHost();
         const avatar = createAvatar(host);
         const spy = vi.spyOn(structure, 'removeDynamicItems');
 
@@ -261,7 +252,7 @@ describe('AvatarImage lifecycle on an injected raster host', () => {
     });
 
     it('render-pass scaffolding is reclaimed deferred, never destroyed at the call site', () => {
-        const host = new FakeHost();
+        const host = new FakeAvatarRasterHost();
         const avatar = createAvatar(host);
 
         appendPosture(avatar, AvatarActionStateType.Sit);
@@ -276,12 +267,12 @@ describe('AvatarImage lifecycle on an injected raster host', () => {
     });
 
     it('body part disposal defers its tree and releases its owned texture once', () => {
-        const host = new FakeHost();
+        const host = new FakeAvatarRasterHost();
         const tree = {
             destroyed: false,
             destroy: () => undefined,
         } as unknown as Container;
-        const owned = host.lease(10, 10);
+        const owned = host.leaseFrame(10, 10);
         const part = new AvatarImageBodyPartContainer(
             host,
             tree,
@@ -303,7 +294,7 @@ describe('AvatarImage lifecycle on an injected raster host', () => {
     });
 
     it('a figure with missing libraries renders but never publishes to the caches', () => {
-        const host = new FakeHost();
+        const host = new FakeAvatarRasterHost();
         const shared = new SharedFullImageCache();
         const putSpy = vi.spyOn(shared, 'put');
         const avatar = new AvatarImage(
@@ -343,7 +334,7 @@ describe('AvatarImage lifecycle on an injected raster host', () => {
     });
 
     it('a fully loaded figure publishes composed frames to the shared cache', () => {
-        const host = new FakeHost();
+        const host = new FakeAvatarRasterHost();
         const shared = new SharedFullImageCache();
         const putSpy = vi.spyOn(shared, 'put');
         const avatar = new AvatarImage(

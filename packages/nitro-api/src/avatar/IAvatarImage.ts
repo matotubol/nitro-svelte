@@ -1,9 +1,18 @@
-import type { RenderTexture } from 'pixi.js';
+import type { Texture } from 'pixi.js';
 
-import type { IAnimationLayerData, IAvatarDataContainer, ISpriteDataContainer } from './animation';
+import type {
+    IAnimationLayerData,
+    IAvatarDataContainer,
+    ISpriteDataContainer,
+} from './animation';
 import type { IAvatarFigureContainer } from './IAvatarFigureContainer';
 import type { IPartColor } from './structure';
-import { AvatarActionStateType, AvatarFigurePartType, AvatarScaleType, AvatarSetType } from './enum';
+import {
+    AvatarActionStateType,
+    AvatarFigurePartType,
+    AvatarScaleType,
+    AvatarSetType,
+} from './enum';
 import { IGraphicAsset } from '../asset';
 import { IActiveActionData } from './actions';
 import type { ExtractedImage } from '../utils/ExtractedImage';
@@ -16,11 +25,24 @@ export interface IAvatarImage {
     getLayerData(sprite: ISpriteDataContainer): IAnimationLayerData | undefined;
     updateAnimationByFrames(frame?: number): void;
     resetAnimationFrameCounter(): void;
-    getImage(setType: AvatarSetType, hightlight: boolean, scale?: number): RenderTexture | undefined;
-    getCroppedImageAsync(setType: AvatarSetType, hightlight: boolean, scale?: number): Promise<ExtractedImage | undefined>;
+    // a composed avatar frame; under AtlasArena this is a sub-rect view onto a shared
+    // page, so it is a Texture and never necessarily a RenderTexture of its own
+    getImage(
+        setType: AvatarSetType,
+        hightlight: boolean,
+        scale?: number,
+    ): Texture | undefined;
+    getCroppedImageAsync(
+        setType: AvatarSetType,
+        hightlight: boolean,
+        scale?: number,
+    ): Promise<ExtractedImage | undefined>;
     initActionAppends(): void;
     endActionAppends(): void;
-    appendAction(action: AvatarActionStateType, ..._args: (AvatarActionStateType | number)[]): boolean;
+    appendAction(
+        action: AvatarActionStateType,
+        ..._args: (AvatarActionStateType | number)[]
+    ): boolean;
     disposeInactiveActionCache(): void;
     getTotalFrameCount(): number;
     getFigure(): IAvatarFigureContainer;

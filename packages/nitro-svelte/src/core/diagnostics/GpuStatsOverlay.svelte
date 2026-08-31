@@ -5,6 +5,7 @@
 
     import { TimerBag } from '#base/lib/TimerBag';
     import { config } from '../config.state.svelte';
+    import { batchesPerFrame, gpuStatsCsv, worstAtlasClass } from './gpuStatsCsv';
 
     /*
      * Dev-only GPU observability overlay — the acceptance instrument for the
@@ -20,6 +21,10 @@
     let stats: GpuStats | undefined = $state.raw(undefined);
     let submitRate = $state(0);
     let composeRate = $state(0);
+    // the perf pair design §6's regression row reads: batches per frame, and the
+    // frame rate beside it (frames elapsed per 1 Hz poll)
+    let batchRate = $state(0);
+    let frameRate = $state(0);
 
     /*
      * Rolling sample log behind the copy button: the soak reads this overlay
@@ -46,6 +51,8 @@
             // submits/composes are monotonic; the overlay owns the rate math
             submitRate = previous ? next.submits - previous.submits : 0;
             composeRate = previous ? next.composes - previous.composes : 0;
+            batchRate = batchesPerFrame(previous, next);
+            frameRate = previous ? next.frames - previous.frames : 0;
             previous = next;
             stats = next;
 
@@ -62,39 +69,8 @@
         return () => timers.disposeAll();
     });
 
-    const toCsv = (): string =>
-        [
-            'sample,submits,composes,batchBG,batchEv,batchCol,batchGrave,' +
-                'gpuHash,gpuPruned,managedSources,sourceTombstones,leases,' +
-                'arenaBytes,atlasPages,atlasLive,atlasFree,atlasSpills,' +
-                'atlasBytes,errors',
-            ...history.map((sample, index) =>
-                [
-                    index,
-                    sample.submits,
-                    sample.composes,
-                    sample.batchBindGroups.size,
-                    sample.batchBindGroups.evictions,
-                    sample.batchBindGroups.collisions,
-                    sample.batchBindGroups.graveyard,
-                    sample.gpuBindGroupHash.size,
-                    sample.gpuBindGroupHash.pruned,
-                    sample.managedSources,
-                    sample.sourceTombstones,
-                    sample.leases,
-                    sample.arenaBytes,
-                    sample.atlas.pages,
-                    sample.atlas.slotsLive,
-                    sample.atlas.slotsFree,
-                    sample.atlas.spills,
-                    sample.atlas.bytes,
-                    sample.errorCount,
-                ].join(','),
-            ),
-        ].join('\n');
-
     const copyCsv = (): void => {
-        const csv = toCsv();
+        const csv = gpuStatsCsv(history);
 
         // the clipboard refuses on an insecure origin or an unfocused document,
         // and the samples still need a way out — the logger takes them. Ending
@@ -112,11 +88,16 @@
 </script>
 
 {#if enabled && stats}
+    {@const worst = worstAtlasClass(stats)}
     <div
         class="pointer-events-none absolute top-1 right-1 z-50 bg-black/70 p-2 font-mono text-[11px] leading-tight text-green-400"
     >
         <div>submits {stats.submits} ({submitRate}/s)</div>
         <div>composes {stats.composes} ({composeRate}/s)</div>
+        <div>
+            batches {stats.batchDraws} ({batchRate.toFixed(1)}/frame) fps
+            {frameRate}
+        </div>
         <div>
             batchBindGroups {stats.batchBindGroups.size} ev
             {stats.batchBindGroups.evictions} col
@@ -138,9 +119,14 @@
         <div>
             atlas p{stats.atlas.pages} live
             {stats.atlas.slotsLive} free
-            {stats.atlas.slotsFree} spill
-            {stats.atlas.spills}
-            {(stats.atlas.bytes / 1048576).toFixed(1)}MB
+            {stats.atlas.slotsFree} rec
+            {stats.atlas.pagesReclaimed}
+            {(stats.atlas.bytes / 1048576).toFixed(1)}MiB
+        </div>
+        <div>
+            atlas spill cap{stats.atlas.spillsAtCap} dev{stats.atlas.spillsNoDevice}
+            worst {worst.key}
+            {worst.used}/{worst.size}
         </div>
         <div>gpu errors {stats.errorCount}</div>
         <button

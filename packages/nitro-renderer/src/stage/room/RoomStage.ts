@@ -391,6 +391,7 @@ export class RoomStage {
             eventHandler: this._eventHandler,
             camera: this.camera,
             hitmaps: this._hitmaps,
+            isComposedAvatarTexture: texture => deps.gpu.isAtlasSlot(texture),
             resolver: this._resolver,
             getRoomObject: () => this._roomObject,
             layerChildren: () => this.scene.depthLayer.renderLayerChildren,
@@ -486,8 +487,24 @@ export class RoomStage {
 
     // dev displayed-probe walk (TextureDeathAudit): names the owner of a sprite
     // record or plane sprite still referencing a texture that is being destroyed —
-    // matched by source so a different Texture wrapper over the dying source hits
+    // matched by source so a different Texture wrapper over the dying source hits.
+    //
+    // The source match is disabled in exactly one case: when the DYING texture is an
+    // atlas slot. Its source is a page shared with ~315 other live avatar frames, so
+    // matching by source would name the first avatar on the page as the owner of every
+    // one of them — a confidently wrong answer, from the one diagnostic whose entire job
+    // is naming the right owner, in exactly the moment it is read. A slot carries its own
+    // Texture identity and is matched by that alone.
+    //
+    // The dying texture being a PAGE is the opposite case and MUST keep the source
+    // match: `AtlasArena`'s failed-clear path destroys a page, and every slot displayed
+    // on it dies with it, so a held slot is a true owner there. Testing the HELD side for
+    // the brand as well (which is what this did) inverted that one reachable answer into
+    // "nobody is displaying this page" while every avatar on it was.
     public findDisplayedTexture(texture: Texture): string | undefined {
+        const bySource = (held: Texture): boolean =>
+            held.source === texture.source && !this._deps.gpu.isAtlasSlot(texture);
+
         for (const entry of this._registry.all()) {
             const visualization = entry.object.visualization as
                 IRoomObjectSpriteVisualization | undefined;
@@ -499,7 +516,7 @@ export class RoomStage {
 
                 if (!held) continue;
 
-                if (held === texture || held.source === texture.source)
+                if (held === texture || bySource(held))
                     return `${entry.object.type}#${entry.object.id} sprite '${record.name}'`;
             }
         }
@@ -507,7 +524,7 @@ export class RoomStage {
         for (let i = 0; i < this._planes.length; i++) {
             const held = this._planes[i].sprite.texture;
 
-            if (held === texture || held.source === texture.source) return `plane#${i}`;
+            if (held === texture || bySource(held)) return `plane#${i}`;
         }
 
         return undefined;

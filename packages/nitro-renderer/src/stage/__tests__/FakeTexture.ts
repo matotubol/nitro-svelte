@@ -10,12 +10,18 @@ export type FakeTexture = {
     destroyed: boolean;
     source: {
         destroyed: boolean;
+        width: number;
+        height: number;
         off: (event: string) => void;
+        // pixi's TextureSource.resize; TextureArena.invalidateAll shrinks a lost
+        // texture's source through it so an unreachable holder cannot resurrect the
+        // full allocation on the next device
+        resize: (width: number, height: number, resolution?: number) => void;
         style: null;
         // pixi default (TextureSource.defaultOptions): false
         autoGarbageCollect: boolean;
     };
-    destroy: (destroyBase?: boolean) => void;
+    destroy: (destroySource?: boolean) => void;
 };
 
 export const createFakeTexture = (width: number, height: number): FakeTexture => {
@@ -25,13 +31,23 @@ export const createFakeTexture = (width: number, height: number): FakeTexture =>
         destroyed: false,
         source: {
             destroyed: false,
+            width,
+            height,
             off: () => undefined,
+            resize: (nextWidth, nextHeight) => {
+                texture.source.width = nextWidth;
+                texture.source.height = nextHeight;
+            },
             style: null,
             autoGarbageCollect: false,
         },
-        destroy: () => {
+        // the argument is pixi's `destroySource`, and modelling it is load-bearing:
+        // `destroy(false)` detaches this view and leaves the source alive, which is the
+        // difference between retiring a lost texture and killing one
+        destroy: destroySource => {
             texture.destroyed = true;
-            texture.source.destroyed = true;
+
+            if (destroySource) texture.source.destroyed = true;
         },
     };
 

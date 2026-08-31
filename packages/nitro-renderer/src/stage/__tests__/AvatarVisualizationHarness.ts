@@ -1,31 +1,80 @@
 import {
     AvatarGenderType,
+    AvatarScaleType,
+    type ExtractedImage,
+    type IActiveActionData,
+    type IAvatarDataContainer,
+    type IAvatarFigureContainer,
     type IAvatarImage,
+    type IGraphicAsset,
+    type IPartColor,
     type IRoomGeometry,
     type IRoomObjectController,
     RoomGeometryScaleType,
     RoomObjectVariableEnum,
     Vector3d,
 } from '@nitrodevco/nitro-api';
-import type { RenderTexture } from 'pixi.js';
+import { Texture, TextureSource } from 'pixi.js';
 
 import { AvatarVisualization } from '../../room/object/visualization/avatar/AvatarVisualization';
 import { AvatarVisualizationData } from '../../room/object/visualization/avatar/AvatarVisualizationData';
 
-// shared no-GPU stand-ins for driving an AvatarVisualization through real update
-// ticks (used by the swap and addition suites)
-
-export class FakeAvatarImage {
+// Shared no-GPU stand-ins for driving an AvatarVisualization through real update
+// ticks (used by the swap and addition suites).
+//
+// These three suites are the design's named regression harness for widening the
+// composed-frame surface from `RenderTexture` to `Texture` — because under AtlasArena a
+// composed frame is a sub-rect view onto a shared page and is NOT a RenderTexture. Two
+// things are load-bearing about the shapes below and neither is cosmetic:
+// `FakeAvatarImage` is returned as an `IAvatarImage` with NO cast, so re-narrowing
+// `IAvatarImage.getImage` back to `RenderTexture` fails typecheck here; and
+// `makeAvatarTexture` returns a REAL plain `Texture`, so the suites actually drive the
+// value the widening exists to allow instead of an object literal that is neither type.
+export class FakeAvatarImage implements IAvatarImage {
     public disposed = false;
     public placeholder = false;
-    public texture: RenderTexture | undefined = undefined;
+    public texture: Texture | undefined = undefined;
 
     public isPlaceholder(): boolean {
         return this.placeholder;
     }
 
-    public getImage(): RenderTexture | undefined {
+    public getImage(): Texture | undefined {
         return this.texture;
+    }
+
+    public getCroppedImageAsync(): Promise<ExtractedImage | undefined> {
+        return Promise.resolve(undefined);
+    }
+
+    public updateFigure(): boolean {
+        return false;
+    }
+
+    public setDirection(): void {}
+
+    public getTotalFrameCount(): number {
+        return 1;
+    }
+
+    public getFigure(): IAvatarFigureContainer {
+        return FAKE_FIGURE;
+    }
+
+    public getPartColor(): IPartColor | undefined {
+        return undefined;
+    }
+
+    public getAsset(): IGraphicAsset | undefined {
+        return undefined;
+    }
+
+    public get mainAction(): IActiveActionData {
+        return FAKE_ACTION;
+    }
+
+    public get avatarSpriteData(): IAvatarDataContainer | undefined {
+        return undefined;
     }
 
     public dispose(): void {
@@ -68,8 +117,8 @@ export class FakeAvatarImage {
 
     public setDirectionAngle(): void {}
 
-    public getScale(): string {
-        return 'h';
+    public getScale(): AvatarScaleType {
+        return AvatarScaleType.Large;
     }
 
     public forceActionUpdate(): void {}
@@ -79,21 +128,30 @@ export class FakeAvatarImage {
     }
 }
 
+// the two members no consumer here reads, kept as named module constants so the class
+// stays cast-free at its `IAvatarImage` boundary — which is the whole point of it
+const FAKE_FIGURE = {} as unknown as IAvatarFigureContainer;
+const FAKE_ACTION = {} as unknown as IActiveActionData;
+
 export class StubAvatarData extends AvatarVisualizationData {
     public created: FakeAvatarImage[] = [];
     public factory: () => FakeAvatarImage = () => new FakeAvatarImage();
 
+    // no cast: `FakeAvatarImage` satisfies `IAvatarImage` structurally, so a
+    // re-narrowing of the interface goes red right here
     public override createAvatarImage(): IAvatarImage | undefined {
         const image = this.factory();
 
         this.created.push(image);
 
-        return image as unknown as IAvatarImage;
+        return image;
     }
 }
 
-export const makeAvatarTexture = (): RenderTexture =>
-    ({ width: 10, height: 20 }) as unknown as RenderTexture;
+// A real plain Texture over its own (never uploaded) source — deliberately NOT a
+// RenderTexture, which is exactly the shape an AtlasArena slot has downstream.
+export const makeAvatarTexture = (): Texture =>
+    new Texture({ source: new TextureSource({ width: 10, height: 20 }) });
 
 const GEOMETRY = {
     scale: RoomGeometryScaleType.ZoomedIn,

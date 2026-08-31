@@ -5,6 +5,7 @@ import type {
 } from '@nitrodevco/nitro-api';
 import {
     MouseEventType,
+    NitroLogger,
     RoomObjectCategoryEnum,
     RoomObjectFurnitureActionEvent,
     RoomObjectMouseEvent,
@@ -18,6 +19,7 @@ import type {
 } from 'pixi.js';
 import { RenderTexture, Texture } from 'pixi.js';
 
+import { IS_DEV } from '../../utils/IsDev';
 import type { AlphaHitmapCache } from '../gpu/AlphaHitmapCache';
 import type { RoomCamera } from '../room/RoomCamera';
 import type { RoomEventBus } from '../room/RoomEventBus';
@@ -48,6 +50,14 @@ export type PickerDeps = {
     hitmaps: AlphaHitmapCache;
     // composed avatar pose masks; defaults to the shared registry (tests inject their own)
     avatarMasks?: AvatarHitmaskRegistry;
+    // Stage-wired `gpu.isAtlasSlot`: true only for a texture that is a sub-rect of a
+    // shared atlas page, i.e. something only an avatar compose can hold. REQUIRED, not
+    // optional: it is the only barrier between a slot and the source-keyed
+    // `AlphaHitmapCache`, where a slot means a 16 MB whole-page readback cached as one
+    // never-invalidated mask for every frame on that page. A guard whose absence
+    // silently re-enables the catastrophe it prevents must not be omittable — headless
+    // and test wiring pass `() => false` explicitly.
+    isComposedAvatarTexture: (texture: Texture) => boolean;
     resolver: CoordResolver;
     getRoomObject: () => IRoomObject | undefined;
     // the depth layer's sorted array (back-to-front); walked in reverse
@@ -78,6 +88,12 @@ export class Picker {
     private _deps: PickerDeps;
     private _avatarMasks: AvatarHitmaskRegistry;
     private _container: Container | null = null;
+
+    // One warn per Picker, never per pointer move: a bypassed capture tap is a wiring
+    // fault that holds for the whole session, and hover fires this path continuously.
+    // Per-instance rather than per-module so a second room (or a second test case)
+    // still gets its own diagnosis instead of inheriting the first one's silence.
+    private _uncapturedComposedAvatarWarned = false;
 
     // per-gesture event id (advanced in dispatch) + per-frame move throttle
     private _eventId = 0;
@@ -248,6 +264,18 @@ export class Picker {
                 this._lastMods.shift,
                 this._isMouseDown,
             );
+    }
+
+    private warnUncapturedComposedAvatar(): void {
+        if (!IS_DEV || this._uncapturedComposedAvatarWarned) return;
+
+        this._uncapturedComposedAvatarWarned = true;
+
+        NitroLogger.warn(
+            'Picker: an atlas-composed avatar texture has no captured pose mask — the ' +
+                'AvatarHitmask capture tap was bypassed (host swapped after ' +
+                'Picker.attach?). Hit tests degrade to the generic alpha path.',
+        );
     }
 
     private modifiers(event: FederatedPointerEvent): PointerModifiers {
@@ -812,17 +840,36 @@ export class Picker {
             return null;
 
         if (tolerance > 0) {
-            // avatar poses answer from the CPU-composed mask (or its tighter-than-AABB
-            // part-rect fallback while composing) — never from the raw AABB
-            const composed =
-                owner.category === RoomObjectCategoryEnum.Unit
-                    ? this._avatarMasks.test(texture, localX, localY, tolerance)
-                    : undefined;
+            // Avatar poses answer from the CPU-composed mask (or its tighter-than-AABB
+            // part-rect fallback while composing) — never from the raw AABB. Asked for
+            // EVERY owner category, not just Unit: `AvatarHitmaskRegistry.test` returns
+            // `undefined` for any texture it never captured, so the registry is its own
+            // filter and a category gate buys nothing. It costs, though — a mannequin
+            // (FurnitureMannequinVisualization.getTexture returns a composed 90x130
+            // avatar frame into a FURNITURE sprite record) is a non-Unit owner holding a
+            // real captured mask, and a Unit-only gate would throw that mask away and
+            // send the mannequin into the source-keyed path below with a page source.
+            const composed = this._avatarMasks.test(texture, localX, localY, tolerance);
 
             if (composed !== undefined) {
                 if (!composed) return null;
+            } else if (this._deps.isComposedAvatarTexture(texture)) {
+                // Tripwire, and a hard stop. An atlas slot can only have come out of an
+                // avatar compose, so `undefined` above means the capture tap that should
+                // have run on that compose did not — the latent failure of the hitmask
+                // design, silent until now because the symptom (an AABB hit instead of a
+                // pixel hit) looks like nothing at all. The AABB result stands and the
+                // generic path below is deliberately NOT taken: it keys by
+                // `texture.source`, which for a slot is the whole 2048² page, so it would
+                // read back 16 MB and then cache one avatar's mask for all ~315 frames on
+                // that page. Loud once, degraded, and cheap.
+                this.warnUncapturedComposedAvatar();
             } else {
-                // render-target sources re-blit in place; the record counter versions the mask
+                // Render-target sources re-blit in place; the record counter versions
+                // the mask. Only non-slot textures reach here: the branch above
+                // intercepts every atlas slot, and `AlphaHitmapCache.test` refuses a
+                // slot above its STATES lookup regardless — no mask is ever built for
+                // one, so there is nothing here for a slot to version.
                 const version =
                     texture instanceof RenderTexture ? record.updateCounter : 0;
                 const result = this._deps.hitmaps.test(

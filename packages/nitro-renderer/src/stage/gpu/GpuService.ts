@@ -1,16 +1,24 @@
 import { NitroLogger } from '@nitrodevco/nitro-api';
 import type { Renderer, Texture } from 'pixi.js';
 
+import { isAtlasSlotTexture } from '../../utils/AtlasSlotBrand';
 import type { PrepareRendererOptions } from '../../utils/GetRenderer';
 import { PrepareRenderer, ReleaseRenderer } from '../../utils/GetRenderer';
 import { TextureUtils } from '../../utils/TextureUtils';
+import type { AtlasClassStats, AtlasStats } from './AtlasArena';
+import { AtlasArena } from './AtlasArena';
+import { BatchDrawTally } from './BatchDrawTally';
 import { BatchGroupCacheControl } from './BatchGroupCacheControl';
 import { ReclaimQueue } from './ReclaimQueue';
 import { TextureArena } from './TextureArena';
 import { TextureLease } from './TextureLease';
 
 // the service's own three numbers; NitroStage.getGpuStats spreads them into the
-// full GpuStats observability surface
+// full GpuStats observability surface. `leases` deliberately counts atlas slots
+// beside arena textures and wraps: it is "live composed targets", and letting the
+// avatar workload migrate into the atlas silently drop out of it would read as a
+// leak fix that never happened. Slot bytes are reported under `atlas.bytes`, never
+// under `arenaBytes` — a page is charged once, not per slot.
 export type GpuServiceStats = {
     leases: number;
     arenaBytes: number;
@@ -42,6 +50,7 @@ export type GpuServiceWiring = {
 export class GpuService {
     private _reclaim = new ReclaimQueue();
     private _arena = new TextureArena(this._reclaim);
+    private _atlas = new AtlasArena(this._reclaim);
     private _renderer: Renderer | null = null;
     private _wiring: GpuServiceWiring | null = null;
     private _lostCallbacks = new Set<() => void>();
@@ -58,7 +67,7 @@ export class GpuService {
 
         if (wiring) this._wiring = wiring;
 
-        this.registerDeviceHandlers(renderer);
+        this.adoptRenderer(renderer);
     }
 
     public get renderer(): Renderer | null {
@@ -67,14 +76,52 @@ export class GpuService {
 
     public get stats(): GpuServiceStats {
         return {
-            leases: this._arena.leaseCount + this._wrappedLeases,
+            leases:
+                this._arena.leaseCount + this._atlas.slotsLive + this._wrappedLeases,
             arenaBytes: this._arena.bytes,
             errorCount: this._errorCount,
         };
     }
 
+    public get atlasStats(): AtlasStats {
+        return this._atlas.stats;
+    }
+
+    /**
+     * Per-class atlas occupancy. Separate from `atlasStats` because it allocates one
+     * entry per canonical class and the roll-up above must stay cheap enough for a
+     * per-frame reader; `NitroStage.getGpuStats` calls this once per overlay poll.
+     * The acceptance number step 8 reads is max over classes of `used / size` — the
+     * global `slotsFree` cannot answer it, because at the cap a starving class sits
+     * beside thousands of free cells belonging to another.
+     */
+    public atlasClassStats(): AtlasClassStats[] {
+        return this._atlas.classStats();
+    }
+
     public lease(width: number, height: number): TextureLease {
         return this._arena.lease(width, height);
+    }
+
+    /**
+     * The avatar-compose entry point: an `AtlasArena` slot for one of the seven
+     * canonical avatar frame sizes, else a `TextureArena` texture. Total by
+     * construction — `AtlasArena.lease` returns `undefined` (never throws) for a
+     * non-canonical size, at the page cap, and for the whole restart window where no
+     * device exists to mint a page on, and `??` cannot catch a throw. Every one of
+     * those spills is correct, just without the batch-identity collapse.
+     */
+    public leaseAvatarTarget(width: number, height: number): TextureLease {
+        return this._atlas.lease(width, height) ?? this._arena.lease(width, height);
+    }
+
+    /**
+     * True for a texture that is a sub-rect of a shared atlas page. Callers that
+     * reason about texture *identity* need this: on a page, `texture.source` names the
+     * page and therefore ~300 unrelated avatars, so source-keyed logic aliases.
+     */
+    public isAtlasSlot(texture: Texture | undefined | null): boolean {
+        return isAtlasSlotTexture(texture);
     }
 
     // wraps an externally created texture; final release funnels through the reclaim queue
@@ -132,6 +179,11 @@ export class GpuService {
 
     // called by FrameDriver as the last frame phase; idle eviction runs inside the flush
     public flushFrame(): void {
+        // both idle policies run in the reclaim phase and queue their destroys, so the
+        // work lands on the NEXT flush. The atlas's window is longer than the arena's
+        // (a page is 16.78 MB against a per-frame target's kilobytes) but the shape is
+        // deliberately identical — one idle policy, not two.
+        this._atlas.evictIdlePages();
         this._arena.evictIdle();
         this._reclaim.flush();
         // LRU-evicted batch bind groups deferred two flushes (GpuBatchAdaptor
@@ -147,8 +199,24 @@ export class GpuService {
         let canvas: HTMLCanvasElement | undefined;
 
         try {
+            // THE ORDER OF THESE THREE LINES AGAINST destroyRenderer BELOW IS THE ONLY
+            // THING THAT MAKES THE RETIRES SAFE. Neither invalidateAll issues a GPU
+            // destroy of its own, but neither one merely drops references either: a
+            // Texture still parked on a sprite outlives the device, and dropping the
+            // arena's last reference to it is exactly what resurrects the full texture
+            // — a whole 16 MiB page, for the atlas — on the NEW device. So both retire
+            // their outstanding views through TextureUtils.retireLostTexture, which
+            // shrinks the source to 1x1, and pixi turns that resize into
+            // `gpuData.destroy()` on a device that, on the uncapturederror path, is
+            // still working. pauseFrames() therefore comes FIRST (nothing can draw
+            // inside the window) and destroyRenderer strictly AFTER (its
+            // BatchGroupCacheControl.clear() evicts the groups still referencing the
+            // shrunken sources). retireLostTexture carries the pixi citations; the
+            // ordering is pinned by GpuRestart.test.ts's 'retires the atlas inside the
+            // paused window, before the batch-group clear'.
             this._wiring.pauseFrames();
             this._arena.invalidateAll();
+            this._atlas.invalidateAll();
 
             // Destroy BEFORE creating the replacement. The old renderer's
             // SchedulerSystem sits on the static Ticker.system and its EventSystem
@@ -181,7 +249,7 @@ export class GpuService {
 
             this.clearRestartRetry();
             this._wiring.swapCanvas(renderer);
-            this.registerDeviceHandlers(renderer);
+            this.adoptRenderer(renderer);
             this._wiring.resumeFrames();
             this._wiring.emitDeviceRestored();
         } catch (error) {
@@ -300,6 +368,18 @@ export class GpuService {
         clearTimeout(this._restartRetryTimer);
 
         this._restartRetryTimer = undefined;
+    }
+
+    /**
+     * Everything this service does to a renderer it takes ownership of, in ONE place
+     * because there are two adoption sites — `init` at boot and `restart` after a
+     * device replacement — and an instrument installed at only one of them reads
+     * healthy for the whole post-restart session while measuring nothing. The tap is
+     * idempotent per renderer, so calling this twice on one object is a no-op.
+     */
+    private adoptRenderer(renderer: Renderer): void {
+        BatchDrawTally.attach(renderer);
+        this.registerDeviceHandlers(renderer);
     }
 
     private registerDeviceHandlers(renderer: Renderer): void {
