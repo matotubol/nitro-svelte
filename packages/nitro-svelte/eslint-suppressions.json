@@ -14,11 +14,6 @@
       "count": 2
     }
   },
-  "src/core/net/socket.svelte.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 7
-    }
-  },
   "src/core/room/policy/roomBuildIcon.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
