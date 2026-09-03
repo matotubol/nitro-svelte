@@ -6,6 +6,7 @@
     import type { WiredPlacement } from '../model/wiredGraph';
     import type { WiredShapeItem } from '../model/wiredLayout';
     import { branchPort } from '../model/wiredLayout';
+    import { continuesRun } from '../model/wiredRun';
     import { wired } from '../wired.state.svelte';
     import WiredAddSlot from './WiredAddSlot.svelte';
     import WiredNestBox from './WiredNestBox.svelte';
@@ -53,8 +54,8 @@
     );
 </script>
 
-{#each items as item (item.key)}
-    <WiredNodeTile nodeKey={item.key} />
+{#each items as item, index (item.key)}
+    <WiredNodeTile nodeKey={item.key} continued={continuesRun(items, index, key => wired.node(key), wired.typeInfo, isGroup)} />
 
     {#if item.members.length > 0 || isGroup(item.key)}
         <WiredNestBox kind="members" owner={item} />

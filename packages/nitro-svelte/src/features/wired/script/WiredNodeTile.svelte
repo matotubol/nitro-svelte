@@ -12,9 +12,13 @@
      * chip, the signal chip and the mark that something is wrong. Nothing is edited here —
      * one click opens its dialog.
      */
-    type Props = { nodeKey: string };
+    type Props = {
+        nodeKey: string;
+        /** runs in the same instant as the block above, so the word is "and" */
+        continued?: boolean;
+    };
 
-    const { nodeKey }: Props = $props();
+    const { nodeKey, continued = false }: Props = $props();
 
     const node = $derived(wired.node(nodeKey));
     const nodeType = $derived(node ? wired.nodeType(node.type) : undefined);
@@ -38,7 +42,7 @@
         title={problems[0]}
         onclick={() => wired.openNodeDialog(nodeKey)}
     >
-        <span class="word" style:color={style.colour} style:border-color={style.colour}>{i18n.t(style.wordKey, style.word)}</span>
+        <span class="word" style:color={style.colour} style:border-color={style.colour}>{continued ? i18n.t('wired.word.and', 'and') : i18n.t(style.wordKey, style.word)}</span>
         <span class="text">
             <span class="title">{negated ? i18n.t('wired.not', 'Not') + ' ' : ''}{title}</span>
             <span class="summary">{summary}</span>
