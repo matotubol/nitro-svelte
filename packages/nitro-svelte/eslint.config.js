@@ -430,13 +430,6 @@ export default defineConfig([
         rules: { 'no-restricted-syntax': syntax({ allow: ['socketSubscribe'] }) },
     },
 
-    // empty bridge stubs, awaiting their first listen(): remove each entry with the
-    // registration that fills it, and the extension rule takes over
-    {
-        files: ['src/features/catalog/catalog.handler.svelte.ts'],
-        rules: { 'nitro/svelte-ts-owns-runes': 'off' },
-    },
-
     // the wire edge: listen() lands here, and the per-epoch / per-readiness $effects that gate it
     {
         files: ['**/*.handler.svelte.ts', '**/features/background.svelte.ts'],

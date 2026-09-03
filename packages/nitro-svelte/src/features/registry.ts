@@ -10,6 +10,7 @@ import type { FeatureWindowName, WindowName } from '#base/core/windows.state.sve
  */
 export const FEATURES = {
     catalog: () => import('./catalog'),
+    inventory: () => import('./inventory'),
     navigator: () => import('./navigator'),
 } satisfies Record<FeatureWindowName, () => Promise<{ default: Component }>>;
 

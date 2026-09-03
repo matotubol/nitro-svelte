@@ -1,0 +1,305 @@
+import {
+    FurniturePlacementError,
+    FurnitureSpecialType,
+    InventoryMainFilterEnum,
+} from '@nitrodevco/nitro-api';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { room } from '#base/core/room/room.state.svelte';
+import type {
+    BuildInsert,
+    RoomBuildSession,
+} from '#base/core/room/roomBuild.state.svelte';
+import { roomBuild } from '#base/core/room/roomBuild.state.svelte';
+import { windows } from '#base/core/windows.state.svelte';
+import { connectionScope } from '#base/lib/Scope';
+
+import { inventory } from '../inventory.state.svelte';
+import { item } from './inventoryFixtures';
+
+/*
+ * A build session that accepts every insert and records it. The real one needs a
+ * RoomStage; the strip only ever asks it one question — did the mover take this? — so
+ * standing one up here keeps the placement run testable without a renderer.
+ */
+class RecordingBuildSession implements RoomBuildSession {
+    readonly inserts: BuildInsert[] = [];
+    accepts = true;
+    cancelled = 0;
+
+    canManipulate(): boolean {
+        return true;
+    }
+
+    canPlace(): boolean {
+        return true;
+    }
+
+    beginMove(): boolean {
+        return true;
+    }
+
+    beginInsert(insert: BuildInsert): boolean {
+        if (!this.accepts) return false;
+
+        this.inserts.push(insert);
+
+        return true;
+    }
+
+    dragTo(): void {}
+    previewPlace(): void {}
+    commitMove(): void {}
+    commitPlace(): void {}
+    placeOnUser(): void {}
+    rotate(): void {}
+    requestPickup(): void {}
+
+    cancel(): void {
+        this.cancelled++;
+    }
+}
+
+let attached: RecordingBuildSession | undefined;
+
+/** Puts the player in a room they own, with a mover that will take an insert. */
+const enterOwnedRoom = (): RecordingBuildSession => {
+    const session = new RecordingBuildSession();
+
+    room.phase = 'ready';
+    room.setOwner(true);
+    roomBuild.attach(session);
+
+    attached = session;
+
+    return session;
+};
+
+/** The last item id the mover was handed, which is what advances a run. */
+const lastPlaced = (session: RecordingBuildSession): number =>
+    session.inserts[session.inserts.length - 1].objectId;
+
+afterEach(() => {
+    // the real session is released by the room policy's disposer; this stands in for it
+    if (attached) roomBuild.detach(attached);
+
+    attached = undefined;
+
+    connectionScope.reset();
+    windows.hide('inventory');
+});
+
+describe('loading the strip', () => {
+    it('drops pushes until the full list has landed', () => {
+        inventory.pushItems([item(1)]);
+
+        expect(inventory.strip.groups).toHaveLength(0);
+        expect(inventory.isLoaded).toBe(false);
+
+        inventory.loadStrip([item(1)]);
+        inventory.pushItems([item(2, { spriteId: 11 })]);
+
+        expect(inventory.strip.groups).toHaveLength(2);
+    });
+
+    it('selects the head of the strip once it arrives', () => {
+        inventory.loadStrip([item(1), item(2, { spriteId: 11 })]);
+
+        expect(inventory.selectedGroupId).toBe(inventory.strip.groups[0].groupId);
+        expect(inventory.selectedGroup?.spriteId).toBe(10);
+    });
+
+    it('keeps a still-present selection across a reload', () => {
+        inventory.loadStrip([item(1), item(2, { spriteId: 11 })]);
+        inventory.select(inventory.strip.groups[1].groupId);
+
+        const selected = inventory.selectedGroupId;
+
+        inventory.loadStrip([item(1), item(2, { spriteId: 11 })]);
+
+        expect(inventory.selectedGroupId).toBe(selected);
+    });
+
+    it('falls back to the head when the selected stack is emptied', () => {
+        inventory.loadStrip([item(1), item(2, { spriteId: 11 })]);
+        inventory.select(inventory.strip.groups[1].groupId);
+
+        inventory.dropItems([2]);
+
+        expect(inventory.strip.groups).toHaveLength(1);
+        expect(inventory.selectedGroupId).toBe(inventory.strip.groups[0].groupId);
+    });
+
+    it('re-arms the request when the server invalidates the strip', () => {
+        inventory.requestFurniture();
+        inventory.loadStrip([item(1)]);
+
+        expect(inventory.isLoaded).toBe(true);
+
+        inventory.invalidate();
+
+        // stale, not gone: the grid keeps what it has until the reload answers
+        expect(inventory.isLoaded).toBe(false);
+        expect(inventory.strip.groups).toHaveLength(1);
+    });
+
+    it('clears the unseen markers when the strip is put away', () => {
+        inventory.loadStrip([item(1)]);
+        inventory.pushItems([item(2, { spriteId: 11 })]);
+
+        expect(inventory.strip.groups[0].hasUnseenItems).toBe(true);
+
+        inventory.markSeen();
+
+        expect(inventory.strip.groups.some(group => group.hasUnseenItems)).toBe(false);
+    });
+});
+
+describe('filtering', () => {
+    it('narrows the grid without touching the strip', () => {
+        inventory.loadStrip([item(1), item(2, { isWallItem: true, spriteId: 11 })]);
+
+        inventory.setMainFilter(InventoryMainFilterEnum.WallItems);
+
+        expect(inventory.visibleGroups).toHaveLength(1);
+        expect(inventory.visibleGroups[0].isWallItem).toBe(true);
+        expect(inventory.strip.groups).toHaveLength(2);
+    });
+
+    it('matches the search against the localized name', () => {
+        inventory.loadStrip([item(1)]);
+
+        // no texts are loaded in a test, so t() falls back to the key itself
+        inventory.setSearchText('roomitem.name.10');
+
+        expect(inventory.visibleGroups).toHaveLength(1);
+
+        inventory.setSearchText('nothing like it');
+
+        expect(inventory.visibleGroups).toHaveLength(0);
+    });
+});
+
+describe('placing', () => {
+    it('refuses outside a room and says why', () => {
+        inventory.loadStrip([item(1)]);
+
+        expect(inventory.canPlace).toBe(false);
+        expect(inventory.place()).toBe(FurniturePlacementError.NotInRoom);
+    });
+
+    it('hands the mover the top of the stack and gets the window out of the way', () => {
+        const session = enterOwnedRoom();
+
+        inventory.loadStrip([item(1), item(2)]);
+        windows.show('inventory');
+
+        expect(inventory.canPlace).toBe(true);
+        expect(inventory.place()).toBe(FurniturePlacementError.None);
+
+        expect(lastPlaced(session)).toBe(2);
+        expect(windows.isVisible('inventory')).toBe(false);
+    });
+
+    it('walks down the stack, one drop arming the next', () => {
+        const session = enterOwnedRoom();
+
+        inventory.loadStrip([item(1), item(2), item(3)]);
+        inventory.place();
+
+        inventory.continuePlacementRun(lastPlaced(session), true);
+        inventory.continuePlacementRun(lastPlaced(session), true);
+
+        expect(session.inserts.map(insert => insert.objectId)).toEqual([3, 2, 1]);
+        // the stack is not empty yet — the removals have not landed — but the run has
+        // handed over every copy, so it ends and the strip comes back
+        inventory.continuePlacementRun(lastPlaced(session), true);
+
+        expect(inventory.placementRun).toBeUndefined();
+        expect(windows.isVisible('inventory')).toBe(true);
+    });
+
+    it('ends the run and shows the strip when a drop misses the room', () => {
+        const session = enterOwnedRoom();
+
+        inventory.loadStrip([item(1), item(2)]);
+        inventory.place();
+
+        inventory.continuePlacementRun(lastPlaced(session), false);
+
+        expect(session.inserts).toHaveLength(1);
+        expect(session.cancelled).toBe(1);
+        expect(windows.isVisible('inventory')).toBe(true);
+    });
+
+    it('ignores a placed event that is not the copy this run handed over', () => {
+        const session = enterOwnedRoom();
+
+        inventory.loadStrip([item(1), item(2)]);
+        inventory.place();
+
+        // someone else's furniture landing in the room must not advance our run
+        inventory.continuePlacementRun(999, true);
+
+        expect(session.inserts).toHaveLength(1);
+        expect(inventory.placementRun).toBeDefined();
+    });
+
+    it('ends the run, ghost included, when the player picks a different stack', () => {
+        const session = enterOwnedRoom();
+
+        inventory.loadStrip([item(1), item(2, { spriteId: 11 })]);
+        inventory.place();
+
+        expect(inventory.placementRun).toBeDefined();
+
+        inventory.select(inventory.strip.groups[1].groupId);
+
+        expect(inventory.placementRun).toBeUndefined();
+        expect(session.cancelled).toBe(1);
+    });
+
+    /*
+     * Not the run's own drop — that finds the stack empty and ends itself first. This is
+     * the stack going away underneath a live run: a trade, or a pickup from elsewhere.
+     */
+    it('ends the run when the stack it was walking disappears entirely', () => {
+        const session = enterOwnedRoom();
+
+        inventory.loadStrip([item(1), item(2, { spriteId: 11 })]);
+        inventory.place();
+
+        expect(windows.isVisible('inventory')).toBe(false);
+
+        inventory.dropItems([1]);
+
+        expect(inventory.placementRun).toBeUndefined();
+        expect(session.cancelled).toBe(1);
+        // the window must come back: nothing else would ever reopen it
+        expect(windows.isVisible('inventory')).toBe(true);
+    });
+
+    it('keeps the run out of a stack the guard ladder refuses', () => {
+        enterOwnedRoom();
+
+        inventory.loadStrip([item(1, { category: FurnitureSpecialType.WallPaper })]);
+
+        expect(inventory.placementError).toBe(FurniturePlacementError.UnsupportedType);
+        expect(inventory.place()).toBe(FurniturePlacementError.UnsupportedType);
+        expect(inventory.placementRun).toBeUndefined();
+    });
+});
+
+describe('lifetimes', () => {
+    it("empties on a reconnect: the strip is one server session's answer", () => {
+        inventory.loadStrip([item(1)]);
+        inventory.setMainFilter(InventoryMainFilterEnum.WallItems);
+
+        connectionScope.reset();
+
+        expect(inventory.strip.groups).toHaveLength(0);
+        expect(inventory.isLoaded).toBe(false);
+        expect(inventory.selectedGroupId).toBe(-1);
+        expect(inventory.mainFilter).toBe(InventoryMainFilterEnum.All);
+    });
+});

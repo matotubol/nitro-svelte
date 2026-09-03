@@ -1,6 +1,8 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
 
+    import Tooltip from '#base/ui/Tooltip.svelte';
+
     type Props = {
         /** sprite class from theme/icons.css — supplies background-image, width, height */
         icon: string;
@@ -33,17 +35,19 @@
     as a clickable div, so half the bar looks live and does nothing.)
 -->
 {#if onclick}
-    <button
-        bind:this={ref}
-        type="button"
-        class="toolbar-icon {icon}"
-        aria-label={label}
-        aria-expanded={expanded}
-        aria-controls={controls}
-        {onclick}
-    >
-        {@render children?.()}
-    </button>
+    <Tooltip text={label ?? ''}>
+        <button
+            bind:this={ref}
+            type="button"
+            class="toolbar-icon {icon}"
+            aria-label={label}
+            aria-expanded={expanded}
+            aria-controls={controls}
+            {onclick}
+        >
+            {@render children?.()}
+        </button>
+    </Tooltip>
 {:else}
     <span bind:this={ref} class="toolbar-icon {icon}" aria-hidden="true">
         {@render children?.()}

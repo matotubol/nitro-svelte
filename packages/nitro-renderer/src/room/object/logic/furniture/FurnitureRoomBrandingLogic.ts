@@ -11,6 +11,9 @@ import { GetAssetManager } from '../../../../assets';
 import { ObjectAdUpdateMessage, ObjectDataUpdateMessage } from '../../../messages';
 import { FurnitureLogic } from './FurnitureLogic';
 
+/** An ad that never set the key parses to NaN, which every read below already guards on. */
+const toInt = (value: string | undefined): number => (value === undefined ? NaN : parseInt(value));
+
 export class FurnitureRoomBrandingLogic extends FurnitureLogic {
     public static STATE: string = 'state' as const;
     public static IMAGEURL_KEY: string = 'imageUrl' as const;
@@ -69,7 +72,7 @@ export class FurnitureRoomBrandingLogic extends FurnitureLogic {
 
         objectData.initializeFromRoomObjectModel(this.object.model);
 
-        const state = parseInt(objectData.getValue(FurnitureRoomBrandingLogic.STATE));
+        const state = toInt(objectData.getValue(FurnitureRoomBrandingLogic.STATE));
 
         if (!isNaN(state) && this.object.getState(0) !== state) this.object.setState(state, 0);
 
@@ -94,19 +97,19 @@ export class FurnitureRoomBrandingLogic extends FurnitureLogic {
             }
         }
 
-        const offsetX = parseInt(objectData.getValue(FurnitureRoomBrandingLogic.OFFSETX_KEY));
-        const offsetY = parseInt(objectData.getValue(FurnitureRoomBrandingLogic.OFFSETY_KEY));
-        const offsetZ = parseInt(objectData.getValue(FurnitureRoomBrandingLogic.OFFSETZ_KEY));
+        const offsetX = toInt(objectData.getValue(FurnitureRoomBrandingLogic.OFFSETX_KEY));
+        const offsetY = toInt(objectData.getValue(FurnitureRoomBrandingLogic.OFFSETY_KEY));
+        const offsetZ = toInt(objectData.getValue(FurnitureRoomBrandingLogic.OFFSETZ_KEY));
 
         if (!isNaN(offsetX)) this.object.model.setValue(RoomObjectVariableEnum.FurnitureBrandingOffsetX, offsetX);
         if (!isNaN(offsetY)) this.object.model.setValue(RoomObjectVariableEnum.FurnitureBrandingOffsetY, offsetY);
         if (!isNaN(offsetZ)) this.object.model.setValue(RoomObjectVariableEnum.FurnitureBrandingOffsetZ, offsetZ);
 
-        let options = FurnitureRoomBrandingLogic.IMAGEURL_KEY + '=' + (imageUrl !== null ? imageUrl : '') + '\t';
+        let options = FurnitureRoomBrandingLogic.IMAGEURL_KEY + '=' + (imageUrl ?? '') + '\t';
 
         if (this._hasClickUrl)
             options =
-                options + (FurnitureRoomBrandingLogic.CLICKURL_KEY + '=' + (clickUrl !== null ? clickUrl : '') + '\t');
+                options + (FurnitureRoomBrandingLogic.CLICKURL_KEY + '=' + (clickUrl ?? '') + '\t');
 
         options = options + (FurnitureRoomBrandingLogic.OFFSETX_KEY + '=' + offsetX + '\t');
         options = options + (FurnitureRoomBrandingLogic.OFFSETY_KEY + '=' + offsetY + '\t');

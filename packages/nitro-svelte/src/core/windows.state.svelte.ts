@@ -1,7 +1,7 @@
 const BASE_FRAME_Z_INDEX = 100;
 
 /** Windows FeatureHost mounts from the registry — features/registry.ts must cover exactly these. */
-export type FeatureWindowName = 'catalog' | 'navigator';
+export type FeatureWindowName = 'catalog' | 'inventory' | 'navigator';
 
 /** Panels that mount themselves and only borrow open/close + stacking. Owner in the comment. */
 export type PanelWindowName = 'roomInfostand'; // features/room/widgets infostand
@@ -62,6 +62,11 @@ export class WindowsState {
      */
     get modalZIndex(): number {
         return this.topZIndex + 1;
+    }
+
+    /** Tooltips sit above the modals too — they annotate whatever is frontmost. */
+    get tooltipZIndex(): number {
+        return this.topZIndex + 2;
     }
 }
 

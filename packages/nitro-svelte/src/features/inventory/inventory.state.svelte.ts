@@ -1,0 +1,387 @@
+import {
+    FurniturePlacementError,
+    InventoryMainFilterEnum,
+    InventoryTypeFilterEnum,
+} from '@nitrodevco/nitro-api';
+import {
+    RequestFurniInventoryComposer,
+    RequestFurniInventoryWhenNotInRoomComposer,
+} from '@nitrodevco/nitro-packets';
+
+import { furniData } from '#base/core/furniData.state.svelte';
+import { socket } from '#base/core/net/socket.svelte';
+import { room } from '#base/core/room/room.state.svelte';
+import { roomBuild } from '#base/core/room/roomBuild.state.svelte';
+import { windows } from '#base/core/windows.state.svelte';
+import { connectionScope, roomScope } from '#base/lib/Scope';
+
+import {
+    inventoryTypeFilters,
+    passesInventoryFilter,
+    preserveTypeFilter,
+} from './inventoryFilter';
+import type { InventoryGroup, InventoryStrip } from './inventoryGroup';
+import {
+    addItems,
+    clearUnseen,
+    EMPTY_STRIP,
+    insertItems,
+    removeItems,
+    topItem,
+} from './inventoryGroup';
+import type { InventoryItem } from './inventoryItem';
+import { groupDescription, groupName } from './inventoryLabels';
+import type { PlacementRun } from './inventoryPlacement';
+import {
+    buildInsertFor,
+    nextPlaceableItem,
+    placementError,
+} from './inventoryPlacement';
+
+/*
+ * The furniture strip: what the player owns, what is selected, and the repeated
+ * placement run walking down a stack.
+ *
+ * Connection-scoped — the list is a server session's answer, so a reconnect re-requests
+ * it from scratch — with the placement run additionally room-scoped, because a run
+ * belongs to the visit it was armed in and its ghost dies with the room.
+ *
+ * The singleton outlives the window: closing the strip drops its subscriptions (they are
+ * registered by handlers, not here) and keeps every item, so reopening is instant. The
+ * wire bridge is registered in features/background.svelte.ts rather than by the view,
+ * because the run continues — and items keep arriving — while the window is hidden.
+ */
+export class InventoryState {
+    /** raw and swapped wholesale: the strip is bulk-replaced, never mutated (rule 7) */
+    strip: InventoryStrip = $state.raw(EMPTY_STRIP);
+
+    /** the full list has landed; pushes are dropped until it has (see pushItems) */
+    isLoaded = $state(false);
+
+    selectedGroupId = $state(-1);
+
+    mainFilter: InventoryMainFilterEnum = $state(InventoryMainFilterEnum.All);
+    typeFilter: InventoryTypeFilterEnum = $state(InventoryTypeFilterEnum.Any);
+    searchText = $state('');
+
+    /** the run in flight, if any — read by the placement handler and the preview */
+    placementRun: PlacementRun | undefined = $state.raw(undefined);
+
+    /*
+     * Which entry of the selected stack the preview points at. Only photos ever move it
+     * — every other stack shows identical copies — and it is held per group so picking a
+     * different stack starts at its top again (the original's -1 reset).
+     */
+    private previewSelection: { groupId: number; index: number } = $state.raw({
+        groupId: -1,
+        index: -1,
+    });
+
+    /*
+     * The strip has been asked for and nothing has invalidated the answer since. Not
+     * reactive: the view's request effect keys on `isLoaded`, and this only stops a
+     * second composer racing the first.
+     */
+    private isRequested = false;
+
+    constructor() {
+        connectionScope.onReset(() => this.reset());
+        // the ghost dies with the room, so the run that armed it must not outlive it
+        roomScope.onReset(() => {
+            this.placementRun = undefined;
+        });
+    }
+
+    // ---- what the views read ----
+
+    readonly visibleGroups: readonly InventoryGroup[] = $derived(this.filterGroups());
+
+    readonly selectedGroup: InventoryGroup | undefined = $derived(
+        this.strip.groups.find(group => group.groupId === this.selectedGroupId),
+    );
+
+    readonly typeFilters: readonly InventoryTypeFilterEnum[] = $derived(
+        inventoryTypeFilters(this.mainFilter),
+    );
+
+    /** The item the preview shows: the top of the stack, or the photo being stepped to. */
+    readonly previewItem: InventoryItem | undefined = $derived(
+        this.resolvePreviewItem(),
+    );
+
+    /*
+     * `getWallItemType(item.type) == "external_image_wallitem"` — photos are the only
+     * stacks whose entries differ from one another, and the only ones worth stepping
+     * through one at a time.
+     */
+    readonly isPhotoGroup: boolean = $derived(
+        !!this.selectedGroup?.isWallItem &&
+            !!furniData.getWallItem(this.selectedGroup.spriteId)?.isExternalImage,
+    );
+
+    /** `GroupItem.peek`, skipping whatever the run in flight already handed over. */
+    readonly nextPlaceable: InventoryItem | undefined = $derived(
+        nextPlaceableItem(this.selectedGroup, this.placementRun),
+    );
+
+    /** Why the place button is disabled, or `None` when it is not. */
+    readonly placementError: FurniturePlacementError = $derived(
+        placementError(this.nextPlaceable, {
+            isInRoom: room.isInRoom,
+            hasRoomRights: roomBuild.canDecorate,
+        }),
+    );
+
+    readonly canPlace: boolean = $derived(
+        this.placementError === FurniturePlacementError.None,
+    );
+
+    // ---- actions: loading ----
+
+    /*
+     * `FurniModel.requestInitialization`. The in-room request is a separate header so
+     * the server can skip the room-side bookkeeping when the player is outside one.
+     * Idempotent until something invalidates the answer.
+     */
+    requestFurniture(): void {
+        if (this.isRequested) return;
+
+        this.isRequested = true;
+
+        socket.send(
+            room.isInRoom
+                ? new RequestFurniInventoryComposer({})
+                : new RequestFurniInventoryWhenNotInRoomComposer({}),
+        );
+    }
+
+    /** The full list: a diff against the grid, so the selection survives a reload. */
+    loadStrip(items: readonly InventoryItem[]): void {
+        this.strip = insertItems(this.strip, items);
+        this.isLoaded = true;
+
+        this.reselect();
+    }
+
+    pushItems(items: readonly InventoryItem[]): void {
+        /*
+         * The original drops these until the full list has landed: a strip built only
+         * from pushes would look complete while missing everything the player already
+         * owned, and `insertFurniture` would then delete the lot as "not incoming".
+         */
+        if (!this.isLoaded) return;
+
+        this.strip = addItems(this.strip, items);
+
+        this.reselect();
+    }
+
+    dropItems(itemIds: readonly number[]): void {
+        this.strip = removeItems(this.strip, itemIds);
+
+        this.reselect();
+    }
+
+    /** Marks the strip stale; the view re-requests it the next time it is opened. */
+    invalidate(): void {
+        this.isLoaded = false;
+        this.isRequested = false;
+    }
+
+    /*
+     * `FurniModel.closingInventoryView`: the markers clear when the strip is put away,
+     * so reopening shows what has since been looked at as seen.
+     */
+    markSeen(): void {
+        this.strip = clearUnseen(this.strip);
+    }
+
+    // ---- actions: browsing ----
+
+    select(groupId: number): void {
+        this.selectedGroupId = groupId;
+
+        /*
+         * Picking a different stack ends whatever run was walking down the old one —
+         * ghost included. A run normally has the window hidden, but the player can
+         * reopen it from the toolbar mid-run, and a chair still trailing the cursor
+         * while the strip says a table is selected is a lie about what a drop will do.
+         */
+        this.endPlacementRun();
+    }
+
+    setMainFilter(main: InventoryMainFilterEnum): void {
+        this.mainFilter = main;
+        // switching placement keeps the type when the new list still offers it
+        this.typeFilter = preserveTypeFilter(main, this.typeFilter);
+    }
+
+    setTypeFilter(type: InventoryTypeFilterEnum): void {
+        this.typeFilter = type;
+    }
+
+    setSearchText(text: string): void {
+        this.searchText = text;
+    }
+
+    /** `showNextPreviewItem`: walks a photo stack, wrapping back to its first entry. */
+    showNextItem(): void {
+        const group = this.selectedGroup;
+
+        if (!group?.items.length) return;
+
+        const current = this.previewSelection;
+        // a stack the selection has not visited yet starts from its top
+        const index =
+            current.groupId === group.groupId ? current.index : group.items.length - 1;
+
+        this.previewSelection = {
+            groupId: group.groupId,
+            index: (index + 1) % group.items.length,
+        };
+    }
+
+    // ---- actions: placement ----
+
+    /*
+     * `requestSelectedFurniPlacement`: hands the stack's next copy to the room mover.
+     * No packet goes out here — the placement is only sent once the ghost is dropped on
+     * a tile, from the build policy's commit path.
+     */
+    place(): FurniturePlacementError {
+        const item = this.nextPlaceable;
+        const error = this.placementError;
+
+        if (!item || error !== FurniturePlacementError.None) return error;
+
+        const isExternalImage = !!furniData.getWallItem(item.spriteId)?.isExternalImage;
+
+        // no session attached means no room to insert into, whatever the ladder said
+        if (!roomBuild.beginInsert(buildInsertFor(item, isExternalImage))) {
+            return FurniturePlacementError.NotInRoom;
+        }
+
+        const group = this.selectedGroup;
+
+        if (group) {
+            this.placementRun = {
+                groupId: group.groupId,
+                itemIds:
+                    this.placementRun?.groupId === group.groupId
+                        ? [...this.placementRun.itemIds, item.itemId]
+                        : [item.itemId],
+            };
+        }
+
+        // `FurniModel.requestClose`: the strip gets out of the way so the ghost
+        // following the cursor is actually visible
+        windows.hide('inventory');
+
+        return FurniturePlacementError.None;
+    }
+
+    /*
+     * `onObjectPlaced` -> `attemptPlaceNextFurni`: dropping one copy immediately arms
+     * the next off the same stack, so ten chairs place ten times with the strip hidden.
+     * The strip comes back when the stack runs dry, or when the drop missed the room.
+     */
+    continuePlacementRun(objectId: number, placedInRoom: boolean): void {
+        const run = this.placementRun;
+
+        if (!run?.itemIds.length) return;
+
+        // only the copy this run just handed over advances it
+        if (objectId !== run.itemIds[run.itemIds.length - 1]) return;
+
+        if (!placedInRoom || this.place() !== FurniturePlacementError.None) {
+            this.endPlacementRun();
+        }
+    }
+
+    endPlacementRun(): void {
+        if (!this.placementRun) return;
+
+        this.placementRun = undefined;
+
+        // an armed-but-undropped ghost goes with the run
+        roomBuild.cancel();
+
+        windows.show('inventory');
+    }
+
+    // ---- internals ----
+
+    /*
+     * Placement and type come off the dropdowns; the free-text box matches the localized
+     * name or description, which is why the search half lives here rather than in
+     * inventoryFilter.ts — only this layer knows how a group is named.
+     */
+    private filterGroups(): readonly InventoryGroup[] {
+        const search = this.searchText.trim().toLowerCase();
+
+        return this.strip.groups.filter(group => {
+            const data = group.isWallItem
+                ? furniData.getWallItem(group.spriteId)
+                : furniData.getFloorItem(group.spriteId);
+
+            if (!passesInventoryFilter(group, data, this.mainFilter, this.typeFilter)) {
+                return false;
+            }
+
+            if (!search.length) return true;
+
+            return (
+                groupName(group).toLowerCase().includes(search) ||
+                groupDescription(group).toLowerCase().includes(search)
+            );
+        });
+    }
+
+    private resolvePreviewItem(): InventoryItem | undefined {
+        const group = this.selectedGroup;
+
+        if (!group?.items.length) return undefined;
+
+        const selection = this.previewSelection;
+
+        if (selection.groupId !== group.groupId) return topItem(group);
+
+        return group.items[selection.index] ?? topItem(group);
+    }
+
+    /*
+     * `FurniModel.selectFirstItem`: a selection that no longer exists falls back to the
+     * head of the strip, so the preview never points at a group that has been emptied.
+     */
+    private reselect(): void {
+        if (this.strip.groups.some(group => group.groupId === this.selectedGroupId))
+            return;
+
+        this.selectedGroupId = this.strip.groups[0]?.groupId ?? -1;
+
+        /*
+         * The stack the run was walking has gone entirely — traded away, or picked up
+         * from another client. Ending the run rather than dropping it puts the strip
+         * back and takes the orphaned ghost with it; a run cleared silently here would
+         * leave the window hidden with nothing left to bring it back.
+         *
+         * The run's own last drop never reaches this: `place()` has already found the
+         * stack empty and ended the run by the time its removal packet lands.
+         */
+        this.endPlacementRun();
+    }
+
+    private reset(): void {
+        this.strip = EMPTY_STRIP;
+        this.isLoaded = false;
+        this.isRequested = false;
+        this.selectedGroupId = -1;
+        this.mainFilter = InventoryMainFilterEnum.All;
+        this.typeFilter = InventoryTypeFilterEnum.Any;
+        this.searchText = '';
+        this.placementRun = undefined;
+        this.previewSelection = { groupId: -1, index: -1 };
+    }
+}
+
+export const inventory = new InventoryState();

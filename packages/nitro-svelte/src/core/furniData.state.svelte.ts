@@ -21,6 +21,11 @@ export class FurniDataState {
         return this.wallItems[id];
     }
 
+    /** Keyed by an offer's localization id, and most offers have no entry at all. */
+    getProductData(code: string): IProductData | undefined {
+        return this.productData[code];
+    }
+
     parseFloorItems(data: IFurnitureType[]): void {
         const floorItems: Record<number, IFurnitureData> = {};
 

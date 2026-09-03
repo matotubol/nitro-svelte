@@ -477,7 +477,7 @@ export const GetIncomingPackets = () => {
         [IncomingHeader.ClubGiftNotificationMessage]: ClubGiftNotificationEventMessage,
         [IncomingHeader.ElementPointerMessage]: ElementPointerMessage,
         [IncomingHeader.HabboAchievementNotificationMessage]: HabboAchievementNotificationMessage,
-        [IncomingHeader.HabboAchievementNotificationMessage]: HabboActivityPointNotificationMessage,
+        [IncomingHeader.HabboActivityPointNotificationMessage]: HabboActivityPointNotificationMessage,
         [IncomingHeader.HabboBroadcastMessage]: HabboBroadcastMessage,
         [IncomingHeader.InfoFeedEnableMessage]: InfoFeedEnableMessage,
         [IncomingHeader.MOTDNotificationMessage]: MOTDNotificationEventMessage,

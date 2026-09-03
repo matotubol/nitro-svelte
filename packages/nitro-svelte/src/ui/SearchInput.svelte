@@ -1,5 +1,4 @@
 <script lang="ts">
-
     /*
      * A filter box with the flash client's trailing affordance: a pen while empty, a
      * cross once there is something to clear. Shared by the navigator's room filter and
@@ -7,15 +6,26 @@
      *
      * `value` is bindable so the owner keeps the text — the box is a control, not a
      * store, and both callers resync it when the server echoes a different filter back.
+     *
+     * Two shapes of filter use this: one that costs a round trip (`onsubmit`, on Enter)
+     * and one that is a local predicate over data already in hand (`oninput`, per
+     * keystroke). A caller picks the one its filter actually is.
      */
     type Props = {
         value: string;
         placeholder: string;
+        oninput?: (value: string) => void;
         onsubmit?: () => void;
         onclear?: () => void;
     };
 
-    let { value = $bindable(), placeholder, onsubmit, onclear }: Props = $props();
+    let {
+        value = $bindable(),
+        placeholder,
+        oninput,
+        onsubmit,
+        onclear,
+    }: Props = $props();
 
     let input = $state<HTMLInputElement>();
 
@@ -25,7 +35,10 @@
         value = '';
         input?.focus();
 
-        if (hadText) onclear?.();
+        if (!hadText) return;
+
+        oninput?.('');
+        onclear?.();
     };
 
     const keydown = (event: KeyboardEvent) => {
@@ -42,6 +55,7 @@
         type="text"
         aria-label={placeholder}
         {placeholder}
+        oninput={event => oninput?.(event.currentTarget.value)}
         onkeydown={keydown}
     />
     <button
@@ -52,7 +66,11 @@
         tabindex={value.length ? 0 : -1}
         onclick={clear}
     >
-        <span class="habbo-icon" class:icon-nav-close={value.length > 0} class:icon-nav-small-pen={value.length === 0}></span>
+        <span
+            class="habbo-icon"
+            class:icon-nav-close={value.length > 0}
+            class:icon-nav-small-pen={value.length === 0}
+        ></span>
     </button>
 </div>
 

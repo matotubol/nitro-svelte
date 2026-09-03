@@ -10,8 +10,10 @@
     import { roomStackHeightsHandler } from '#base/core/room/handlers/roomStackHeights.handler.svelte';
     import { roomUsersHandler } from '#base/core/room/handlers/roomUsers.handler.svelte';
     import { userHandler } from '#base/core/user/user.handler.svelte';
+    import { walletHandler } from '#base/core/user/wallet.handler.svelte';
     import { socket } from '#base/core/net/socket.svelte';
     import { user } from '#base/core/user/user.state.svelte';
+    import { wallet } from '#base/core/user/wallet.state.svelte';
     import GpuStatsOverlay from '#base/core/diagnostics/GpuStatsOverlay.svelte';
     import ChatView from '#base/features/chat';
     import {
@@ -30,6 +32,7 @@
     // so every subscription exists before the session effect below flushes
     // the buffered server traffic.
     userHandler();
+    walletHandler();
     roomLifecycleHandler();
     roomEntryHandler();
     roomRightsHandler();
@@ -50,6 +53,7 @@
 
         untrack(() => {
             user.refresh();
+            wallet.refresh();
             socket.setReady();
         });
     });

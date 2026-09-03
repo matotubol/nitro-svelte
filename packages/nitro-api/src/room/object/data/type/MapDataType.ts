@@ -51,7 +51,8 @@ export class MapDataType extends ObjectDataBase {
         return false;
     }
 
-    public getValue(key: string): string {
+    /** Most stuff data maps carry only a couple of keys, so a miss is the normal case. */
+    public getValue(key: string): string | undefined {
         return this._data[key];
     }
 

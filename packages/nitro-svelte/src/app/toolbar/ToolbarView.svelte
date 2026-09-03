@@ -83,7 +83,11 @@
                 onclick={() => windows.toggle('catalog')}
             />
             <ToolbarIcon icon="icon-builders-club" />
-            <ToolbarIcon icon="icon-inventory" />
+            <ToolbarIcon
+                icon="icon-inventory"
+                label={i18n.t('inventory.title', 'Inventory')}
+                onclick={() => windows.toggle('inventory')}
+            />
             <ToolbarIcon
                 icon="icon-me-circle"
                 label={i18n.t('widget.memenu.title', 'Me')}
