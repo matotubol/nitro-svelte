@@ -1,4 +1,4 @@
-import { WiredProgramChangedMessage, WiredProgramListMessage, WiredSaveResultMessage } from '@nitrodevco/nitro-packets';
+import { WiredProgramChangedMessage, WiredProgramListMessage, WiredSaveResultMessage, WiredVariablesMessage } from '@nitrodevco/nitro-packets';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { packetBus } from '#base/core/room/handlers/__tests__/packetBus';
@@ -99,5 +99,24 @@ describe('wiredEditor.handler', () => {
             name: 'setPrograms',
             args: [[{ id: 7, name: 'door', enabled: true, version: 3, origin: 0, nodeCount: 2, state: 0 }], false],
         });
+    });
+
+    it("splits the values by whose they are: the room's own beside its definition, a piece's into the roles list", () => {
+        wiredEditorHandler();
+
+        packetBus.deliver(
+            WiredVariablesMessage,
+            frame(1, 'role', 1, 'Role', 1, 2, 1, 3, 1, true, 1, '', 2, 'role', 'role', 2, '"white"', '"none"', 2, 2, 0, 2, 9, 0),
+        );
+
+        expect(calls).toEqual([
+            {
+                name: 'setVariables',
+                args: [
+                    [{ name: 'role', displayName: 'Role', scope: 2, valueType: 3, persistent: true, defaultJson: '', valueJson: '"none"' }],
+                    [{ name: 'role', furniId: 9, valueJson: '"white"' }],
+                ],
+            },
+        ]);
     });
 });

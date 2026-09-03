@@ -1,3 +1,4 @@
+import { WiredSubjectKind } from '@nitrodevco/nitro-api';
 import {
     WiredProgramListMessage,
     WiredProgramMessage,
@@ -8,7 +9,7 @@ import {
 
 import { listen } from '#base/core/net/listen.svelte';
 
-import type { WiredRefusal } from './wired.state.svelte';
+import type { WiredFurniValue, WiredRefusal } from './wired.state.svelte';
 import { wired } from './wired.state.svelte';
 
 /*
@@ -57,12 +58,18 @@ export const wiredEditorHandler = (): void => {
     });
 
     listen(WiredVariablesMessage, data => {
-        // the live values are their own two columns and cover only the names that hold
-        // one; a plain record, because nothing reactive ever reads this lookup
-        const valueByName: Record<string, string | undefined> = {};
+        // the live values are their own columns and cover only the names that hold one:
+        // the room's own go beside their definition, a piece's go to the roles list. Plain
+        // records, because nothing reactive ever reads these lookups
+        const roomValueByName: Record<string, string | undefined> = {};
+        const furniValues: WiredFurniValue[] = [];
 
         data.valueNames.forEach((name, index) => {
-            valueByName[name] = data.values[index] ?? '';
+            const kind = data.valueSubjectKinds[index] ?? WiredSubjectKind.None;
+            const valueJson = data.values[index] ?? '';
+
+            if (kind === WiredSubjectKind.Furni) furniValues.push({ name, furniId: data.valueSubjectIds[index] ?? 0, valueJson });
+            else if (kind === WiredSubjectKind.None) roomValueByName[name] = valueJson;
         });
 
         wired.setVariables(
@@ -73,8 +80,9 @@ export const wiredEditorHandler = (): void => {
                 valueType: data.valueTypes[index] ?? 0,
                 persistent: data.persistent[index] ?? false,
                 defaultJson: data.defaults[index] ?? '',
-                valueJson: valueByName[name],
+                valueJson: roomValueByName[name],
             })),
+            furniValues,
         );
     });
 

@@ -19,6 +19,8 @@ const CHOICE_WORDS: Readonly<Record<string, string>> = {
     LessThanOrEqual: '≤',
 };
 
+const CHOICE_WORDS_BY_SYMBOL: Readonly<Record<string, true>> = Object.fromEntries(Object.values(CHOICE_WORDS).map(symbol => [symbol, true]));
+
 /** A choice value for a person: the symbol when it has one, else the name spaced and lowered. */
 export const choiceWord = (value: string): string =>
     CHOICE_WORDS[value] ??
@@ -103,7 +105,8 @@ const asIs: WiredBindingLabeller = name => name;
 
 /**
  * The line: the node's own fields in schema order, the common fields left to the chips,
- * capped at three pieces; the description when the config says nothing.
+ * capped at three pieces with a comparison sign riding free (it says nothing without what
+ * follows it); the description when the config says nothing.
  */
 export const summaryOf = (
     node: WiredNode,
@@ -113,6 +116,7 @@ export const summaryOf = (
     if (!nodeType) return node.type;
 
     const pieces: string[] = [];
+    let counted = 0;
 
     for (const field of nodeType.fields) {
         if (field.common) continue;
@@ -123,7 +127,9 @@ export const summaryOf = (
 
         pieces.push(field.kind === 'Binding' && field.produces ? `→ ${piece}` : piece);
 
-        if (pieces.length === 3) break;
+        if (!(field.kind === 'Choice' && piece in CHOICE_WORDS_BY_SYMBOL)) counted++;
+
+        if (counted === 3) break;
     }
 
     return pieces.length > 0 ? pieces.join(' ') : (nodeType.description ?? '');

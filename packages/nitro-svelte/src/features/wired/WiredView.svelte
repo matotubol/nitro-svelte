@@ -5,6 +5,7 @@
     import FloatingPanel from '#base/ui/FloatingPanel.svelte';
 
     import WiredChooser from './chooser/WiredChooser.svelte';
+    import WiredFurniDialog from './dialogs/WiredFurniDialog.svelte';
     import WiredNodeDialog from './dialogs/WiredNodeDialog.svelte';
     import WiredProgramDialog from './dialogs/WiredProgramDialog.svelte';
     import WiredPickStrip from './programs/WiredPickStrip.svelte';
@@ -18,7 +19,7 @@
     /*
      * The wired editor: a floating, resizable window over the room (D-E31) holding one
      * program's script (D-E30), and beside it as many panels as the author opens — a
-     * block's dialog, the chooser, the program's own. Its window-lifetime packet bridge
+     * block's dialog, the chooser, the program's own, the roles panel. Its window-lifetime packet bridge
      * registers here; the two unasked-for packets are in features/background. While the
      * room is being asked to point at something the editor gives way to a one-line strip
      * and the dialogs stay where they are (D-E3).
@@ -89,6 +90,9 @@
                 <span>{activeRow.enabled ? i18n.t('wired.on', 'on') : i18n.t('wired.off', 'off')}</span>
             </label>
         {/if}
+        <button type="button" class="wired-roles" onclick={() => wired.openRolesDialog()}>
+            {i18n.t('wired.roles', 'Roles')}
+        </button>
         <WiredSaveStrip />
     {/snippet}
 
@@ -122,6 +126,8 @@
         <WiredNodeDialog {dialog} x={dialogX(index)} y={dialogY(index)} />
     {:else if dialog.kind === 'chooser'}
         <WiredChooser {dialog} x={dialogX(index)} y={dialogY(index)} />
+    {:else if dialog.kind === 'furni'}
+        <WiredFurniDialog {dialog} x={dialogX(index)} y={dialogY(index)} />
     {:else}
         <WiredProgramDialog {dialog} x={dialogX(index)} y={dialogY(index)} />
     {/if}
@@ -167,6 +173,21 @@
 
     .wired-switch input:checked::after {
         left: 13px;
+    }
+
+    .wired-roles {
+        padding: 1px 6px;
+        border: 1px solid rgb(0 0 0 / 0.45);
+        border-radius: 3px;
+        background: rgb(255 255 255 / 0.1);
+        color: inherit;
+        font-size: 11px;
+        font-weight: 400;
+        cursor: pointer;
+    }
+
+    .wired-roles:hover {
+        background: rgb(255 255 255 / 0.18);
     }
 
     .wired-body {

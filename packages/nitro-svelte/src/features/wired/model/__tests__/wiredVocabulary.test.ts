@@ -11,7 +11,7 @@ describe('parseVocabulary', () => {
         const say = vocab.nodes.find(node => node.type === 'effect.say');
         const compare = vocab.nodes.find(node => node.type === 'condition.variable_compare');
 
-        expect(vocab.nodes).toHaveLength(12);
+        expect(vocab.nodes).toHaveLength(14);
         expect(say?.fields.map(field => field.name)).toEqual(['speaker', 'text', 'delayMs']);
         expect(say?.fields.at(-1)?.common).toBe(true);
         expect(compare?.fields.at(-1)?.name).toBe('negate');
@@ -34,11 +34,11 @@ describe('parseVocabulary', () => {
 
         older.version = 3;
 
-        expect(parseVocabulary(JSON.stringify(older))?.nodes).toHaveLength(12);
+        expect(parseVocabulary(JSON.stringify(older))?.nodes).toHaveLength(14);
 
         older.version = 2;
 
-        expect(parseVocabulary(JSON.stringify(older))?.nodes).toHaveLength(12);
+        expect(parseVocabulary(JSON.stringify(older))?.nodes).toHaveLength(14);
 
         older.version = 9;
 
@@ -72,7 +72,7 @@ describe('summaryOf', () => {
     const labelOf = (name: string) => (name === '$actor' ? 'the player' : name);
 
     it("says the config in the schema's order, common fields left to the chips", () => {
-        expect(summaryOf(node('condition.variable_compare', { variable: 'lvl', subject: '$actor', comparison: 'GreaterThanOrEqual', value: 10, negate: true }), typeOf('condition.variable_compare'))).toBe('lvl $actor ≥');
+        expect(summaryOf(node('condition.variable_compare', { variable: 'lvl', subject: '$actor', comparison: 'GreaterThanOrEqual', value: 10, negate: true }), typeOf('condition.variable_compare'))).toBe('lvl $actor ≥ 10');
         expect(summaryOf(node('selector.furni_picks', { as: '$exits', items: [{}, {}] }), typeOf('selector.furni_picks'))).toBe('→ $exits 2 pieces');
         expect(summaryOf(node('effect.say', { speaker: '$actor', text: 'hi', delayMs: 1500 }), typeOf('effect.say'), labelOf)).toBe('the player “hi”');
         expect(summaryOf(node('effect.relocate', { targets: { furni: [{}, {}, {}] }, to: { tile: { x: 3, y: 4 } } }), typeOf('effect.relocate'))).toBe('3 pieces 3, 4');

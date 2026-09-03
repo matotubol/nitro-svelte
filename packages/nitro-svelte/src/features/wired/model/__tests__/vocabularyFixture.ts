@@ -117,6 +117,20 @@ export const VOCABULARY_JSON = JSON.stringify({
         node('effect.claim_variable', 'Effect', 'Variables', [field('variable', 'Variable', { required: true })], {
             ports: ['done', 'failed'],
         }),
+        node('effect.set_variable', 'Effect', 'Variables', [
+            field('variable', 'Variable', { required: true }),
+            field('subject', 'Subject', { bindingKinds: ['Entity'], subjectForms: ['Binding', 'Furni', 'Players'] }),
+            field('value', 'Decimal'),
+            field('entity', 'Subject', { bindingKinds: ['Entity', 'EntitySet'], subjectForms: ['Binding', 'Furni', 'Players', 'Definition'] }),
+        ]),
+        node('selector.furni_by_variable', 'Selector', 'Selectors', [
+            field('as', 'Binding', { required: true, produces: true, bindingKinds: ['EntitySet'] }),
+            field('variable', 'Variable', { required: true }),
+            field('comparison', 'Choice', { required: true, default: 'Equal', choices: ['Equal', 'NotEqual'] }),
+            field('value', 'Decimal'),
+            field('text', 'Text'),
+            field('among', 'Subject', { bindingKinds: ['Entity', 'EntitySet'], subjectForms: ['Binding', 'Furni', 'Definition'] }),
+        ]),
         node('control.delay', 'Control', 'Control', [field('ms', 'Duration', { required: true, min: 1 })], {
             ports: ['done'],
         }),

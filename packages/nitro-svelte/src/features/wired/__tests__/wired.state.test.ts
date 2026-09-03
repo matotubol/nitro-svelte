@@ -1,4 +1,4 @@
-import { WiredSaveResult } from '@nitrodevco/nitro-api';
+import { RoomObjectCategoryEnum, WiredSaveResult, WiredSubjectKind, WiredValueType, WiredVariableScope } from '@nitrodevco/nitro-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { roomScope } from '#base/lib/Scope';
@@ -271,6 +271,59 @@ describe('editing', () => {
 
         expect(wired.open?.program?.nodes.map(node => node.key)).toEqual(['enter', 'emit_signal']);
         expect(savedDocument().nodes.map(node => node.key)).toEqual(['enter', 'emit_signal']);
+    });
+});
+
+describe('roles', () => {
+    const roleRow = {
+        name: 'role',
+        displayName: 'Role',
+        scope: WiredVariableScope.Entity,
+        valueType: WiredValueType.Text,
+        persistent: true,
+        defaultJson: '',
+        valueJson: undefined,
+    };
+
+    it('defines the role variable the first time and only writes the piece after that', () => {
+        wired.setVariables([], []);
+        wired.assignRole(9, 'white');
+
+        expect(sentOf('WiredDefineVariableComposer').map(packet => packet.params)).toEqual([
+            { name: 'role', displayName: 'Role', scope: WiredVariableScope.Entity, valueType: WiredValueType.Text, persistent: true, defaultJson: '' },
+        ]);
+        expect(sentOf('WiredSetVariableComposer').at(-1)?.params).toEqual({ name: 'role', subjectKind: WiredSubjectKind.Furni, subjectId: 9, valueJson: '"white"' });
+
+        wired.setVariables([roleRow], [{ name: 'role', furniId: 9, valueJson: '"white"' }]);
+        wired.assignRole(10, 'black');
+
+        expect(sentOf('WiredDefineVariableComposer')).toHaveLength(1);
+        expect(sentOf('WiredSetVariableComposer').at(-1)?.params).toEqual({ name: 'role', subjectKind: WiredSubjectKind.Furni, subjectId: 10, valueJson: '"black"' });
+        expect(wired.entityVariables.map(row => row.name)).toEqual(['role']);
+        expect(wired.piecesWithValues).toEqual([9]);
+        expect(wired.furniValue(9, 'role')).toBe('"white"');
+        expect(wired.furniValue(10, 'role')).toBeUndefined();
+    });
+
+    it('opens one roles panel, brings it forward, and points it at the piece under the hand', () => {
+        wired.openRolesDialog();
+        wired.openRolesDialog();
+
+        const panels = wired.dialogs.filter(dialog => dialog.kind === 'furni');
+
+        expect(panels).toHaveLength(1);
+
+        wired.inspect({ furniId: 9, definitionId: 38, category: RoomObjectCategoryEnum.Floor });
+        // no stage in this test, so an object cannot be named and the piece stays
+        wired.inspectObject(11, RoomObjectCategoryEnum.Floor);
+
+        const panel = wired.dialogs.find(dialog => dialog.kind === 'furni');
+
+        expect(panel?.kind === 'furni' ? panel.piece : undefined).toEqual({ furniId: 9, definitionId: 38, category: RoomObjectCategoryEnum.Floor });
+
+        wired.closeDialog(panel?.instance ?? '');
+
+        expect(wired.dialogs).toEqual([]);
     });
 });
 

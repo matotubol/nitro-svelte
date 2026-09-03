@@ -1,11 +1,12 @@
-import { WiredSaveResult } from '@nitrodevco/nitro-api';
-import type {
-    WiredProgramOrigin,
-    WiredProgramState,
+import {
+    RoomObjectCategoryEnum,
+    RoomObjectVariableEnum,
+    WiredSaveResult,
     WiredSubjectKind,
     WiredValueType,
     WiredVariableScope,
 } from '@nitrodevco/nitro-api';
+import type { WiredProgramOrigin, WiredProgramState } from '@nitrodevco/nitro-api';
 import {
     WiredDefineVariableComposer,
     WiredDeleteProgramComposer,
@@ -80,6 +81,20 @@ export type WiredVariableRow = {
     readonly valueJson: string | undefined;
 };
 
+/** A value one piece of furniture holds under a defined name: its role, its score (D-E33). */
+export type WiredFurniValue = {
+    readonly name: string;
+    readonly furniId: number;
+    readonly valueJson: string;
+};
+
+/** One piece of furniture as the roles panel names it: the id the room keys it by, the type it is drawn as. */
+export type WiredPiece = {
+    readonly furniId: number;
+    readonly definitionId: number;
+    readonly category: RoomObjectCategoryEnum;
+};
+
 export type WiredStatusRow = {
     readonly name: string;
     readonly origin: WiredProgramOrigin;
@@ -150,7 +165,13 @@ export type WiredDialog =
           readonly family: WiredFamily;
           readonly fill: WiredFill | undefined;
       }
-    | { readonly kind: 'program'; readonly instance: string };
+    | { readonly kind: 'program'; readonly instance: string }
+    | {
+          /** the roles panel: the piece under the author's hand, and what every piece holds */
+          readonly kind: 'furni';
+          readonly instance: string;
+          readonly piece: WiredPiece | undefined;
+      };
 
 export type WiredWindowSize = { readonly width: number; readonly height: number };
 
@@ -162,6 +183,8 @@ const DEFAULT_HEIGHT_FRACTION = 0.7;
 const MIN_WIDTH = 360;
 const MIN_HEIGHT = 260;
 const NEW_PROGRAM_NAME = 'New program';
+/** The name a piece's role goes under when the room defines nothing for it yet; any Entity-scoped text does the same job. */
+export const ROLE_VARIABLE = 'role';
 
 const messageOf = (result: WiredSaveResult): string => {
     switch (result) {
@@ -217,6 +240,8 @@ export class WiredState {
     dialogs: WiredDialog[] = $state.raw([]);
 
     variables: WiredVariableRow[] = $state.raw([]);
+    /** what the room's furniture holds, one row per piece and name */
+    furniValues: WiredFurniValue[] = $state.raw([]);
     status: WiredRuntimeStatus | undefined = $state.raw(undefined);
 
     /** the editor window's size; undefined until the author resizes it or the tab remembers one */
@@ -300,6 +325,27 @@ export class WiredState {
 
     dialog(instance: string): WiredDialog | undefined {
         return this.dialogs.find(dialog => dialog.instance === instance);
+    }
+
+    /** The variables a piece of furniture can hold: those defined for a thing rather than the room. */
+    get entityVariables(): WiredVariableRow[] {
+        return this.variables.filter(row => row.scope === WiredVariableScope.Entity);
+    }
+
+    /** Every piece holding at least one value, in the order the room listed them. */
+    get piecesWithValues(): number[] {
+        const seen: number[] = [];
+
+        for (const row of this.furniValues) {
+            if (!seen.includes(row.furniId)) seen.push(row.furniId);
+        }
+
+        return seen;
+    }
+
+    /** What one piece holds under a name, or undefined when nothing was written for it. */
+    furniValue(furniId: number, name: string): string | undefined {
+        return this.furniValues.find(row => row.furniId === furniId && row.name === name)?.valueJson;
     }
 
     // ---- what the handlers write ----
@@ -436,8 +482,9 @@ export class WiredState {
         else windows.setBadge('wired', true);
     }
 
-    setVariables(variables: WiredVariableRow[]): void {
+    setVariables(variables: WiredVariableRow[], furniValues: WiredFurniValue[]): void {
         this.variables = variables;
+        this.furniValues = furniValues;
     }
 
     setStatus(status: WiredRuntimeStatus): void {
@@ -554,6 +601,89 @@ export class WiredState {
 
     setVariable(name: string, subjectKind: WiredSubjectKind, subjectId: number, valueJson: string): void {
         socket.send(new WiredSetVariableComposer({ name, subjectKind, subjectId, valueJson }));
+    }
+
+    // ---- roles ----
+
+    /** The roles panel: one, brought forward when it is already open. */
+    openRolesDialog(): void {
+        const existing = this.dialogs.find(dialog => dialog.kind === 'furni');
+
+        if (existing) {
+            windows.bringToFront('wired', existing.instance);
+
+            return;
+        }
+
+        this.dialogs = [...this.dialogs, { kind: 'furni', instance: this.instance(), piece: undefined }];
+    }
+
+    /** The piece the roles panel is about; nothing happens while the panel is shut. */
+    inspect(piece: WiredPiece): void {
+        this.dialogs = this.dialogs.map(dialog => (dialog.kind === 'furni' ? { ...dialog, piece } : dialog));
+    }
+
+    /** A piece clicked in the room, named by its object. */
+    inspectObject(objectId: number, category: RoomObjectCategoryEnum): void {
+        const piece = this.pieceOf(objectId, category);
+
+        if (piece) this.inspect(piece);
+    }
+
+    /** The roles panel asks the room for one piece. */
+    async pickPiece(prompt: string): Promise<void> {
+        const stage = room.stage;
+
+        if (!stage) return;
+
+        const result = await roomPick.start(stage, 'furni', prompt, 1);
+        const picked = result?.furni[0];
+
+        if (picked) this.inspect({ furniId: picked.furniId, definitionId: picked.definitionId, category: picked.category });
+    }
+
+    /** What one piece holds under a defined name; the room answers with the whole list. */
+    setPieceValue(furniId: number, name: string, valueJson: string): void {
+        this.setVariable(name, WiredSubjectKind.Furni, furniId, valueJson);
+    }
+
+    /** A piece's role as text, defining the variable first when the room has none for it. */
+    assignRole(furniId: number, role: string): void {
+        if (!this.variables.some(row => row.name === ROLE_VARIABLE)) {
+            this.defineVariable({
+                name: ROLE_VARIABLE,
+                displayName: 'Role',
+                scope: WiredVariableScope.Entity,
+                valueType: WiredValueType.Text,
+                persistent: true,
+                defaultJson: '',
+            });
+        }
+
+        this.setPieceValue(furniId, ROLE_VARIABLE, JSON.stringify(role));
+    }
+
+    /** The type a piece in the room is drawn as, copied off its handle and the handle dropped (rule 8); undefined when the room does not hold it. */
+    pieceOf(furniId: number, category?: RoomObjectCategoryEnum): WiredPiece | undefined {
+        const stage = room.stage;
+
+        if (!stage) return undefined;
+
+        const candidates = category === undefined ? [RoomObjectCategoryEnum.Floor, RoomObjectCategoryEnum.Wall] : [category];
+
+        for (const candidate of candidates) {
+            const handle = stage.objects.get(candidate, furniId);
+
+            if (!handle) continue;
+
+            return {
+                furniId,
+                definitionId: handle.getModelValue<number>(RoomObjectVariableEnum.FurnitureTypeId) ?? 0,
+                category: candidate,
+            };
+        }
+
+        return undefined;
     }
 
     // ---- the dialogs ----
@@ -872,6 +1002,7 @@ export class WiredState {
         this.changedBy = undefined;
         this.dialogs = [];
         this.variables = [];
+        this.furniValues = [];
         this.status = undefined;
         this.saving = false;
         this.queued = false;

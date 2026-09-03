@@ -1,7 +1,7 @@
 import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
-import { WiredValueType, WiredVariableScope } from '@nitrodevco/nitro-api';
+import { WiredSubjectKind, WiredValueType, WiredVariableScope } from '@nitrodevco/nitro-api';
 
-/** The room's variable definitions, then what its room-scoped names currently hold. */
+/** The room's variable definitions, then what its room-scoped and furniture-scoped names currently hold, each value with whose it is. */
 export type WiredVariablesMessageType = {
     names: string[];
     displayNames: string[];
@@ -9,9 +9,13 @@ export type WiredVariablesMessageType = {
     valueTypes: WiredValueType[];
     persistent: boolean[];
     defaults: string[];
-    /** The names that have a live room-scoped value, paired with `values`. */
+    /** The names that have a live value, paired with `values`, `valueSubjectKinds` and `valueSubjectIds`. */
     valueNames: string[];
     values: string[];
+    /** Whose each value is: None for the room's own, Furni for a piece's. */
+    valueSubjectKinds: WiredSubjectKind[];
+    /** The furniture id beside a Furni kind, 0 for the room's own. */
+    valueSubjectIds: number[];
 };
 
 export class WiredVariablesMessage implements IIncomingPacket<WiredVariablesMessageType> {
@@ -25,6 +29,8 @@ export class WiredVariablesMessage implements IIncomingPacket<WiredVariablesMess
             defaults: [],
             valueNames: [],
             values: [],
+            valueSubjectKinds: [],
+            valueSubjectIds: [],
         };
 
         let nameCount = wrapper.readInt();
@@ -89,6 +95,22 @@ export class WiredVariablesMessage implements IIncomingPacket<WiredVariablesMess
             packet.values.push(wrapper.readString());
 
             valueCount--;
+        }
+
+        let subjectKindCount = wrapper.readInt();
+
+        while (subjectKindCount > 0) {
+            packet.valueSubjectKinds.push(wrapper.readInt());
+
+            subjectKindCount--;
+        }
+
+        let subjectIdCount = wrapper.readInt();
+
+        while (subjectIdCount > 0) {
+            packet.valueSubjectIds.push(wrapper.readInt());
+
+            subjectIdCount--;
         }
 
         return packet;
