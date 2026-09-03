@@ -1,0 +1,113 @@
+import type { WiredNode } from './wiredDocument';
+import type { WiredField, WiredNodeType } from './wiredVocabulary';
+
+/*
+ * A tile's one line under its title (D-E17): the config, said in the fewest words the
+ * schema allows. Nothing per node type — every piece comes from a field's kind and value,
+ * so a type the server ships tomorrow summarises itself.
+ */
+
+/** Enum names the server publishes as choices, said the way a person would. */
+const CHOICE_WORDS: Readonly<Record<string, string>> = {
+    Equal: '=',
+    NotEqual: '≠',
+    GreaterThan: '>',
+    LessThan: '<',
+    GreaterThanOrEqual: '≥',
+    LessThanOrEqual: '≤',
+};
+
+/** A choice value for a person: the symbol when it has one, else the name spaced and lowered. */
+export const choiceWord = (value: string): string =>
+    CHOICE_WORDS[value] ??
+    value
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .replace(/_/g, ' ')
+        .toLowerCase();
+
+export const seconds = (ms: number): string => `${(ms / 1000).toFixed(ms % 1000 === 0 ? 0 : 1)} s`;
+
+const count = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;
+
+const pieceOf = (field: WiredField, value: unknown): string | undefined => {
+    if (value === undefined || value === null || value === '') return undefined;
+
+    switch (field.kind) {
+        case 'Int':
+        case 'Decimal':
+            return typeof value === 'number' ? String(value) : undefined;
+        case 'Bool':
+            return value === true ? field.label.toLowerCase() : undefined;
+        case 'Text':
+            return typeof value === 'string' ? `“${value}”` : undefined;
+        case 'Choice':
+            return typeof value === 'string' ? choiceWord(value) : undefined;
+        case 'Duration':
+            return typeof value === 'number' && value > 0 ? seconds(value) : undefined;
+        case 'Binding':
+        case 'Variable':
+            return typeof value === 'string' ? value : undefined;
+        case 'Tile':
+            return isTile(value) ? `${String(value.x)}, ${String(value.y)}` : undefined;
+        case 'TileSet':
+            return Array.isArray(value) && value.length > 0 ? count(value.length, 'tile', 'tiles') : undefined;
+        case 'Furni':
+            return typeof value === 'number' ? '1 piece' : undefined;
+        case 'FurniPicks':
+            return Array.isArray(value) && value.length > 0 ? count(value.length, 'piece', 'pieces') : undefined;
+        case 'FurniDefinition':
+            return typeof value === 'number' ? 'one kind' : undefined;
+        case 'PlayerPicks':
+            return Array.isArray(value) && value.length > 0 ? count(value.length, 'player', 'players') : undefined;
+        case 'NodeList':
+            return undefined;
+    }
+};
+
+const isTile = (value: unknown): value is { x: number; y: number } =>
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { x?: unknown }).x === 'number' &&
+    typeof (value as { y?: unknown }).y === 'number';
+
+/**
+ * The line: the node's own fields in schema order, the common fields left to the chips,
+ * capped at three pieces; the description when the config says nothing.
+ */
+export const summaryOf = (node: WiredNode, nodeType: WiredNodeType | undefined): string => {
+    if (!nodeType) return node.type;
+
+    const pieces: string[] = [];
+
+    for (const field of nodeType.fields) {
+        if (field.common) continue;
+
+        const piece = pieceOf(field, node.config[field.name]);
+
+        if (piece === undefined) continue;
+
+        pieces.push(field.kind === 'Binding' && field.produces ? `→ ${piece}` : piece);
+
+        if (pieces.length === 3) break;
+    }
+
+    return pieces.length > 0 ? pieces.join(' ') : (nodeType.description ?? '');
+};
+
+/** The ms an effect waits before it runs, or 0. */
+export const delayOf = (node: WiredNode): number =>
+    typeof node.config.delayMs === 'number' ? node.config.delayMs : 0;
+
+/** The signal a node sends or listens for, or undefined when it is not that kind of node. */
+export const signalOf = (node: WiredNode, nodeType: WiredNodeType | undefined): string | undefined => {
+    if (!nodeType) return undefined;
+
+    const isSignal = nodeType.type === 'effect.emit_signal' || nodeType.type === 'trigger.signal';
+
+    if (!isSignal) return undefined;
+
+    const field = nodeType.fields.find(candidate => candidate.kind === 'Text');
+    const value = field ? node.config[field.name] : undefined;
+
+    return typeof value === 'string' && value.length > 0 ? value : undefined;
+};

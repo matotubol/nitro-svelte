@@ -22,17 +22,33 @@ import {
 
 import { socket } from '#base/core/net/socket.svelte';
 import { room } from '#base/core/room/room.state.svelte';
-import type {
-    RoomPickMode,
-    RoomPickResult,
-} from '#base/core/room/roomPick.state.svelte';
+import type { RoomPickMode, RoomPickResult } from '#base/core/room/roomPick.state.svelte';
 import { roomPick } from '#base/core/room/roomPick.state.svelte';
+import { user } from '#base/core/user/user.state.svelte';
+import { windows } from '#base/core/windows.state.svelte';
 import { connectionScope, roomScope } from '#base/lib/Scope';
+import { readTabValue, writeTabValue } from '#base/lib/tabStorage';
+import { TimerBag } from '#base/lib/TimerBag';
 
-import type { WiredProgramModel, WiredStep } from './projection';
-import { parseDocument, projectProgram, serializeProgram } from './projection';
-import type { WiredFieldKind, WiredNodeType, WiredVocabulary } from './vocabulary';
-import { CATEGORY_ORDER, defaultConfig, parseVocabulary } from './vocabulary';
+import type { WiredNode } from './model/wiredDocument';
+import { parseDocument, serializeDocument } from './model/wiredDocument';
+import type { WiredFamily } from './model/wiredFamily';
+import type { WiredPlacement } from './model/wiredGraph';
+import {
+    addNode,
+    freshKey,
+    moveNode,
+    removeNode,
+    renameProgram,
+    setConfig,
+    setOverride,
+} from './model/wiredGraph';
+import type { WiredBoard, WiredProgram, WiredTypeInfo } from './model/wiredLayout';
+import { boardOf, emptyProgram, readProgram, typeInfoOf, writeDocument } from './model/wiredLayout';
+import type { WiredProblem } from './model/wiredValidation';
+import { problemsOf } from './model/wiredValidation';
+import type { WiredFieldKind, WiredNodeType, WiredVocabulary } from './model/wiredVocabulary';
+import { defaultConfig, needsConfiguring, parseVocabulary } from './model/wiredVocabulary';
 
 /** One row of the room's program list. */
 export type WiredProgramRow = {
@@ -45,7 +61,7 @@ export type WiredProgramRow = {
     readonly state: WiredProgramState;
 };
 
-/** One thing the compiler will not accept, and the node it is about. */
+/** One thing the compiler will not accept, and the node it is about ('' for the program). */
 export type WiredRefusal = {
     readonly nodeKey: string;
     readonly message: string;
@@ -62,7 +78,6 @@ export type WiredVariableRow = {
     readonly valueJson: string | undefined;
 };
 
-/** What the room's runtime reported about one program the last time status was asked for. */
 export type WiredStatusRow = {
     readonly name: string;
     readonly origin: WiredProgramOrigin;
@@ -83,94 +98,112 @@ export type WiredRuntimeStatus = {
     readonly programs: readonly WiredStatusRow[];
 };
 
-/** Where a save is between the author pressing it and the room answering. */
-export type WiredSaveState = 'idle' | 'saving' | 'saved' | 'rejected';
+/** Where the open program stands against the room: what the save strip says (C5). */
+export type WiredSaveState = 'clean' | 'queued' | 'saving' | 'refused' | 'conflict' | 'denied';
 
-/** A program opened for editing: the projected list, or the raw text when it is not a chain. */
-export type WiredOpenProgram = {
-    /** zero while the program has never been saved */
-    id: number;
-    version: number;
-    model: WiredProgramModel | undefined;
-    /** the document as it arrived, shown read-only when the projection refused it */
-    rawDocument: string;
-    /** why the list could not be projected, or undefined when it could */
-    projectionRefusal: string | undefined;
-    dirty: boolean;
+/** A document the board cannot edit, shown as it is with the reason. */
+export type WiredReadOnly = {
+    readonly reason: string;
+    readonly name: string;
+    readonly nodes: readonly WiredNode[];
 };
 
-/** A save that came back with something other than "saved". */
-const isRejection = (result: WiredSaveResult): boolean =>
-    result !== WiredSaveResult.Saved;
+/** The program on the board: the draft the author edits, against the version the room holds. */
+export type WiredOpenProgram = {
+    /** zero until the first save lands */
+    readonly id: number;
+    readonly serverVersion: number;
+    readonly program: WiredProgram | undefined;
+    readonly readOnly: WiredReadOnly | undefined;
+    /** the draft has something the room has not accepted yet */
+    readonly dirty: boolean;
+};
 
-let nextKey = 0;
+/** The one dialog open over the board, if any — a tile's, the chooser, or the program's own. */
+export type WiredDialog =
+    | { readonly kind: 'node'; readonly key: string; readonly isNew: boolean }
+    | { readonly kind: 'chooser'; readonly placement: WiredPlacement; readonly family: WiredFamily }
+    | { readonly kind: 'program' }
+    | { readonly kind: 'variables' };
 
-/** A key nothing else in the program uses; the server only asks that it be stable and unique. */
-const freshKey = (model: WiredProgramModel, type: string): string => {
-    const taken: string[] = [];
+/** The server caps saves at one a second per room; a save inside the window waits it out. */
+const MIN_SAVE_INTERVAL_MS = 1000;
 
-    const collect = (steps: WiredStep[]): void => {
-        for (const step of steps) {
-            taken.push(step.key);
-            collect(step.branch);
-        }
-    };
+const MIN_HEIGHT = 240;
+const DEFAULT_HEIGHT_FRACTION = 0.5;
+const MAX_HEIGHT_FRACTION = 0.7;
+const NEW_PROGRAM_NAME = 'New program';
 
-    collect(model.triggers);
-    collect(model.conditions);
-    collect(model.steps);
-
-    const stem = type.includes('.') ? type.slice(type.indexOf('.') + 1) : type;
-
-    let key = stem;
-
-    while (taken.includes(key)) {
-        nextKey += 1;
-        key = `${stem}-${nextKey}`;
+const messageOf = (result: WiredSaveResult): string => {
+    switch (result) {
+        case WiredSaveResult.InvalidDocument:
+            return 'The room could not read this program';
+        case WiredSaveResult.InvalidName:
+            return 'The name is not allowed';
+        case WiredSaveResult.NotFound:
+            return 'This program no longer exists';
+        case WiredSaveResult.AlreadyExists:
+            return 'A program with this name exists';
+        case WiredSaveResult.TooLarge:
+            return 'This program is too large';
+        case WiredSaveResult.TooManyPrograms:
+            return 'This room has as many programs as it may';
+        default:
+            return 'Not saved';
     }
-
-    return key;
 };
 
 /*
- * The wired editor's domain state (D-W16): the vocabulary the forms are rendered from,
- * the room's program list, the one program open for editing, and everything the room
- * answered about it. Two scopes, because the two halves have two lifetimes — a vocabulary
- * belongs to the server and survives a room change, programs belong to the room.
+ * The editor's domain state: the vocabulary the forms are rendered from, the room's
+ * programs, the one open on the board, the dialog over it and the save machine (C5).
  *
- * Nothing here renders and nothing here listens: wired.handler writes these fields from
- * the wire, views read them, and every composer leaves from an action below.
+ * One rule fixes what the last editor got wrong (D-E6): a program is a VALUE. Every edit
+ * is a pure function in model/wiredGraph that returns the next value, and `open` is
+ * swapped wholesale, so every tile re-renders from it. Nothing here mutates inside a
+ * document, and nothing here renders or listens — the handlers write, the views read,
+ * every composer leaves from an action below.
  */
 export class WiredState {
     /** the vocabulary as the server published it, or undefined until it lands */
     vocabulary: WiredVocabulary | undefined = $state.raw(undefined);
     /** what to quote on the next request so the server can answer with nothing */
     vocabularyHash = $state(0);
+    /** the server sent a vocabulary this client cannot read: newer than it, or malformed */
+    vocabularyRefused = $state(false);
 
     programs: WiredProgramRow[] = $state.raw([]);
     hasListed = $state(false);
+    /** the room answered that this player may not author here */
+    denied = $state(false);
 
     open: WiredOpenProgram | undefined = $state.raw(undefined);
-
-    /** whatever the room refused about the open program, from a load or a save */
+    /** what the room refused about the open program, from a load or a save */
     refusals: WiredRefusal[] = $state.raw([]);
-    saveState: WiredSaveState = $state('idle');
-    /** the result of the last save, so the strip can name a conflict or a denial */
-    saveResult: WiredSaveResult | undefined = $state.raw(undefined);
+    saveState: WiredSaveState = $state('clean');
+    /** somebody else saved the open program over the version on the board (D-W19) */
+    changedBy: { readonly name: string; readonly version: number } | undefined = $state.raw(undefined);
+
+    dialog: WiredDialog | undefined = $state.raw(undefined);
 
     variables: WiredVariableRow[] = $state.raw([]);
     status: WiredRuntimeStatus | undefined = $state.raw(undefined);
 
-    /**
-     * Somebody else saved the open program. Kept rather than applied: overwriting an
-     * author's unsaved work is exactly what the version check exists to prevent (D-W19).
-     */
-    changedBy: string | undefined = $state.raw(undefined);
+    /** the band's height in px; read once from the tab, owned by the drag afterwards */
+    height = $state(0);
+
+    private readonly timers = new TimerBag();
+    private saving = false;
+    private queued = false;
+    private savePending = false;
+    private lastSaveAt = 0;
+    /** which program the save in flight is for; a switch mid-flight leaves its answer to the list */
+    private inFlightId = -1;
 
     constructor() {
         connectionScope.onReset(() => {
             this.vocabulary = undefined;
             this.vocabularyHash = 0;
+            this.vocabularyRefused = false;
         });
 
         roomScope.onReset(() => this.resetRoom());
@@ -180,121 +213,192 @@ export class WiredState {
         return roomPick.isPicking;
     }
 
+    /** How the reader tells a type's kind and ports: the vocabulary's word, or the id's own. */
+    get typeInfo(): WiredTypeInfo {
+        return typeInfoOf(this.vocabulary);
+    }
+
+    get board(): WiredBoard | undefined {
+        const program = this.open?.program;
+
+        return program ? boardOf(program, this.typeInfo) : undefined;
+    }
+
+    /** What the compiler would refuse, said before the save leaves. */
+    get problems(): WiredProblem[] {
+        const program = this.open?.program;
+
+        return program ? problemsOf(program, this.vocabulary) : [];
+    }
+
+    /** The rows the tab strip shows: the room's, plus the one not saved yet. */
+    get tabs(): WiredProgramRow[] {
+        const open = this.open;
+
+        if (!open || open.id > 0) return this.programs;
+
+        return [
+            ...this.programs,
+            {
+                id: 0,
+                name: open.program?.name ?? NEW_PROGRAM_NAME,
+                enabled: false,
+                version: 0,
+                origin: 0,
+                nodeCount: open.program?.nodes.length ?? 0,
+                state: 0,
+            },
+        ];
+    }
+
     nodeType(type: string): WiredNodeType | undefined {
         return this.vocabulary?.nodes.find(node => node.type === type);
     }
 
-    /** Node types of one kind, for the "add a step" menus. */
-    nodeTypesOfKind(kind: WiredNodeType['kind']): WiredNodeType[] {
-        return (this.vocabulary?.nodes ?? []).filter(node => node.kind === kind);
+    node(key: string): WiredNode | undefined {
+        return this.open?.program?.nodes.find(node => node.key === key);
     }
 
-    /**
-     * The types the add-step menu offers, grouped into the drawers the server named and
-     * sorted by title inside each — an author looking for "make it move" reads one drawer
-     * rather than every effect there is (D-W23).
-     */
-    nodeTypesByCategory(
-        kinds: readonly WiredNodeType['kind'][],
-    ): { category: string; types: WiredNodeType[] }[] {
-        const offered = (this.vocabulary?.nodes ?? []).filter(node =>
-            kinds.includes(node.kind),
-        );
-
-        return CATEGORY_ORDER.map(category => ({
-            category,
-            types: offered
-                .filter(node => node.category === category)
-                .sort((left, right) => left.title.localeCompare(right.title)),
-        })).filter(drawer => drawer.types.length > 0);
+    /** The messages about one tile: the room's refusals first, then what would be refused. */
+    problemsAt(key: string): string[] {
+        return [
+            ...this.refusals.filter(refusal => refusal.nodeKey === key).map(refusal => refusal.message),
+            ...this.problems.filter(problem => problem.nodeKey === key).map(problem => problem.message),
+        ];
     }
 
-    // ---- what the handler writes ----
+    // ---- what the handlers write ----
 
     setVocabulary(hash: number, json: string): void {
-        this.vocabularyHash = hash;
-
         // an empty document is the server agreeing with the hash we quoted
         if (!json) return;
 
-        this.vocabulary = parseVocabulary(json);
+        const parsed = parseVocabulary(json);
+
+        // the hash is stamped only once the document is read, so a document this client
+        // cannot read is asked for again next time rather than agreed with forever
+        this.vocabulary = parsed;
+        this.vocabularyRefused = parsed === undefined;
+        this.vocabularyHash = parsed ? hash : 0;
     }
 
-    setPrograms(programs: WiredProgramRow[]): void {
+    setPrograms(programs: WiredProgramRow[], denied: boolean): void {
         this.programs = programs;
         this.hasListed = true;
+        this.denied = denied;
 
-        // a program deleted elsewhere cannot stay open over a list that no longer has it
         const open = this.open;
 
+        // a program deleted elsewhere cannot stay open over a list that no longer has it
         if (open && open.id > 0 && !programs.some(row => row.id === open.id)) {
             this.open = undefined;
             this.refusals = [];
+            this.dialog = undefined;
         }
+
+        // the board always shows a program when the room has one
+        if (!this.open && programs.length > 0 && !denied) this.openProgram(programs[0].id);
     }
 
-    setProgram(
-        id: number,
-        version: number,
-        documentJson: string,
-        refusals: WiredRefusal[],
-    ): void {
+    setProgram(id: number, version: number, documentJson: string, refusals: WiredRefusal[]): void {
         const document = parseDocument(documentJson);
-        const projection = document ? projectProgram(document) : undefined;
+        const reading = document ? readProgram(document, this.typeInfo) : undefined;
 
         this.open = {
             id,
-            version,
-            model: projection?.ok === true ? projection.model : undefined,
-            rawDocument: documentJson,
-            projectionRefusal:
-                projection === undefined
-                    ? 'the document is not JSON'
-                    : projection.ok
+            serverVersion: version,
+            program: reading?.ok === true ? reading.program : undefined,
+            readOnly:
+                reading === undefined
+                    ? { reason: 'The document is not JSON', name: '', nodes: [] }
+                    : reading.ok
                       ? undefined
-                      : projection.reason,
+                      : { reason: reading.reason, name: reading.name, nodes: reading.nodes },
             dirty: false,
         };
 
         this.refusals = refusals;
-        this.saveState = 'idle';
-        this.saveResult = undefined;
+        this.saveState = 'clean';
         this.changedBy = undefined;
+        this.dialog = undefined;
+        this.queued = false;
     }
 
-    setSaveResult(
-        programId: number,
-        version: number,
-        result: WiredSaveResult,
-        refusals: WiredRefusal[],
-    ): void {
-        this.saveResult = result;
-        this.saveState = isRejection(result) ? 'rejected' : 'saved';
-        this.refusals = refusals;
+    setSaveResult(programId: number, version: number, result: WiredSaveResult, refusals: WiredRefusal[]): void {
+        this.saving = false;
+        this.lastSaveAt = Date.now();
 
         const open = this.open;
 
-        if (!open) return;
+        // the answer belongs to a program the board has moved on from; the list still moves
+        if (!open || this.inFlightId !== open.id) {
+            this.listPrograms();
 
-        // the answer carries the row's version whatever the outcome — quoting it is what
-        // makes the next save a legal one rather than a second conflict
-        this.open = {
-            ...open,
-            id: programId > 0 ? programId : open.id,
-            version,
-            dirty: isRejection(result),
-        };
+            return;
+        }
 
-        if (!isRejection(result)) this.changedBy = undefined;
+        switch (result) {
+            case WiredSaveResult.Saved:
+                this.open = {
+                    ...open,
+                    id: programId > 0 ? programId : open.id,
+                    serverVersion: version,
+                    dirty: this.queued,
+                };
+                this.refusals = [];
+                this.changedBy = undefined;
+                this.saveState = this.queued ? 'queued' : 'clean';
+                this.listPrograms();
+
+                if (this.queued) this.requestSave();
+
+                return;
+            case WiredSaveResult.TooSoon:
+                // the cap is a cadence, not a refusal: wait it out and send again
+                this.saveState = 'queued';
+                this.timers.timeout(() => this.requestSave(), MIN_SAVE_INTERVAL_MS);
+
+                return;
+            case WiredSaveResult.VersionMismatch:
+                // quoting the version the answer carried is what makes "keep mine" a legal save
+                this.open = { ...open, serverVersion: version > 0 ? version : open.serverVersion };
+                this.saveState = 'conflict';
+
+                return;
+            case WiredSaveResult.Denied:
+                this.saveState = 'denied';
+                this.denied = true;
+
+                return;
+            case WiredSaveResult.Refused:
+                this.open = { ...open, serverVersion: version > 0 ? version : open.serverVersion };
+                this.refusals = refusals;
+                this.saveState = 'refused';
+
+                return;
+            default:
+                this.refusals = [{ nodeKey: '', message: messageOf(result) }];
+                this.saveState = 'refused';
+        }
     }
 
-    setProgramChanged(programId: number, version: number, byName: string): void {
+    setProgramChanged(programId: number, version: number, byPlayerId: number, byName: string): void {
+        // our own save, announced back to us
+        if (byPlayerId === user.info.userId) return;
+
         const open = this.open;
 
-        if (!open || open.id !== programId) return;
-        if (version <= open.version) return;
+        if (open && open.id === programId && version > open.serverVersion) {
+            if (!open.dirty && !this.saving && this.saveState === 'clean') {
+                // nothing of ours to lose: the board follows the room (D-E13)
+                this.openProgram(programId);
+            } else {
+                this.changedBy = { name: byName, version };
+            }
+        }
 
-        this.changedBy = byName;
+        if (windows.isVisible('wired')) this.listPrograms();
+        else windows.setBadge('wired', true);
     }
 
     setVariables(variables: WiredVariableRow[]): void {
@@ -309,6 +413,8 @@ export class WiredState {
 
     /** The editor's handshake: the vocabulary it renders from, then the room's programs. */
     refresh(): void {
+        windows.setBadge('wired', false);
+
         socket.send(
             new WiredGetVocabularyComposer({ vocabularyHash: this.vocabularyHash }),
             new WiredListProgramsComposer({}),
@@ -324,56 +430,72 @@ export class WiredState {
         socket.send(new WiredGetProgramComposer({ programId }));
     }
 
+    /** The tab strip: the program already on the board stays. */
+    selectProgram(programId: number): void {
+        if (this.open?.id === programId) return;
+
+        this.openProgram(programId);
+    }
+
     /** A program that exists only here until its first save lands. */
-    createProgram(name: string): void {
+    createProgram(): void {
         this.open = {
             id: 0,
-            version: 0,
-            model: { name, triggers: [], conditions: [], steps: [] },
-            rawDocument: '',
-            projectionRefusal: undefined,
-            dirty: true,
+            serverVersion: 0,
+            program: emptyProgram(NEW_PROGRAM_NAME),
+            readOnly: undefined,
+            dirty: false,
         };
-
         this.refusals = [];
-        this.saveState = 'idle';
-        this.saveResult = undefined;
+        this.saveState = 'clean';
         this.changedBy = undefined;
+        this.dialog = { kind: 'program' };
     }
 
-    closeProgram(): void {
-        this.open = undefined;
-        this.refusals = [];
-        this.saveState = 'idle';
-        this.saveResult = undefined;
-        this.changedBy = undefined;
-    }
+    rename(name: string): void {
+        const program = this.open?.program;
 
-    save(): void {
-        const open = this.open;
+        if (!program || name.trim().length === 0) return;
 
-        if (!open?.model) return;
-
-        this.saveState = 'saving';
-        this.saveResult = undefined;
-
-        socket.send(
-            new WiredSaveProgramComposer({
-                programId: open.id,
-                expectedVersion: open.version,
-                documentJson: serializeProgram(open.model),
-            }),
-        );
+        this.commit(renameProgram(program, name.trim()));
     }
 
     setEnabled(programId: number, enabled: boolean): void {
+        // the room re-lists for every editor (S2); the row moves now so the switch does not lag
+        this.programs = this.programs.map(row => (row.id === programId ? { ...row, enabled } : row));
+
         socket.send(new WiredSetProgramEnabledComposer({ programId, enabled }));
     }
 
     deleteProgram(programId: number): void {
-        socket.send(new WiredDeleteProgramComposer({ programId }));
+        if (programId > 0) socket.send(new WiredDeleteProgramComposer({ programId }));
 
-        if (this.open?.id === programId) this.closeProgram();
+        if (this.open?.id === programId) {
+            this.open = undefined;
+            this.refusals = [];
+            this.dialog = undefined;
+            this.saveState = 'clean';
+        }
+    }
+
+    /** The other author's version replaces the draft. */
+    reloadTheirs(): void {
+        const open = this.open;
+
+        if (open && open.id > 0) this.openProgram(open.id);
+    }
+
+    /** The draft is saved over the other author's version, quoting theirs. */
+    keepMine(): void {
+        const open = this.open;
+
+        if (!open) return;
+
+        const version = this.changedBy?.version ?? open.serverVersion;
+
+        this.open = { ...open, serverVersion: Math.max(version, open.serverVersion), dirty: true };
+        this.changedBy = undefined;
+        this.requestSave();
     }
 
     refreshStatus(): void {
@@ -395,144 +517,105 @@ export class WiredState {
         socket.send(new WiredDeleteVariableComposer({ name }));
     }
 
-    setVariable(
-        name: string,
-        subjectKind: WiredSubjectKind,
-        subjectId: number,
-        valueJson: string,
-    ): void {
-        socket.send(
-            new WiredSetVariableComposer({ name, subjectKind, subjectId, valueJson }),
-        );
+    setVariable(name: string, subjectKind: WiredSubjectKind, subjectId: number, valueJson: string): void {
+        socket.send(new WiredSetVariableComposer({ name, subjectKind, subjectId, valueJson }));
     }
 
-    // ---- editing the open program ----
+    // ---- the dialogs ----
 
-    /** Every edit runs through here, so "dirty" cannot be forgotten at one call site. */
-    edit(change: (model: WiredProgramModel) => void): void {
-        const open = this.open;
-
-        if (!open?.model) return;
-
-        change(open.model);
-
-        this.open = { ...open, dirty: true };
+    openDialog(dialog: WiredDialog): void {
+        this.dialog = dialog;
     }
 
-    rename(name: string): void {
-        this.edit(model => {
-            model.name = name;
-        });
+    closeDialog(): void {
+        const dialog = this.dialog;
+
+        // a node placed for its dialog and never saved was never wanted
+        if (dialog?.kind === 'node' && dialog.isNew) this.dropUnsaved(dialog.key);
+
+        this.dialog = undefined;
     }
 
-    addStep(nodeType: WiredNodeType, into: 'triggers' | 'conditions' | 'steps'): void {
-        this.edit(model => {
-            const step: WiredStep = {
-                key: freshKey(model, nodeType.type),
-                type: nodeType.type,
-                override: false,
-                config: defaultConfig(nodeType),
-                nextPort: nodeType.ports.includes('true')
-                    ? 'true'
-                    : nodeType.ports.includes('done')
-                      ? 'done'
-                      : 'next',
-                branchPort: undefined,
-                branch: [],
-            };
+    /** A column's or a box's "+": the chooser, pre-filtered to what lands there. */
+    startAdd(placement: WiredPlacement, family: WiredFamily): void {
+        if (!this.open?.program) return;
 
-            model[into] = [...model[into], step];
-        });
-    }
-
-    removeStep(key: string): void {
-        const without = (steps: WiredStep[]): WiredStep[] =>
-            steps
-                .filter(step => step.key !== key)
-                .map(step => ({ ...step, branch: without(step.branch) }));
-
-        this.edit(model => {
-            model.triggers = without(model.triggers);
-            model.conditions = without(model.conditions);
-            model.steps = without(model.steps);
-        });
-    }
-
-    /** Moves a step one place up or down within the list it is in. */
-    moveStep(key: string, delta: number): void {
-        const shift = (steps: WiredStep[]): WiredStep[] => {
-            const index = steps.findIndex(step => step.key === key);
-
-            if (index < 0) {
-                return steps.map(step => ({ ...step, branch: shift(step.branch) }));
-            }
-
-            const target = index + delta;
-
-            if (target < 0 || target >= steps.length) return steps;
-
-            const moved = [...steps];
-
-            moved.splice(target, 0, ...moved.splice(index, 1));
-
-            return moved;
-        };
-
-        this.edit(model => {
-            model.conditions = shift(model.conditions);
-            model.steps = shift(model.steps);
-        });
-    }
-
-    setConfigValue(key: string, field: string, value: unknown): void {
-        const write = (steps: WiredStep[]): void => {
-            for (const step of steps) {
-                if (step.key === key) step.config[field] = value;
-
-                write(step.branch);
-            }
-        };
-
-        this.edit(model => {
-            write(model.triggers);
-            write(model.conditions);
-            write(model.steps);
-        });
+        this.dialog = { kind: 'chooser', placement, family };
     }
 
     /**
-     * Asks the room to point at something and writes the answer into one config field.
-     * The pick resolves when the author commits or cancels; a cancel writes nothing, so
-     * an aborted pick leaves the field exactly as it was.
+     * The chooser's answer. A type with a required field is placed and opened for its
+     * settings before anything is saved; one with none is placed and saved at once.
      */
-    async pickInto(
-        stepKey: string,
-        field: string,
-        kind: WiredFieldKind,
-        prompt: string,
-    ): Promise<void> {
+    choose(nodeType: WiredNodeType): void {
+        const open = this.open;
+        const dialog = this.dialog;
+
+        if (!open?.program || dialog?.kind !== 'chooser') return;
+
+        const key = freshKey(open.program, nodeType.type);
+        const node: WiredNode = { key, type: nodeType.type, override: false, config: defaultConfig(nodeType) };
+        const program = addNode(open.program, node, dialog.placement, this.typeInfo);
+
+        if (needsConfiguring(nodeType)) {
+            this.open = { ...open, program };
+            this.dialog = { kind: 'node', key, isNew: true };
+
+            return;
+        }
+
+        this.dialog = undefined;
+        this.commit(program);
+    }
+
+    /** A tile's dialog saved: its config and, for a trigger, whether it takes over. */
+    saveNode(key: string, config: Readonly<Record<string, unknown>>, override: boolean): void {
+        const program = this.open?.program;
+
+        if (!program) return;
+
+        this.dialog = undefined;
+        this.commit(setOverride(setConfig(program, key, config), key, override));
+    }
+
+    remove(key: string): void {
+        const program = this.open?.program;
+
+        if (!program) return;
+
+        if (this.dialog?.kind === 'node' && this.dialog.key === key) this.dialog = undefined;
+
+        this.commit(removeNode(program, key));
+    }
+
+    move(key: string, delta: -1 | 1): void {
+        const program = this.open?.program;
+
+        if (!program) return;
+
+        const next = moveNode(program, key, delta, this.typeInfo);
+
+        if (next !== program) this.commit(next);
+    }
+
+    /**
+     * Asks the room to point at something for a dialog's field and hands the answer back
+     * shaped for the field; undefined when the author cancelled, so the field keeps what
+     * it had. The band collapses to its strip while the room is being asked (D-E3).
+     */
+    async pick(kind: WiredFieldKind, prompt: string): Promise<unknown> {
         const stage = room.stage;
         const asked = PICKS[kind];
 
-        if (!stage || !asked) return;
+        if (!stage || !asked) return undefined;
 
-        const result = await roomPick.start(
-            stage,
-            asked.mode,
-            prompt,
-            asked.single ? 1 : 0,
-        );
+        const result = await roomPick.start(stage, asked.mode, prompt, asked.single ? 1 : 0);
 
-        // the room may have changed under the pick; the open program is the epoch here
-        if (!result || !this.open) return;
+        if (!result) return undefined;
 
         const picked = pickValue(result, kind);
 
-        this.setConfigValue(
-            stepKey,
-            field,
-            asked.single ? (picked[0] ?? undefined) : picked,
-        );
+        return asked.single ? picked[0] : picked;
     }
 
     cancelPick(): void {
@@ -543,42 +626,136 @@ export class WiredState {
         roomPick.commit();
     }
 
+    // ---- the band ----
+
+    /** The band's height, clamped to what the screen allows. */
+    heightFor(screenHeight: number): number {
+        const max = Math.round(screenHeight * MAX_HEIGHT_FRACTION);
+        const wanted = this.height > 0 ? this.height : Math.round(screenHeight * DEFAULT_HEIGHT_FRACTION);
+
+        return Math.min(max, Math.max(MIN_HEIGHT, wanted));
+    }
+
+    setHeight(height: number): void {
+        this.height = Math.round(height);
+
+        writeTabValue('wiredOverlayHeight', String(this.height));
+    }
+
+    restoreHeight(): void {
+        const saved = Number(readTabValue('wiredOverlayHeight'));
+
+        if (Number.isFinite(saved) && saved > 0) this.height = saved;
+    }
+
+    // ---- the save machine ----
+
+    /** Every edit runs through here: the draft moves, and a save is asked for. */
+    private commit(program: WiredProgram): void {
+        const open = this.open;
+
+        if (!open) return;
+
+        this.open = { ...open, program, dirty: true };
+        this.requestSave();
+    }
+
+    private requestSave(): void {
+        if (!this.open?.program) return;
+
+        if (this.saving) {
+            this.queued = true;
+            this.saveState = 'queued';
+
+            return;
+        }
+
+        const wait = this.lastSaveAt + MIN_SAVE_INTERVAL_MS - Date.now();
+
+        if (wait > 0) {
+            this.saveState = 'queued';
+
+            if (!this.savePending) {
+                this.savePending = true;
+                this.timers.timeout(() => {
+                    this.savePending = false;
+                    this.requestSave();
+                }, wait);
+            }
+
+            return;
+        }
+
+        this.sendSave();
+    }
+
+    private sendSave(): void {
+        const open = this.open;
+        const program = open?.program;
+
+        if (!open || !program) return;
+
+        this.saving = true;
+        this.queued = false;
+        this.inFlightId = open.id;
+        this.saveState = 'saving';
+
+        socket.send(
+            new WiredSaveProgramComposer({
+                programId: open.id,
+                expectedVersion: open.serverVersion,
+                documentJson: serializeDocument(writeDocument(program, this.typeInfo)),
+            }),
+        );
+    }
+
+    private dropUnsaved(key: string): void {
+        const open = this.open;
+
+        if (!open?.program) return;
+
+        this.open = { ...open, program: removeNode(open.program, key) };
+    }
+
     private resetRoom(): void {
+        this.timers.disposeAll();
         this.programs = [];
         this.hasListed = false;
+        this.denied = false;
         this.open = undefined;
         this.refusals = [];
-        this.saveState = 'idle';
-        this.saveResult = undefined;
+        this.saveState = 'clean';
+        this.changedBy = undefined;
+        this.dialog = undefined;
         this.variables = [];
         this.status = undefined;
-        this.changedBy = undefined;
+        this.saving = false;
+        this.queued = false;
+        this.savePending = false;
+        this.lastSaveAt = 0;
+        this.inFlightId = -1;
     }
 }
 
 /** What each pickable field kind asks the room for, and whether it takes one answer. */
-const PICKS: Partial<Record<WiredFieldKind, { mode: RoomPickMode; single: boolean }>> =
-    {
-        Tile: { mode: 'tile', single: true },
-        TileSet: { mode: 'tile', single: false },
-        Furni: { mode: 'furni', single: true },
-        FurniPicks: { mode: 'furni', single: false },
-        FurniDefinition: { mode: 'furni', single: true },
-        PlayerPicks: { mode: 'player', single: false },
-    };
+const PICKS: Partial<Record<WiredFieldKind, { mode: RoomPickMode; single: boolean }>> = {
+    Tile: { mode: 'tile', single: true },
+    TileSet: { mode: 'tile', single: false },
+    Furni: { mode: 'furni', single: true },
+    FurniPicks: { mode: 'furni', single: false },
+    FurniDefinition: { mode: 'furni', single: true },
+    PlayerPicks: { mode: 'player', single: false },
+};
 
 /**
  * What a pick writes into a config field: persistent ids, plus the placement and type a
- * snapshot needs so the editor can redraw the list without loading the room. A
- * FurniDefinition keeps only the type of what was clicked — that is the whole point of
- * clicking one example of it (D-W21).
+ * snapshot needs so the editor can name the list without the room. A FurniDefinition keeps
+ * only the type of what was clicked — that is the point of clicking one example (D-W21).
  */
 const pickValue = (result: RoomPickResult, kind: WiredFieldKind): unknown[] => {
     switch (result.mode) {
         case 'furni':
-            if (kind === 'FurniDefinition')
-                return result.furni.map(pick => pick.definitionId);
-
+            if (kind === 'FurniDefinition') return result.furni.map(pick => pick.definitionId);
             if (kind === 'Furni') return result.furni.map(pick => pick.furniId);
 
             return result.furni.map(pick => ({

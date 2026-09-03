@@ -1,8 +1,10 @@
 import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 import { WiredProgramOrigin, WiredProgramState } from '@nitrodevco/nitro-api';
 
-/** The room's saved programs, one column per field — the server writes a flat packet, not rows. */
+/** The room's saved programs, one column per field — or, first, that the asker may not see them. */
 export type WiredProgramListMessageType = {
+    /** The asker lacks rights in this room; every column is empty when it is set. */
+    denied: boolean;
     ids: number[];
     names: string[];
     enabled: boolean[];
@@ -15,6 +17,7 @@ export type WiredProgramListMessageType = {
 export class WiredProgramListMessage implements IIncomingPacket<WiredProgramListMessageType> {
     public parse(wrapper: IMessageDataWrapper): WiredProgramListMessageType {
         const packet: WiredProgramListMessageType = {
+            denied: wrapper.readBoolean(),
             ids: [],
             names: [],
             enabled: [],

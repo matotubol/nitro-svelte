@@ -12,16 +12,16 @@ import type { WiredRefusal } from './wired.state.svelte';
 import { wired } from './wired.state.svelte';
 
 /*
- * Everything the room answers a request with, for as long as the editor is open. The two
+ * Everything the room answers a request with, for as long as the band is open. The two
  * packets that arrive UNASKED — a save's result and somebody else's save — live in
- * wiredChanges.handler, which the background registry keeps alive with the rail shut.
+ * wiredChanges.handler, which the background registry keeps alive with the band shut.
  *
  * The wire is columns, not rows (a flat packet is one record); zipping them back into
  * records is this bridge's whole job, so no wire shape reaches the state.
  */
 
 /** Two parallel string columns as the refusal records the editor shows. */
-const refusalsOf = (nodeKeys: string[], messages: string[]): WiredRefusal[] =>
+export const refusalsOf = (nodeKeys: string[], messages: string[]): WiredRefusal[] =>
     nodeKeys.map((nodeKey, index) => ({
         nodeKey,
         message: messages[index] ?? '',
@@ -43,6 +43,7 @@ export const wiredEditorHandler = (): void => {
                 nodeCount: data.nodeCounts[index] ?? 0,
                 state: data.states[index] ?? 0,
             })),
+            data.denied,
         );
     });
 

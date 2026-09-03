@@ -6,6 +6,8 @@ export type RoomCameraDelegate = {
     getOffset(): { x: number; y: number };
     setOffset(x: number, y: number): void;
     centerOnTile(x: number, y: number, z: number): void;
+    // how much of the canvas's bottom edge UI covers; centring aims at what is left
+    setInsetBottom(px: number): void;
     // undefined once the user pans manually (setOffset clears the target)
     getTarget(): { x: number; y: number; z: number } | undefined;
     getViewport(): { width: number; height: number } | undefined;
@@ -83,6 +85,11 @@ export class RoomCamera {
 
     public centerOnTile(x: number, y: number, z: number): void {
         this._delegate.centerOnTile(x, y, z);
+    }
+
+    // an overlay band along the bottom: the auto-centred tile moves up to stay in view
+    public setInsetBottom(px: number): void {
+        this._delegate.setInsetBottom(px);
     }
 
     // the tile the camera is auto-centered on; undefined after a manual pan

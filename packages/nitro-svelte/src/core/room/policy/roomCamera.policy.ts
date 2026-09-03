@@ -1,5 +1,6 @@
 import { RoomObjectCategoryEnum } from '@nitrodevco/nitro-api';
 
+import { windows } from '../../windows.state.svelte';
 import type { RoomPolicyModule } from './RoomPolicy';
 
 /*
@@ -65,10 +66,19 @@ export const roomCameraPolicy: RoomPolicyModule = ctx => {
     let zoneTop = 0;
     let zoneBottom = 0;
 
+    let insetBottom = 0;
+
     ctx.onFrame(() => {
         // the stage bus outlives the room: a disposed stage still gets ticked here until
         // RoomPolicy.dispose() runs
         if (stage.disposed) return;
+
+        // an overlay band (the wired editor) covers the bottom of the canvas; the camera
+        // keeps the room centred in what is left. Sampled per frame, written on change only.
+        if (windows.bottomInset !== insetBottom) {
+            insetBottom = windows.bottomInset;
+            camera.setInsetBottom(insetBottom);
+        }
 
         const viewport = camera.viewport;
 

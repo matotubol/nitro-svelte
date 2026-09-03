@@ -277,6 +277,8 @@ export class RoomStage {
     private _bgColor = 0xffffff;
     private _bgColorOnly = true;
     private _cameraTarget: IsoVec3 | undefined = undefined;
+    // px of the canvas's bottom edge covered by UI: auto-centring keeps the target above it
+    private _viewportInsetBottom = 0;
     private _doors: { x: number; y: number; z: number; dir: number }[] = [];
     private _point: IsoVec2 = { x: 0, y: 0 };
 
@@ -342,6 +344,15 @@ export class RoomStage {
                 this.scene.setCameraOffset(x, y);
             },
             centerOnTile: (x, y, z) => this.centerOnTile(x, y, z),
+            setInsetBottom: px => {
+                if (this._viewportInsetBottom === px) return;
+
+                this._viewportInsetBottom = px;
+
+                const target = this._cameraTarget;
+
+                if (target) this.centerOnTile(target.x, target.y, target.z);
+            },
             getTarget: () =>
                 this._cameraTarget ? { ...this._cameraTarget } : undefined,
             getViewport: () => {
@@ -2235,7 +2246,7 @@ export class RoomStage {
 
         this.scene.setCameraOffset(
             Math.round(renderer.screen.width / 2 - this._point.x),
-            Math.round(renderer.screen.height / 2 - this._point.y),
+            Math.round((renderer.screen.height - this._viewportInsetBottom) / 2 - this._point.y),
         );
     }
 

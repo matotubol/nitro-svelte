@@ -3,14 +3,14 @@ const BASE_FRAME_Z_INDEX = 100;
 /** Windows FeatureHost mounts from the registry â€” features/registry.ts must cover exactly these. */
 export type FeatureWindowName = 'catalog' | 'inventory' | 'navigator';
 
-/** Windows the shell docks beside the stage instead of floating — features/registry.ts DOCKED must cover exactly these. */
-export type DockWindowName = 'wired';
+/** Windows that float as a band over the canvas instead of a panel — features/registry.ts OVERLAY must cover exactly these. */
+export type OverlayWindowName = 'wired';
 
 /** Panels that mount themselves and only borrow open/close + stacking. Owner in the comment. */
 export type PanelWindowName = 'roomInfostand'; // features/room/widgets infostand
 
 /** Every name windows.visible may hold. A typo is a compile error, not a window that silently never opens. */
-export type WindowName = FeatureWindowName | DockWindowName | PanelWindowName;
+export type WindowName = FeatureWindowName | OverlayWindowName | PanelWindowName;
 
 /*
  * Floating-window manager: which windows are open and their stacking order.
@@ -21,9 +21,35 @@ export type WindowName = FeatureWindowName | DockWindowName | PanelWindowName;
 export class WindowsState {
     visible: WindowName[] = $state([]);
 
+    /**
+     * How much of the screen's bottom an overlay band occupies above the toolbar, in px,
+     * so chrome anchored there (the chat input) can lift itself out from under it.
+     */
+    bottomInset = $state(0);
+
+    /** windows whose toolbar icon carries a mark until they are opened */
+    private badged: WindowName[] = $state([]);
+
     private topZIndex = $state(BASE_FRAME_Z_INDEX);
     private topId: WindowName | undefined = $state(undefined);
     private zIndexById: Partial<Record<WindowName, number>> = $state({});
+
+    /** An overlay band reports what it covers; zero when none is open. */
+    setBottomInset(px: number): void {
+        this.bottomInset = px;
+    }
+
+    /** Something happened in a closed window worth a mark on its toolbar icon. */
+    setBadge(name: WindowName, on: boolean): void {
+        const index = this.badged.indexOf(name);
+
+        if (on && index < 0) this.badged.push(name);
+        else if (!on && index >= 0) this.badged.splice(index, 1);
+    }
+
+    hasBadge(name: WindowName): boolean {
+        return this.badged.includes(name);
+    }
 
     isVisible(name: WindowName): boolean {
         return this.visible.includes(name);

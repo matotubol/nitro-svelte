@@ -2,7 +2,7 @@
     import { untrack } from 'svelte';
 
     import { registerBackgroundHandlers } from '#base/features/background.svelte';
-    import { loadDockedFeature } from '#base/features/registry';
+    import { loadOverlayFeature } from '#base/features/registry';
     import { roomFurnitureHandler } from '#base/core/room/handlers/roomFurniture.handler.svelte';
     import { roomEntryHandler } from '#base/core/room/handlers/roomEntry.handler.svelte';
     import { roomLifecycleHandler } from '#base/core/room/handlers/roomLifecycle.handler.svelte';
@@ -13,10 +13,8 @@
     import { userHandler } from '#base/core/user/user.handler.svelte';
     import { walletHandler } from '#base/core/user/wallet.handler.svelte';
     import { socket } from '#base/core/net/socket.svelte';
-    import { i18n } from '#base/core/i18n.state.svelte';
     import { user } from '#base/core/user/user.state.svelte';
     import { windows } from '#base/core/windows.state.svelte';
-    import DockRail from '#base/ui/DockRail.svelte';
     import { wallet } from '#base/core/user/wallet.state.svelte';
     import GpuStatsOverlay from '#base/core/diagnostics/GpuStatsOverlay.svelte';
     import ChatView from '#base/features/chat';
@@ -63,25 +61,9 @@
     });
 </script>
 
-<!--
-    The shell is a flex row (D-W17): the stage host gives up its width to a docked rail,
-    and the engine's own ResizeObserver and camera follow — nothing here measures the
-    canvas. The toolbar and every floating window stay in #ui-container above it, so the
-    bar keeps the whole width of the screen.
--->
-<div class="flex size-full">
-    <div class="relative min-w-0 flex-1">
-        <RoomStageHost />
-    </div>
-
-    {#if windows.isVisible('wired')}
-        <DockRail id="wired" title={i18n.t('wired.title', 'Wired')}>
-            {#await loadDockedFeature('wired') then View}
-                <View />
-            {/await}
-        </DockRail>
-    {/if}
-</div>
+<!-- The stage owns the whole screen; every piece of chrome floats over it in #ui-container,
+     so opening a window never resizes the canvas or moves the camera (D-E1). -->
+<RoomStageHost />
 <div
     id="ui-container"
     class="pointer-events-none absolute top-0 left-0 z-10 size-full overflow-hidden"
@@ -95,6 +77,12 @@
     <RoomDoorView />
     <RoomDoorbellView />
     <FeatureHost />
+    <!-- a band over the canvas, not a panel: the feature draws its own chrome (D-E1) -->
+    {#if windows.isVisible('wired')}
+        {#await loadOverlayFeature('wired') then View}
+            <View />
+        {/await}
+    {/if}
     <ToolbarView />
     <GameDataBanner />
     <ReconnectOverlay />

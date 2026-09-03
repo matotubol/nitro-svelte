@@ -282,17 +282,19 @@ by MainView: packets + state only, never view components, or the chunk split die
 
 Window names are typed: `WindowName` in `core/windows.state.svelte.ts` is the
 client's window sitemap — `FeatureWindowName` entries must have a `FEATURES` registry
-entry, `DockWindowName` entries a `DOCKED_FEATURES` one (`satisfies` fails the build
+entry, `OverlayWindowName` entries an `OVERLAY_FEATURES` one (`satisfies` fails the build
 the moment either pair drifts), `PanelWindowName` entries are self-mounted panels that
 borrow open/close and stacking (the infostand). A typo'd name is a compile error, and
 every `FloatingPanel` id is a `WindowName`.
 
-**Floating and docked are the same lazy contract, two mountings.** A docked window
-(the wired editor, D-W17) is a feature folder like any other and loads through
-`loadDockedFeature`, so it keeps its own chunk; what differs is that MainView mounts it
-inside `ui/DockRail` in the shell's flex row rather than in a `FloatingPanel` — the
-stage host gives up its width, and the engine's `ResizeObserver` and camera follow.
-`FeatureHost` never sees it, which is why `isFeatureName` keys on `FEATURES` alone.
+**Floating and overlay are the same lazy contract, two mountings.** An overlay window
+(the wired editor, D-E1) is a feature folder like any other and loads through
+`loadOverlayFeature`, so it keeps its own chunk; what differs is that MainView mounts it
+in `#ui-container` and the feature draws its own chrome — a band over the canvas that
+never resizes the stage host, so opening it never moves the camera. It reports what it
+covers through `windows.setBottomInset` so chrome anchored at the bottom (the chat input)
+lifts out from under it. `FeatureHost` never sees it, which is why `isFeatureName` keys
+on `FEATURES` alone.
 
 **A window name is a surface, not a data instance.** A hundred wired behaviours are
 ONE `wired` window whose content switches on the packet's layout code through a
@@ -307,7 +309,12 @@ Several features sharing a domain nest under one **cluster folder** with a singl
 `index.ts` as the cluster's public surface; subfolders drop the domain prefix, files
 keep full names (Naming). `features/room/` is the model: `build/` and `widgets/`
 inside it, one index exporting both, and the deep-import rules apply to the cluster
-as a whole.
+as a whole. The same shape serves ONE feature whose components fall into unrelated
+concerns: `features/wired/` keeps its state and handlers at the root and splits its
+~30 components into `board/ chooser/ modal/ fields/ programs/`, each folder holding
+its components directly, with `model/` for the rune-free logic (`.ts` only, all
+unit-tested). A flat `components/` of thirty files is the drift this avoids; a feature
+under about fifteen components stays flat.
 
 Deliberate deviations, not precedents: `chat` and `room/widgets` are mounted
 unconditionally by MainView (their packet bridges must be live before room entry —

@@ -107,7 +107,12 @@
                 icon="icon-wired"
                 label={i18n.t('wired.title', 'Wired')}
                 onclick={() => windows.toggle('wired')}
-            />
+            >
+                <!-- a wired program changed while the band was shut -->
+                {#if windows.hasBadge('wired') && !windows.isVisible('wired')}
+                    <span class="toolbar-news"></span>
+                {/if}
+            </ToolbarIcon>
             <ToolbarIcon icon="icon-camera" />
         </div>
     </div>
@@ -139,6 +144,17 @@
 </div>
 
 <style>
+    .toolbar-news {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        width: 8px;
+        height: 8px;
+        border: 1px solid rgb(0 0 0 / 0.5);
+        border-radius: 4px;
+        background: #fba800;
+    }
+
     .nitro-toolbar {
         --toolbar-gap: calc(var(--spacing) * var(--toolbar-icons-spacing));
 

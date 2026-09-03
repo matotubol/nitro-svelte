@@ -22,9 +22,19 @@
         width?: number;
         /** an in-flight request holds the dialog open until the server answers */
         busy?: boolean;
+        /** a colour band down the header's left edge, for dialogs that belong to a family */
+        accent?: string;
     };
 
-    const { title, onclose, children, actions, width = 260, busy = false }: Props = $props();
+    const {
+        title,
+        onclose,
+        children,
+        actions,
+        width = 260,
+        busy = false,
+        accent,
+    }: Props = $props();
 
     let dialog = $state<HTMLElement>();
 
@@ -45,7 +55,7 @@
         aria-modal="true"
         aria-label={title}
     >
-        <header class="modal-header">
+        <header class="modal-header" style:border-left={accent ? `4px solid ${accent}` : undefined}>
             <span class="modal-title">{title}</span>
             <button
                 type="button"

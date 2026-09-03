@@ -4,6 +4,8 @@ import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api
 export type WiredProgramChangedMessageType = {
     programId: number;
     version: number;
+    /** Who saved it, so an editor recognises its own save by identity rather than by name. */
+    byPlayerId: number;
     byName: string;
 };
 
@@ -12,6 +14,7 @@ export class WiredProgramChangedMessage implements IIncomingPacket<WiredProgramC
         return {
             programId: wrapper.readInt(),
             version: wrapper.readInt(),
+            byPlayerId: wrapper.readInt(),
             byName: wrapper.readString(),
         };
     }
