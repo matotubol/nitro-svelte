@@ -30,20 +30,25 @@ const MARATHON = JSON.stringify({
 });
 
 const VOCABULARY = JSON.stringify({
-    version: 1,
+    version: 2,
     nodes: [
         {
             type: 'effect.say',
             kind: 'Effect',
+            category: 'Communication',
             cost: 'Trivial',
             costScope: 'PerFiring',
-            labelKey: 'wired.node.effect.say',
+            title: 'Say something',
+            titleKey: 'wired.node.effect.say.title',
+            description: 'Puts a line in the room.',
+            descriptionKey: 'wired.node.effect.say.description',
             ports: ['next'],
             produces: [],
             fields: [
                 {
                     name: 'text',
                     kind: 'Text',
+                    label: 'What to say',
                     labelKey: 'wired.field.effect.say.text',
                     required: true,
                     max: 100,
@@ -51,6 +56,7 @@ const VOCABULARY = JSON.stringify({
                 {
                     name: 'audience',
                     kind: 'Choice',
+                    label: 'Who hears it',
                     labelKey: 'wired.field.effect.say.audience',
                     required: false,
                     default: 'Room',
@@ -86,6 +92,35 @@ describe('wired state', () => {
             'WiredGetVariablesComposer',
         ]);
         expect(sent[0].params).toEqual({ vocabularyHash: 77 });
+    });
+
+    it("reads the server's own English and its drawer for every node type", () => {
+        wired.setVocabulary(77, VOCABULARY);
+
+        const say = wired.nodeType('effect.say');
+
+        expect(say?.title).toBe('Say something');
+        expect(say?.description).toBe('Puts a line in the room.');
+        expect(say?.category).toBe('Communication');
+        expect(say?.fields[0].label).toBe('What to say');
+    });
+
+    it('groups the add menu into the drawers the server named', () => {
+        wired.setVocabulary(77, VOCABULARY);
+
+        expect(wired.nodeTypesByCategory(['Effect'])).toEqual([
+            {
+                category: 'Communication',
+                types: [wired.nodeType('effect.say')],
+            },
+        ]);
+    });
+
+    it('refuses a vocabulary document of a shape it cannot read', () => {
+        wired.setVocabulary(78, VOCABULARY.replace('"version":2', '"version":1'));
+
+        expect(wired.vocabularyHash).toBe(78);
+        expect(wired.vocabulary).toBeUndefined();
     });
 
     it('opens a program as a step list and saves the version it read', () => {

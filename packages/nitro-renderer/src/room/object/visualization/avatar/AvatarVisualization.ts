@@ -11,6 +11,7 @@ import {
     type IRoomGeometry,
     IRoomObject,
     IRoomObjectModel,
+    RoomObjectHighlightEnum,
     RoomObjectSpriteTypeEnum,
     RoomObjectVariableEnum,
 } from '@nitrodevco/nitro-api';
@@ -24,6 +25,7 @@ import {
 import { type Filter, Texture } from 'pixi.js';
 
 import { GetAssetManager } from '../../../../assets';
+import { highlightTint, toHighlight } from '../RoomObjectHighlight';
 import { RoomObjectSpriteVisualization } from '../RoomObjectSpriteVisualization';
 import type { IAvatarAddition } from './additions';
 import {
@@ -41,6 +43,9 @@ import { AvatarVisualizationData } from './AvatarVisualizationData';
 const EMPTY_FILTERS: Filter[] = [];
 
 Object.freeze(EMPTY_FILTERS);
+
+/** An untinted sprite; the pick highlight blends away from it and back to it. */
+const WHITE = 0xffffff;
 
 export class AvatarVisualization
     extends RoomObjectSpriteVisualization
@@ -101,6 +106,8 @@ export class AvatarVisualization
     private _guideStatus: number = AvatarGuideStatus.NONE;
     private _highlightEnabled: boolean = false;
     private _highlight: boolean = false;
+    /** the editor's "which one do you mean" highlight (D-W22), not the figure's own */
+    private _pickHighlight: RoomObjectHighlightEnum = RoomObjectHighlightEnum.None;
     private _dance: number = 0;
     private _effect: number = 0;
     private _carryObject: number = 0;
@@ -149,6 +156,21 @@ export class AvatarVisualization
         this._disposed = true;
     }
 
+    /** Paints the pick highlight onto the avatar sprite; true when the tint actually moved. */
+    private applyPickHighlight(time: number): boolean {
+        const sprite = this.getSprite(AvatarVisualization.SPRITE_INDEX_AVATAR);
+
+        if (!sprite) return false;
+
+        const tint = highlightTint(WHITE, this._pickHighlight, time);
+
+        if (sprite.color === tint) return false;
+
+        sprite.color = tint;
+
+        return true;
+    }
+
     public override update(
         geometry: IRoomGeometry,
         time: number,
@@ -195,6 +217,12 @@ export class AvatarVisualization
         let objectUpdated = false;
 
         const modelUpdated = this.updateModel(this.object.model, scale, update);
+
+        // The highlight is a tint on the composed avatar sprite and needs no animation
+        // frame, so it is applied here rather than inside the frame gates below — an idle
+        // avatar has to pulse too.
+        if (shouldUpdateFrame && this.applyPickHighlight(time))
+            this.updateSpriteCounter++;
 
         if (this._forceUpdate) {
             this.resetAvatar();
@@ -950,6 +978,16 @@ export class AvatarVisualization
 
                 needsUpdate = true;
             }
+        }
+
+        const pickHighlight = toHighlight(
+            model.getValue<number>(RoomObjectVariableEnum.ObjectHighlight),
+        );
+
+        if (pickHighlight !== this._pickHighlight) {
+            this._pickHighlight = pickHighlight;
+
+            needsUpdate = true;
         }
 
         const ownUser = model.getValue<number>(RoomObjectVariableEnum.OwnUser) > 0;

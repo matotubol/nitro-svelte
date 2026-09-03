@@ -1,149 +1,199 @@
 <script lang="ts">
-    import { NitroLogger } from '@nitrodevco/nitro-api';
+    import { NitroLogger, RoomObjectCategoryEnum } from '@nitrodevco/nitro-api';
 
     import { i18n } from '#base/core/i18n.state.svelte';
-    import type { RoomPickMode } from '#base/core/room/roomPick.state.svelte';
     import { roomPick } from '#base/core/room/roomPick.state.svelte';
 
-    import type { WiredFieldKind } from '../vocabulary';
+    import { furniLabel } from '../furniLabels';
+    import type { WiredField as WiredFieldSchema } from '../vocabulary';
     import { wired } from '../wired.state.svelte';
+    import WiredField from './WiredField.svelte';
 
     type Props = {
-        label: string;
+        field: WiredFieldSchema;
         value: unknown;
-        /** Tile, TileSet, FurniPicks or PlayerPicks — one gesture, four shapes */
-        kind: WiredFieldKind;
         stepKey: string;
-        fieldName: string;
     };
 
-    const { label, value, kind, stepKey, fieldName }: Props = $props();
+    const { field, value, stepKey }: Props = $props();
 
     /*
-     * The four field kinds that are answered by pointing at the room (D-W18). They differ
-     * only in what the room is asked for and whether the answer is one thing or a list, so
-     * they share one editor rather than four that would drift.
+     * Every field that is answered by pointing at the room (D-W18, D-W21): a tile, a set
+     * of tiles, one piece of furniture, several, a furniture type, or players. They differ
+     * only in what the room is asked for and how the answer reads back, so they share one
+     * editor rather than six that would drift.
+     *
+     * Nothing here is typed. A furniture reference is shown by its type's own name and
+     * icon — the ones the catalog and the inventory draw — never as a database id.
      */
-    const MODES: Partial<Record<WiredFieldKind, RoomPickMode>> = {
-        Tile: 'tile',
-        TileSet: 'tile',
-        FurniPicks: 'furni',
-        PlayerPicks: 'player',
+
+    /** One member as it is listed: a name, an icon when the thing has one, and its badge. */
+    type Member = {
+        readonly key: string;
+        readonly name: string;
+        readonly iconUrl: string | undefined;
+        /** the room object to light up while this row is hovered, when there is one */
+        readonly objectId: number | undefined;
     };
 
-    const mode = $derived(MODES[kind] ?? 'tile');
-    const single = $derived(kind === 'Tile');
+    const asRecord = (member: unknown): Record<string, unknown> | undefined =>
+        typeof member === 'object' && member !== null
+            ? (member as Record<string, unknown>)
+            : undefined;
+
+    const describe = (member: unknown, index: number): Member => {
+        const key = String(index);
+
+        if (field.kind === 'FurniDefinition' && typeof member === 'number') {
+            const label = furniLabel(member, RoomObjectCategoryEnum.Floor);
+
+            return {
+                key,
+                name: label.name,
+                iconUrl: label.iconUrl,
+                objectId: undefined,
+            };
+        }
+
+        if (field.kind === 'Furni' && typeof member === 'number') {
+            return {
+                key,
+                name: i18n.t('wired.pick.furni', 'Furniture'),
+                iconUrl: undefined,
+                objectId: member,
+            };
+        }
+
+        if (field.kind === 'PlayerPicks' && typeof member === 'number') {
+            const picked = roomPick.players.find(player => player.playerId === member);
+
+            return {
+                key,
+                name: picked?.name ?? `#${String(member)}`,
+                iconUrl: undefined,
+                objectId: picked?.objectId,
+            };
+        }
+
+        const record = asRecord(member);
+
+        if (record && typeof record.furniId === 'number') {
+            const definitionId =
+                typeof record.definitionId === 'number' ? record.definitionId : 0;
+            const label = furniLabel(definitionId, RoomObjectCategoryEnum.Floor);
+
+            return {
+                key,
+                name: `${label.name} (${String(record.x)}, ${String(record.y)})`,
+                iconUrl: label.iconUrl,
+                objectId: record.furniId,
+            };
+        }
+
+        if (record && typeof record.x === 'number') {
+            return {
+                key,
+                name: `${String(record.x)}, ${String(record.y)}`,
+                iconUrl: undefined,
+                objectId: undefined,
+            };
+        }
+
+        return {
+            key,
+            name: JSON.stringify(member),
+            iconUrl: undefined,
+            objectId: undefined,
+        };
+    };
 
     const members = $derived(
-        Array.isArray(value)
+        (Array.isArray(value)
             ? (value as unknown[])
             : value === undefined
               ? []
-              : [value],
+              : [value]
+        ).map(describe),
     );
 
-    /** Whatever a member is, said in one short line. */
-    const describe = (member: unknown): string => {
-        if (typeof member === 'number') return String(member);
-
-        if (typeof member === 'object' && member !== null) {
-            const record = member as Record<string, unknown>;
-
-            if (typeof record.furniId === 'number') {
-                return `#${record.furniId} (${String(record.x)}, ${String(record.y)})`;
-            }
-
-            if (typeof record.x === 'number') {
-                return `${String(record.x)}, ${String(record.y)}`;
-            }
-        }
-
-        return JSON.stringify(member);
+    const pick = () => {
+        wired
+            .pickInto(
+                stepKey,
+                field.name,
+                field.kind,
+                i18n.t('wired.pick.prompt', 'Click in the room, then Done.'),
+            )
+            .catch((error: unknown) => NitroLogger.error('Wired pick failed', error));
     };
-
-    /** The object id whose badge the room should pulse for this row, when it has one. */
-    const badgeOf = (member: unknown): number | undefined =>
-        typeof member === 'object' && member !== null
-            ? ((member as Record<string, unknown>).furniId as number | undefined)
-            : typeof member === 'number'
-              ? member
-              : undefined;
 </script>
 
-<div class="field picks">
-    <span>{label}</span>
-    <div class="picked">
-        {#each members as member, index (index)}
-            <span
-                class="member"
-                onmouseenter={() => roomPick.hover(badgeOf(member))}
-                onmouseleave={() => roomPick.hover(undefined)}
-                role="listitem"
+<WiredField {field}>
+    {#snippet children(label: string)}
+        <div class="picked" role="group" aria-label={label}>
+            {#each members as member (member.key)}
+                <span
+                    class="member"
+                    onmouseenter={() => roomPick.hover(member.objectId)}
+                    onmouseleave={() => roomPick.hover(undefined)}
+                    role="listitem"
+                >
+                    {#if member.iconUrl}
+                        <img class="icon" src={member.iconUrl} alt="" />
+                    {/if}
+                    <span class="name">{member.name}</span>
+                </span>
+            {/each}
+            <button
+                type="button"
+                class="nitro-button"
+                disabled={roomPick.isPicking}
+                onclick={pick}
             >
-                {describe(member)}
-            </span>
-        {/each}
-        <button
-            type="button"
-            disabled={roomPick.isPicking}
-            onclick={() => {
-                wired
-                    .pickInto(
-                        stepKey,
-                        fieldName,
-                        mode,
-                        i18n.t('wired.pick.prompt', 'Click in the room, then Done.'),
-                        single,
-                    )
-                    .catch((error: unknown) =>
-                        NitroLogger.error('Wired pick failed', error),
-                    );
-            }}
-        >
-            {i18n.t('wired.pick.start', 'Pick in room')}
-        </button>
-    </div>
-</div>
+                {members.length
+                    ? i18n.t('wired.pick.again', 'Pick again')
+                    : i18n.t('wired.pick.start', 'Pick in room')}
+            </button>
+        </div>
+    {/snippet}
+</WiredField>
 
 <style>
-    .field {
-        display: flex;
-        align-items: flex-start;
-        gap: 6px;
-    }
-
-    .field > span {
-        flex: none;
-        min-width: 84px;
-        opacity: 0.75;
-    }
-
     .picked {
         display: flex;
-        flex: 1 1 auto;
         min-width: 0;
         flex-wrap: wrap;
         align-items: center;
-        gap: 3px;
+        gap: 4px;
     }
 
     .member {
-        padding: 0 4px;
+        display: flex;
+        max-width: 100%;
+        align-items: center;
+        gap: 3px;
+        padding: 1px 5px;
+        border: 1px solid rgb(0 0 0 / 0.35);
         border-radius: 3px;
-        background: var(--color-neutral-700);
+        background: rgb(255 255 255 / 0.1);
+        font-size: 11px;
     }
 
-    button {
-        padding: 1px 6px;
-        border: 0;
-        border-radius: 3px;
-        background: var(--color-neutral-700);
-        color: white;
-        cursor: pointer;
+    .member:hover {
+        background: rgb(255 255 255 / 0.16);
     }
 
-    button:disabled {
-        cursor: default;
-        opacity: 0.5;
+    .icon {
+        flex: none;
+        max-width: 22px;
+        max-height: 22px;
+        image-rendering: pixelated;
+    }
+
+    .name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 </style>

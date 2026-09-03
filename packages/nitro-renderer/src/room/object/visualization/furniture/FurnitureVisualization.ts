@@ -7,6 +7,7 @@ import type {
 import {
     AlphaTolerance,
     RoomGeometryScaleType,
+    RoomObjectHighlightEnum,
     RoomObjectVariableEnum,
     RoomObjectVisualizationType,
 } from '@nitrodevco/nitro-api';
@@ -14,6 +15,7 @@ import type { BLEND_MODES, Filter } from 'pixi.js';
 import { Texture } from 'pixi.js';
 
 import { ColorData, LayerData } from '../data';
+import { highlightTint, isHighlighted, toHighlight } from '../RoomObjectHighlight';
 import { RoomObjectSpriteVisualization } from '../RoomObjectSpriteVisualization';
 import { FurnitureVisualizationData } from './FurnitureVisualizationData';
 
@@ -30,6 +32,9 @@ export class FurnitureVisualization extends RoomObjectSpriteVisualization {
     protected _furnitureLift: number = 0;
     protected _alphaMultiplier: number = 1;
     protected _alphaChanged: boolean = false;
+    protected _highlight: RoomObjectHighlightEnum = RoomObjectHighlightEnum.None;
+    /** the clock the pulse is read off; a highlighted layer's colour is a function of it */
+    protected _highlightTime: number = 0;
     protected _invisibleLayer: boolean = false;
     protected _clickUrl: string | undefined = undefined;
     protected _clickHandling: boolean = false;
@@ -144,6 +149,13 @@ export class FurnitureVisualization extends RoomObjectSpriteVisualization {
 
         if (this.updateModel(scale)) updateSprites = true;
 
+        // A pulse is a colour that depends on the clock, so a highlighted item redraws its
+        // layers every tick while nothing else about it has changed. Only the tint actually
+        // moves: every other write in updateSprite is guarded by the record's own equality.
+        this._highlightTime = time;
+
+        if (isHighlighted(this._highlight)) updateSprites = true;
+
         if (this._needsLookThroughUpdate) {
             updateSprites = true;
             this._needsLookThroughUpdate = false;
@@ -226,6 +238,10 @@ export class FurnitureVisualization extends RoomObjectSpriteVisualization {
             this._alphaChanged = true;
         }
 
+        this._highlight = toHighlight(
+            model.getValue<number>(RoomObjectVariableEnum.ObjectHighlight),
+        );
+
         const invisibleLayer =
             model.getValue<number>(RoomObjectVariableEnum.FurnitureInvisibleLayer) > 0;
 
@@ -290,10 +306,10 @@ export class FurnitureVisualization extends RoomObjectSpriteVisualization {
                 if (layerId !== this._shadowLayerIndex) {
                     sprite.tag = this.getLayerTag(scale, this._direction, layerId);
                     sprite.alpha = this.getLayerAlpha(scale, this._direction, layerId);
-                    sprite.color = this.getLayerColor(
-                        scale,
-                        layerId,
-                        this._selectedColor,
+                    sprite.color = highlightTint(
+                        this.getLayerColor(scale, layerId, this._selectedColor),
+                        this._highlight,
+                        this._highlightTime,
                     );
                     sprite.offsetX =
                         assetData.offsetX +

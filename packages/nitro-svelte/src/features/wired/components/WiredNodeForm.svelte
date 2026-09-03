@@ -1,6 +1,7 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
 
+    import { bindingsAt, bindingsFor } from '../bindings';
     import type { WiredStep } from '../projection';
     import { wired } from '../wired.state.svelte';
     import WiredFieldBinding from './WiredFieldBinding.svelte';
@@ -22,6 +23,12 @@
      * of says so rather than silently dropping the author's config.
      */
     const nodeType = $derived(wired.nodeType(step.type));
+    const model = $derived(wired.open?.model);
+
+    /** What the frame carries where this step sits — the binding fields choose from it. */
+    const available = $derived(
+        model ? bindingsAt(model, step.key, wired.vocabulary) : [],
+    );
 
     const set = (field: string, value: unknown) =>
         wired.setConfigValue(step.key, field, value);
@@ -38,58 +45,45 @@
 {:else}
     <div class="fields">
         {#each nodeType.fields as field (field.name)}
-            {@const label = i18n.t(field.labelKey, field.name)}
             {@const value = step.config[field.name]}
 
             {#if field.kind === 'Bool'}
                 <WiredFieldBool
-                    {label}
+                    {field}
                     {value}
                     onchange={next => set(field.name, next)}
                 />
             {:else if field.kind === 'Choice'}
                 <WiredFieldChoice
-                    {label}
+                    {field}
                     {value}
-                    choices={field.choices}
-                    required={field.required}
                     onchange={next => set(field.name, next)}
                 />
             {:else if field.kind === 'Text'}
                 <WiredFieldText
-                    {label}
+                    {field}
                     {value}
-                    max={field.max}
                     onchange={next => set(field.name, next)}
                 />
             {:else if field.kind === 'Binding'}
                 <WiredFieldBinding
-                    {label}
+                    {field}
                     {value}
-                    kinds={field.bindingKinds}
+                    options={bindingsFor(available, field.bindingKinds)}
                     onchange={next => set(field.name, next)}
                 />
             {:else if field.kind === 'Variable'}
                 <WiredFieldVariable
-                    {label}
+                    {field}
                     {value}
                     onchange={next => set(field.name, next)}
                 />
-            {:else if field.kind === 'Tile' || field.kind === 'TileSet' || field.kind === 'FurniPicks' || field.kind === 'PlayerPicks'}
-                <WiredFieldPicks
-                    {label}
-                    {value}
-                    kind={field.kind}
-                    stepKey={step.key}
-                    fieldName={field.name}
-                />
+            {:else if field.kind === 'Tile' || field.kind === 'TileSet' || field.kind === 'Furni' || field.kind === 'FurniPicks' || field.kind === 'FurniDefinition' || field.kind === 'PlayerPicks'}
+                <WiredFieldPicks {field} {value} stepKey={step.key} />
             {:else}
                 <WiredFieldNumber
-                    {label}
+                    {field}
                     {value}
-                    kind={field.kind}
-                    min={field.min}
-                    max={field.max}
                     onchange={next => set(field.name, next)}
                 />
             {/if}
@@ -101,12 +95,13 @@
     .fields {
         display: flex;
         flex-direction: column;
-        gap: 3px;
-        margin-top: 4px;
+        gap: 6px;
+        margin-top: 5px;
     }
 
     .unknown {
         margin: 4px 0 0;
-        opacity: 0.7;
+        color: rgb(255 255 255 / 0.5);
+        font-size: 11px;
     }
 </style>

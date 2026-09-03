@@ -1,15 +1,14 @@
 <script lang="ts">
+    import type { WiredField as WiredFieldSchema } from '../vocabulary';
+    import WiredField from './WiredField.svelte';
+
     type Props = {
-        label: string;
+        field: WiredFieldSchema;
         value: unknown;
-        /** Int, Decimal or Duration — the three differ only in step and unit */
-        kind: 'Int' | 'Decimal' | 'Duration';
-        min: number | undefined;
-        max: number | undefined;
         onchange: (value: number | undefined) => void;
     };
 
-    const { label, value, kind, min, max, onchange }: Props = $props();
+    const { field, value, onchange }: Props = $props();
 
     /*
      * A number the server publishes bounds for. Duration is milliseconds on the wire and
@@ -17,7 +16,7 @@
      */
     const SECOND = 1000;
 
-    const asMilliseconds = $derived(kind === 'Duration');
+    const asMilliseconds = $derived(field.kind === 'Duration');
     const shown = $derived(
         typeof value === 'number' ? (asMilliseconds ? value / SECOND : value) : '',
     );
@@ -37,41 +36,42 @@
     };
 </script>
 
-<label class="field">
-    <span
-        >{label}{#if asMilliseconds}&nbsp;(s){/if}</span
-    >
-    <input
-        type="number"
-        step={kind === 'Int' ? 1 : 'any'}
-        min={min === undefined ? undefined : asMilliseconds ? min / SECOND : min}
-        max={max === undefined ? undefined : asMilliseconds ? max / SECOND : max}
-        value={shown}
-        oninput={event => emit(event.currentTarget.value)}
-    />
-</label>
+<WiredField {field}>
+    {#snippet children(label: string)}
+        <div class="row">
+            <input
+                class="nitro-field"
+                type="number"
+                aria-label={label}
+                step={field.kind === 'Int' ? 1 : 'any'}
+                min={field.min === undefined
+                    ? undefined
+                    : asMilliseconds
+                      ? field.min / SECOND
+                      : field.min}
+                max={field.max === undefined
+                    ? undefined
+                    : asMilliseconds
+                      ? field.max / SECOND
+                      : field.max}
+                value={shown}
+                oninput={event => emit(event.currentTarget.value)}
+            />
+            {#if asMilliseconds}<span class="unit">seconds</span>{/if}
+        </div>
+    {/snippet}
+</WiredField>
 
 <style>
-    .field {
+    .row {
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 4px;
     }
 
-    .field > span {
+    .unit {
         flex: none;
-        min-width: 84px;
-        opacity: 0.75;
-    }
-
-    .field :global(input),
-    .field :global(select) {
-        min-width: 0;
-        flex: 1 1 auto;
-        padding: 1px 4px;
-        border: 1px solid var(--color-neutral-600);
-        border-radius: 3px;
-        background: var(--color-neutral-900);
-        color: white;
+        color: rgb(255 255 255 / 0.5);
+        font-size: 11px;
     }
 </style>

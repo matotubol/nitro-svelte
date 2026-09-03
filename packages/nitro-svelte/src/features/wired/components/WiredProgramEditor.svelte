@@ -38,7 +38,7 @@
         </button>
         <button
             type="button"
-            class="save"
+            class="nitro-button nitro-button-primary"
             disabled={!model || wired.saveState === 'saving'}
             onclick={() => wired.save()}
         >
@@ -67,8 +67,9 @@
 
     {#if model}
         <label class="name-row">
-            {i18n.t('wired.program.name', 'Name')}
+            <span class="nitro-label">{i18n.t('wired.program.name', 'Name')}</span>
             <input
+                class="nitro-field"
                 type="text"
                 value={model.name}
                 oninput={event => wired.rename(event.currentTarget.value)}
@@ -109,27 +110,30 @@
         flex: none;
         align-items: center;
         justify-content: space-between;
+        gap: 4px;
     }
 
-    .editor-head button {
-        padding: 2px 8px;
+    .back {
+        padding: 0 2px;
         border: 0;
-        border-radius: 3px;
-        background: var(--color-neutral-700);
-        color: white;
+        background: transparent;
+        color: rgb(255 255 255 / 0.75);
         cursor: pointer;
+        font-size: 11px;
     }
 
-    .editor-head button:disabled {
-        cursor: default;
-        opacity: 0.5;
+    .back:hover {
+        color: #ffffff;
     }
 
     .notice {
         margin: 0;
         padding: 4px 6px;
+        border: 1px solid rgb(0 0 0 / 0.35);
         border-radius: 3px;
         background: rgb(255 138 128 / 15%);
+        font-size: 11px;
+        line-height: 14px;
     }
 
     .notice button {
@@ -137,34 +141,23 @@
         background: transparent;
         color: #21c1e2;
         cursor: pointer;
+        font-size: 11px;
         text-decoration: underline;
     }
 
     .name-row {
-        display: flex;
+        display: block;
         flex: none;
-        align-items: center;
-        gap: 6px;
-    }
-
-    .name-row input {
-        min-width: 0;
-        flex: 1 1 auto;
-        padding: 2px 4px;
-        border: 1px solid var(--color-neutral-600);
-        border-radius: 3px;
-        background: var(--color-neutral-900);
-        color: white;
     }
 
     .raw {
         flex: 1 1 auto;
         min-height: 200px;
         padding: 4px;
-        border: 1px solid var(--color-neutral-600);
+        border: 1px solid rgb(0 0 0 / 0.35);
         border-radius: 3px;
-        background: var(--color-neutral-900);
-        color: white;
+        background: rgb(0 0 0 / 0.3);
+        color: rgb(255 255 255 / 0.85);
         font-family: monospace;
         font-size: 11px;
     }

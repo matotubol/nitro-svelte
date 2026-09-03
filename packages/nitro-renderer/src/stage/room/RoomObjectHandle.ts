@@ -15,6 +15,7 @@ const WRITABLE_KEYS: ReadonlySet<RoomObjectVariableEnum> = new Set([
     RoomObjectVariableEnum.FurnitureInvisibleLayer,
     RoomObjectVariableEnum.FurnitureExtras,
     RoomObjectVariableEnum.FigurePosture,
+    RoomObjectVariableEnum.ObjectHighlight,
 ]);
 
 export type RoomObjectHandleDeps = {

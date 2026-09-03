@@ -1,43 +1,48 @@
 <script lang="ts">
+    import { i18n } from '#base/core/i18n.state.svelte';
+
+    import type { WiredField as WiredFieldSchema } from '../vocabulary';
+
     type Props = {
-        label: string;
+        field: WiredFieldSchema;
         value: unknown;
         onchange: (value: boolean) => void;
     };
 
-    const { label, value, onchange }: Props = $props();
+    const { field, value, onchange }: Props = $props();
+
+    /* A yes/no reads as its own sentence, so it keeps the label beside the box. */
+    const label = $derived(i18n.t(field.labelKey, field.label));
+    const help = $derived(
+        field.help === undefined ? undefined : i18n.t(field.helpKey ?? '', field.help),
+    );
 </script>
 
-<label class="field">
-    <span>{label}</span>
-    <input
-        type="checkbox"
-        checked={value === true}
-        onchange={event => onchange(event.currentTarget.checked)}
-    />
-</label>
+<div class="wired-field">
+    <label class="check">
+        <input
+            type="checkbox"
+            checked={value === true}
+            onchange={event => onchange(event.currentTarget.checked)}
+        />
+        {label}
+    </label>
+    {#if help}<span class="help">{help}</span>{/if}
+</div>
 
 <style>
-    .field {
+    .check {
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 5px;
+        font-size: 11px;
     }
 
-    .field > span {
-        flex: none;
-        min-width: 84px;
-        opacity: 0.75;
-    }
-
-    .field :global(input),
-    .field :global(select) {
-        min-width: 0;
-        flex: 1 1 auto;
-        padding: 1px 4px;
-        border: 1px solid var(--color-neutral-600);
-        border-radius: 3px;
-        background: var(--color-neutral-900);
-        color: white;
+    .help {
+        display: block;
+        margin-top: 2px;
+        color: rgb(255 255 255 / 0.45);
+        font-size: 10px;
+        line-height: 13px;
     }
 </style>

@@ -31,8 +31,8 @@ import { connectionScope, roomScope } from '#base/lib/Scope';
 
 import type { WiredProgramModel, WiredStep } from './projection';
 import { parseDocument, projectProgram, serializeProgram } from './projection';
-import type { WiredNodeType, WiredVocabulary } from './vocabulary';
-import { defaultConfig, parseVocabulary } from './vocabulary';
+import type { WiredFieldKind, WiredNodeType, WiredVocabulary } from './vocabulary';
+import { CATEGORY_ORDER, defaultConfig, parseVocabulary } from './vocabulary';
 
 /** One row of the room's program list. */
 export type WiredProgramRow = {
@@ -187,6 +187,26 @@ export class WiredState {
     /** Node types of one kind, for the "add a step" menus. */
     nodeTypesOfKind(kind: WiredNodeType['kind']): WiredNodeType[] {
         return (this.vocabulary?.nodes ?? []).filter(node => node.kind === kind);
+    }
+
+    /**
+     * The types the add-step menu offers, grouped into the drawers the server named and
+     * sorted by title inside each — an author looking for "make it move" reads one drawer
+     * rather than every effect there is (D-W23).
+     */
+    nodeTypesByCategory(
+        kinds: readonly WiredNodeType['kind'][],
+    ): { category: string; types: WiredNodeType[] }[] {
+        const offered = (this.vocabulary?.nodes ?? []).filter(node =>
+            kinds.includes(node.kind),
+        );
+
+        return CATEGORY_ORDER.map(category => ({
+            category,
+            types: offered
+                .filter(node => node.category === category)
+                .sort((left, right) => left.title.localeCompare(right.title)),
+        })).filter(drawer => drawer.types.length > 0);
     }
 
     // ---- what the handler writes ----
@@ -488,22 +508,31 @@ export class WiredState {
     async pickInto(
         stepKey: string,
         field: string,
-        mode: RoomPickMode,
+        kind: WiredFieldKind,
         prompt: string,
-        single: boolean,
     ): Promise<void> {
         const stage = room.stage;
+        const asked = PICKS[kind];
 
-        if (!stage) return;
+        if (!stage || !asked) return;
 
-        const result = await roomPick.start(stage, mode, prompt);
+        const result = await roomPick.start(
+            stage,
+            asked.mode,
+            prompt,
+            asked.single ? 1 : 0,
+        );
 
         // the room may have changed under the pick; the open program is the epoch here
         if (!result || !this.open) return;
 
-        const picked = pickValue(result);
+        const picked = pickValue(result, kind);
 
-        this.setConfigValue(stepKey, field, single ? picked[0] : picked);
+        this.setConfigValue(
+            stepKey,
+            field,
+            asked.single ? (picked[0] ?? undefined) : picked,
+        );
     }
 
     cancelPick(): void {
@@ -527,16 +556,38 @@ export class WiredState {
     }
 }
 
-/** What a pick writes into a config field: persistent ids, plus the placement a snapshot needs. */
-const pickValue = (result: RoomPickResult): unknown[] => {
+/** What each pickable field kind asks the room for, and whether it takes one answer. */
+const PICKS: Partial<Record<WiredFieldKind, { mode: RoomPickMode; single: boolean }>> =
+    {
+        Tile: { mode: 'tile', single: true },
+        TileSet: { mode: 'tile', single: false },
+        Furni: { mode: 'furni', single: true },
+        FurniPicks: { mode: 'furni', single: false },
+        FurniDefinition: { mode: 'furni', single: true },
+        PlayerPicks: { mode: 'player', single: false },
+    };
+
+/**
+ * What a pick writes into a config field: persistent ids, plus the placement and type a
+ * snapshot needs so the editor can redraw the list without loading the room. A
+ * FurniDefinition keeps only the type of what was clicked — that is the whole point of
+ * clicking one example of it (D-W21).
+ */
+const pickValue = (result: RoomPickResult, kind: WiredFieldKind): unknown[] => {
     switch (result.mode) {
         case 'furni':
+            if (kind === 'FurniDefinition')
+                return result.furni.map(pick => pick.definitionId);
+
+            if (kind === 'Furni') return result.furni.map(pick => pick.furniId);
+
             return result.furni.map(pick => ({
                 furniId: pick.furniId,
                 x: pick.x,
                 y: pick.y,
                 z: pick.z,
                 rotation: pick.rotation,
+                definitionId: pick.definitionId,
             }));
         case 'player':
             return result.players.map(pick => pick.playerId);

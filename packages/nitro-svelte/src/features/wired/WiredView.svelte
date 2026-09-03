@@ -55,19 +55,23 @@
 </div>
 
 <style>
+    /* the rail's own body: one scrolling column at the panel type size the rest of the
+       client uses, so the editor reads as a window of it rather than as a tool bolted on */
     .wired {
         display: flex;
         flex: 1 1 auto;
         min-height: 0;
         flex-direction: column;
-        gap: 8px;
+        gap: 6px;
         overflow-y: auto;
-        padding: 8px;
-        font-size: 12px;
+        padding: 6px;
+        font-size: 11px;
     }
 
     .wired-empty {
         margin: 0;
-        opacity: 0.7;
+        padding: 16px 4px;
+        color: rgb(255 255 255 / 0.5);
+        text-align: center;
     }
 </style>

@@ -11,6 +11,7 @@ export * from './RoomObjectLogicType';
 export * from './RoomObjectOperationType';
 export * from './RoomObjectSpriteTypeEnum';
 export * from './RoomObjectUserType';
+export * from './RoomObjectHighlightEnum';
 export * from './RoomObjectVariableEnum';
 export * from './RoomObjectVisualizationType';
 export * from './data/GetObjectDataForFlags';

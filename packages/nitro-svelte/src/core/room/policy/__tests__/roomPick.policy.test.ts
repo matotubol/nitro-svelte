@@ -1,6 +1,7 @@
 import {
     AvatarGenderType,
     RoomObjectCategoryEnum,
+    RoomObjectHighlightEnum,
     RoomObjectMouseEvent,
     RoomObjectTileMouseEvent,
     RoomObjectVariableEnum,
@@ -18,6 +19,7 @@ import { FakeRoomStage, fakeRoomObject } from './FakeRoomStage';
 
 const CRATE = 512;
 const RIDER = 7;
+const SHELF = 513;
 
 let stage: FakeRoomStage;
 let policy: RoomPolicy;
@@ -97,10 +99,18 @@ describe('room pick policy', () => {
         click(CRATE, 'crate');
 
         expect(roomPick.furni).toEqual([
-            { furniId: CRATE, x: 4, y: 9, z: 1.5, rotation: 2 },
+            {
+                furniId: CRATE,
+                x: 4,
+                y: 9,
+                z: 1.5,
+                rotation: 2,
+                definitionId: 0,
+                category: RoomObjectCategoryEnum.Floor,
+            },
         ]);
 
-        // dimmed while it is part of the answer
+        // highlighted while it is part of the answer
         const handle = stage.addObject(RoomObjectCategoryEnum.Floor, CRATE, {
             location: new Vector3d(4, 9, 1.5),
             direction: new Vector3d(2),
@@ -120,7 +130,7 @@ describe('room pick policy', () => {
         expect(result?.furni.map(pick => pick.furniId)).toEqual([CRATE]);
     });
 
-    it('paints the alpha multiplier while a furni is picked and clears it after', async () => {
+    it('lights a picked furni in the room and puts it out after (D-W22)', async () => {
         const handle = stage.addObject(RoomObjectCategoryEnum.Floor, CRATE, {
             location: new Vector3d(1, 1, 0),
             direction: new Vector3d(0),
@@ -131,19 +141,54 @@ describe('room pick policy', () => {
         click(CRATE, 'crate');
 
         expect(
-            handle.getModelValue<number>(
-                RoomObjectVariableEnum.FurnitureAlphaMultiplier,
-            ),
-        ).toBeLessThan(1);
+            handle.getModelValue<number>(RoomObjectVariableEnum.ObjectHighlight),
+        ).toBe(RoomObjectHighlightEnum.Member);
+
+        // hovering the row it is listed in says which one it is
+        roomPick.hover(CRATE);
+
+        expect(
+            handle.getModelValue<number>(RoomObjectVariableEnum.ObjectHighlight),
+        ).toBe(RoomObjectHighlightEnum.Focused);
 
         roomPick.commit();
         await answer;
 
         expect(
+            handle.getModelValue<number>(RoomObjectVariableEnum.ObjectHighlight),
+        ).toBe(RoomObjectHighlightEnum.None);
+
+        // nothing is faded any more: a picked chair looks picked, not half-deleted
+        expect(
             handle.getModelValue<number>(
                 RoomObjectVariableEnum.FurnitureAlphaMultiplier,
             ),
-        ).toBe(1);
+        ).toBeUndefined();
+    });
+
+    it('a single-answer field replaces its member instead of collecting a second', async () => {
+        const first = stage.addObject(RoomObjectCategoryEnum.Floor, CRATE, {
+            location: new Vector3d(1, 1, 0),
+            direction: new Vector3d(0),
+        });
+
+        stage.addObject(RoomObjectCategoryEnum.Floor, SHELF, {
+            location: new Vector3d(2, 2, 0),
+            direction: new Vector3d(0),
+        });
+
+        const answer = roomPick.start(stage.asStage(), 'furni', 'pick one', 1);
+
+        click(CRATE, 'crate');
+        click(SHELF, 'crate');
+
+        expect(roomPick.furni.map(pick => pick.furniId)).toEqual([SHELF]);
+        expect(
+            first.getModelValue<number>(RoomObjectVariableEnum.ObjectHighlight),
+        ).toBe(RoomObjectHighlightEnum.None);
+
+        roomPick.cancel();
+        await answer;
     });
 
     it('turns a clicked unit into its persistent player id', async () => {

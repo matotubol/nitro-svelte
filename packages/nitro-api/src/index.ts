@@ -226,6 +226,7 @@ export * from './room/object/RoomObjectLogicType';
 export * from './room/object/RoomObjectOperationType';
 export * from './room/object/RoomObjectSpriteTypeEnum';
 export * from './room/object/RoomObjectUserType';
+export * from './room/object/RoomObjectHighlightEnum';
 export * from './room/object/RoomObjectVariableEnum';
 export * from './room/object/RoomObjectVisualizationType';
 export * from './room/utils/ISelectedRoomObjectData';

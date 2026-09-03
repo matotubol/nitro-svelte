@@ -3,20 +3,14 @@
 
     import { wired } from '../wired.state.svelte';
 
-    /*
-     * Everything the compiler will not accept, all of it at once — the server refuses a
-     * whole document rather than one problem at a time, so an author fixes them together.
-     */
+    /* Everything the compiler will not accept, each against the step it is about. */
     const refusals = $derived(wired.refusals);
 </script>
 
 {#if refusals.length}
     <ul class="refusals">
-        {#each refusals as refusal, index (index)}
-            <li>
-                {#if refusal.nodeKey}<b>{refusal.nodeKey}</b>{/if}
-                {refusal.message}
-            </li>
+        {#each refusals as refusal (refusal.nodeKey + refusal.message)}
+            <li><b>{refusal.nodeKey}</b>: {refusal.message}</li>
         {/each}
     </ul>
 {:else if wired.saveState === 'saved'}
@@ -31,13 +25,17 @@
         flex-direction: column;
         gap: 2px;
         padding: 4px 6px;
+        border: 1px solid rgb(0 0 0 / 0.35);
         border-radius: 3px;
         background: rgb(255 138 128 / 15%);
+        font-size: 11px;
+        line-height: 14px;
         list-style: none;
     }
 
     .saved {
         margin: 0;
         color: #8bc34a;
+        font-size: 11px;
     }
 </style>

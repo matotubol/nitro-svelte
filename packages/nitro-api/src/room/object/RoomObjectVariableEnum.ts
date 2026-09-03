@@ -1,5 +1,7 @@
 export enum RoomObjectVariableEnum {
     ObjectRoomId = 'object_room_id',
+    /** how the object is picked out on screen; a RoomObjectHighlightEnum written by the UI */
+    ObjectHighlight = 'object_highlight',
     ObjectAccurateZValue = 'object_accurate_z_value',
     TileCursorHeight = 'tile_cursor_height',
     Figure = 'figure',
