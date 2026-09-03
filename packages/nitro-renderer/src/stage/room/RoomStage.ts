@@ -29,6 +29,7 @@ import {
     RoomObjectVariableEnum,
     ToInt32,
     Vector3d,
+    WiredEasing,
 } from '@nitrodevco/nitro-api';
 import type { Renderer, Texture } from 'pixi.js';
 import { Culler } from 'pixi.js';
@@ -1325,13 +1326,22 @@ export class RoomStage {
         target: IVector3D | undefined,
         direction: IVector3D | undefined,
         animationTime?: number,
+        easing: WiredEasing = WiredEasing.Linear,
     ): boolean {
         const object = this.getObject(objectId, category);
 
         if (!object) return false;
 
         object.processUpdateMessage(
-            new ObjectMoveUpdateMessage(source, target, direction, true, animationTime),
+            new ObjectMoveUpdateMessage(
+                source,
+                target,
+                direction,
+                true,
+                animationTime,
+                false,
+                easing,
+            ),
         );
 
         if (category === RoomObjectCategoryEnum.Wall) this.updateWallItemMask(objectId);
@@ -1385,6 +1395,7 @@ export class RoomStage {
         direction: IVector3D | undefined = undefined,
         headDirection: number = NaN,
         animationTime: number = NaN,
+        easing: WiredEasing = WiredEasing.Linear,
     ): boolean {
         const object = this.getObject(objectId, RoomObjectCategoryEnum.Unit);
 
@@ -1409,6 +1420,8 @@ export class RoomStage {
                 baseY,
                 false,
                 animationTime,
+                false,
+                easing,
             ),
         );
 

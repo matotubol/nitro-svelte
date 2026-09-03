@@ -1,4 +1,5 @@
 import type { IVector3D } from '@nitrodevco/nitro-api';
+import { WiredEasing } from '@nitrodevco/nitro-api';
 
 import { RoomObjectUpdateMessage } from './RoomObjectUpdateMessage';
 
@@ -6,6 +7,7 @@ export class ObjectMoveUpdateMessage extends RoomObjectUpdateMessage {
     private _targetLocation: IVector3D | undefined;
     private _isSlide: boolean;
     private _animationTime: number;
+    private _easing: WiredEasing;
     private _skipPositionUpdate: boolean;
 
     constructor(
@@ -14,13 +16,15 @@ export class ObjectMoveUpdateMessage extends RoomObjectUpdateMessage {
         direction: IVector3D | undefined,
         isSlide: boolean = false,
         animationTime: number = NaN,
-        skipPositionUpdate: boolean = false
+        skipPositionUpdate: boolean = false,
+        easing: WiredEasing = WiredEasing.Linear
     ) {
         super(location, direction);
 
         this._targetLocation = targetLocation;
         this._isSlide = isSlide;
         this._animationTime = animationTime;
+        this._easing = easing;
         this._skipPositionUpdate = skipPositionUpdate;
     }
 
@@ -36,6 +40,11 @@ export class ObjectMoveUpdateMessage extends RoomObjectUpdateMessage {
 
     public get animationTime(): number {
         return this._animationTime;
+    }
+
+    /** How the slide travels between its two locations; a roller and a walk are linear. */
+    public get easing(): WiredEasing {
+        return this._easing;
     }
 
     public get skipPositionUpdate(): boolean {

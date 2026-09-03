@@ -3,7 +3,7 @@ import type {
     IRoomObjectUpdateMessage,
     IVector3D,
 } from '@nitrodevco/nitro-api';
-import { RoomObjectVariableEnum, Vector3d } from '@nitrodevco/nitro-api';
+import { RoomObjectVariableEnum, Vector3d, WiredEasing } from '@nitrodevco/nitro-api';
 
 import { ObjectMoveUpdateMessage } from '../../messages';
 import { RoomObjectLogicBase } from './RoomObjectLogicBase';
@@ -22,6 +22,7 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
     private _lastUpdateTime: number = 0;
     private _changeTime: number = 0;
     private _updateInterval: number = MovingObjectLogic.DEFAULT_UPDATE_INTERVAL;
+    private _easing: WiredEasing = WiredEasing.Linear;
     // a slide accepted since the last update, still waiting to be anchored to a frame
     private _slideStartPending: boolean = false;
     // when that slide replaced one still in flight, the time the old one was due to end
@@ -67,7 +68,32 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
         }
     }
 
-    // linear slide interpolation between _location and _location + _locationDelta
+    /*
+     * The curve the server asked for, over the slide's own progress. Smooth is ease-in-out
+     * cubic; bounce carries one overshoot past the target and settles back onto it, so both
+     * end at exactly 1 and the object lands where the server put it.
+     */
+    private static ease(easing: WiredEasing, progress: number): number {
+        switch (easing) {
+            case WiredEasing.Smooth:
+                return progress < 0.5
+                    ? 4 * progress * progress * progress
+                    : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+            case WiredEasing.Bounce: {
+                const overshoot = 1.70158;
+
+                return (
+                    1 +
+                    (overshoot + 1) * Math.pow(progress - 1, 3) +
+                    overshoot * Math.pow(progress - 1, 2)
+                );
+            }
+            default:
+                return progress;
+        }
+    }
+
+    // slide interpolation between _location and _location + _locationDelta, along _easing
     private advanceSlide(locationOffset: IVector3D | undefined): void {
         const vector = MovingObjectLogic.TEMP_VECTOR;
 
@@ -82,7 +108,9 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
 
         if (this._locationDelta.length > 0) {
             vector.assign(this._locationDelta);
-            vector.multiply(difference / this._updateInterval);
+            vector.multiply(
+                MovingObjectLogic.ease(this._easing, difference / this._updateInterval)
+            );
             vector.add(this._location);
         } else {
             vector.assign(this._location);
@@ -158,6 +186,7 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
             );
             this._locationDelta.assign(message.targetLocation);
             this._locationDelta.subtract(this._location);
+            this._easing = message.easing;
             this._previousSlideEnd = previousSlideEnd;
             this._slideStartPending = true;
         }
@@ -167,6 +196,7 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
         this._locationDelta.x = 0;
         this._locationDelta.y = 0;
         this._locationDelta.z = 0;
+        this._easing = WiredEasing.Linear;
         this._slideStartPending = false;
         this._previousSlideEnd = NaN;
     }

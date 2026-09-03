@@ -133,19 +133,18 @@ export const roomMovementHandler = (): void => {
     });
 
     /*
-     * One uniform row per moved subject (D-W4), tagged by kind: the tween, the easing
-     * curve and the wall grid are all the renderer's, so nothing here does arithmetic
-     * beyond turning an eighth of a turn into degrees.
+     * One uniform row per moved subject (D-W4), tagged by kind: the tween and the easing
+     * curve are both the renderer's, so nothing here does arithmetic beyond turning an
+     * eighth of a turn into degrees. Kind 2 (wall item) is reserved and never produced —
+     * the row carries no sub-cell offset or wall side, and nothing in a room moves a wall
+     * item — so there is no branch for it.
      */
     listen(WiredMovementsMessage, data => {
         const floorMoves = data.moves.filter(
             move => move.kind === WiredMovementKind.FloorItem,
         );
-        const wallMoves = data.moves.filter(
-            move => move.kind === WiredMovementKind.WallItem,
-        );
 
-        if (floorMoves.length || wallMoves.length) {
+        if (floorMoves.length) {
             room.withFurniData(stage => {
                 for (const move of floorMoves) {
                     stage.update.wiredMoveFloorItem(
@@ -154,24 +153,7 @@ export const roomMovementHandler = (): void => {
                         wiredTarget(move),
                         facing(move.bodyRotation),
                         move.durationMs,
-                    );
-                }
-
-                for (const move of wallMoves) {
-                    // the row carries the wall cell alone — a wall position is two
-                    // coordinates on this wire, so the sub-cell offset is zero
-                    stage.update.wiredMoveWallItem(
-                        move.objectId,
-                        move.sourceX,
-                        move.sourceY,
-                        0,
-                        0,
-                        move.targetX,
-                        move.targetY,
-                        0,
-                        0,
-                        false,
-                        move.durationMs,
+                        move.easing,
                     );
                 }
             });
@@ -192,6 +174,7 @@ export const roomMovementHandler = (): void => {
                         facing(move.bodyRotation),
                         (move.headRotation % DIRECTIONS) * DEGREES_PER_DIRECTION,
                         move.durationMs,
+                        move.easing,
                     );
                     break;
                 case WiredMovementKind.Direction:

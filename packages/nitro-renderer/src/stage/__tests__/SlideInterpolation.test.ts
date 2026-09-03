@@ -1,5 +1,5 @@
 import type { IVector3D } from '@nitrodevco/nitro-api';
-import { Vector3d } from '@nitrodevco/nitro-api';
+import { Vector3d, WiredEasing } from '@nitrodevco/nitro-api';
 import { describe, expect, it } from 'vitest';
 
 import { ObjectMoveUpdateMessage } from '../../room/messages';
@@ -100,6 +100,62 @@ describe('slide interpolation numeric parity', () => {
 
         // anchoring at the previous frame (100) started the slide already 41ms deep
         expect((fake.calls[fake.calls.length - 1].args[0] as Vector3d).x).toBe(source.x);
+    });
+});
+
+// The easing curve a wired move asks for, over the same interpolation a walk uses.
+describe('wired easing curves', () => {
+    const slideWith = (easing: WiredEasing) => {
+        const fake = new FakeRoomObject();
+        const logic = new MovingObjectLogic();
+
+        logic.eventHandler = makeFakeEventHandler().handler;
+        logic.setObject(fake.asController());
+
+        logic.update(100);
+        logic.processUpdateMessage(
+            new ObjectMoveUpdateMessage(new Vector3d(0, 0, 0), new Vector3d(1, 0, 0), undefined, true, 400, false, easing)
+        );
+
+        return { fake, logic };
+    };
+
+    const xAt = (easing: WiredEasing, time: number): number => {
+        const { fake, logic } = slideWith(easing);
+
+        logic.update(ANCHOR);
+        logic.update(time);
+
+        return fake.location.x;
+    };
+
+    it('leaves a linear slide exactly where it always was', () => {
+        expect(xAt(WiredEasing.Linear, ANCHOR + 100)).toBeCloseTo(0.25, 6);
+        expect(xAt(WiredEasing.Linear, ANCHOR + 300)).toBeCloseTo(0.75, 6);
+    });
+
+    it('eases a smooth slide in and out, symmetrically about its middle', () => {
+        const early = xAt(WiredEasing.Smooth, ANCHOR + 100);
+        const late = xAt(WiredEasing.Smooth, ANCHOR + 300);
+
+        expect(early).toBeLessThan(0.25);
+        expect(late).toBeGreaterThan(0.75);
+        expect(early + late).toBeCloseTo(1, 6);
+    });
+
+    it('carries a bounce past its target once and settles back onto it', () => {
+        expect(xAt(WiredEasing.Bounce, ANCHOR + 340)).toBeGreaterThan(1);
+    });
+
+    it('lands every curve on the target at the end of the interval', () => {
+        for (const easing of [WiredEasing.Linear, WiredEasing.Smooth, WiredEasing.Bounce]) {
+            const { fake, logic } = slideWith(easing);
+
+            logic.update(ANCHOR);
+            logic.update(ANCHOR + 400);
+
+            expect(fake.location.x).toBe(1);
+        }
     });
 });
 

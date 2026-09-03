@@ -1,5 +1,5 @@
 import type { IRoomObjectController, IVector3D } from '@nitrodevco/nitro-api';
-import { LegacyDataType, RoomObjectCategoryEnum, RoomObjectVariableEnum, Vector3d } from '@nitrodevco/nitro-api';
+import { LegacyDataType, RoomObjectCategoryEnum, RoomObjectVariableEnum, Vector3d, WiredEasing } from '@nitrodevco/nitro-api';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -122,7 +122,7 @@ describe('RoomUpdateFacade verb DTOs', () => {
 
         vi.spyOn(stage, 'roundSlideLocation').mockImplementation((v: IVector3D) => new Vector3d(v.x, v.y, v.z + 0.125));
 
-        stage.update.wiredMoveFloorItem(5, new Vector3d(1, 1, 0), new Vector3d(2, 2, 0), direction, 350);
+        stage.update.wiredMoveFloorItem(5, new Vector3d(1, 1, 0), new Vector3d(2, 2, 0), direction, 350, WiredEasing.Bounce);
 
         const move = messages[0] as ObjectMoveUpdateMessage;
 
@@ -130,6 +130,7 @@ describe('RoomUpdateFacade verb DTOs', () => {
         expect(move.targetLocation?.z).toBe(0.125);
         expect(move.direction).toBe(direction);
         expect(move.animationTime).toBe(350);
+        expect(move.easing).toBe(WiredEasing.Bounce);
     });
 
     it('updateWallItemState wraps the wire string in LegacyDataType', () => {
@@ -203,7 +204,7 @@ describe('RoomUpdateFacade verb DTOs', () => {
         stage.update.wiredMoveWallItem(5, 1, 1, 0, 0, 2, 2, 0, 0, true, 250);
 
         expect(resolved).toEqual(['l', 'l']);
-        expect(slide).toHaveBeenCalledWith(5, RoomObjectCategoryEnum.Wall, expect.anything(), expect.anything(), undefined, 250);
+        expect(slide).toHaveBeenCalledWith(5, RoomObjectCategoryEnum.Wall, expect.anything(), expect.anything(), undefined, 250, WiredEasing.Linear);
     });
 
     it('updateUserFigure carries gender, subtype and riding flag', () => {

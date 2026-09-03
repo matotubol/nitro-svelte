@@ -9,6 +9,7 @@ import {
     LegacyDataType,
     RoomObjectCategoryEnum,
     Vector3d,
+    WiredEasing,
 } from '@nitrodevco/nitro-api';
 
 import { GetRoomContentLoader } from '../../room/GetRoomContentLoader';
@@ -188,6 +189,7 @@ export class RoomUpdateFacade {
         target: IVector3D,
         direction: IVector3D | undefined,
         animationTime: number,
+        easing: WiredEasing = WiredEasing.Linear,
     ): boolean {
         return this._room.slideObject(
             objectId,
@@ -196,6 +198,7 @@ export class RoomUpdateFacade {
             this._room.roundSlideLocation(target),
             direction,
             animationTime,
+            easing,
         );
     }
 
@@ -267,6 +270,7 @@ export class RoomUpdateFacade {
         targetOffsetY: number,
         isDirectionRight: boolean,
         animationTime: number,
+        easing: WiredEasing = WiredEasing.Linear,
     ): boolean {
         // legacy quirk kept: isDirectionRight picks LEFT ('l'), otherwise RIGHT
         const direction = isDirectionRight ? WallProtocol.LEFT : WallProtocol.RIGHT;
@@ -294,6 +298,7 @@ export class RoomUpdateFacade {
             this._room.roundSlideLocation(target),
             undefined,
             animationTime,
+            easing,
         );
     }
 
@@ -410,6 +415,7 @@ export class RoomUpdateFacade {
         direction: IVector3D,
         headDirection: number,
         animationTime: number,
+        easing: WiredEasing = WiredEasing.Linear,
     ): boolean {
         return this._room.updateRoomObjectUser(
             objectId,
@@ -420,6 +426,7 @@ export class RoomUpdateFacade {
             direction,
             headDirection,
             animationTime,
+            easing,
         );
     }
 

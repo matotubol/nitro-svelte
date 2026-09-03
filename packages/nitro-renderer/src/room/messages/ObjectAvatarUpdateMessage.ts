@@ -1,4 +1,5 @@
 import type { IVector3D } from '@nitrodevco/nitro-api';
+import { WiredEasing } from '@nitrodevco/nitro-api';
 
 import { ObjectMoveUpdateMessage } from './ObjectMoveUpdateMessage';
 
@@ -16,9 +17,18 @@ export class ObjectAvatarUpdateMessage extends ObjectMoveUpdateMessage {
         baseY: number,
         isSlide: boolean = false,
         animationTime: number = NaN,
-        skipPositionUpdate: boolean = false
+        skipPositionUpdate: boolean = false,
+        easing: WiredEasing = WiredEasing.Linear
     ) {
-        super(location, targetLocation, direction, isSlide, animationTime, skipPositionUpdate);
+        super(
+            location,
+            targetLocation,
+            direction,
+            isSlide,
+            animationTime,
+            skipPositionUpdate,
+            easing
+        );
 
         this._headDirection = headDirection;
         this._canStandUp = canStandUp;

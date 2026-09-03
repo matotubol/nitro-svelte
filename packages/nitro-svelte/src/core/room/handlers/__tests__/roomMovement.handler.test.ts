@@ -128,7 +128,6 @@ const fakeStage = {
         updateUserPosture: record('updateUserPosture'),
         wiredMoveUser: record('wiredMoveUser'),
         wiredMoveFloorItem: record('wiredMoveFloorItem'),
-        wiredMoveWallItem: record('wiredMoveWallItem'),
         updateUserDirection: record('updateUserDirection'),
     },
     objects: {
@@ -231,21 +230,16 @@ describe('room movement handler', () => {
         expect(at(move[4])).toMatchObject({ x: 90 });
         expect(move[5]).toBe(135); // 3 % 8 * 45
         expect(move[6]).toBe(500);
+        expect(move[7]).toBe(WiredEasing.Smooth);
     });
 
-    it('routes the four row kinds of one packet to their four engine calls', () => {
+    it('routes the row kinds of one packet to their engine calls and carries the easing', () => {
         packetBus.deliver(WiredMovementsMessage, wiredFrame([
             {
                 kind: WiredMovementKind.FloorItem, objectId: CRATE_ID,
                 sourceX: 1, sourceY: 1, sourceZ: 1.25,
                 targetX: 2, targetY: 1, targetZ: 0.5,
-                durationMs: 400, easing: WiredEasing.Linear, bodyRotation: 4, headRotation: 4,
-            },
-            {
-                kind: WiredMovementKind.WallItem, objectId: 11,
-                sourceX: 3, sourceY: 4, sourceZ: 0,
-                targetX: 5, targetY: 6, targetZ: 0,
-                durationMs: 300, easing: WiredEasing.Linear, bodyRotation: 0, headRotation: 0,
+                durationMs: 400, easing: WiredEasing.Bounce, bodyRotation: 4, headRotation: 4,
             },
             {
                 kind: WiredMovementKind.Direction, objectId: RIDER_ID,
@@ -264,11 +258,7 @@ describe('room movement handler', () => {
         expect(at(floor[1])).toMatchObject({ x: 1, y: 1, z: 1.25 });
         expect(at(floor[2])).toMatchObject({ x: 2, y: 1, z: 0.5 });
         expect(floor[4]).toBe(400);
-
-        const [wall] = callsOf('wiredMoveWallItem');
-
-        // the D-W4 row carries the wall cell alone, so both offsets go over as zero
-        expect(wall.slice(0, 10)).toEqual([11, 3, 4, 0, 0, 5, 6, 0, 0, false]);
+        expect(floor[5]).toBe(WiredEasing.Bounce);
 
         expect(callsOf('updateUserDirection')).toEqual([[RIDER_ID, 2, 6]]);
     });
