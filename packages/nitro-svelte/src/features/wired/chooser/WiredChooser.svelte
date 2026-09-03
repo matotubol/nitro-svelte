@@ -1,40 +1,41 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
-    import ModalDialog from '#base/ui/ModalDialog.svelte';
+    import FloatingPanel from '#base/ui/FloatingPanel.svelte';
 
     import type { WiredFamily } from '../model/wiredFamily';
-    import { FAMILY_STYLES, familyOfCategory } from '../model/wiredFamily';
-    import type { WiredPlacement } from '../model/wiredGraph';
+    import { FAMILIES, FAMILY_STYLES, familyOfCategory } from '../model/wiredFamily';
     import type { WiredNodeType } from '../model/wiredVocabulary';
+    import type { WiredDialog } from '../wired.state.svelte';
     import { wired } from '../wired.state.svelte';
 
     /*
-     * The catalog, only while something is being added (D-E7): a search box, the five
-     * family tabs, and a plain list of what can land where the "+" was pressed. Enter
-     * places the first match; Escape closes; nothing here takes screen space otherwise.
+     * The catalog, only while something is being added (D-E7): a search box, the family
+     * tabs, and a plain list of what can land where the "+" was pressed. A "+" that can
+     * only take one family (a trigger slot, a group) shows that family alone. Enter places
+     * the first match; the panel is a window, so it stays until it answers or is closed.
      */
     type Props = {
-        placement: WiredPlacement;
-        family: WiredFamily;
+        dialog: Extract<WiredDialog, { kind: 'chooser' }>;
+        x: number;
+        y: number;
     };
 
-    const { placement, family }: Props = $props();
-
-    const FAMILIES: readonly WiredFamily[] = ['trigger', 'check', 'selection', 'effect', 'flow'];
+    const { dialog, x, y }: Props = $props();
 
     // initial-value capture is intentional: the "+" chose the family, the tabs own it after
     // svelte-ignore state_referenced_locally
-    let tab = $state<WiredFamily>(family);
+    let tab = $state<WiredFamily>(dialog.family);
     let query = $state('');
     let searchField = $state<HTMLInputElement>();
 
-    // a "+" inside a box can only take what that box holds
-    const locked = $derived(placement.at === 'member' || placement.at === 'trigger');
+    // a "+" that takes one family only shows that family
+    const locked = $derived(dialog.placement.at === 'member' || dialog.placement.at === 'trigger');
+    const tabs = $derived(FAMILIES.filter(family => family !== 'trigger'));
 
     const rows = $derived.by((): WiredNodeType[] => {
         const nodes = wired.vocabulary?.nodes ?? [];
         const needle = query.trim().toLowerCase();
-        const wanted = locked ? family : tab;
+        const wanted = locked ? dialog.family : tab;
 
         return nodes
             .filter(node => (needle ? true : familyOfCategory(node.category) === wanted))
@@ -48,27 +49,42 @@
             .sort((left, right) => i18n.t(left.titleKey, left.title).localeCompare(i18n.t(right.titleKey, right.title)));
     });
 
-    /** What the placement can legally take: a trigger slot takes triggers, a box its family. */
+    /** What the placement can legally take: a trigger slot takes triggers, a group its checks, the script anything else. */
     const allowed = (node: WiredNodeType): boolean => {
-        switch (placement.at) {
+        switch (dialog.placement.at) {
             case 'trigger':
                 return node.kind === 'Trigger';
             case 'member':
                 return node.kind === 'Condition';
-            case 'otherwise':
-                return node.kind !== 'Trigger';
             default:
                 return node.kind !== 'Trigger';
         }
     };
 
-    const where = $derived(i18n.t(FAMILY_STYLES[family].labelKey, FAMILY_STYLES[family].label));
+    const title = $derived.by(() => {
+        switch (dialog.placement.at) {
+            case 'trigger':
+                return i18n.t(FAMILY_STYLES.trigger.addKey, FAMILY_STYLES.trigger.addLabel);
+            case 'member':
+                return i18n.t(FAMILY_STYLES.check.addKey, FAMILY_STYLES.check.addLabel);
+            case 'before':
+                return i18n.t(FAMILY_STYLES.selection.addKey, FAMILY_STYLES.selection.addLabel);
+            default:
+                return i18n.t('wired.add.step', 'Add a step');
+        }
+    });
 
     $effect(() => {
         searchField?.focus();
     });
 
     const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+            wired.closeDialog(dialog.instance);
+
+            return;
+        }
+
         if (event.key !== 'Enter' || rows.length === 0) return;
 
         event.preventDefault();
@@ -76,11 +92,15 @@
     };
 </script>
 
-<ModalDialog
-    title={i18n.t('wired.chooser.title', 'Add to %where%', { where })}
+<FloatingPanel
+    id="wired"
+    instance={dialog.instance}
+    {title}
+    initialX={x}
+    initialY={y}
     width={400}
-    accent={FAMILY_STYLES[family].colour}
-    onclose={() => wired.closeDialog()}
+    accent={FAMILY_STYLES[locked ? dialog.family : tab].colour}
+    onclose={() => wired.closeDialog(dialog.instance)}
 >
     <div class="chooser">
         <input
@@ -94,7 +114,7 @@
 
         {#if !locked && !query}
             <div class="tabs" role="tablist">
-                {#each FAMILIES as candidate (candidate)}
+                {#each tabs as candidate (candidate)}
                     {@const style = FAMILY_STYLES[candidate]}
                     <button
                         type="button"
@@ -102,7 +122,6 @@
                         class="tab"
                         class:selected={candidate === tab}
                         aria-selected={candidate === tab}
-                        style:--family={style.colour}
                         onclick={() => (tab = candidate)}
                     >
                         <span class="glyph" style:background={style.colour}>{style.glyph}</span>
@@ -131,7 +150,7 @@
             {/each}
         </ul>
     </div>
-</ModalDialog>
+</FloatingPanel>
 
 <style>
     .chooser {
@@ -139,6 +158,7 @@
         height: 320px;
         flex-direction: column;
         gap: 6px;
+        font-size: 11px;
     }
 
     .tabs {

@@ -3,23 +3,24 @@ import { nodeByKey } from './wiredLayout';
 import type { WiredNodeType, WiredVocabulary } from './wiredVocabulary';
 
 /*
- * Which `$names` a node may read (D-W23). A binding field is a list of what actually
- * exists where the node sits, never a text box: the shape knows the chain, the vocabulary
- * knows what each node type puts into the frame, and between them there is one honest
- * answer per node. Pure and rune-free — the views derive from it.
+ * Which `$names` a node may read (D-W23), and how each is said (D-E29). A binding field
+ * is a list of what actually exists where the node sits, never a text box: the shape
+ * knows the chain, the vocabulary knows what each node type puts into the frame, and
+ * between them there is one honest answer per node. Pure and rune-free — the views
+ * derive from it.
  *
  * "Upstream" is everything the frame passed through to get here: every trigger (they all
  * start the same chain), then the chain ahead of this node; a group's members see what the
  * group sees; an otherwise chain sees the node it hangs off and everything before it.
  */
 
-/** One `$name` on offer, with what it holds and who put it there. */
+/** One `$name` on offer, with what it holds and how to say it. */
 export type WiredBindingOption = {
     readonly name: string;
     /** the binding kind, as WiredBindingKind's names */
     readonly kind: string;
-    /** the title of the node that produces it */
-    readonly from: string;
+    /** the sentence: "the player who triggered it", or a selection's title and name */
+    readonly label: string;
 };
 
 const producedBy = (
@@ -31,7 +32,7 @@ const producedBy = (
     const options: WiredBindingOption[] = nodeType.produces.map(binding => ({
         name: binding.name,
         kind: binding.kind,
-        from: nodeType.title,
+        label: binding.label ?? binding.name,
     }));
 
     // a field marked `produces` names its own output, so what the node contributes is
@@ -43,7 +44,9 @@ const producedBy = (
 
         if (typeof named !== 'string' || !named.startsWith('$')) continue;
 
-        for (const kind of field.bindingKinds) options.push({ name: named, kind, from: nodeType.title });
+        for (const kind of field.bindingKinds) {
+            options.push({ name: named, kind, label: `${nodeType.title} · ${named}` });
+        }
     }
 
     return options;
@@ -107,3 +110,7 @@ export const bindingsFor = (
     kinds: readonly string[],
 ): WiredBindingOption[] =>
     kinds.length === 0 ? [...options] : options.filter(option => kinds.includes(option.kind));
+
+/** The sentence for a `$name`, or the name itself when nothing on offer says it. */
+export const labelOfBinding = (options: readonly WiredBindingOption[], name: string): string =>
+    options.find(option => option.name === name)?.label ?? name;

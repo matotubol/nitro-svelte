@@ -1,21 +1,19 @@
 import type { WiredDocument, WiredNode, WiredNodeDocument } from './wiredDocument';
-import { isRecord, nodeOf } from './wiredDocument';
-import type { WiredFamily } from './wiredFamily';
-import { columnOfFamily, familyOfKind } from './wiredFamily';
+import { nodeOf } from './wiredDocument';
 import type { WiredNodeKind, WiredVocabulary } from './wiredVocabulary';
 import { kindFromTypeId, portsFromKind } from './wiredVocabulary';
 
 /*
- * The board is the document (D-E2), in the one shape a board can draw without wires
- * (D-E22): the triggers all start ONE chain; the chain is a line of nodes each continuing
- * on its pass port; a check's fail port and an effect's `failed` port hang an "otherwise"
- * chain off it; a check group (D-E21) holds member checks that are not on any chain.
- * Columns come from kinds, so a check may not follow an effect on the same chain — that
- * is the one order the columns could not tell the truth about.
+ * The script is the document (D-E2), in the one shape a script can draw without wires
+ * (D-E22, D-E30): the triggers all start ONE chain; the chain is a line of blocks in the
+ * author's order, each continuing on its pass port; a check's fail port and an effect's
+ * `failed` port hang an "otherwise" chain off it; a check group (D-E21) holds member
+ * checks that are not on any chain. Any order of checks, selections and effects is a
+ * chain, so nothing about kinds is refused here.
  *
  * A document in that shape is read into a WiredProgram and written back edge for edge;
- * a document in any other shape (a fork, a join, a cycle, a check after an effect) is
- * refused with the reason, and the editor shows it read-only rather than mangling it.
+ * a document in any other shape (a fork, a join, a cycle, two chains) is refused with the
+ * reason, and the editor shows it read-only rather than mangling it.
  */
 
 export type WiredShapeItem = {
@@ -81,11 +79,8 @@ const refuse: (reason: string) => never = reason => {
     throw new Refusal(reason);
 };
 
-const columnOf = (kind: WiredNodeKind | undefined): WiredFamily =>
-    columnOfFamily(familyOfKind(kind));
-
 /**
- * The document as a program, or why it is not one the board can draw. Every refusal names
+ * The document as a program, or why it is not one the script can draw. Every refusal names
  * the node it is about, because "this program is not a chain" tells an author nothing.
  */
 export const readProgram = (document: WiredDocument, info: WiredTypeInfo): WiredReading => {
@@ -120,7 +115,7 @@ const readShape = (
         return node ? info(node.type).kind : undefined;
     };
 
-    // one edge per port: a port with two is a fork, which no column order can show
+    // one edge per port: a port with two is a fork, which no script can show
     const edges = new Map<string, Map<string, string>>();
     const incoming = new Map<string, number>();
     const unused = new Set<string>();
@@ -187,7 +182,6 @@ const readShape = (
     const walk = (start: string | undefined): WiredShapeItem[] => {
         const items: WiredShapeItem[] = [];
         let key = start;
-        let pastEffects = false;
 
         while (key !== undefined) {
             if (visited.has(key)) refuse(quoted(key) + ' is reached twice');
@@ -201,13 +195,6 @@ const readShape = (
             const { kind, ports } = info(node.type);
 
             if (kind === 'Trigger') refuse(quoted(key) + ' is a trigger in the middle of a chain');
-
-            const column = columnOf(kind);
-
-            if (column === 'effect') pastEffects = true;
-            else if (column === 'check' && pastEffects) {
-                refuse(quoted(key) + ' is a check after an effect, which the columns cannot show');
-            }
 
             const branch = branchPort(ports);
             const otherwiseStart = branch === undefined ? undefined : edgeFrom(key, branch);
@@ -261,7 +248,7 @@ const readShape = (
     if (stray !== undefined) {
         const [from, port] = stray.split('|');
 
-        refuse(quoted(from) + ' has an edge on its ' + quoted(port) + ' port that leads nowhere the board can show');
+        refuse(quoted(from) + ' has an edge on its ' + quoted(port) + ' port that leads nowhere the script can show');
     }
 
     return { triggers, chain };
@@ -338,35 +325,9 @@ const nodeTypeOf = (program: WiredProgram, key: string): string =>
 export const nodeByKey = (program: WiredProgram, key: string): WiredNode | undefined =>
     program.nodes.find(node => node.key === key);
 
-/** The board's four columns, from the main chain; nesting stays on the items. */
-export type WiredBoard = {
-    readonly triggers: readonly WiredNode[];
-    readonly checks: readonly WiredShapeItem[];
-    readonly selections: readonly WiredShapeItem[];
-    readonly effects: readonly WiredShapeItem[];
-};
-
-export const boardOf = (program: WiredProgram, info: WiredTypeInfo): WiredBoard => {
-    const column = (item: WiredShapeItem): WiredFamily =>
-        columnOf(info(nodeTypeOf(program, item.key)).kind);
-
-    return {
-        triggers: program.shape.triggers
-            .map(key => nodeByKey(program, key))
-            .filter((node): node is WiredNode => node !== undefined),
-        checks: program.shape.chain.filter(item => column(item) === 'check'),
-        selections: program.shape.chain.filter(item => column(item) === 'selection'),
-        effects: program.shape.chain.filter(item => column(item) === 'effect'),
-    };
-};
-
 /** A program with nothing in it yet. */
 export const emptyProgram = (name: string): WiredProgram => ({
     name,
     nodes: [],
     shape: { triggers: [], chain: [] },
 });
-
-/** Whether a config carries anything worth writing; used when a document is normalised. */
-export const isEmptyConfig = (config: unknown): boolean =>
-    !isRecord(config) || Object.keys(config).length === 0;

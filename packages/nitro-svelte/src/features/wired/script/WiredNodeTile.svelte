@@ -1,14 +1,16 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
 
+    import { bindingsAt, labelOfBinding } from '../model/wiredBindings';
     import { FAMILY_STYLES, familyOfKind } from '../model/wiredFamily';
     import { delayOf, seconds, signalOf, summaryOf } from '../model/wiredSummary';
     import { wired } from '../wired.state.svelte';
 
     /*
-     * A placed node as a compact wired tile (D-E17): the family's band and glyph, the
-     * title, one summary line, and a meta strip for the delay chip, the signal chip and the
-     * mark that something is wrong. Nothing is edited here — one click opens its dialog.
+     * A placed block as one line of the script (D-E17, D-E30): the family's word at the
+     * left edge in its colour, the title, one summary line, and a meta strip for the delay
+     * chip, the signal chip and the mark that something is wrong. Nothing is edited here —
+     * one click opens its dialog.
      */
     type Props = { nodeKey: string };
 
@@ -18,12 +20,13 @@
     const nodeType = $derived(node ? wired.nodeType(node.type) : undefined);
     const style = $derived(FAMILY_STYLES[familyOfKind(nodeType?.kind ?? (node ? wired.typeInfo(node.type).kind : undefined))]);
     const title = $derived(nodeType ? i18n.t(nodeType.titleKey, nodeType.title) : (node?.type ?? ''));
-    const summary = $derived(node ? summaryOf(node, nodeType) : '');
+    const offered = $derived(wired.open?.program ? bindingsAt(wired.open.program, nodeKey, wired.vocabulary) : []);
+    const summary = $derived(node ? summaryOf(node, nodeType, name => labelOfBinding(offered, name)) : '');
     const delay = $derived(node ? delayOf(node) : 0);
     const signal = $derived(node ? signalOf(node, nodeType) : undefined);
     const negated = $derived(node?.config.negate === true);
     const problems = $derived(wired.problemsAt(nodeKey));
-    const selected = $derived(wired.dialog?.kind === 'node' && wired.dialog.key === nodeKey);
+    const selected = $derived(wired.isEditing(nodeKey));
 </script>
 
 {#if node}
@@ -33,9 +36,9 @@
         class:trouble={problems.length > 0}
         class:selected
         title={problems[0]}
-        onclick={() => wired.openDialog({ kind: 'node', key: nodeKey, isNew: false })}
+        onclick={() => wired.openNodeDialog(nodeKey)}
     >
-        <span class="band" style:background={style.colour}>{style.glyph}</span>
+        <span class="word" style:color={style.colour} style:border-color={style.colour}>{i18n.t(style.wordKey, style.word)}</span>
         <span class="text">
             <span class="title">{negated ? i18n.t('wired.not', 'Not') + ' ' : ''}{title}</span>
             <span class="summary">{summary}</span>
@@ -82,15 +85,19 @@
         border-color: #e0523e;
     }
 
-    .band {
+    .word {
         display: flex;
-        width: 22px;
+        width: 56px;
         flex: none;
         align-items: center;
-        justify-content: center;
-        color: rgb(0 0 0 / 0.7);
-        font-size: 12px;
+        justify-content: flex-end;
+        padding-right: 6px;
+        border-right: 3px solid;
+        background: rgb(0 0 0 / 0.25);
+        font-size: 10px;
         font-weight: 700;
+        text-transform: lowercase;
+        white-space: nowrap;
     }
 
     .text {

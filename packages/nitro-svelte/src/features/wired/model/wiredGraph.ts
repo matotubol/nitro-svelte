@@ -1,21 +1,24 @@
 import type { WiredNode } from './wiredDocument';
-import { columnOfFamily, familyOfKind } from './wiredFamily';
-import type { WiredProgram, WiredShape, WiredShapeItem, WiredTypeInfo } from './wiredLayout';
-import { nodeByKey } from './wiredLayout';
+import type { WiredProgram, WiredShape, WiredShapeItem } from './wiredLayout';
 
 /*
- * Every edit the board can make, as a pure function from one program value to the next
+ * Every edit the script can make, as a pure function from one program value to the next
  * (D-E6). Nothing here mutates: the state swaps the whole value and every view re-renders
- * from it, which is the whole fix for the unreactive editor this replaces. The author never
- * draws an edge — placing a node is the only wiring gesture, and these functions know where
- * each family lands (D-E9).
+ * from it. The author never draws an edge — placing a block is the only wiring gesture,
+ * and where it lands is where the "+" was pressed (D-E30): after a block, at the foot,
+ * inside a group, under a check's otherwise, or right before the block whose field asked
+ * for a new selection (D-E32).
  */
 
 /** Where a new node goes. */
 export type WiredPlacement =
     | { readonly at: 'trigger' }
-    /** onto the main chain, in its family's place */
-    | { readonly at: 'chain' }
+    /** at the foot of the main chain */
+    | { readonly at: 'end' }
+    /** right after this block, in whatever run it sits */
+    | { readonly at: 'after'; readonly key: string }
+    /** right before this block, in whatever run it sits */
+    | { readonly at: 'before'; readonly key: string }
     /** into a check group */
     | { readonly at: 'member'; readonly groupKey: string }
     /** into what runs when a node fails */
@@ -39,22 +42,99 @@ export const freshKey = (program: WiredProgram, type: string): string => {
     }
 };
 
-/** Where on a chain a node of this kind lands: gates before the first effect, effects at the end. */
-const insertIndex = (
-    chain: readonly WiredShapeItem[],
-    program: WiredProgram,
-    info: WiredTypeInfo,
-    kindColumn: string,
-): number => {
-    if (kindColumn === 'effect') return chain.length;
+/**
+ * Rewrites the one run (the chain, a group's members, an otherwise chain) that holds
+ * `key`, leaving every other run as it was; undefined when no run holds it, or when the
+ * rewrite had nothing to change.
+ */
+const rewriteRunOf = (
+    items: readonly WiredShapeItem[],
+    key: string,
+    rewrite: (run: readonly WiredShapeItem[], index: number) => WiredShapeItem[] | undefined,
+): WiredShapeItem[] | undefined => {
+    const index = items.findIndex(item => item.key === key);
 
-    const index = chain.findIndex(item => columnOfItem(program, info, item) === 'effect');
+    if (index >= 0) return rewrite(items, index);
 
-    return index < 0 ? chain.length : index;
+    for (let position = 0; position < items.length; position++) {
+        const item = items[position];
+        const members = rewriteRunOf(item.members, key, rewrite);
+        const otherwise = members ? undefined : rewriteRunOf(item.otherwise, key, rewrite);
+
+        if (!members && !otherwise) continue;
+
+        const next = [...items];
+
+        next[position] = { ...item, members: members ?? item.members, otherwise: otherwise ?? item.otherwise };
+
+        return next;
+    }
+
+    return undefined;
 };
 
-const columnOfItem = (program: WiredProgram, info: WiredTypeInfo, item: WiredShapeItem): string =>
-    columnOfFamily(familyOfKind(info(nodeByKey(program, item.key)?.type ?? '').kind));
+const spliced = (run: readonly WiredShapeItem[], index: number, item: WiredShapeItem): WiredShapeItem[] => {
+    const next = [...run];
+
+    next.splice(index, 0, item);
+
+    return next;
+};
+
+export const addNode = (
+    program: WiredProgram,
+    node: WiredNode,
+    placement: WiredPlacement,
+): WiredProgram => {
+    const nodes = [...program.nodes, node];
+    const shape = program.shape;
+    const item = leaf(node.key);
+
+    switch (placement.at) {
+        case 'trigger':
+            return { ...program, nodes, shape: { ...shape, triggers: [...shape.triggers, node.key] } };
+        case 'end':
+            return { ...program, nodes, shape: { ...shape, chain: [...shape.chain, item] } };
+        case 'after':
+        case 'before': {
+            // after a trigger is the head of the chain: the triggers all start it
+            if (shape.triggers.includes(placement.key)) {
+                return { ...program, nodes, shape: { ...shape, chain: [item, ...shape.chain] } };
+            }
+
+            const offset = placement.at === 'after' ? 1 : 0;
+            const chain = rewriteRunOf(shape.chain, placement.key, (run, index) => spliced(run, index + offset, item));
+
+            return { ...program, nodes, shape: { ...shape, chain: chain ?? [...shape.chain, item] } };
+        }
+        case 'member':
+            return {
+                ...program,
+                nodes,
+                shape: {
+                    ...shape,
+                    chain: mapItems(shape.chain, candidate =>
+                        candidate.key === placement.groupKey
+                            ? { ...candidate, members: [...candidate.members, item] }
+                            : candidate,
+                    ),
+                },
+            };
+        case 'otherwise':
+            return {
+                ...program,
+                nodes,
+                shape: {
+                    ...shape,
+                    chain: mapItems(shape.chain, candidate =>
+                        candidate.key === placement.ownerKey
+                            ? { ...candidate, otherwise: [...candidate.otherwise, item] }
+                            : candidate,
+                    ),
+                },
+            };
+    }
+};
 
 const mapItems = (
     items: readonly WiredShapeItem[],
@@ -67,56 +147,6 @@ const mapItems = (
             otherwise: mapItems(item.otherwise, visit),
         }),
     );
-
-export const addNode = (
-    program: WiredProgram,
-    node: WiredNode,
-    placement: WiredPlacement,
-    info: WiredTypeInfo,
-): WiredProgram => {
-    const nodes = [...program.nodes, node];
-    const shape = program.shape;
-
-    switch (placement.at) {
-        case 'trigger':
-            return { ...program, nodes, shape: { ...shape, triggers: [...shape.triggers, node.key] } };
-        case 'chain': {
-            const column = columnOfFamily(familyOfKind(info(node.type).kind));
-            const index = insertIndex(shape.chain, program, info, column);
-            const chain = [...shape.chain];
-
-            chain.splice(index, 0, leaf(node.key));
-
-            return { ...program, nodes, shape: { ...shape, chain } };
-        }
-        case 'member':
-            return {
-                ...program,
-                nodes,
-                shape: {
-                    ...shape,
-                    chain: mapItems(shape.chain, item =>
-                        item.key === placement.groupKey
-                            ? { ...item, members: [...item.members, leaf(node.key)] }
-                            : item,
-                    ),
-                },
-            };
-        case 'otherwise':
-            return {
-                ...program,
-                nodes,
-                shape: {
-                    ...shape,
-                    chain: mapItems(shape.chain, item =>
-                        item.key === placement.ownerKey
-                            ? { ...item, otherwise: [...item.otherwise, leaf(node.key)] }
-                            : item,
-                    ),
-                },
-            };
-    }
-};
 
 /** Every key under an item, the item itself included. */
 const keysUnder = (item: WiredShapeItem): string[] => [
@@ -162,65 +192,31 @@ export const removeNode = (program: WiredProgram, key: string): WiredProgram => 
 export const removalCount = (program: WiredProgram, key: string): number =>
     program.nodes.length - removeNode(program, key).nodes.length - 1;
 
-/**
- * Moves a node one place up or down among the nodes drawn in its column, in whatever
- * list it sits in; the underlying chain order moves with it, so the document agrees.
- */
-export const moveNode = (
-    program: WiredProgram,
-    key: string,
-    delta: -1 | 1,
-    info: WiredTypeInfo,
-): WiredProgram => {
+/** Moves a node one place up or down in the run it sits in; the document's edges follow. */
+export const moveNode = (program: WiredProgram, key: string, delta: -1 | 1): WiredProgram => {
     const shape = program.shape;
 
-    if (shape.triggers.includes(key)) {
-        const triggers = [...shape.triggers];
-        const index = triggers.indexOf(key);
+    // undefined at the end of a run: the same value comes back, which is what the state
+    // checks before it saves
+    const swapped = (run: readonly WiredShapeItem[], index: number): WiredShapeItem[] | undefined => {
         const target = index + delta;
 
-        if (target < 0 || target >= triggers.length) return program;
+        if (target < 0 || target >= run.length) return undefined;
 
-        [triggers[index], triggers[target]] = [triggers[target], triggers[index]];
+        const next = [...run];
 
-        return withShape(program, { ...shape, triggers });
-    }
+        [next[index], next[target]] = [next[target], next[index]];
 
-    const swapIn = (items: readonly WiredShapeItem[]): WiredShapeItem[] | undefined => {
-        const index = items.findIndex(item => item.key === key);
-
-        if (index < 0) {
-            const next = items.map(item => {
-                const members = swapIn(item.members);
-                const otherwise = swapIn(item.otherwise);
-
-                if (!members && !otherwise) return item;
-
-                return { ...item, members: members ?? item.members, otherwise: otherwise ?? item.otherwise };
-            });
-
-            return next.some((item, position) => item !== items[position]) ? next : undefined;
-        }
-
-        const column = columnOfItem(program, info, items[index]);
-        const siblings = items
-            .map((item, position) => ({ item, position }))
-            .filter(({ item }) => columnOfItem(program, info, item) === column);
-        const place = siblings.findIndex(({ position }) => position === index);
-        const target = place + delta;
-
-        if (target < 0 || target >= siblings.length) return [...items];
-
-        const neighbour = siblings[target];
-
-        const moved = [...items];
-
-        [moved[index], moved[neighbour.position]] = [moved[neighbour.position], moved[index]];
-
-        return moved;
+        return next;
     };
 
-    const chain = swapIn(shape.chain);
+    if (shape.triggers.includes(key)) {
+        const triggers = swapped(shape.triggers.map(leaf), shape.triggers.indexOf(key))?.map(item => item.key);
+
+        return triggers ? withShape(program, { ...shape, triggers }) : program;
+    }
+
+    const chain = rewriteRunOf(shape.chain, key, swapped);
 
     return chain ? withShape(program, { ...shape, chain }) : program;
 };

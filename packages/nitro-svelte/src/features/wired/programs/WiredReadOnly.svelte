@@ -7,7 +7,7 @@
     import { wired } from '../wired.state.svelte';
 
     /*
-     * A program written in a shape the columns cannot tell the truth about (D-E26): every
+     * A program written in a shape the script cannot tell the truth about (D-E26): every
      * node is still shown, in its family's colours, with the reason on top; nothing is
      * editable and nothing is rewritten.
      */
@@ -26,7 +26,7 @@
             {@const nodeType = wired.nodeType(node.type)}
             {@const style = FAMILY_STYLES[familyOfKind(nodeType?.kind ?? wired.typeInfo(node.type).kind)]}
             <div class="node">
-                <span class="band" style:background={style.colour}>{style.glyph}</span>
+                <span class="word" style:color={style.colour} style:border-color={style.colour}>{i18n.t(style.wordKey, style.word)}</span>
                 <span class="text">
                     <span class="title">{nodeType ? i18n.t(nodeType.titleKey, nodeType.title) : node.type}</span>
                     <span class="summary">{summaryOf(node, nodeType)}</span>
@@ -53,8 +53,8 @@
     }
 
     .nodes {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        display: flex;
+        flex-direction: column;
         gap: 6px;
     }
 
@@ -67,13 +67,16 @@
         overflow: hidden;
     }
 
-    .band {
+    .word {
         display: flex;
-        width: 22px;
+        width: 56px;
         flex: none;
         align-items: center;
-        justify-content: center;
-        color: rgb(0 0 0 / 0.7);
+        justify-content: flex-end;
+        padding-right: 6px;
+        border-right: 3px solid;
+        background: rgb(0 0 0 / 0.25);
+        font-size: 10px;
         font-weight: 700;
     }
 

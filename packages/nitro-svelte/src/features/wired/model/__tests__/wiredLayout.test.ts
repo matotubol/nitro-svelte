@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { WiredDocument } from '../wiredDocument';
-import { boardOf, readProgram, typeInfoOf, writeDocument } from '../wiredLayout';
+import { readProgram, typeInfoOf, writeDocument } from '../wiredLayout';
 import { vocabulary } from './vocabularyFixture';
 
 const info = typeInfoOf(vocabulary());
@@ -20,7 +20,7 @@ const MARATHON: WiredDocument = {
         { key: 'sorry', type: 'effect.say', config: { speaker: '$actor', text: 'Not yet' } },
         { key: 'exits', type: 'selector.furni_picks', config: { as: '$exits', items: [{ furniId: 7 }] } },
         { key: 'wait', type: 'control.delay', config: { ms: 1000 } },
-        { key: 'go', type: 'effect.relocate', config: { targets: '$actor', to: '$exits', pick: 'random' } },
+        { key: 'go', type: 'effect.relocate', config: { targets: '$actor', to: { binding: '$exits' }, pick: 'random' } },
     ],
     edges: [
         { from: 'enter', to: 'level' },
@@ -55,13 +55,22 @@ describe('readProgram', () => {
         expect(program.shape.chain[0].otherwise.map(item => item.key)).toEqual(['sorry']);
     });
 
-    it('puts every chain item in the column its kind names, nesting kept', () => {
-        const board = boardOf(read(MARATHON), info);
+    it('reads a check after an effect as the author wrote it (D-E30)', () => {
+        const program = read({
+            nodes: [
+                { key: 't', type: 'trigger.signal' },
+                { key: 'a', type: 'effect.say', config: { text: 'first' } },
+                { key: 'c', type: 'condition.variable_compare', config: { variable: 'v', value: 1 } },
+                { key: 'b', type: 'effect.say', config: { text: 'second' } },
+            ],
+            edges: [
+                { from: 't', to: 'a' },
+                { from: 'a', to: 'c' },
+                { from: 'c', fromPort: 'true', to: 'b' },
+            ],
+        });
 
-        expect(board.triggers.map(node => node.key)).toEqual(['enter', 'lap']);
-        expect(board.checks.map(item => item.key)).toEqual(['level']);
-        expect(board.selections.map(item => item.key)).toEqual(['exits']);
-        expect(board.effects.map(item => item.key)).toEqual(['wait', 'go']);
+        expect(program.shape.chain.map(item => item.key)).toEqual(['a', 'c', 'b']);
     });
 
     it('reads a check group as members off the chain, nested to depth', () => {
@@ -108,7 +117,7 @@ describe('readProgram', () => {
         expect(program.shape.chain.map(item => item.key)).toEqual(['a', 'b']);
     });
 
-    it('hangs a failed effect\'s otherwise chain off it, and nests one inside the other', () => {
+    it("hangs a failed effect's otherwise chain off it, and nests one inside the other", () => {
         const program = read({
             nodes: [
                 { key: 't', type: 'trigger.signal' },
@@ -133,15 +142,13 @@ describe('readProgram', () => {
         expect(claim.otherwise[1].otherwise.map(item => item.key)).toEqual(['twice']);
     });
 
-    it('refuses the shapes the columns cannot tell the truth about, naming the node', () => {
+    it('refuses the shapes a script cannot tell the truth about, naming the node', () => {
         const trigger = { key: 't', type: 'trigger.signal' };
         const say = (key: string) => ({ key, type: 'effect.say' });
-        const check = (key: string) => ({ key, type: 'condition.variable_compare' });
 
         expect(refusal({ nodes: [trigger, say('a'), say('b')], edges: [{ from: 't', to: 'a' }, { from: 't', to: 'b' }] })).toContain('"t" forks');
         expect(refusal({ nodes: [trigger, say('a'), say('b')], edges: [{ from: 't', to: 'a' }, { from: 'a', to: 'b' }, { from: 'b', to: 'a' }] })).toContain('"a" is reached twice');
         expect(refusal({ nodes: [trigger, say('a'), say('b')], edges: [{ from: 't', to: 'a' }] })).toContain('"b" is not on the chain');
-        expect(refusal({ nodes: [trigger, say('a'), check('c'), say('b')], edges: [{ from: 't', to: 'a' }, { from: 'a', to: 'c' }, { from: 'c', fromPort: 'true', to: 'b' }] })).toContain('"c" is a check after an effect');
         expect(refusal({ nodes: [trigger, { key: 'u', type: 'trigger.signal' }, say('a'), say('b')], edges: [{ from: 't', to: 'a' }, { from: 'u', to: 'b' }] })).toContain('do not all start the same chain');
         expect(refusal({ nodes: [say('a'), say('b')], edges: [] })).toContain('both start a chain');
         expect(refusal({ nodes: [trigger, say('a'), say('a')], edges: [] })).toContain('share the key "a"');
@@ -167,7 +174,7 @@ describe('writeDocument', () => {
         expect(read(written).shape).toEqual(program.shape);
     });
 
-    it('writes a group\'s members into its config and nothing else about them', () => {
+    it("writes a group's members into its config and nothing else about them", () => {
         const program = read({
             nodes: [
                 { key: 't', type: 'trigger.signal' },

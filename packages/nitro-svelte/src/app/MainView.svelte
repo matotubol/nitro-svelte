@@ -2,7 +2,6 @@
     import { untrack } from 'svelte';
 
     import { registerBackgroundHandlers } from '#base/features/background.svelte';
-    import { loadOverlayFeature } from '#base/features/registry';
     import { roomFurnitureHandler } from '#base/core/room/handlers/roomFurniture.handler.svelte';
     import { roomEntryHandler } from '#base/core/room/handlers/roomEntry.handler.svelte';
     import { roomLifecycleHandler } from '#base/core/room/handlers/roomLifecycle.handler.svelte';
@@ -14,7 +13,6 @@
     import { walletHandler } from '#base/core/user/wallet.handler.svelte';
     import { socket } from '#base/core/net/socket.svelte';
     import { user } from '#base/core/user/user.state.svelte';
-    import { windows } from '#base/core/windows.state.svelte';
     import { wallet } from '#base/core/user/wallet.state.svelte';
     import GpuStatsOverlay from '#base/core/diagnostics/GpuStatsOverlay.svelte';
     import ChatView from '#base/features/chat';
@@ -62,7 +60,7 @@
 </script>
 
 <!-- The stage owns the whole screen; every piece of chrome floats over it in #ui-container,
-     so opening a window never resizes the canvas or moves the camera (D-E1). -->
+     so opening a window never resizes the canvas or moves the camera. -->
 <RoomStageHost />
 <div
     id="ui-container"
@@ -77,12 +75,6 @@
     <RoomDoorView />
     <RoomDoorbellView />
     <FeatureHost />
-    <!-- a band over the canvas, not a panel: the feature draws its own chrome (D-E1) -->
-    {#if windows.isVisible('wired')}
-        {#await loadOverlayFeature('wired') then View}
-            <View />
-        {/await}
-    {/if}
     <ToolbarView />
     <GameDataBanner />
     <ReconnectOverlay />

@@ -20,7 +20,7 @@
     };
 
     const select = (id: number) => {
-        if (id === activeId) wired.openDialog({ kind: 'program' });
+        if (id === activeId) wired.openProgramDialog();
         else wired.selectProgram(id);
     };
 </script>

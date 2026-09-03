@@ -6,7 +6,7 @@ import { defaultConfig, kindFromTypeId, needsConfiguring, parseVocabulary } from
 import { vocabulary, VOCABULARY_JSON } from './vocabularyFixture';
 
 describe('parseVocabulary', () => {
-    it('reads version 3 with the common fields appended to every node of the kind', () => {
+    it('reads version 4 with the common fields appended to every node of the kind', () => {
         const vocab = vocabulary();
         const say = vocab.nodes.find(node => node.type === 'effect.say');
         const compare = vocab.nodes.find(node => node.type === 'condition.variable_compare');
@@ -18,16 +18,31 @@ describe('parseVocabulary', () => {
         expect(vocab.nodes.find(node => node.type === 'condition.any')?.fields[0].nodeKinds).toEqual(['Condition']);
     });
 
-    it('still reads version 2 and refuses anything else', () => {
-        const two = JSON.parse(VOCABULARY_JSON) as { version: number };
+    it('reads the subject forms and the binding sentences a version-4 server publishes', () => {
+        const vocab = vocabulary();
+        const relocate = vocab.nodes.find(node => node.type === 'effect.relocate');
+        const stepOn = vocab.nodes.find(node => node.type === 'trigger.player_step_on');
 
-        two.version = 2;
+        expect(relocate?.fields[0].kind).toBe('Subject');
+        expect(relocate?.fields[0].subjectForms).toEqual(['binding', 'furni', 'players']);
+        expect(relocate?.fields[1].subjectForms).toEqual(['binding', 'furni', 'tile', 'tiles']);
+        expect(stepOn?.produces[0]).toEqual({ name: '$actor', kind: 'Entity', label: 'the player who stepped on it' });
+    });
 
-        expect(parseVocabulary(JSON.stringify(two))?.nodes).toHaveLength(12);
+    it('still reads versions 2 and 3, without the sentences, and refuses anything else', () => {
+        const older = JSON.parse(VOCABULARY_JSON) as { version: number };
 
-        two.version = 9;
+        older.version = 3;
 
-        expect(parseVocabulary(JSON.stringify(two))).toBeUndefined();
+        expect(parseVocabulary(JSON.stringify(older))?.nodes).toHaveLength(12);
+
+        older.version = 2;
+
+        expect(parseVocabulary(JSON.stringify(older))?.nodes).toHaveLength(12);
+
+        older.version = 9;
+
+        expect(parseVocabulary(JSON.stringify(older))).toBeUndefined();
         expect(parseVocabulary('not json')).toBeUndefined();
         expect(parseVocabulary('')).toBeUndefined();
     });
@@ -38,8 +53,8 @@ describe('parseVocabulary', () => {
         const stepOn = vocab.nodes.find(node => node.type === 'trigger.player_step_on');
         const say = vocab.nodes.find(node => node.type === 'effect.say');
 
-        expect(relocate && defaultConfig(relocate)).toEqual({ targets: '$actor', pick: 'first', delayMs: 0 });
-        expect(relocate && needsConfiguring(relocate)).toBe(false);
+        expect(relocate && defaultConfig(relocate)).toEqual({ targets: { binding: '$actor' }, pick: 'first', delayMs: 0 });
+        expect(relocate && needsConfiguring(relocate)).toBe(true);
         expect(stepOn && needsConfiguring(stepOn)).toBe(false);
         expect(say && needsConfiguring(say)).toBe(true);
     });
@@ -54,11 +69,13 @@ describe('summaryOf', () => {
     const vocab = vocabulary();
     const typeOf = (type: string) => vocab.nodes.find(node => node.type === type);
     const node = (type: string, config: Record<string, unknown>): WiredNode => ({ key: 'k', type, override: false, config });
+    const labelOf = (name: string) => (name === '$actor' ? 'the player' : name);
 
-    it('says the config in the schema\'s order, common fields left to the chips', () => {
+    it("says the config in the schema's order, common fields left to the chips", () => {
         expect(summaryOf(node('condition.variable_compare', { variable: 'lvl', subject: '$actor', comparison: 'GreaterThanOrEqual', value: 10, negate: true }), typeOf('condition.variable_compare'))).toBe('lvl $actor ≥');
         expect(summaryOf(node('selector.furni_picks', { as: '$exits', items: [{}, {}] }), typeOf('selector.furni_picks'))).toBe('→ $exits 2 pieces');
-        expect(summaryOf(node('effect.say', { speaker: '$actor', text: 'hi', delayMs: 1500 }), typeOf('effect.say'))).toBe('$actor “hi”');
+        expect(summaryOf(node('effect.say', { speaker: '$actor', text: 'hi', delayMs: 1500 }), typeOf('effect.say'), labelOf)).toBe('the player “hi”');
+        expect(summaryOf(node('effect.relocate', { targets: { furni: [{}, {}, {}] }, to: { tile: { x: 3, y: 4 } } }), typeOf('effect.relocate'))).toBe('3 pieces 3, 4');
         expect(summaryOf(node('trigger.player_step_on', {}), typeOf('trigger.player_step_on'))).toBe('does trigger.player_step_on');
         expect(summaryOf(node('effect.gone', {}), undefined)).toBe('effect.gone');
     });

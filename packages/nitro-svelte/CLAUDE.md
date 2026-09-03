@@ -282,19 +282,16 @@ by MainView: packets + state only, never view components, or the chunk split die
 
 Window names are typed: `WindowName` in `core/windows.state.svelte.ts` is the
 client's window sitemap — `FeatureWindowName` entries must have a `FEATURES` registry
-entry, `OverlayWindowName` entries an `OVERLAY_FEATURES` one (`satisfies` fails the build
-the moment either pair drifts), `PanelWindowName` entries are self-mounted panels that
-borrow open/close and stacking (the infostand). A typo'd name is a compile error, and
-every `FloatingPanel` id is a `WindowName`.
+entry (`satisfies` fails the build the moment the pair drifts), `PanelWindowName` entries
+are self-mounted panels that borrow open/close and stacking (the infostand). A typo'd name
+is a compile error, and every `FloatingPanel` id is a `WindowName`.
 
-**Floating and overlay are the same lazy contract, two mountings.** An overlay window
-(the wired editor, D-E1) is a feature folder like any other and loads through
-`loadOverlayFeature`, so it keeps its own chunk; what differs is that MainView mounts it
-in `#ui-container` and the feature draws its own chrome — a band over the canvas that
-never resizes the stage host, so opening it never moves the camera. It reports what it
-covers through `windows.setBottomInset` so chrome anchored at the bottom (the chat input)
-lifts out from under it. `FeatureHost` never sees it, which is why `isFeatureName` keys
-on `FEATURES` alone.
+**One window, several panels.** A feature whose root view opens more panels at once (the
+wired editor's dialogs, D-E31) mounts each on a `FloatingPanel` with the SAME window name
+and an `instance` of its own; stacking keys on the pair, the instances are the feature's
+private state, and none of them is a window name. The feature's root view draws its own
+`FloatingPanel` too (sized and resizable when it fills a frame), so `FeatureHost` mounts
+it like any other window.
 
 **A window name is a surface, not a data instance.** A hundred wired behaviours are
 ONE `wired` window whose content switches on the packet's layout code through a
@@ -311,7 +308,7 @@ keep full names (Naming). `features/room/` is the model: `build/` and `widgets/`
 inside it, one index exporting both, and the deep-import rules apply to the cluster
 as a whole. The same shape serves ONE feature whose components fall into unrelated
 concerns: `features/wired/` keeps its state and handlers at the root and splits its
-~30 components into `board/ chooser/ modal/ fields/ programs/`, each folder holding
+~30 components into `script/ chooser/ dialogs/ fields/ programs/`, each folder holding
 its components directly, with `model/` for the rune-free logic (`.ts` only, all
 unit-tested). A flat `components/` of thirty files is the drift this avoids; a feature
 under about fifteen components stays flat.

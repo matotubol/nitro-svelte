@@ -43,11 +43,13 @@ import {
     setConfig,
     setOverride,
 } from './model/wiredGraph';
-import type { WiredBoard, WiredProgram, WiredTypeInfo } from './model/wiredLayout';
-import { boardOf, emptyProgram, readProgram, typeInfoOf, writeDocument } from './model/wiredLayout';
+import type { WiredProgram, WiredTypeInfo } from './model/wiredLayout';
+import { emptyProgram, readProgram, typeInfoOf, writeDocument } from './model/wiredLayout';
+import type { WiredSubject } from './model/wiredSubject';
+import { pickOfForm, subjectFromPick } from './model/wiredSubject';
 import type { WiredProblem } from './model/wiredValidation';
 import { problemsOf } from './model/wiredValidation';
-import type { WiredFieldKind, WiredNodeType, WiredVocabulary } from './model/wiredVocabulary';
+import type { WiredFieldKind, WiredNodeType, WiredSubjectForm, WiredVocabulary } from './model/wiredVocabulary';
 import { defaultConfig, needsConfiguring, parseVocabulary } from './model/wiredVocabulary';
 
 /** One row of the room's program list. */
@@ -101,14 +103,14 @@ export type WiredRuntimeStatus = {
 /** Where the open program stands against the room: what the save strip says (C5). */
 export type WiredSaveState = 'clean' | 'queued' | 'saving' | 'refused' | 'conflict' | 'denied';
 
-/** A document the board cannot edit, shown as it is with the reason. */
+/** A document the script cannot edit, shown as it is with the reason. */
 export type WiredReadOnly = {
     readonly reason: string;
     readonly name: string;
     readonly nodes: readonly WiredNode[];
 };
 
-/** The program on the board: the draft the author edits, against the version the room holds. */
+/** The program on the script: the draft the author edits, against the version the room holds. */
 export type WiredOpenProgram = {
     /** zero until the first save lands */
     readonly id: number;
@@ -119,19 +121,46 @@ export type WiredOpenProgram = {
     readonly dirty: boolean;
 };
 
-/** The one dialog open over the board, if any — a tile's, the chooser, or the program's own. */
+/** A dialog's unsaved settings; the program takes them only on its Save. */
+export type WiredDraft = {
+    readonly config: Readonly<Record<string, unknown>>;
+    readonly override: boolean;
+};
+
+/** A field in an open dialog waiting for the name of a selection being added for it (D-E32). */
+export type WiredFill = {
+    readonly instance: string;
+    readonly field: string;
+};
+
+/** The windows open beside the editor (D-E31): a block's dialog, the chooser, the program's own. Each is its own panel. */
 export type WiredDialog =
-    | { readonly kind: 'node'; readonly key: string; readonly isNew: boolean }
-    | { readonly kind: 'chooser'; readonly placement: WiredPlacement; readonly family: WiredFamily }
-    | { readonly kind: 'program' }
-    | { readonly kind: 'variables' };
+    | {
+          readonly kind: 'node';
+          readonly instance: string;
+          readonly key: string;
+          readonly isNew: boolean;
+          readonly draft: WiredDraft;
+          readonly fill: WiredFill | undefined;
+      }
+    | {
+          readonly kind: 'chooser';
+          readonly instance: string;
+          readonly placement: WiredPlacement;
+          readonly family: WiredFamily;
+          readonly fill: WiredFill | undefined;
+      }
+    | { readonly kind: 'program'; readonly instance: string };
+
+export type WiredWindowSize = { readonly width: number; readonly height: number };
 
 /** The server caps saves at one a second per room; a save inside the window waits it out. */
 const MIN_SAVE_INTERVAL_MS = 1000;
 
-const MIN_HEIGHT = 240;
-const DEFAULT_HEIGHT_FRACTION = 0.5;
-const MAX_HEIGHT_FRACTION = 0.7;
+const DEFAULT_WIDTH_FRACTION = 0.46;
+const DEFAULT_HEIGHT_FRACTION = 0.7;
+const MIN_WIDTH = 360;
+const MIN_HEIGHT = 260;
 const NEW_PROGRAM_NAME = 'New program';
 
 const messageOf = (result: WiredSaveResult): string => {
@@ -155,13 +184,14 @@ const messageOf = (result: WiredSaveResult): string => {
 
 /*
  * The editor's domain state: the vocabulary the forms are rendered from, the room's
- * programs, the one open on the board, the dialog over it and the save machine (C5).
+ * programs, the one open on the script, the dialogs beside it and the save machine (C5).
  *
- * One rule fixes what the last editor got wrong (D-E6): a program is a VALUE. Every edit
+ * One rule fixes what the first editor got wrong (D-E6): a program is a VALUE. Every edit
  * is a pure function in model/wiredGraph that returns the next value, and `open` is
- * swapped wholesale, so every tile re-renders from it. Nothing here mutates inside a
- * document, and nothing here renders or listens — the handlers write, the views read,
- * every composer leaves from an action below.
+ * swapped wholesale, so every block re-renders from it. A dialog's draft lives here too,
+ * so a selection added for one of its fields can hand its name back (D-E32). Nothing here
+ * mutates inside a document, and nothing here renders or listens — the handlers write,
+ * the views read, every composer leaves from an action below.
  */
 export class WiredState {
     /** the vocabulary as the server published it, or undefined until it lands */
@@ -180,16 +210,17 @@ export class WiredState {
     /** what the room refused about the open program, from a load or a save */
     refusals: WiredRefusal[] = $state.raw([]);
     saveState: WiredSaveState = $state('clean');
-    /** somebody else saved the open program over the version on the board (D-W19) */
+    /** somebody else saved the open program over the version on the script (D-W19) */
     changedBy: { readonly name: string; readonly version: number } | undefined = $state.raw(undefined);
 
-    dialog: WiredDialog | undefined = $state.raw(undefined);
+    /** the panels open beside the editor, oldest first */
+    dialogs: WiredDialog[] = $state.raw([]);
 
     variables: WiredVariableRow[] = $state.raw([]);
     status: WiredRuntimeStatus | undefined = $state.raw(undefined);
 
-    /** the band's height in px; read once from the tab, owned by the drag afterwards */
-    height = $state(0);
+    /** the editor window's size; undefined until the author resizes it or the tab remembers one */
+    windowSize: WiredWindowSize | undefined = $state.raw(undefined);
 
     private readonly timers = new TimerBag();
     private saving = false;
@@ -198,6 +229,7 @@ export class WiredState {
     private lastSaveAt = 0;
     /** which program the save in flight is for; a switch mid-flight leaves its answer to the list */
     private inFlightId = -1;
+    private nextInstance = 1;
 
     constructor() {
         connectionScope.onReset(() => {
@@ -216,12 +248,6 @@ export class WiredState {
     /** How the reader tells a type's kind and ports: the vocabulary's word, or the id's own. */
     get typeInfo(): WiredTypeInfo {
         return typeInfoOf(this.vocabulary);
-    }
-
-    get board(): WiredBoard | undefined {
-        const program = this.open?.program;
-
-        return program ? boardOf(program, this.typeInfo) : undefined;
     }
 
     /** What the compiler would refuse, said before the save leaves. */
@@ -259,12 +285,21 @@ export class WiredState {
         return this.open?.program?.nodes.find(node => node.key === key);
     }
 
-    /** The messages about one tile: the room's refusals first, then what would be refused. */
+    /** The messages about one block: the room's refusals first, then what would be refused. */
     problemsAt(key: string): string[] {
         return [
             ...this.refusals.filter(refusal => refusal.nodeKey === key).map(refusal => refusal.message),
             ...this.problems.filter(problem => problem.nodeKey === key).map(problem => problem.message),
         ];
+    }
+
+    /** Whether a block has its dialog open. */
+    isEditing(key: string): boolean {
+        return this.dialogs.some(dialog => dialog.kind === 'node' && dialog.key === key);
+    }
+
+    dialog(instance: string): WiredDialog | undefined {
+        return this.dialogs.find(dialog => dialog.instance === instance);
     }
 
     // ---- what the handlers write ----
@@ -293,10 +328,10 @@ export class WiredState {
         if (open && open.id > 0 && !programs.some(row => row.id === open.id)) {
             this.open = undefined;
             this.refusals = [];
-            this.dialog = undefined;
+            this.dialogs = [];
         }
 
-        // the board always shows a program when the room has one
+        // the script always shows a program when the room has one
         if (!this.open && programs.length > 0 && !denied) this.openProgram(programs[0].id);
     }
 
@@ -320,7 +355,7 @@ export class WiredState {
         this.refusals = refusals;
         this.saveState = 'clean';
         this.changedBy = undefined;
-        this.dialog = undefined;
+        this.dialogs = [];
         this.queued = false;
     }
 
@@ -330,7 +365,7 @@ export class WiredState {
 
         const open = this.open;
 
-        // the answer belongs to a program the board has moved on from; the list still moves
+        // the answer belongs to a program the script has moved on from; the list still moves
         if (!open || this.inFlightId !== open.id) {
             this.listPrograms();
 
@@ -390,7 +425,7 @@ export class WiredState {
 
         if (open && open.id === programId && version > open.serverVersion) {
             if (!open.dirty && !this.saving && this.saveState === 'clean') {
-                // nothing of ours to lose: the board follows the room (D-E13)
+                // nothing of ours to lose: the script follows the room (D-E13)
                 this.openProgram(programId);
             } else {
                 this.changedBy = { name: byName, version };
@@ -430,7 +465,7 @@ export class WiredState {
         socket.send(new WiredGetProgramComposer({ programId }));
     }
 
-    /** The tab strip: the program already on the board stays. */
+    /** The tab strip: the program already on the script stays. */
     selectProgram(programId: number): void {
         if (this.open?.id === programId) return;
 
@@ -449,7 +484,7 @@ export class WiredState {
         this.refusals = [];
         this.saveState = 'clean';
         this.changedBy = undefined;
-        this.dialog = { kind: 'program' };
+        this.dialogs = [{ kind: 'program', instance: this.instance() }];
     }
 
     rename(name: string): void {
@@ -473,7 +508,7 @@ export class WiredState {
         if (this.open?.id === programId) {
             this.open = undefined;
             this.refusals = [];
-            this.dialog = undefined;
+            this.dialogs = [];
             this.saveState = 'clean';
         }
     }
@@ -523,24 +558,91 @@ export class WiredState {
 
     // ---- the dialogs ----
 
-    openDialog(dialog: WiredDialog): void {
-        this.dialog = dialog;
+    /** A block's dialog: the one already open for it comes forward, else a new one opens on its settings. */
+    openNodeDialog(key: string): void {
+        const existing = this.dialogs.find(dialog => dialog.kind === 'node' && dialog.key === key);
+
+        if (existing) {
+            windows.bringToFront('wired', existing.instance);
+
+            return;
+        }
+
+        const node = this.node(key);
+
+        if (!node) return;
+
+        this.dialogs = [
+            ...this.dialogs,
+            {
+                kind: 'node',
+                instance: this.instance(),
+                key,
+                isNew: false,
+                draft: { config: { ...node.config }, override: node.override },
+                fill: undefined,
+            },
+        ];
     }
 
-    closeDialog(): void {
-        const dialog = this.dialog;
+    openProgramDialog(): void {
+        if (!this.open) return;
 
-        // a node placed for its dialog and never saved was never wanted
-        if (dialog?.kind === 'node' && dialog.isNew) this.dropUnsaved(dialog.key);
+        const existing = this.dialogs.find(dialog => dialog.kind === 'program');
 
-        this.dialog = undefined;
+        if (existing) {
+            windows.bringToFront('wired', existing.instance);
+
+            return;
+        }
+
+        this.dialogs = [...this.dialogs, { kind: 'program', instance: this.instance() }];
     }
 
-    /** A column's or a box's "+": the chooser, pre-filtered to what lands there. */
-    startAdd(placement: WiredPlacement, family: WiredFamily): void {
+    /** What a dialog's controls hold right now; the program takes it on Save. */
+    setDraft(instance: string, config: Readonly<Record<string, unknown>>, override: boolean): void {
+        this.dialogs = this.dialogs.map(dialog =>
+            dialog.kind === 'node' && dialog.instance === instance ? { ...dialog, draft: { config, override } } : dialog,
+        );
+    }
+
+    closeDialog(instance: string): void {
+        const dialog = this.dialog(instance);
+
+        if (!dialog) return;
+
+        this.dialogs = this.dialogs.filter(candidate => candidate.instance !== instance);
+
+        // a block placed for its dialog and never saved was never wanted
+        if (dialog.kind === 'node' && dialog.isNew) this.dropUnsaved(dialog.key);
+    }
+
+    /** A block's dialog saved: its config and, for a trigger, whether it takes over. */
+    saveDialog(instance: string): void {
+        const dialog = this.dialog(instance);
+        const program = this.open?.program;
+
+        if (!program || dialog?.kind !== 'node') return;
+
+        const nodeType = this.nodeType(this.node(dialog.key)?.type ?? '');
+        const config = nodeType ? schemaOnly(dialog.draft.config, nodeType) : dialog.draft.config;
+
+        this.dialogs = this.dialogs.filter(candidate => candidate.instance !== instance);
+        this.commit(setOverride(setConfig(program, dialog.key, config), dialog.key, dialog.draft.override));
+
+        if (dialog.fill) this.fillFrom(dialog.fill, config, nodeType);
+    }
+
+    /**
+     * A "+" on the script, or a field asking for a new selection (D-E32): the chooser,
+     * pre-filtered to what lands there. One chooser at a time — a second "+" moves it.
+     */
+    startAdd(placement: WiredPlacement, family: WiredFamily, fill?: WiredFill): void {
         if (!this.open?.program) return;
 
-        this.dialog = { kind: 'chooser', placement, family };
+        const chooser: WiredDialog = { kind: 'chooser', instance: this.instance(), placement, family, fill };
+
+        this.dialogs = [...this.dialogs.filter(dialog => dialog.kind !== 'chooser'), chooser];
     }
 
     /**
@@ -549,33 +651,36 @@ export class WiredState {
      */
     choose(nodeType: WiredNodeType): void {
         const open = this.open;
-        const dialog = this.dialog;
+        const chooser = this.dialogs.find(dialog => dialog.kind === 'chooser');
 
-        if (!open?.program || dialog?.kind !== 'chooser') return;
+        if (!open?.program || chooser?.kind !== 'chooser') return;
 
         const key = freshKey(open.program, nodeType.type);
         const node: WiredNode = { key, type: nodeType.type, override: false, config: defaultConfig(nodeType) };
-        const program = addNode(open.program, node, dialog.placement, this.typeInfo);
+        const program = addNode(open.program, node, chooser.placement);
+        const others = this.dialogs.filter(dialog => dialog.instance !== chooser.instance);
 
         if (needsConfiguring(nodeType)) {
             this.open = { ...open, program };
-            this.dialog = { kind: 'node', key, isNew: true };
+            this.dialogs = [
+                ...others,
+                {
+                    kind: 'node',
+                    instance: this.instance(),
+                    key,
+                    isNew: true,
+                    draft: { config: node.config, override: false },
+                    fill: chooser.fill,
+                },
+            ];
 
             return;
         }
 
-        this.dialog = undefined;
+        this.dialogs = others;
         this.commit(program);
-    }
 
-    /** A tile's dialog saved: its config and, for a trigger, whether it takes over. */
-    saveNode(key: string, config: Readonly<Record<string, unknown>>, override: boolean): void {
-        const program = this.open?.program;
-
-        if (!program) return;
-
-        this.dialog = undefined;
-        this.commit(setOverride(setConfig(program, key, config), key, override));
+        if (chooser.fill) this.fillFrom(chooser.fill, node.config, nodeType);
     }
 
     remove(key: string): void {
@@ -583,9 +688,11 @@ export class WiredState {
 
         if (!program) return;
 
-        if (this.dialog?.kind === 'node' && this.dialog.key === key) this.dialog = undefined;
+        const next = removeNode(program, key);
+        const kept = next.nodes.map(node => node.key);
 
-        this.commit(removeNode(program, key));
+        this.dialogs = this.dialogs.filter(dialog => dialog.kind !== 'node' || kept.includes(dialog.key));
+        this.commit(next);
     }
 
     move(key: string, delta: -1 | 1): void {
@@ -593,7 +700,7 @@ export class WiredState {
 
         if (!program) return;
 
-        const next = moveNode(program, key, delta, this.typeInfo);
+        const next = moveNode(program, key, delta);
 
         if (next !== program) this.commit(next);
     }
@@ -601,7 +708,7 @@ export class WiredState {
     /**
      * Asks the room to point at something for a dialog's field and hands the answer back
      * shaped for the field; undefined when the author cancelled, so the field keeps what
-     * it had. The band collapses to its strip while the room is being asked (D-E3).
+     * it had. The editor gives way to the pick strip while the room is being asked (D-E3).
      */
     async pick(kind: WiredFieldKind, prompt: string): Promise<unknown> {
         const stage = room.stage;
@@ -618,6 +725,18 @@ export class WiredState {
         return asked.single ? picked[0] : picked;
     }
 
+    /** The same, for a Subject field's pick forms (D-E28). */
+    async pickSubject(form: Exclude<WiredSubjectForm, 'binding'>, prompt: string): Promise<WiredSubject | undefined> {
+        const stage = room.stage;
+
+        if (!stage) return undefined;
+
+        const asked = pickOfForm(form);
+        const result = await roomPick.start(stage, asked.mode, prompt, asked.single ? 1 : 0);
+
+        return result ? subjectFromPick(form, result) : undefined;
+    }
+
     cancelPick(): void {
         roomPick.cancel();
     }
@@ -626,26 +745,33 @@ export class WiredState {
         roomPick.commit();
     }
 
-    // ---- the band ----
+    // ---- the window ----
 
-    /** The band's height, clamped to what the screen allows. */
-    heightFor(screenHeight: number): number {
-        const max = Math.round(screenHeight * MAX_HEIGHT_FRACTION);
-        const wanted = this.height > 0 ? this.height : Math.round(screenHeight * DEFAULT_HEIGHT_FRACTION);
+    /** The editor window's size: what the author chose, clamped to the screen, else the default share of it. */
+    windowSizeFor(screenWidth: number, screenHeight: number): WiredWindowSize {
+        const wanted = this.windowSize ?? {
+            width: Math.round(screenWidth * DEFAULT_WIDTH_FRACTION),
+            height: Math.round(screenHeight * DEFAULT_HEIGHT_FRACTION),
+        };
 
-        return Math.min(max, Math.max(MIN_HEIGHT, wanted));
+        return {
+            width: Math.max(MIN_WIDTH, Math.min(wanted.width, Math.max(MIN_WIDTH, screenWidth - 24))),
+            height: Math.max(MIN_HEIGHT, Math.min(wanted.height, Math.max(MIN_HEIGHT, screenHeight - 80))),
+        };
     }
 
-    setHeight(height: number): void {
-        this.height = Math.round(height);
+    setWindowSize(width: number, height: number): void {
+        this.windowSize = { width: Math.round(width), height: Math.round(height) };
 
-        writeTabValue('wiredOverlayHeight', String(this.height));
+        writeTabValue('wiredWindowSize', `${String(this.windowSize.width)},${String(this.windowSize.height)}`);
     }
 
-    restoreHeight(): void {
-        const saved = Number(readTabValue('wiredOverlayHeight'));
+    restoreWindowSize(): void {
+        const [width, height] = (readTabValue('wiredWindowSize') ?? '').split(',').map(Number);
 
-        if (Number.isFinite(saved) && saved > 0) this.height = saved;
+        if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
+            this.windowSize = { width, height };
+        }
     }
 
     // ---- the save machine ----
@@ -709,12 +835,30 @@ export class WiredState {
         );
     }
 
+    /** The name a just-added selection produces goes into the field that asked for it. */
+    private fillFrom(fill: WiredFill, config: Readonly<Record<string, unknown>>, nodeType: WiredNodeType | undefined): void {
+        const asField = nodeType?.fields.find(field => field.kind === 'Binding' && field.produces);
+        const name = asField ? config[asField.name] : undefined;
+
+        if (typeof name !== 'string' || name.length === 0) return;
+
+        this.dialogs = this.dialogs.map(dialog =>
+            dialog.kind === 'node' && dialog.instance === fill.instance
+                ? { ...dialog, draft: { ...dialog.draft, config: { ...dialog.draft.config, [fill.field]: { binding: name } } } }
+                : dialog,
+        );
+    }
+
     private dropUnsaved(key: string): void {
         const open = this.open;
 
         if (!open?.program) return;
 
         this.open = { ...open, program: removeNode(open.program, key) };
+    }
+
+    private instance(): string {
+        return String(this.nextInstance++);
     }
 
     private resetRoom(): void {
@@ -726,7 +870,7 @@ export class WiredState {
         this.refusals = [];
         this.saveState = 'clean';
         this.changedBy = undefined;
-        this.dialog = undefined;
+        this.dialogs = [];
         this.variables = [];
         this.status = undefined;
         this.saving = false;
@@ -736,6 +880,22 @@ export class WiredState {
         this.inFlightId = -1;
     }
 }
+
+/**
+ * The config with only what the schema names (and a group's member list, which the script
+ * owns): a spelling the server still reads but no longer publishes — relocate's old `tile`
+ * beside its `to` — must not ride along once the author has answered the new field.
+ */
+const schemaOnly = (config: Readonly<Record<string, unknown>>, nodeType: WiredNodeType): Record<string, unknown> => {
+    const kept: Record<string, unknown> = {};
+    const names = [...nodeType.fields.map(field => field.name), 'conditions'];
+
+    for (const [name, value] of Object.entries(config)) {
+        if (names.includes(name)) kept[name] = value;
+    }
+
+    return kept;
+};
 
 /** What each pickable field kind asks the room for, and whether it takes one answer. */
 const PICKS: Partial<Record<WiredFieldKind, { mode: RoomPickMode; single: boolean }>> = {

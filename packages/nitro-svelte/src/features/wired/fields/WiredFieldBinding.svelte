@@ -7,8 +7,9 @@
 
     /*
      * A `$name` the node reads: a list of what the frame actually carries here, filtered
-     * to the kinds the field accepts, never a text box (C4). A field that NAMES a new
-     * binding (a selection's `as`) is the one place a name is typed, with the `$` kept.
+     * to the kinds the field accepts and said as sentences (D-E29), never a text box. A
+     * field that NAMES a new binding (a selection's `as`) is the one place a name is typed,
+     * with the `$` kept.
      */
     type Props = {
         value: unknown;
@@ -35,7 +36,7 @@
             <option value="">{i18n.t('wired.binding.unset', 'none')}</option>
         {/if}
         {#each options as option (option.name)}
-            <option value={option.name}>{option.name} · {option.from}</option>
+            <option value={option.name}>{option.label}</option>
         {/each}
     </select>
 {/if}

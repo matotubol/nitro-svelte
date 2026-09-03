@@ -7,7 +7,9 @@
  *
  * The document carries its own English beside every i18n key (D-W23): a label for every
  * field, a title, a description and a category for every node type. Version 3 adds the
- * fields every node of a kind carries beside its own (D-E21 `negate`, D-E23 `delayMs`).
+ * fields every node of a kind carries beside its own (D-E21 `negate`, D-E23 `delayMs`);
+ * version 4 adds the Subject field kind with the forms it takes (D-E28) and a sentence
+ * for every binding a type produces (D-E29).
  */
 
 /** What editor one config field wants; the names are WiredConfigFieldKind's. */
@@ -19,6 +21,7 @@ export type WiredFieldKind =
     | 'Choice'
     | 'Duration'
     | 'Binding'
+    | 'Subject'
     | 'Tile'
     | 'TileSet'
     | 'Furni'
@@ -27,6 +30,9 @@ export type WiredFieldKind =
     | 'PlayerPicks'
     | 'Variable'
     | 'NodeList';
+
+/** The shapes a Subject field's value may take (D-E28): a binding read off the frame, or a pick made in the room. */
+export type WiredSubjectForm = 'binding' | 'furni' | 'tile' | 'tiles' | 'players' | 'definition';
 
 /** What role a node plays in a program's graph; the names are WiredNodeKind's. */
 export type WiredNodeKind = 'Trigger' | 'Condition' | 'Selector' | 'Effect' | 'Control';
@@ -57,8 +63,10 @@ export type WiredField = {
     /** the JSON literal the server publishes, already parsed, or undefined for none */
     readonly defaultValue: unknown;
     readonly choices: readonly string[];
-    /** which binding kinds a Binding field accepts, or carries when it `produces`; empty is any */
+    /** which binding kinds a Binding or Subject field accepts, or carries when it `produces`; empty is any */
     readonly bindingKinds: readonly string[];
+    /** which forms a Subject field takes; empty is every form */
+    readonly subjectForms: readonly WiredSubjectForm[];
     /** which node kinds a NodeList field may name */
     readonly nodeKinds: readonly string[];
     /** a Binding field that NAMES a new binding (a selector's `as`) rather than reading one */
@@ -67,10 +75,12 @@ export type WiredField = {
     readonly common: boolean;
 };
 
-/** One binding a node type always puts into the frame, and what it holds. */
+/** One binding a node type always puts into the frame, what it holds, and how to say it. */
 export type WiredProducedBinding = {
     readonly name: string;
     readonly kind: string;
+    /** the sentence for it — "the player who triggered it" — or undefined on an older server */
+    readonly label: string | undefined;
 };
 
 export type WiredNodeType = {
@@ -93,7 +103,7 @@ export type WiredVocabulary = {
 };
 
 /** The document versions this client reads; the server bumps it when the shape changes. */
-const SCHEMA_VERSIONS: readonly number[] = [2, 3];
+const SCHEMA_VERSIONS: readonly number[] = [2, 3, 4];
 
 const FIELD_KINDS: readonly string[] = [
     'Int',
@@ -103,6 +113,7 @@ const FIELD_KINDS: readonly string[] = [
     'Choice',
     'Duration',
     'Binding',
+    'Subject',
     'Tile',
     'TileSet',
     'Furni',
@@ -112,6 +123,8 @@ const FIELD_KINDS: readonly string[] = [
     'Variable',
     'NodeList',
 ];
+
+export const SUBJECT_FORMS: readonly WiredSubjectForm[] = ['binding', 'furni', 'tile', 'tiles', 'players', 'definition'];
 
 export const NODE_KINDS: readonly WiredNodeKind[] = [
     'Trigger',
@@ -155,8 +168,13 @@ const readProduced = (raw: unknown): WiredProducedBinding | undefined => {
 
     if (typeof name !== 'string' || typeof kind !== 'string') return undefined;
 
-    return { name, kind };
+    return { name, kind, label: asText(record?.label) };
 };
+
+const readSubjectForms = (raw: unknown): WiredSubjectForm[] =>
+    asStrings(raw)
+        .map(form => form.toLowerCase())
+        .filter((form): form is WiredSubjectForm => (SUBJECT_FORMS as readonly string[]).includes(form));
 
 const readField = (raw: unknown, common: boolean): WiredField | undefined => {
     const record = asRecord(raw);
@@ -179,6 +197,7 @@ const readField = (raw: unknown, common: boolean): WiredField | undefined => {
         defaultValue: record?.default,
         choices: asStrings(record?.choices),
         bindingKinds: asStrings(record?.bindingKinds),
+        subjectForms: readSubjectForms(record?.subjectForms),
         nodeKinds: asStrings(record?.nodeKinds),
         produces: record?.produces === true,
         common,
@@ -281,7 +300,7 @@ export const needsConfiguring = (nodeType: WiredNodeType): boolean =>
 
 /**
  * The kind a type id belongs to when the vocabulary cannot say — the id's prefix is the
- * server's own naming rule, so a node from a newer server still lands in a column.
+ * server's own naming rule, so a node from a newer server still lands in the script.
  */
 export const kindFromTypeId = (type: string): WiredNodeKind | undefined => {
     const prefix = type.slice(0, type.indexOf('.'));

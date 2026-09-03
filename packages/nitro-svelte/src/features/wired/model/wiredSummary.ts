@@ -1,10 +1,12 @@
 import type { WiredNode } from './wiredDocument';
+import { readSubject } from './wiredSubject';
 import type { WiredField, WiredNodeType } from './wiredVocabulary';
 
 /*
- * A tile's one line under its title (D-E17): the config, said in the fewest words the
+ * A block's one line under its title (D-E17): the config, said in the fewest words the
  * schema allows. Nothing per node type — every piece comes from a field's kind and value,
- * so a type the server ships tomorrow summarises itself.
+ * so a type the server ships tomorrow summarises itself. A binding is said the way its
+ * producer says it (D-E29) when the caller can look that up, else by its name.
  */
 
 /** Enum names the server publishes as choices, said the way a person would. */
@@ -29,7 +31,31 @@ export const seconds = (ms: number): string => `${(ms / 1000).toFixed(ms % 1000 
 
 const count = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;
 
-const pieceOf = (field: WiredField, value: unknown): string | undefined => {
+/** How a `$name` is said; undefined leaves the name as it is. */
+export type WiredBindingLabeller = (name: string) => string;
+
+const subjectPiece = (value: unknown, labelOf: WiredBindingLabeller): string | undefined => {
+    const subject = readSubject(value);
+
+    if (!subject) return undefined;
+
+    switch (subject.form) {
+        case 'binding':
+            return labelOf(subject.name);
+        case 'furni':
+            return subject.members.length > 0 ? count(subject.members.length, 'piece', 'pieces') : undefined;
+        case 'tile':
+            return `${String(subject.tile.x)}, ${String(subject.tile.y)}`;
+        case 'tiles':
+            return subject.tiles.length > 0 ? count(subject.tiles.length, 'tile', 'tiles') : undefined;
+        case 'players':
+            return subject.players.length > 0 ? count(subject.players.length, 'player', 'players') : undefined;
+        case 'definition':
+            return 'one kind';
+    }
+};
+
+const pieceOf = (field: WiredField, value: unknown, labelOf: WiredBindingLabeller): string | undefined => {
     if (value === undefined || value === null || value === '') return undefined;
 
     switch (field.kind) {
@@ -45,6 +71,9 @@ const pieceOf = (field: WiredField, value: unknown): string | undefined => {
         case 'Duration':
             return typeof value === 'number' && value > 0 ? seconds(value) : undefined;
         case 'Binding':
+            return typeof value === 'string' ? (field.produces ? value : labelOf(value)) : undefined;
+        case 'Subject':
+            return subjectPiece(value, labelOf);
         case 'Variable':
             return typeof value === 'string' ? value : undefined;
         case 'Tile':
@@ -70,11 +99,17 @@ const isTile = (value: unknown): value is { x: number; y: number } =>
     typeof (value as { x?: unknown }).x === 'number' &&
     typeof (value as { y?: unknown }).y === 'number';
 
+const asIs: WiredBindingLabeller = name => name;
+
 /**
  * The line: the node's own fields in schema order, the common fields left to the chips,
  * capped at three pieces; the description when the config says nothing.
  */
-export const summaryOf = (node: WiredNode, nodeType: WiredNodeType | undefined): string => {
+export const summaryOf = (
+    node: WiredNode,
+    nodeType: WiredNodeType | undefined,
+    labelOf: WiredBindingLabeller = asIs,
+): string => {
     if (!nodeType) return node.type;
 
     const pieces: string[] = [];
@@ -82,7 +117,7 @@ export const summaryOf = (node: WiredNode, nodeType: WiredNodeType | undefined):
     for (const field of nodeType.fields) {
         if (field.common) continue;
 
-        const piece = pieceOf(field, node.config[field.name]);
+        const piece = pieceOf(field, node.config[field.name], labelOf);
 
         if (piece === undefined) continue;
 

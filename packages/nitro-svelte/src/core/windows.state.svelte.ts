@@ -1,43 +1,31 @@
 const BASE_FRAME_Z_INDEX = 100;
 
-/** Windows FeatureHost mounts from the registry â€” features/registry.ts must cover exactly these. */
-export type FeatureWindowName = 'catalog' | 'inventory' | 'navigator';
-
-/** Windows that float as a band over the canvas instead of a panel — features/registry.ts OVERLAY must cover exactly these. */
-export type OverlayWindowName = 'wired';
+/** Windows FeatureHost mounts from the registry — features/registry.ts must cover exactly these. */
+export type FeatureWindowName = 'catalog' | 'inventory' | 'navigator' | 'wired';
 
 /** Panels that mount themselves and only borrow open/close + stacking. Owner in the comment. */
 export type PanelWindowName = 'roomInfostand'; // features/room/widgets infostand
 
 /** Every name windows.visible may hold. A typo is a compile error, not a window that silently never opens. */
-export type WindowName = FeatureWindowName | OverlayWindowName | PanelWindowName;
+export type WindowName = FeatureWindowName | PanelWindowName;
 
 /*
  * Floating-window manager: which windows are open and their stacking order.
- * App-scoped on purpose â€” a reconnect shouldn't close the player's windows.
+ * App-scoped on purpose — a reconnect shouldn't close the player's windows.
  * One id space: a FloatingPanel's id IS its window name, so open/close and the
- * z-stack key on the same union.
+ * z-stack key on the same union. A window that opens several panels at once (the
+ * wired editor's dialogs) keys their stacking on an instance beside the name; the
+ * instances are the owning feature's business, never names of their own.
  */
 export class WindowsState {
     visible: WindowName[] = $state([]);
-
-    /**
-     * How much of the screen's bottom an overlay band occupies above the toolbar, in px,
-     * so chrome anchored there (the chat input) can lift itself out from under it.
-     */
-    bottomInset = $state(0);
 
     /** windows whose toolbar icon carries a mark until they are opened */
     private badged: WindowName[] = $state([]);
 
     private topZIndex = $state(BASE_FRAME_Z_INDEX);
-    private topId: WindowName | undefined = $state(undefined);
-    private zIndexById: Partial<Record<WindowName, number>> = $state({});
-
-    /** An overlay band reports what it covers; zero when none is open. */
-    setBottomInset(px: number): void {
-        this.bottomInset = px;
-    }
+    private topKey: string | undefined = $state(undefined);
+    private zIndexByKey: Record<string, number> = $state({});
 
     /** Something happened in a closed window worth a mark on its toolbar icon. */
     setBadge(name: WindowName, on: boolean): void {
@@ -72,16 +60,18 @@ export class WindowsState {
         if (index >= 0) this.visible.splice(index, 1);
     }
 
-    bringToFront(id: WindowName): void {
-        if (this.topId === id) return;
+    bringToFront(id: WindowName, instance?: string): void {
+        const key = stackKey(id, instance);
+
+        if (this.topKey === key) return;
 
         this.topZIndex += 1;
-        this.topId = id;
-        this.zIndexById[id] = this.topZIndex;
+        this.topKey = key;
+        this.zIndexByKey[key] = this.topZIndex;
     }
 
-    zIndexOf(id: WindowName): number {
-        return this.zIndexById[id] ?? BASE_FRAME_Z_INDEX;
+    zIndexOf(id: WindowName, instance?: string): number {
+        return this.zIndexByKey[stackKey(id, instance)] ?? BASE_FRAME_Z_INDEX;
     }
 
     /*
@@ -93,10 +83,13 @@ export class WindowsState {
         return this.topZIndex + 1;
     }
 
-    /** Tooltips sit above the modals too â€” they annotate whatever is frontmost. */
+    /** Tooltips sit above the modals too — they annotate whatever is frontmost. */
     get tooltipZIndex(): number {
         return this.topZIndex + 2;
     }
 }
+
+const stackKey = (id: WindowName, instance: string | undefined): string =>
+    instance === undefined ? id : `${id}/${instance}`;
 
 export const windows = new WindowsState();

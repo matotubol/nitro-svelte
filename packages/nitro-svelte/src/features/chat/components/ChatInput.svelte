@@ -1,7 +1,6 @@
 <script lang="ts">
     import { config } from '#base/core/config.state.svelte';
     import { i18n } from '#base/core/i18n.state.svelte';
-    import { windows } from '#base/core/windows.state.svelte';
     import { onDismiss } from '#base/lib/onDismiss.svelte';
     import { TimerBag } from '#base/lib/TimerBag';
 
@@ -212,7 +211,6 @@
 <div
     bind:this={container}
     class="nitro-chat-input"
-    style:--ui-bottom-inset="{windows.bottomInset}px"
 >
     {#if isMenuOpen}
         <ChatStyleMenu />
@@ -253,8 +251,7 @@
      */
     .nitro-chat-input {
         position: absolute;
-        /* lifted over an overlay band (the wired editor) when one is open */
-        bottom: calc(var(--spacing-toolbar-h, 54px) + 4px + var(--ui-bottom-inset, 0px));
+        bottom: calc(var(--spacing-toolbar-h, 54px) + 4px);
         left: 50%;
         transform: translateX(-50%);
         z-index: 20;

@@ -1,14 +1,15 @@
 import { bindingsAt, bindingsFor } from './wiredBindings';
-import type { WiredProgram } from './wiredLayout';
 import { itemOf } from './wiredGraph';
-import type { WiredField, WiredVocabulary } from './wiredVocabulary';
+import type { WiredProgram } from './wiredLayout';
+import { isSubjectEmpty, readSubject } from './wiredSubject';
+import type { WiredField, WiredSubjectForm, WiredVocabulary } from './wiredVocabulary';
 
 /*
  * What the compiler would refuse, said before the save leaves (C4): required fields
- * without a value, numbers outside their range, a binding nothing upstream produces, two
- * selectors naming one output, a group with nothing in it. All of it comes from the
- * vocabulary, so it cannot disagree with a schema the server changes. The server's own
- * refusals still win when they arrive.
+ * without a value, numbers outside their range, a binding nothing upstream produces, a
+ * subject in a form the field does not take, two selectors naming one output, a group
+ * with nothing in it. All of it comes from the vocabulary, so it cannot disagree with a
+ * schema the server changes. The server's own refusals still win when they arrive.
  */
 
 export type WiredProblem = {
@@ -26,8 +27,42 @@ const isEmpty = (field: WiredField, value: unknown): boolean => {
         case 'PlayerPicks':
         case 'NodeList':
             return Array.isArray(value) && value.length === 0;
+        case 'Subject':
+            return isSubjectEmpty(readSubject(value));
         default:
             return false;
+    }
+};
+
+/** A form the way the server's refusals say it. */
+const formWord = (form: WiredSubjectForm): string => {
+    switch (form) {
+        case 'binding':
+            return 'a binding';
+        case 'furni':
+            return 'furniture picked in the room';
+        case 'tile':
+            return 'one tile';
+        case 'tiles':
+            return 'tiles picked in the room';
+        case 'players':
+            return 'players picked in the room';
+        case 'definition':
+            return 'a kind of furniture';
+    }
+};
+
+/** What an empty pick is missing, in the server's words. */
+const emptyPickWord = (form: WiredSubjectForm): string | undefined => {
+    switch (form) {
+        case 'furni':
+            return 'must pick at least one piece of furniture';
+        case 'tiles':
+            return 'must pick at least one tile';
+        case 'players':
+            return 'must pick at least one player';
+        default:
+            return undefined;
     }
 };
 
@@ -62,7 +97,11 @@ export const problemsOf = (program: WiredProgram, vocabulary: WiredVocabulary | 
             }
 
             if (isEmpty(field, value)) {
-                if (field.required) problems.push({ nodeKey: node.key, message: `${field.label}: needed` });
+                const subject = field.kind === 'Subject' ? readSubject(value) : undefined;
+                const emptyPick = subject ? emptyPickWord(subject.form) : undefined;
+
+                if (emptyPick) problems.push({ nodeKey: node.key, message: `${field.label} ${emptyPick}` });
+                else if (field.required) problems.push({ nodeKey: node.key, message: `${field.label}: needed` });
 
                 continue;
             }
@@ -88,6 +127,21 @@ export const problemsOf = (program: WiredProgram, vocabulary: WiredVocabulary | 
                     named.set(value, node.key);
                 } else if (!bindingsFor(offered, field.bindingKinds).some(option => option.name === value)) {
                     problems.push({ nodeKey: node.key, message: `${field.label}: nothing before this produces ${value}` });
+                }
+            }
+
+            if (field.kind === 'Subject') {
+                const subject = readSubject(value);
+
+                if (!subject) {
+                    problems.push({ nodeKey: node.key, message: `${field.label}: not something this editor can read` });
+                } else if (field.subjectForms.length > 0 && !field.subjectForms.includes(subject.form)) {
+                    problems.push({
+                        nodeKey: node.key,
+                        message: `${field.label} cannot be ${formWord(subject.form)}; it takes ${field.subjectForms.map(formWord).join(', ')}`,
+                    });
+                } else if (subject.form === 'binding' && !bindingsFor(offered, field.bindingKinds).some(option => option.name === subject.name)) {
+                    problems.push({ nodeKey: node.key, message: `${field.label}: nothing before this produces ${subject.name}` });
                 }
             }
         }

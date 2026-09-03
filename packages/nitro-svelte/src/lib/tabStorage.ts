@@ -12,8 +12,8 @@
 const TAB_KEYS = {
     /** live reconnect token; per-tab because the server rotates ONE token per player */
     reconnectToken: 'nitro:reconnectToken',
-    /** height in px of the wired editor band over the canvas, so a resize survives a reload */
-    wiredOverlayHeight: 'nitro:wiredOverlayHeight',
+    /** the wired editor window's size as "width,height" in px, so a resize survives a reload */
+    wiredWindowSize: 'nitro:wiredWindowSize',
 } as const;
 
 export type TabKey = keyof typeof TAB_KEYS;
