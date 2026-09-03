@@ -1,8 +1,10 @@
 import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import { ParseUtf8 } from '@nitrodevco/nitro-api';
 
 export type WiredProgramMessageType = {
     programId: number;
     version: number;
+    /** The whole document, sent as UTF-8 behind an int count; empty for a program the asker cannot have. */
     documentJson: string;
     /** The node each refusal belongs to; empty for one that belongs to the program itself. */
     refusalNodeKeys: string[];
@@ -14,7 +16,7 @@ export class WiredProgramMessage implements IIncomingPacket<WiredProgramMessageT
         const packet: WiredProgramMessageType = {
             programId: wrapper.readInt(),
             version: wrapper.readInt(),
-            documentJson: wrapper.readString(),
+            documentJson: ParseUtf8(wrapper),
             refusalNodeKeys: [],
             refusalMessages: [],
         };
