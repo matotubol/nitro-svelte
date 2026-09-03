@@ -521,4 +521,15 @@ export class OutgoingHeader {
     public static ClickCharacterComposer = 785;
     public static WiredClickUserComposer = 3049;
     public static WiredUpdateRoomComposer = 3814;
+    public static WiredDefineVariableComposer = 4209;
+    public static WiredDeleteProgramComposer = 4205;
+    public static WiredDeleteVariableComposer = 4210;
+    public static WiredGetProgramComposer = 4202;
+    public static WiredGetStatusComposer = 4206;
+    public static WiredGetVariablesComposer = 4207;
+    public static WiredGetVocabularyComposer = 4200;
+    public static WiredListProgramsComposer = 4201;
+    public static WiredSaveProgramComposer = 4203;
+    public static WiredSetProgramEnabledComposer = 4204;
+    public static WiredSetVariableComposer = 4208;
 }

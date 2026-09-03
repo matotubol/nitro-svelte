@@ -537,4 +537,11 @@ export class IncomingHeader {
     public static RecyclerStatusMessage = 1919;
     public static WiredClickUserResponseMessage = 2650;
     public static WiredEnvironmentMessage = 1186;
+    public static WiredProgramChangedMessage = 4204;
+    public static WiredProgramMessage = 4202;
+    public static WiredProgramListMessage = 4201;
+    public static WiredSaveResultMessage = 4203;
+    public static WiredStatusMessage = 4205;
+    public static WiredVariablesMessage = 4206;
+    public static WiredVocabularyMessage = 4200;
 }
