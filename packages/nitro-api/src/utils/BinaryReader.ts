@@ -78,6 +78,15 @@ export class BinaryReader implements IBinaryReader {
         return int;
     }
 
+    /** A signed 64-bit wire value as a JS number; counters past 2^53 lose their low bits, which is the only shape the server sends this way. */
+    public readLong(): number {
+        const long = this._dataView.getBigInt64(this._position);
+
+        this._position += 8;
+
+        return Number(long);
+    }
+
     public readFloat(): number {
         const float = this._dataView.getFloat32(this._position);
 

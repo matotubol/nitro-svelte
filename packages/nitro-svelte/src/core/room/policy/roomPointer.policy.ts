@@ -11,6 +11,7 @@ import {
 } from '@nitrodevco/nitro-api';
 
 import { room } from '../room.state.svelte';
+import { roomPick } from '../roomPick.state.svelte';
 import { roomBuild } from '../roomBuild.state.svelte';
 import type { RoomPolicyModule } from './RoomPolicy';
 
@@ -238,6 +239,9 @@ export const roomPointerPolicy: RoomPolicyModule = ctx => {
     });
 
     ctx.on('object-mouse', event => {
+        // a running pick claims every gesture: no walk, no use, no build (D-W18)
+        if (roomPick.isPicking) return;
+
         switch (event.type) {
             case RoomObjectMouseEvent.CLICK:
                 onClick(event);

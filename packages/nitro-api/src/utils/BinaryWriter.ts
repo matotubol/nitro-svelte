@@ -65,6 +65,14 @@ export class BinaryWriter implements IBinaryWriter {
         return this;
     }
 
+    public writeLong(long: number): IBinaryWriter {
+        this.ensure(8);
+        this._view.setBigInt64(this._position, BigInt(Math.trunc(long)));
+        this.advance(8);
+
+        return this;
+    }
+
     public writeString(string: string, includeLength: boolean = true): IBinaryWriter {
         const array = TEXT_ENCODER.encode(string);
 

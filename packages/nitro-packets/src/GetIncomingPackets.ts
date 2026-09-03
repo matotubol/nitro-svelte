@@ -292,7 +292,14 @@ import {
     YouAreSpectatorMessage,
     YoutubeControlVideoMessage,
     YoutubeDisplayPlaylistsMessage,
-    YoutubeDisplayVideoMessage
+    YoutubeDisplayVideoMessage,
+    WiredProgramChangedMessage,
+    WiredProgramListMessage,
+    WiredProgramMessage,
+    WiredSaveResultMessage,
+    WiredStatusMessage,
+    WiredVariablesMessage,
+    WiredVocabularyMessage,
 } from './incoming';
 import { IncomingHeader } from './IncomingHeader';
 
@@ -604,5 +611,13 @@ export const GetIncomingPackets = () => {
         // Tracking
         [IncomingHeader.LatencyPingResponseMessage]: LatencyPingResponseMessage,
 
+
+        [IncomingHeader.WiredProgramChangedMessage]: WiredProgramChangedMessage,
+        [IncomingHeader.WiredProgramListMessage]: WiredProgramListMessage,
+        [IncomingHeader.WiredProgramMessage]: WiredProgramMessage,
+        [IncomingHeader.WiredSaveResultMessage]: WiredSaveResultMessage,
+        [IncomingHeader.WiredStatusMessage]: WiredStatusMessage,
+        [IncomingHeader.WiredVariablesMessage]: WiredVariablesMessage,
+        [IncomingHeader.WiredVocabularyMessage]: WiredVocabularyMessage,
     } as Record<number, IncomingPacketConstructor>;
 };

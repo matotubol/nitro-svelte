@@ -6,6 +6,7 @@ export interface IMessageDataWrapper {
     readBoolean(): boolean;
     readShort(): number;
     readInt(): number;
+    readLong(): number;
     readFloat(): number;
     readDouble(): number;
     readString(): string;

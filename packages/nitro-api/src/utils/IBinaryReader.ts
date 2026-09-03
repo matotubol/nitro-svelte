@@ -3,6 +3,7 @@ export interface IBinaryReader {
     readByte(): number;
     readShort(): number;
     readInt(): number;
+    readLong(): number;
     readFloat(): number;
     readDouble(): number;
     remaining(): number;

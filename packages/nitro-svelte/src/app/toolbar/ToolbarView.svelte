@@ -103,7 +103,11 @@
                     crop="face"
                 />
             </ToolbarIcon>
-            <ToolbarIcon icon="icon-wired" />
+            <ToolbarIcon
+                icon="icon-wired"
+                label={i18n.t('wired.title', 'Wired')}
+                onclick={() => windows.toggle('wired')}
+            />
             <ToolbarIcon icon="icon-camera" />
         </div>
     </div>

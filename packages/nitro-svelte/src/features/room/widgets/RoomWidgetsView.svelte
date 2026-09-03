@@ -3,6 +3,7 @@
 
     import RoomObjectInfostand from './components/RoomObjectInfostand.svelte';
     import RoomObjectMenu from './components/RoomObjectMenu.svelte';
+    import RoomPickBadges from './components/RoomPickBadges.svelte';
 
     /*
      * Room-anchored DOM overlays, positioned per frame by RoomObjectAnchor. No packet
@@ -18,6 +19,8 @@
         {#if room.isInRoom}
             <RoomObjectMenu />
             <RoomObjectInfostand />
+            <!-- numbered badges while the editor is asking the room a question -->
+            <RoomPickBadges />
         {/if}
     {/key}
 </div>

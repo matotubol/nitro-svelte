@@ -36,6 +36,12 @@ export class EvaWireDataWrapper implements IMessageDataWrapper {
         return this._buffer.readInt();
     }
 
+    public readLong(): number {
+        if (!this._buffer) return -1;
+
+        return this._buffer.readLong();
+    }
+
     public readFloat(): number {
         if (!this._buffer) return -1;
 

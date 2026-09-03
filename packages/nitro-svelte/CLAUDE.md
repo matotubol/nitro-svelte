@@ -281,10 +281,18 @@ window is closed** register in `features/background.svelte.ts` (statically impor
 by MainView: packets + state only, never view components, or the chunk split dies).
 
 Window names are typed: `WindowName` in `core/windows.state.svelte.ts` is the
-client's window sitemap — `FeatureWindowName` entries must have a registry entry
-(`satisfies` fails the build the moment the two drift), `PanelWindowName` entries are
-self-mounted panels that borrow open/close and stacking (the infostand). A typo'd
-name is a compile error, and every `FloatingPanel` id is a `WindowName`.
+client's window sitemap — `FeatureWindowName` entries must have a `FEATURES` registry
+entry, `DockWindowName` entries a `DOCKED_FEATURES` one (`satisfies` fails the build
+the moment either pair drifts), `PanelWindowName` entries are self-mounted panels that
+borrow open/close and stacking (the infostand). A typo'd name is a compile error, and
+every `FloatingPanel` id is a `WindowName`.
+
+**Floating and docked are the same lazy contract, two mountings.** A docked window
+(the wired editor, D-W17) is a feature folder like any other and loads through
+`loadDockedFeature`, so it keeps its own chunk; what differs is that MainView mounts it
+inside `ui/DockRail` in the shell's flex row rather than in a `FloatingPanel` — the
+stage host gives up its width, and the engine's `ResizeObserver` and camera follow.
+`FeatureHost` never sees it, which is why `isFeatureName` keys on `FEATURES` alone.
 
 **A window name is a surface, not a data instance.** A hundred wired behaviours are
 ONE `wired` window whose content switches on the packet's layout code through a

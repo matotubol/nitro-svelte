@@ -3,6 +3,7 @@ export interface IBinaryWriter {
     writeBytes(bytes: ArrayBuffer | number[]): IBinaryWriter;
     writeShort(short: number): IBinaryWriter;
     writeInt(integer: number): IBinaryWriter;
+    writeLong(long: number): IBinaryWriter;
     writeString(string: string, includeLength?: boolean): IBinaryWriter;
     getBuffer(): ArrayBuffer;
     position: number;

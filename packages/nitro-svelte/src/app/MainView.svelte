@@ -2,6 +2,7 @@
     import { untrack } from 'svelte';
 
     import { registerBackgroundHandlers } from '#base/features/background.svelte';
+    import { loadDockedFeature } from '#base/features/registry';
     import { roomFurnitureHandler } from '#base/core/room/handlers/roomFurniture.handler.svelte';
     import { roomEntryHandler } from '#base/core/room/handlers/roomEntry.handler.svelte';
     import { roomLifecycleHandler } from '#base/core/room/handlers/roomLifecycle.handler.svelte';
@@ -12,7 +13,10 @@
     import { userHandler } from '#base/core/user/user.handler.svelte';
     import { walletHandler } from '#base/core/user/wallet.handler.svelte';
     import { socket } from '#base/core/net/socket.svelte';
+    import { i18n } from '#base/core/i18n.state.svelte';
     import { user } from '#base/core/user/user.state.svelte';
+    import { windows } from '#base/core/windows.state.svelte';
+    import DockRail from '#base/ui/DockRail.svelte';
     import { wallet } from '#base/core/user/wallet.state.svelte';
     import GpuStatsOverlay from '#base/core/diagnostics/GpuStatsOverlay.svelte';
     import ChatView from '#base/features/chat';
@@ -42,7 +46,7 @@
     roomMovementHandler();
     registerBackgroundHandlers();
 
-    // Session handshake — re-runs per connection epoch, so a reconnected
+    // Session handshake â€” re-runs per connection epoch, so a reconnected
     // session re-requests the own user and re-releases buffered traffic. The body
     // is untracked: setReady() moves the connection phase that sending reads, and a
     // tracked body would re-run the whole handshake on that write.
@@ -59,7 +63,25 @@
     });
 </script>
 
-<RoomStageHost />
+<!--
+    The shell is a flex row (D-W17): the stage host gives up its width to a docked rail,
+    and the engine's own ResizeObserver and camera follow — nothing here measures the
+    canvas. The toolbar and every floating window stay in #ui-container above it, so the
+    bar keeps the whole width of the screen.
+-->
+<div class="flex size-full">
+    <div class="relative min-w-0 flex-1">
+        <RoomStageHost />
+    </div>
+
+    {#if windows.isVisible('wired')}
+        <DockRail id="wired" title={i18n.t('wired.title', 'Wired')}>
+            {#await loadDockedFeature('wired') then View}
+                <View />
+            {/await}
+        </DockRail>
+    {/if}
+</div>
 <div
     id="ui-container"
     class="pointer-events-none absolute top-0 left-0 z-10 size-full overflow-hidden"

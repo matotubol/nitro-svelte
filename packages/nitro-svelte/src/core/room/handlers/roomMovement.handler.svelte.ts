@@ -5,8 +5,9 @@ import {
     RoomObjectVariableEnum,
     SlideAvatarMoveType,
     Vector3d,
+    WiredMovementKind,
 } from '@nitrodevco/nitro-api';
-import type { IWiredUserMove } from '@nitrodevco/nitro-packets';
+import type { IWiredMovement } from '@nitrodevco/nitro-packets';
 import {
     SlideObjectBundleMessage,
     WiredMovementsMessage,
@@ -18,7 +19,7 @@ import { listen } from '#base/core/net/listen.svelte';
 import { room } from '../room.state.svelte';
 
 /*
- * Rollers and wired movement — the two packets that move furniture and avatars together,
+ * Rollers and wired movement â€” the two packets that move furniture and avatars together,
  * which is why neither family's handler owns them. Source and target go to the engine
  * as-is: the tween is the renderer's, and this package does no iso math.
  */
@@ -32,6 +33,12 @@ const DEGREES_PER_DIRECTION = 45;
 
 const facing = (direction: number): Vector3d =>
     new Vector3d((direction % DIRECTIONS) * DEGREES_PER_DIRECTION);
+
+const wiredSource = (move: IWiredMovement): Vector3d =>
+    new Vector3d(move.sourceX, move.sourceY, move.sourceZ);
+
+const wiredTarget = (move: IWiredMovement): Vector3d =>
+    new Vector3d(move.targetX, move.targetY, move.targetZ);
 
 /**
  * Where a rolled avatar is left standing: a walker keeps walking, anything the roller
@@ -68,11 +75,12 @@ const settlePosture = (
     stage.update.updateUserPosture(objectId, posture);
 };
 
-/** Only a walk can stand a seated avatar up; a slide leaves the sit or lay alone. */
-const canStandUp = (stage: RoomStage, move: IWiredUserMove): boolean => {
-    if (move.moveType !== SlideAvatarMoveType.Slide) return false;
-
-    const handle = stage.objects.get(RoomObjectCategoryEnum.Unit, move.objectId);
+/**
+ * Whether a wired-moved avatar leaves its seat. Every wired move is a slide — the D-W4
+ * row states no move type — so this is the figure's own answer and nothing else.
+ */
+const canStandUp = (stage: RoomStage, objectId: number): boolean => {
+    const handle = stage.objects.get(RoomObjectCategoryEnum.Unit, objectId);
 
     return (
         !!handle &&
@@ -124,57 +132,76 @@ export const roomMovementHandler = (): void => {
         settlePosture(stage, avatar.objectId, avatar.moveType);
     });
 
+    /*
+     * One uniform row per moved subject (D-W4), tagged by kind: the tween, the easing
+     * curve and the wall grid are all the renderer's, so nothing here does arithmetic
+     * beyond turning an eighth of a turn into degrees.
+     */
     listen(WiredMovementsMessage, data => {
-        room.withFurniData(stage => {
-            for (const move of data.floorMoves) {
-                stage.update.wiredMoveFloorItem(
-                    move.objectId,
-                    new Vector3d(move.sourceX, move.sourceY, move.sourceZ),
-                    new Vector3d(move.targetX, move.targetY, move.targetZ),
-                    facing(move.rotation),
-                    move.animationTime,
-                );
-            }
+        const floorMoves = data.moves.filter(
+            move => move.kind === WiredMovementKind.FloorItem,
+        );
+        const wallMoves = data.moves.filter(
+            move => move.kind === WiredMovementKind.WallItem,
+        );
 
-            for (const move of data.wallMoves) {
-                stage.update.wiredMoveWallItem(
-                    move.objectId,
-                    move.sourceX,
-                    move.sourceY,
-                    move.sourceOffsetX,
-                    move.sourceOffsetY,
-                    move.targetX,
-                    move.targetY,
-                    move.targetOffsetX,
-                    move.targetOffsetY,
-                    move.isDirectionRight,
-                    move.animationTime,
-                );
-            }
-        });
+        if (floorMoves.length || wallMoves.length) {
+            room.withFurniData(stage => {
+                for (const move of floorMoves) {
+                    stage.update.wiredMoveFloorItem(
+                        move.objectId,
+                        wiredSource(move),
+                        wiredTarget(move),
+                        facing(move.bodyRotation),
+                        move.durationMs,
+                    );
+                }
+
+                for (const move of wallMoves) {
+                    // the row carries the wall cell alone — a wall position is two
+                    // coordinates on this wire, so the sub-cell offset is zero
+                    stage.update.wiredMoveWallItem(
+                        move.objectId,
+                        move.sourceX,
+                        move.sourceY,
+                        0,
+                        0,
+                        move.targetX,
+                        move.targetY,
+                        0,
+                        0,
+                        false,
+                        move.durationMs,
+                    );
+                }
+            });
+        }
 
         const stage = room.stage;
 
         if (!stage) return;
 
-        for (const move of data.userMoves) {
-            stage.update.wiredMoveUser(
-                move.objectId,
-                new Vector3d(move.sourceX, move.sourceY, move.sourceZ),
-                new Vector3d(move.targetX, move.targetY, move.targetZ),
-                canStandUp(stage, move),
-                facing(move.bodyRotation),
-                (move.headRotation % DIRECTIONS) * DEGREES_PER_DIRECTION,
-                move.animationTime,
-            );
-        }
-
-        for (const turn of data.userDirections) {
-            stage.update.updateUserDirection(
-                turn.objectId,
-                turn.bodyRotation,
-                turn.headRotation,
-            );
+        for (const move of data.moves) {
+            switch (move.kind) {
+                case WiredMovementKind.Avatar:
+                    stage.update.wiredMoveUser(
+                        move.objectId,
+                        wiredSource(move),
+                        wiredTarget(move),
+                        canStandUp(stage, move.objectId),
+                        facing(move.bodyRotation),
+                        (move.headRotation % DIRECTIONS) * DEGREES_PER_DIRECTION,
+                        move.durationMs,
+                    );
+                    break;
+                case WiredMovementKind.Direction:
+                    stage.update.updateUserDirection(
+                        move.objectId,
+                        move.bodyRotation,
+                        move.headRotation,
+                    );
+                    break;
+            }
         }
     });
 };

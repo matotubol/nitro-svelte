@@ -7,6 +7,8 @@ import {
     RoomObjectCategoryEnum,
     RoomObjectVariableEnum,
     SlideAvatarMoveType,
+    WiredEasing,
+    WiredMovementKind,
 } from '@nitrodevco/nitro-api';
 import { IncomingHeader, SlideObjectBundleMessage, WiredMovementsMessage } from '@nitrodevco/nitro-packets';
 import type { RoomStage } from '@nitrodevco/nitro-renderer';
@@ -64,27 +66,41 @@ const slideFrame = (body: {
     return new EvaWireDataWrapper(IncomingHeader.SlideObjectBundleMessage, new BinaryReader(writer.getBuffer()));
 };
 
-/** One WiredMovementType.User entry, as WiredMovementSerializer.SerializeUserMovement writes it. */
-const wiredUserFrame = (body: {
-    sourceX: number; sourceY: number; targetX: number; targetY: number;
-    sourceZ: number; targetZ: number; objectId: number;
-    moveType: SlideAvatarMoveType; animationTime: number; bodyRotation: number; headRotation: number;
-}): IMessageDataWrapper => {
+/*
+ * One WiredMovements row, byte for byte as turbo-cloud's WiredMovementSerializer writes
+ * it (D-W4): a fixed-width row whatever moved, with altitudes in centi-units.
+ */
+const CENTI = 100;
+
+const wiredFrame = (rows: {
+    kind: WiredMovementKind;
+    objectId: number;
+    sourceX: number; sourceY: number; sourceZ: number;
+    targetX: number; targetY: number; targetZ: number;
+    durationMs: number; easing: WiredEasing;
+    bodyRotation: number; headRotation: number;
+}[]): IMessageDataWrapper => {
     const writer = new BinaryWriter();
 
-    writer.writeInt(1);
-    writer.writeInt(0); // WiredMovementType.User
-    writer.writeInt(body.sourceX);
-    writer.writeInt(body.sourceY);
-    writer.writeInt(body.targetX);
-    writer.writeInt(body.targetY);
-    writer.writeString(String(body.sourceZ), true);
-    writer.writeString(String(body.targetZ), true);
-    writer.writeInt(body.objectId);
-    writer.writeInt(body.moveType);
-    writer.writeInt(body.animationTime);
-    writer.writeInt(body.bodyRotation);
-    writer.writeInt(body.headRotation);
+    writer.writeInt(rows.length);
+
+    for (const row of rows) {
+        writer.writeByte(row.kind);
+        writer.writeInt(row.objectId);
+        writer.writeInt(row.sourceX);
+        writer.writeInt(row.sourceY);
+        writer.writeInt(Math.round(row.sourceZ * CENTI));
+        writer.writeInt(row.targetX);
+        writer.writeInt(row.targetY);
+        writer.writeInt(Math.round(row.targetZ * CENTI));
+        writer.writeInt(row.durationMs);
+        writer.writeByte(row.easing);
+        writer.writeByte(row.bodyRotation);
+        writer.writeByte(row.headRotation);
+        // the reserved anchor pair, unused in v1
+        writer.writeInt(0);
+        writer.writeInt(0);
+    }
 
     return new EvaWireDataWrapper(IncomingHeader.WiredMovementsMessage, new BinaryReader(writer.getBuffer()));
 };
@@ -198,12 +214,13 @@ describe('room movement handler', () => {
         expect(callsOf('slideFloorItem')).toHaveLength(1);
     });
 
-    it('turns a wired user move into one engine slide with the rotations in degrees', () => {
-        packetBus.deliver(WiredMovementsMessage, wiredUserFrame({
-            sourceX: 1, sourceY: 2, targetX: 3, targetY: 4,
-            sourceZ: 0, targetZ: 0.5, objectId: RIDER_ID,
-            moveType: SlideAvatarMoveType.Slide, animationTime: 500, bodyRotation: 2, headRotation: 10,
-        }));
+    it('turns a wired avatar row into one engine slide with the rotations in degrees', () => {
+        packetBus.deliver(WiredMovementsMessage, wiredFrame([{
+            kind: WiredMovementKind.Avatar, objectId: RIDER_ID,
+            sourceX: 1, sourceY: 2, sourceZ: 0,
+            targetX: 3, targetY: 4, targetZ: 0.5,
+            durationMs: 500, easing: WiredEasing.Smooth, bodyRotation: 2, headRotation: 3,
+        }]));
 
         const [move] = callsOf('wiredMoveUser');
 
@@ -212,8 +229,48 @@ describe('room movement handler', () => {
         expect(at(move[2])).toMatchObject({ x: 3, y: 4, z: 0.5 });
         expect(move[3]).toBe(true); // FigureCanStandUp on the handle
         expect(at(move[4])).toMatchObject({ x: 90 });
-        expect(move[5]).toBe(90); // 10 % 8 * 45
+        expect(move[5]).toBe(135); // 3 % 8 * 45
         expect(move[6]).toBe(500);
+    });
+
+    it('routes the four row kinds of one packet to their four engine calls', () => {
+        packetBus.deliver(WiredMovementsMessage, wiredFrame([
+            {
+                kind: WiredMovementKind.FloorItem, objectId: CRATE_ID,
+                sourceX: 1, sourceY: 1, sourceZ: 1.25,
+                targetX: 2, targetY: 1, targetZ: 0.5,
+                durationMs: 400, easing: WiredEasing.Linear, bodyRotation: 4, headRotation: 4,
+            },
+            {
+                kind: WiredMovementKind.WallItem, objectId: 11,
+                sourceX: 3, sourceY: 4, sourceZ: 0,
+                targetX: 5, targetY: 6, targetZ: 0,
+                durationMs: 300, easing: WiredEasing.Linear, bodyRotation: 0, headRotation: 0,
+            },
+            {
+                kind: WiredMovementKind.Direction, objectId: RIDER_ID,
+                sourceX: 0, sourceY: 0, sourceZ: 0,
+                targetX: 0, targetY: 0, targetZ: 0,
+                durationMs: 0, easing: WiredEasing.Linear, bodyRotation: 2, headRotation: 6,
+            },
+        ]));
+
+        room.flushPendingFurniture();
+
+        const [floor] = callsOf('wiredMoveFloorItem');
+
+        expect(floor[0]).toBe(CRATE_ID);
+        // centi-units off the wire, tiles into the engine
+        expect(at(floor[1])).toMatchObject({ x: 1, y: 1, z: 1.25 });
+        expect(at(floor[2])).toMatchObject({ x: 2, y: 1, z: 0.5 });
+        expect(floor[4]).toBe(400);
+
+        const [wall] = callsOf('wiredMoveWallItem');
+
+        // the D-W4 row carries the wall cell alone, so both offsets go over as zero
+        expect(wall.slice(0, 10)).toEqual([11, 3, 4, 0, 0, 5, 6, 0, 0, false]);
+
+        expect(callsOf('updateUserDirection')).toEqual([[RIDER_ID, 2, 6]]);
     });
 
     it('goes quiet once its subscriptions are released', () => {

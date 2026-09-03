@@ -74,6 +74,10 @@ export class FakeRoomObjectHandle {
         return this.model.get(key) as T;
     }
 
+    setModelValue(key: string, value: unknown): void {
+        this.model.set(key, value);
+    }
+
     apply(message: IRoomObjectUpdateMessage): void {
         this.applied.push(message);
     }

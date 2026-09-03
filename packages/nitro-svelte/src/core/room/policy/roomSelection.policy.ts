@@ -1,5 +1,6 @@
 import { RoomObjectCategoryEnum, RoomObjectMouseEvent } from '@nitrodevco/nitro-api';
 
+import { roomPick } from '../roomPick.state.svelte';
 import { roomSelection } from '../roomSelection.state.svelte';
 import type { RoomPolicyModule } from './RoomPolicy';
 
@@ -12,6 +13,10 @@ export const roomSelectionPolicy: RoomPolicyModule = ctx => {
     const stage = ctx.stage;
 
     ctx.on('object-mouse', event => {
+        // a pick owns the whole gesture: clicking a member of the answer is not
+        // clicking the thing (D-W18)
+        if (roomPick.isPicking) return;
+
         const category = stage.objects.categoryForType(event.objectType);
 
         switch (event.type) {

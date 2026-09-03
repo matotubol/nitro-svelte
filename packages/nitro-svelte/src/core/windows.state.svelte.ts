@@ -1,17 +1,20 @@
 const BASE_FRAME_Z_INDEX = 100;
 
-/** Windows FeatureHost mounts from the registry — features/registry.ts must cover exactly these. */
+/** Windows FeatureHost mounts from the registry â€” features/registry.ts must cover exactly these. */
 export type FeatureWindowName = 'catalog' | 'inventory' | 'navigator';
+
+/** Windows the shell docks beside the stage instead of floating — features/registry.ts DOCKED must cover exactly these. */
+export type DockWindowName = 'wired';
 
 /** Panels that mount themselves and only borrow open/close + stacking. Owner in the comment. */
 export type PanelWindowName = 'roomInfostand'; // features/room/widgets infostand
 
 /** Every name windows.visible may hold. A typo is a compile error, not a window that silently never opens. */
-export type WindowName = FeatureWindowName | PanelWindowName;
+export type WindowName = FeatureWindowName | DockWindowName | PanelWindowName;
 
 /*
  * Floating-window manager: which windows are open and their stacking order.
- * App-scoped on purpose — a reconnect shouldn't close the player's windows.
+ * App-scoped on purpose â€” a reconnect shouldn't close the player's windows.
  * One id space: a FloatingPanel's id IS its window name, so open/close and the
  * z-stack key on the same union.
  */
@@ -64,7 +67,7 @@ export class WindowsState {
         return this.topZIndex + 1;
     }
 
-    /** Tooltips sit above the modals too — they annotate whatever is frontmost. */
+    /** Tooltips sit above the modals too â€” they annotate whatever is frontmost. */
     get tooltipZIndex(): number {
         return this.topZIndex + 2;
     }

@@ -1,102 +1,53 @@
-import { IIncomingPacket, IMessageDataWrapper, WiredMovementType } from '@nitrodevco/nitro-api';
-import { IWiredUserMove } from './Data/IWiredUserMove';
-import { IWiredFloorMove } from './Data/IWiredFloorMove';
-import { IWiredWallMove } from './Data/IWiredWallMove';
-import { IWiredUserDirection } from './Data/IWiredUserDirection';
+import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
+import type { IWiredMovement } from './Data/IWiredMovement';
+
+/** Every wired-driven move a room made in one tick, as one uniform row per subject. */
 export type WiredMovementsMessageType = {
-    userMoves: IWiredUserMove[];
-    floorMoves: IWiredFloorMove[];
-    wallMoves: IWiredWallMove[];
-    userDirections: IWiredUserDirection[];
+    moves: IWiredMovement[];
 };
+
+/** Centi-units to tiles: the wire never carries an altitude as a decimal string. */
+const CENTI = 100;
 
 export class WiredMovementsMessage implements IIncomingPacket<WiredMovementsMessageType> {
     public parse(wrapper: IMessageDataWrapper): WiredMovementsMessageType {
-        const parseUserMove = (wrapper: IMessageDataWrapper) => {
-            return {
-                sourceX: wrapper.readInt(),
-                sourceY: wrapper.readInt(),
-                targetX: wrapper.readInt(),
-                targetY: wrapper.readInt(),
-                sourceZ: parseFloat(wrapper.readString()),
-                targetZ: parseFloat(wrapper.readString()),
-                objectId: wrapper.readInt(),
-                moveType: wrapper.readInt(),
-                animationTime: wrapper.readInt(),
-                bodyRotation: wrapper.readInt(),
-                headRotation: wrapper.readInt()
-            } as IWiredUserMove;
-        }
-
-        const parseFloorMove = (wrapper: IMessageDataWrapper) => {
-            return {
-                sourceX: wrapper.readInt(),
-                sourceY: wrapper.readInt(),
-                targetX: wrapper.readInt(),
-                targetY: wrapper.readInt(),
-                sourceZ: parseFloat(wrapper.readString()),
-                targetZ: parseFloat(wrapper.readString()),
-                objectId: wrapper.readInt(),
-                animationTime: wrapper.readInt(),
-                rotation: wrapper.readInt()
-            } as IWiredFloorMove;
-        }
-
-        const parseWallMove = (wrapper: IMessageDataWrapper) => {
-            return {
-                objectId: wrapper.readInt(),
-                isDirectionRight: wrapper.readBoolean(),
-                sourceX: wrapper.readInt(),
-                sourceY: wrapper.readInt(),
-                sourceOffsetX: wrapper.readInt(),
-                sourceOffsetY: wrapper.readInt(),
-                targetX: wrapper.readInt(),
-                targetY: wrapper.readInt(),
-                targetOffsetX: wrapper.readInt(),
-                targetOffsetY: wrapper.readInt(),
-                animationTime: wrapper.readInt()
-            } as IWiredWallMove;
-        }
-
-        const parseUserDirection = (wrapper: IMessageDataWrapper) => {
-            return {
-                objectId: wrapper.readInt(),
-                bodyRotation: wrapper.readInt(),
-                headRotation: wrapper.readInt(),
-            } as IWiredUserDirection;
-        }
-
-        const packet: WiredMovementsMessageType = {
-            userMoves: [],
-            floorMoves: [],
-            wallMoves: [],
-            userDirections: []
-        };
+        const packet: WiredMovementsMessageType = { moves: [] };
 
         let count = wrapper.readInt();
 
         while (count > 0) {
-            const type = wrapper.readInt() as WiredMovementType;
+            const kind = wrapper.readByte();
+            const objectId = wrapper.readInt();
+            const sourceX = wrapper.readInt();
+            const sourceY = wrapper.readInt();
+            const sourceZ = wrapper.readInt() / CENTI;
+            const targetX = wrapper.readInt();
+            const targetY = wrapper.readInt();
+            const targetZ = wrapper.readInt() / CENTI;
+            const durationMs = wrapper.readInt();
+            const easing = wrapper.readByte();
+            const bodyRotation = wrapper.readByte();
+            const headRotation = wrapper.readByte();
+            const anchorKind = wrapper.readInt();
+            const anchorId = wrapper.readInt();
 
-            switch (type) {
-                case WiredMovementType.User: {
-                    packet.userMoves.push(parseUserMove(wrapper));
-                    break;
-                }
-                case WiredMovementType.FloorItem: {
-                    packet.floorMoves.push(parseFloorMove(wrapper));
-                    break;
-                }
-                case WiredMovementType.WallItem: {
-                    packet.wallMoves.push(parseWallMove(wrapper));
-                    break;
-                }
-                case WiredMovementType.UserDirection: {
-                    packet.userDirections.push(parseUserDirection(wrapper));
-                    break;
-                }
-            }
+            packet.moves.push({
+                kind,
+                objectId,
+                sourceX,
+                sourceY,
+                sourceZ,
+                targetX,
+                targetY,
+                targetZ,
+                durationMs,
+                easing,
+                bodyRotation,
+                headRotation,
+                anchorKind,
+                anchorId,
+            });
 
             count--;
         }
