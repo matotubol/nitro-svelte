@@ -9,11 +9,24 @@ import { ObjectMoveUpdateMessage } from '../../messages';
 import { RoomObjectLogicBase } from './RoomObjectLogicBase';
 import { registerMessageStage, UpdateHandlerMap } from './UpdateMessageDispatch';
 
+// a slide replaced before it finished: enough to ask where it would be drawn at a time
+type ReplacedSlide = {
+    location: Vector3d;
+    delta: Vector3d;
+    changeTime: number;
+    interval: number;
+    easing: WiredEasing;
+};
+
 export class MovingObjectLogic extends RoomObjectLogicBase {
     public static DEFAULT_UPDATE_INTERVAL: number = 500;
     // upper bound on the phase a late status update may carry into the next tile. Absorbs
     // ordinary network jitter without letting a long server stall teleport the object.
     private static MAX_SLIDE_CATCH_UP: number = 100;
+    // how far, in tiles, a settle may sit from a slide's end and still be the same spot:
+    // a wired slide's ends are pixel-rounded (roundSlideLocation), which moves z by under
+    // half a pixel, and nothing a room does moves anything less than a tenth of a tile
+    private static SETTLE_EPSILON: number = 0.05;
     private static TEMP_VECTOR: Vector3d = new Vector3d();
 
     private _liftAmount: number = 0;
@@ -27,6 +40,10 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
     private _slideStartPending: boolean = false;
     // when that slide replaced one still in flight, the time the old one was due to end
     private _previousSlideEnd: number = NaN;
+    // the slide a pending one replaced mid-flight, kept until the anchoring frame can ask
+    // where it would be drawn: that point, not the server's source, is where the new one
+    // starts, so an early row never jumps the object forward onto the tile
+    private _replaced: ReplacedSlide | null = null;
 
     public override dispose(): void {
         this._liftAmount = 0;
@@ -139,6 +156,8 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
     private anchorSlide(): void {
         this._slideStartPending = false;
 
+        this.continueFromReplaced();
+
         let carryOver = isNaN(this._previousSlideEnd)
             ? 0
             : this.time - this._previousSlideEnd;
@@ -151,15 +170,94 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
         this._previousSlideEnd = NaN;
     }
 
-    // any absolute location rebases the slide origin
+    // A replacement that arrived while the old slide still had distance to cover starts
+    // from where that slide is drawn on this frame, keeping its own target and duration:
+    // a chain of rows (a walk, a roller, a rise) stays one continuous motion. A slide that
+    // had already finished contributes nothing - the tile is where the new one starts.
+    private continueFromReplaced(): void {
+        const replaced = this._replaced;
+
+        if (!replaced) return;
+
+        this._replaced = null;
+
+        const progress = (this.time - replaced.changeTime) / replaced.interval;
+
+        if (progress >= 1 || progress < 0) return;
+
+        const drawn = MovingObjectLogic.TEMP_VECTOR;
+
+        drawn.assign(replaced.delta);
+        drawn.multiply(MovingObjectLogic.ease(replaced.easing, progress));
+        drawn.add(replaced.location);
+
+        this._locationDelta.add(this._location);
+        this._locationDelta.subtract(drawn);
+        this._location.assign(drawn);
+    }
+
+    // Whether a message merely confirms the end of the slide being drawn: the settle
+    // the server sends once its own window closes, or a stand at the tile a walk is
+    // still gliding onto. Taking it as a rebase would snap the object to the end (and,
+    // for a pixel-rounded wired slide, a fraction of a tile off it) one frame early.
+    private settlesInFlight(message: IRoomObjectUpdateMessage): boolean {
+        if (!message.location) return false;
+        if (this._locationDelta.length === 0 || this._slideStartPending) return false;
+
+        if (
+            message instanceof ObjectMoveUpdateMessage &&
+            message.targetLocation !== message.location
+        )
+            return false;
+
+        const end = MovingObjectLogic.TEMP_VECTOR;
+
+        end.assign(this._location);
+        end.add(this._locationDelta);
+
+        return (
+            Math.abs(end.x - message.location.x) <= MovingObjectLogic.SETTLE_EPSILON &&
+            Math.abs(end.y - message.location.y) <= MovingObjectLogic.SETTLE_EPSILON &&
+            Math.abs(end.z - message.location.z) <= MovingObjectLogic.SETTLE_EPSILON
+        );
+    }
+
+    // any absolute location rebases the slide origin, unless it names where the slide
+    // being drawn already ends - then the slide is left to land there by itself
     private rebaseLocation(message: IRoomObjectUpdateMessage): void {
         if (!message.location) return;
 
-        this._location.assign(message.location);
+        if (this.settlesInFlight(message)) return;
 
-        // An absolute position cancels an in-flight slide: interpolating the leftover delta
-        // from the new base slides the object one extra tile past where the server put it.
-        if (!(message instanceof ObjectMoveUpdateMessage)) this.clearLocationDelta();
+        // a move message keeps the slide it replaces in view until applyMove has decided
+        // where the replacement starts; anything else simply moves the object
+        if (message instanceof ObjectMoveUpdateMessage) {
+            this.rememberReplaced();
+        } else {
+            // An absolute position cancels an in-flight slide: interpolating the leftover
+            // delta from the new base slides the object one extra tile past where the
+            // server put it.
+            this.clearLocationDelta();
+        }
+
+        this._location.assign(message.location);
+    }
+
+    // the slide still in flight, copied before a replacement overwrites its base
+    private rememberReplaced(): void {
+        if (this._locationDelta.length === 0 || this._slideStartPending) {
+            this._replaced = null;
+
+            return;
+        }
+
+        this._replaced = {
+            location: new Vector3d(this._location.x, this._location.y, this._location.z),
+            delta: new Vector3d(this._locationDelta.x, this._locationDelta.y, this._locationDelta.z),
+            changeTime: this._changeTime,
+            interval: this._updateInterval,
+            easing: this._easing,
+        };
     }
 
     private applyMove(message: ObjectMoveUpdateMessage): void {
@@ -167,11 +265,14 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
 
         if (!message.location) return;
 
+        if (this.settlesInFlight(message)) return;
+
         // read before clearLocationDelta drops the in-flight slide this one replaces
         const previousSlideEnd =
             this._locationDelta.length > 0
                 ? this._changeTime + this._updateInterval
                 : NaN;
+        const replaced = this._replaced;
 
         this._location.assign(message.location);
 
@@ -189,6 +290,8 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
             this._easing = message.easing;
             this._previousSlideEnd = previousSlideEnd;
             this._slideStartPending = true;
+            // only a slide that will actually be drawn continues the one it replaced
+            this._replaced = this._locationDelta.length > 0 ? replaced : null;
         }
     }
 
@@ -199,6 +302,7 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
         this._easing = WiredEasing.Linear;
         this._slideStartPending = false;
         this._previousSlideEnd = NaN;
+        this._replaced = null;
     }
 
     static {
