@@ -38,6 +38,8 @@ import type { RoomPointerEvent, RoomPointerKind } from './PointerEvents';
 
 const DRAG_THRESHOLD = 15;
 const DOUBLE_CLICK_MS = 300;
+// how far a click pair may wander and still pair, in canvas pixels (platform default)
+const DOUBLE_CLICK_SLOP = 4;
 
 export type PointerModifiers = { alt: boolean; ctrl: boolean; shift: boolean };
 
@@ -122,6 +124,9 @@ export class Picker {
 
     // click synthesis (useRoomMouse DOM handler port)
     private _didMove = false;
+    /** where the press that opened the current click pair landed */
+    private _pairAnchorX = 0;
+    private _pairAnchorY = 0;
     private _isMouseDown = false;
     private _lastClick = 0;
     private _clickCount = 0;
@@ -286,13 +291,34 @@ export class Picker {
         };
     }
 
+    /* Past the slop the pair is dead until the next press re-anchors it. */
+    private notePairTravel(canvasX: number, canvasY: number): void {
+        if (this._didMove) return;
+
+        if (
+            Math.abs(canvasX - this._pairAnchorX) > DOUBLE_CLICK_SLOP ||
+            Math.abs(canvasY - this._pairAnchorY) > DOUBLE_CLICK_SLOP
+        ) {
+            this._didMove = true;
+        }
+    }
+
     public pointerDown(
         canvasX: number,
         canvasY: number,
         mods: PointerModifiers,
         button: number = 0,
     ): void {
-        this._didMove = false;
+        // only the press that OPENS a pair anchors it: re-anchoring on the second would
+        // pair two rapid clicks anywhere on the canvas
+        if (this._lastClick < Date.now() - DOUBLE_CLICK_MS) {
+            this._pairAnchorX = canvasX;
+            this._pairAnchorY = canvasY;
+            this._didMove = false;
+        }
+
+        this.notePairTravel(canvasX, canvasY);
+
         this._isMouseDown = true;
         this._pointerInside = true;
         this._lastMods = mods;
@@ -315,7 +341,8 @@ export class Picker {
         mods: PointerModifiers,
         button: number = 0,
     ): void {
-        this._didMove = true;
+        this.notePairTravel(canvasX, canvasY);
+
         this._pointerInside = true;
         this._lastMods = mods;
 

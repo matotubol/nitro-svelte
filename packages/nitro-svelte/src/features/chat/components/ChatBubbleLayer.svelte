@@ -26,6 +26,8 @@
     let lastSeenId = 0;
     let viewport = { width: 0, height: 0 };
     let remeasure = false;
+    /** Cached like `viewport`: the frame pass reads it and must touch no reactive state. */
+    let fontScale = 1;
 
     // Stable identities: Svelte hands props through getters, so an inline arrow would be
     // a fresh function on every read and the child could not register exactly once.
@@ -65,6 +67,7 @@
         );
 
         created.resize(viewport.width, viewport.height);
+        created.remeasure(fontScale);
 
         flow = created;
 
@@ -113,9 +116,10 @@
         return () => (cancelled = true);
     });
 
-    // same reason, for the text-size setting: it grows every live bubble
+    // same reason, for the text-size setting: it grows every live bubble, and the stack
+    // overlap rides it so S and XXL read the same
     $effect(() => {
-        void chat.fontScale;
+        fontScale = chat.fontScale;
 
         remeasure = true;
     });
@@ -146,7 +150,7 @@
         if (remeasure) {
             remeasure = false;
 
-            flow?.remeasure();
+            flow?.remeasure(fontScale);
         }
 
         flow?.update(performance.now());

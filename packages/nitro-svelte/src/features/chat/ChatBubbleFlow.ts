@@ -40,8 +40,14 @@ const VIEW_BOTTOM_DEFAULT = 230;
 const MOVE_UP_PIXELS = 19;
 const SCROLL_INTERVAL_MS = 6000;
 
-/** `ChatBubbleSimulationEntity.VISUALIZATION_OVERLAP_VERTICAL` — lines may overlap 10px. */
-const OVERLAP_VERTICAL = 10;
+/**
+ * How far a line sits over the one under it, at text size S. Scaled with the text size so
+ * every size reads the same — a fixed number is a fifth of a small bubble and a tenth of an
+ * XXL one. Tuned so XXL (1.75) lands on ~4px; flash's
+ * `ChatBubbleSimulationEntity.VISUALIZATION_OVERLAP_VERTICAL` of 10 does not transfer, since
+ * its bubble height counted the tail and ours does not.
+ */
+export const OVERLAP_VERTICAL = 2.3;
 
 /** `PooledChatBubble.LINEAR_INTERPOLATION_MS` — how long a line takes to reach its slot. */
 const GLIDE_MS = 150;
@@ -86,6 +92,8 @@ export class ChatBubbleFlow {
 
     private viewportWidth = 0;
     private viewportHeight = 0;
+    /** The player's text size; the overlap rides it so every size stacks alike. */
+    private fontScale = 1;
     private lastFrameAt = 0;
     private scroll: ReturnType<typeof setInterval> | undefined;
 
@@ -104,6 +112,7 @@ export class ChatBubbleFlow {
         this.viewportHeight = height;
 
         this.restack();
+        this.settle();
     }
 
     add(insert: BubbleInsert): void {
@@ -127,10 +136,7 @@ export class ChatBubbleFlow {
 
         this.bubbles.push(bubble);
         this.restack();
-
-        // born in its slot rather than gliding in: flash hides a 150ms insertion solve
-        // that this has no equivalent of
-        bubble.y = bubble.targetY;
+        this.settle();
 
         this.scroll ??= this.timers.interval(() => this.scrollUp(), SCROLL_INTERVAL_MS);
     }
@@ -167,14 +173,18 @@ export class ChatBubbleFlow {
     }
 
     /** A line measured against a fallback font keeps a wrong width — and therefore a
-     *  wrong left edge — forever, so every box is re-read once web fonts land. */
-    remeasure(): void {
+     *  wrong left edge — forever, so every box is re-read once web fonts land. The text
+     *  size arrives here too: it is the other thing that changes every box at once. */
+    remeasure(fontScale: number = this.fontScale): void {
+        this.fontScale = fontScale;
+
         for (const bubble of this.bubbles) {
             bubble.width = bubble.elements.root.offsetWidth;
             bubble.height = bubble.elements.root.offsetHeight;
         }
 
         this.restack();
+        this.settle();
     }
 
     /** The frame pass. Writes only — every read it needs was cached at insert or resize. */
@@ -240,6 +250,20 @@ export class ChatBubbleFlow {
         return this.viewportHeight ? this.viewportHeight * VIEW_BOTTOM_FRACTION : VIEW_BOTTOM_DEFAULT;
     }
 
+    private get overlap(): number {
+        return OVERLAP_VERTICAL * this.fontScale;
+    }
+
+    /*
+     * Drops every line straight into its slot. The glide exists for the scroll tick, where
+     * the whole column moves by one amount and stays in step. A stack change is different:
+     * it moves each line by a different amount, so gliding it draws a burst piled in one
+     * slot for 150ms — and clamping that per frame just fights the easing and jitters.
+     */
+    private settle(): void {
+        for (const bubble of this.bubbles) bubble.y = bubble.targetY;
+    }
+
     private restack(): void {
         let ceiling = this.birthLine();
 
@@ -247,9 +271,11 @@ export class ChatBubbleFlow {
             const bubble = this.bubbles[index];
 
             // a line never comes back down, so removing the line under it does not drag
-            // the column back into view
-            bubble.targetY = Math.min(bubble.targetY, ceiling - bubble.height);
-            ceiling = bubble.targetY + OVERLAP_VERTICAL;
+            // the column back into view. Rounded: a fractional slot rounds to a different
+            // pixel than its neighbour partway through a glide, and the column ripples
+            // instead of travelling as one.
+            bubble.targetY = Math.round(Math.min(bubble.targetY, ceiling - bubble.height));
+            ceiling = bubble.targetY + this.overlap;
         }
     }
 

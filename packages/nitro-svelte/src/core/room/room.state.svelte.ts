@@ -9,6 +9,9 @@ import {
     MoveAvatarComposer,
     OpenFlatConnectionComposer,
     QuitComposer,
+    SetRandomStateComposer,
+    UseFurnitureComposer,
+    UseWallItemComposer,
 } from '@nitrodevco/nitro-packets';
 import type { RoomStage } from '@nitrodevco/nitro-renderer';
 import { GetNitroStage } from '@nitrodevco/nitro-renderer';
@@ -140,17 +143,22 @@ export class RoomState {
         this.initialEntryPending = this.forwardRoomId() !== undefined;
     }
 
+    /** One gate for every pointer intent below: a spectator watches, and does nothing. */
+    private get canInteract(): boolean {
+        return this.isInRoom && !this.isSpectator;
+    }
+
     /* Pointer intent, sent as-is: the server runs the pathfinder and answers with unit
        updates, so there is no optimistic state to unwind when it says no. */
     walkTo(x: number, y: number): void {
-        if (!this.isInRoom || this.isSpectator) return;
+        if (!this.canInteract) return;
 
         socket.send(new MoveAvatarComposer({ targetX: x, targetY: y }));
     }
 
     /* Wall items ride the same packet negated: one id space on the wire, two here. */
     clickFurni(objectId: number, category: RoomObjectCategoryEnum): void {
-        if (!this.isInRoom) return;
+        if (!this.canInteract) return;
 
         socket.send(
             new ClickFurniComposer({
@@ -164,9 +172,27 @@ export class RoomState {
     }
 
     clickUser(objectId: number): void {
-        if (!this.isInRoom) return;
+        if (!this.canInteract) return;
 
         socket.send(new ClickCharacterComposer({ objectId }));
+    }
+
+    /* What a double click means. Wall items get their own packet here, not a negated id. */
+    useFurni(objectId: number, category: RoomObjectCategoryEnum, param: number): void {
+        if (!this.canInteract) return;
+
+        socket.send(
+            category === RoomObjectCategoryEnum.Wall
+                ? new UseWallItemComposer({ objectId, param })
+                : new UseFurnitureComposer({ objectId, param }),
+        );
+    }
+
+    /* Dice and their kin: the roll is the server's, so the request asks for no state. */
+    randomizeFurniState(objectId: number, param: number): void {
+        if (!this.canInteract) return;
+
+        socket.send(new SetRandomStateComposer({ objectId, param }));
     }
 
     /*

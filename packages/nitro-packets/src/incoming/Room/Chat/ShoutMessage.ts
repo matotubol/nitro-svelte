@@ -6,7 +6,7 @@ import { ChatBodyParser } from './Data/ChatBodyParser';
 export type ShoutMessageType = ChatBody;
 
 // ShoutMessageComposer derives from ChatMessageComposer server-side, so the body is
-// identical. Note the server's serializer for it is still a stub and never writes.
+// identical.
 export class ShoutMessage implements IIncomingPacket<ShoutMessageType> {
     public parse(wrapper: IMessageDataWrapper): ShoutMessageType {
         return ChatBodyParser(wrapper);

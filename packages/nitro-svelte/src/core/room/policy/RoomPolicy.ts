@@ -13,6 +13,7 @@ import { roomCursorPolicy } from './roomCursor.policy';
 import { roomPickPolicy } from './roomPick.policy';
 import { roomPointerPolicy } from './roomPointer.policy';
 import { roomSelectionPolicy } from './roomSelection.policy';
+import { roomUsePolicy } from './roomUse.policy';
 
 /*
  * Room behaviour for one visit, owned by RoomState — see CLAUDE.md "Room
@@ -65,11 +66,14 @@ export type RoomPolicyDeps = {
  *
  * The pick policy sits between them (D-W18): while a pick is running it is the only one
  * that acts, because both neighbours check `roomPick.isPicking` and stand down.
+ *
+ * roomUsePolicy's position is the one that is free: `object-state-changed` is its alone.
  */
 export const ROOM_POLICY_MODULES: readonly RoomPolicyModule[] = [
     roomSelectionPolicy,
     roomPickPolicy,
     roomPointerPolicy,
+    roomUsePolicy,
     roomCursorPolicy,
     roomCameraPolicy,
     roomBuildPolicy,

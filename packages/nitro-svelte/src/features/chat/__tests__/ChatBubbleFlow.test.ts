@@ -1,9 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BubbleElements, ChatAnchors } from '../ChatBubbleFlow';
-import { ChatBubbleFlow } from '../ChatBubbleFlow';
+import { ChatBubbleFlow, OVERLAP_VERTICAL } from '../ChatBubbleFlow';
 
 const POINTER_MARGINS = [28, 15] as const;
+/** `SCROLL_INTERVAL_MS` — module-private, so the suite names it once here. */
+const SCROLL_INTERVAL_MS = 6000;
+
+/** The slot tops for `count` equal boxes, oldest first — derived rather than hard-coded,
+ *  so tuning the overlap (a visual knob) never turns the suite red. */
+const topsFor = (count: number, height = 30, birthLine = 150): number[] => {
+    const tops: number[] = [];
+    let ceiling = birthLine;
+
+    for (let index = 0; index < count; index++) {
+        const top = Math.round(ceiling - height);
+
+        tops.unshift(top);
+        ceiling = top + OVERLAP_VERTICAL;
+    }
+
+    return tops;
+};
 
 type FakeBubble = BubbleElements & {
     root: { offsetWidth: number; offsetHeight: number; style: { transform: string; visibility: string } };
@@ -81,9 +99,73 @@ describe('ChatBubbleFlow', () => {
         flow.add({ id: 2, objectId: 42, location: { x: 3, y: 4, z: 0 }, pointerMargins: POINTER_MARGINS, elements: newer });
         flow.update(1000);
 
-        expect(positionOf(newer).y).toBe(120);
-        // 10px of deliberate overlap: the older line clears the newer one by height - 10
-        expect(positionOf(older).y).toBe(100);
+        // the older line clears the newer one by its height, less the deliberate overlap
+        expect([positionOf(older).y, positionOf(newer).y]).toEqual(topsFor(2));
+    });
+
+    it('stacks a burst without drawing one line over another', () => {
+        const { flow } = makeFlow();
+        const bubbles = [fakeBubble(100, 30), fakeBubble(100, 30), fakeBubble(100, 30)];
+
+        // three lines inside one 150ms glide — a fast typist, or three people at once
+        bubbles.forEach((elements, index) => {
+            flow.add({ id: index + 1, objectId: 42, location: { x: 3, y: 4, z: 0 }, pointerMargins: POINTER_MARGINS, elements });
+            flow.update(index * 16);
+        });
+
+        // evenly stacked, newest at the birth line — not three lines piled in one slot
+        expect(bubbles.map(bubble => positionOf(bubble).y)).toEqual(topsFor(3));
+    });
+
+    it('travels as one column, holding its spacing through every frame of a scroll', () => {
+        const { flow } = makeFlow();
+        const bubbles = [fakeBubble(100, 30), fakeBubble(100, 30), fakeBubble(100, 30)];
+
+        bubbles.forEach((elements, index) =>
+            flow.add({ id: index + 1, objectId: 42, location: { x: 3, y: 4, z: 0 }, pointerMargins: POINTER_MARGINS, elements }));
+
+        const spacing = (): number[] => {
+            const tops = bubbles.map(bubble => positionOf(bubble).y);
+
+            return [tops[1] - tops[0], tops[2] - tops[1]];
+        };
+
+        flow.update(0);
+
+        const settled = spacing();
+
+        vi.advanceTimersByTime(SCROLL_INTERVAL_MS);
+
+        // mid-glide: the gaps must not breathe while the column is travelling, or the
+        // lines ripple against each other instead of moving together
+        for (const at of [16, 32, 48, 64, 96, 500]) {
+            flow.update(at);
+
+            expect(spacing()).toEqual(settled);
+        }
+    });
+
+    it('keeps the overlap proportional across text sizes', () => {
+        // XXL: the boxes grow with the text, and the overlap has to grow with them or the
+        // stack reads tighter at S than it does at XXL
+        const scale = 1.75;
+        const height = Math.round(30 * scale);
+        const { flow } = makeFlow();
+        const bubbles = [fakeBubble(100, height), fakeBubble(100, height)];
+
+        flow.remeasure(scale);
+
+        bubbles.forEach((elements, index) => {
+            flow.add({ id: index + 1, objectId: 42, location: { x: 3, y: 4, z: 0 }, pointerMargins: POINTER_MARGINS, elements });
+            flow.update(index * 16);
+        });
+
+        const [older, newer] = bubbles.map(bubble => positionOf(bubble).y);
+        const gap = newer - older;
+
+        // the same fraction of a box as at size S, not the same pixel count
+        expect(gap).toBe(Math.round(height - (OVERLAP_VERTICAL * scale)));
+        expect(gap / height).toBeCloseTo((30 - OVERLAP_VERTICAL) / 30, 2);
     });
 
     it('re-projects the body from its tile and re-aims the tail from a fresh lookup', () => {

@@ -48,9 +48,9 @@ const handleChat = (body: ChatBody, kind: ChatKind): void => {
 };
 
 /*
- * All three carry the same body on the wire and differ only in how the bubble is drawn.
- * Only talk round-trips on turbo-cloud today: its Shout/Whisper handlers and serializers
- * are empty stubs. The client sends and listens for both anyway.
+ * All three carry the same body on the wire and differ only in how the bubble is drawn:
+ * a shout is bold, a whisper italic, and the server sends a whisper to the two players
+ * it concerns rather than the room.
  */
 export const chatHandler = (): void => {
     listen(ChatMessage, data => handleChat(data, 'talk'));

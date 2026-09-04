@@ -627,6 +627,72 @@ describe('Picker', () => {
             expect(types).toContain(MouseEventType.DOUBLE_CLICK);
         });
 
+        it('a few pixels of jitter inside the pair still produces a DOUBLE_CLICK', () => {
+            const object = makeObject(1, 101);
+            const children = [
+                makeSprite(makeNode(object, 10, 0, 0, [makeRecord()]), 0, 500, 500),
+            ];
+            const { picker, canvasCalls } = makeHarness(children);
+
+            picker.pointerDown(10, 10, NO_MODS);
+            picker.pointerUp(10, 10, NO_MODS);
+
+            vi.setSystemTime(1_000_100);
+            picker.onFrame();
+            picker.pointerDown(10, 10, NO_MODS);
+            // a trackpad's press-to-release wobble, well inside the slop
+            picker.pointerMove(13, 12, NO_MODS);
+            picker.pointerUp(13, 12, NO_MODS);
+
+            const types = canvasCalls.map(call => call.event.type);
+
+            expect(types).toContain(MouseEventType.DOUBLE_CLICK);
+        });
+
+        it('travel past the slop cancels the pair, short of any drag', () => {
+            const object = makeObject(1, 101);
+            const children = [
+                makeSprite(makeNode(object, 10, 0, 0, [makeRecord()]), 0, 500, 500),
+            ];
+            const { picker, canvasCalls } = makeHarness(children);
+
+            picker.pointerDown(10, 10, NO_MODS);
+            picker.pointerUp(10, 10, NO_MODS);
+
+            vi.setSystemTime(1_000_100);
+            picker.onFrame();
+            picker.pointerDown(10, 10, NO_MODS);
+            // 8px: past the slop, still short of DRAG_THRESHOLD, so nothing panned
+            picker.pointerMove(18, 10, NO_MODS);
+            picker.pointerUp(18, 10, NO_MODS);
+
+            const types = canvasCalls.map(call => call.event.type);
+
+            expect(types).not.toContain(MouseEventType.DOUBLE_CLICK);
+        });
+
+        it('two rapid clicks in different places are not a pair', () => {
+            const object = makeObject(1, 101);
+            const children = [
+                makeSprite(makeNode(object, 10, 0, 0, [makeRecord()]), 0, 500, 500),
+            ];
+            const { picker, canvasCalls } = makeHarness(children);
+
+            picker.pointerDown(10, 10, NO_MODS);
+            picker.pointerUp(10, 10, NO_MODS);
+
+            vi.setSystemTime(1_000_100);
+            picker.onFrame();
+            // the pointer moved to another piece of furniture and clicked that one
+            picker.pointerMove(200, 200, NO_MODS);
+            picker.pointerDown(200, 200, NO_MODS);
+            picker.pointerUp(200, 200, NO_MODS);
+
+            const types = canvasCalls.map(call => call.event.type);
+
+            expect(types).not.toContain(MouseEventType.DOUBLE_CLICK);
+        });
+
         it('two rapid clicks inside one frame are distinct gestures with distinct ids', () => {
             const object = makeObject(1, 101);
             const children = [
