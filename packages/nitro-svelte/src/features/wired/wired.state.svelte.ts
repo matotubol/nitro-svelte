@@ -23,8 +23,7 @@ import {
 
 import { socket } from '#base/core/net/socket.svelte';
 import { room } from '#base/core/room/room.state.svelte';
-import type { RoomPickMode, RoomPickResult } from '#base/core/room/roomPick.state.svelte';
-import { roomPick } from '#base/core/room/roomPick.state.svelte';
+import type { RoomPickClick, RoomPickField, RoomPickPlan } from '#base/core/room/roomPick.state.svelte';
 import { user } from '#base/core/user/user.state.svelte';
 import { windows } from '#base/core/windows.state.svelte';
 import { connectionScope, roomScope } from '#base/lib/Scope';
@@ -46,11 +45,10 @@ import {
 } from './model/wiredGraph';
 import type { WiredProgram, WiredTypeInfo } from './model/wiredLayout';
 import { emptyProgram, readProgram, typeInfoOf, writeDocument } from './model/wiredLayout';
-import type { WiredSubject } from './model/wiredSubject';
-import { pickOfForm, subjectFromPick } from './model/wiredSubject';
+import { pickFieldOf, pickFormsOf, valueAfterClick } from './model/wiredPickFields';
 import type { WiredProblem } from './model/wiredValidation';
 import { problemsOf } from './model/wiredValidation';
-import type { WiredFieldKind, WiredNodeType, WiredSubjectForm, WiredVocabulary } from './model/wiredVocabulary';
+import type { WiredNodeType, WiredVocabulary } from './model/wiredVocabulary';
 import { defaultConfig, needsConfiguring, parseVocabulary } from './model/wiredVocabulary';
 
 /** One row of the room's program list. */
@@ -142,8 +140,8 @@ export type WiredDraft = {
     readonly override: boolean;
 };
 
-/** A field in an open dialog waiting for the name of a selection being added for it (D-E32). */
-export type WiredFill = {
+/** The field the room's clicks go to: one dialog and one of its pick fields (D-E40). */
+export type WiredArmed = {
     readonly instance: string;
     readonly field: string;
 };
@@ -156,14 +154,14 @@ export type WiredDialog =
           readonly key: string;
           readonly isNew: boolean;
           readonly draft: WiredDraft;
-          readonly fill: WiredFill | undefined;
+          /** the pick field the room answered for this dialog last, re-armed when it comes forward */
+          readonly armedField: string | undefined;
       }
     | {
           readonly kind: 'chooser';
           readonly instance: string;
           readonly placement: WiredPlacement;
           readonly family: WiredFamily;
-          readonly fill: WiredFill | undefined;
       }
     | { readonly kind: 'program'; readonly instance: string }
     | {
@@ -185,6 +183,8 @@ const MIN_HEIGHT = 260;
 const NEW_PROGRAM_NAME = 'New program';
 /** The name a piece's role goes under when the room defines nothing for it yet; any Entity-scoped text does the same job. */
 export const ROLE_VARIABLE = 'role';
+/** The roles panel's one pick field: the piece it is about. */
+const ROLES_PIECE_FIELD = 'piece';
 
 const messageOf = (result: WiredSaveResult): string => {
     switch (result) {
@@ -212,9 +212,11 @@ const messageOf = (result: WiredSaveResult): string => {
  * One rule fixes what the first editor got wrong (D-E6): a program is a VALUE. Every edit
  * is a pure function in model/wiredGraph that returns the next value, and `open` is
  * swapped wholesale, so every block re-renders from it. A dialog's draft lives here too,
- * so a selection added for one of its fields can hand its name back (D-E32). Nothing here
- * mutates inside a document, and nothing here renders or listens — the handlers write,
- * the views read, every composer leaves from an action below.
+ * so the room can write a pick straight into it (D-E40): one dialog's pick field is
+ * ARMED, the picture the room lights is derived from the drafts, and a room click lands
+ * in the armed field through `pickClicked`. Nothing here mutates inside a document, and
+ * nothing here renders or listens — the handlers write, the views read, every composer
+ * leaves from an action below.
  */
 export class WiredState {
     /** the vocabulary as the server published it, or undefined until it lands */
@@ -238,6 +240,8 @@ export class WiredState {
 
     /** the panels open beside the editor, oldest first */
     dialogs: WiredDialog[] = $state.raw([]);
+    /** the pick field the room's clicks go to, or undefined while the room is the player's again (D-E40) */
+    armed: WiredArmed | undefined = $state.raw(undefined);
 
     variables: WiredVariableRow[] = $state.raw([]);
     /** what the room's furniture holds, one row per piece and name */
@@ -266,8 +270,34 @@ export class WiredState {
         roomScope.onReset(() => this.resetRoom());
     }
 
-    get isPicking(): boolean {
-        return roomPick.isPicking;
+    /**
+     * What the room lights and answers to (D-E40): every pick field of the armed dialog
+     * with what its draft holds, and which of them the clicks go to. Undefined while
+     * nothing is armed, or when the armed dialog is gone.
+     */
+    get pickPlan(): RoomPickPlan | undefined {
+        const armed = this.armed;
+        const dialog = armed ? this.dialog(armed.instance) : undefined;
+
+        if (!armed || !dialog) return undefined;
+
+        if (dialog.kind === 'furni') {
+            return {
+                fields: [{ id: ROLES_PIECE_FIELD, forms: ['furni'], furni: dialog.piece ? [{ furniId: dialog.piece.furniId }] : [], tiles: [], definition: undefined }],
+                armed: ROLES_PIECE_FIELD,
+            };
+        }
+
+        if (dialog.kind !== 'node') return undefined;
+
+        const fields = this.pickFieldsOf(dialog);
+
+        return fields.some(field => field.id === armed.field) ? { fields, armed: armed.field } : undefined;
+    }
+
+    /** Whether a dialog's field is the one the room answers, for the field to show it. */
+    isArmed(instance: string, field: string): boolean {
+        return this.armed?.instance === instance && this.armed.field === field;
     }
 
     /** How the reader tells a type's kind and ports: the vocabulary's word, or the id's own. */
@@ -374,7 +404,7 @@ export class WiredState {
         if (open && open.id > 0 && !programs.some(row => row.id === open.id)) {
             this.open = undefined;
             this.refusals = [];
-            this.dialogs = [];
+            this.closeDialogs();
         }
 
         // the script always shows a program when the room has one
@@ -401,7 +431,7 @@ export class WiredState {
         this.refusals = refusals;
         this.saveState = 'clean';
         this.changedBy = undefined;
-        this.dialogs = [];
+        this.closeDialogs();
         this.queued = false;
     }
 
@@ -531,6 +561,7 @@ export class WiredState {
         this.refusals = [];
         this.saveState = 'clean';
         this.changedBy = undefined;
+        this.closeDialogs();
         this.dialogs = [{ kind: 'program', instance: this.instance() }];
     }
 
@@ -555,7 +586,7 @@ export class WiredState {
         if (this.open?.id === programId) {
             this.open = undefined;
             this.refusals = [];
-            this.dialogs = [];
+            this.closeDialogs();
             this.saveState = 'clean';
         }
     }
@@ -630,16 +661,13 @@ export class WiredState {
         if (piece) this.inspect(piece);
     }
 
-    /** The roles panel asks the room for one piece. */
-    async pickPiece(prompt: string): Promise<void> {
-        const stage = room.stage;
+    /** The roles panel asks the room for one piece: the next furni clicked is the one it is about. */
+    armRoles(): void {
+        this.openRolesDialog();
 
-        if (!stage) return;
+        const panel = this.dialogs.find(dialog => dialog.kind === 'furni');
 
-        const result = await roomPick.start(stage, 'furni', prompt, 1);
-        const picked = result?.furni[0];
-
-        if (picked) this.inspect({ furniId: picked.furniId, definitionId: picked.definitionId, category: picked.category });
+        if (panel) this.armed = { instance: panel.instance, field: ROLES_PIECE_FIELD };
     }
 
     /** What one piece holds under a defined name; the room answers with the whole list. */
@@ -702,17 +730,21 @@ export class WiredState {
 
         if (!node) return;
 
+        const instance = this.instance();
+
         this.dialogs = [
             ...this.dialogs,
             {
                 kind: 'node',
-                instance: this.instance(),
+                instance,
                 key,
                 isNew: false,
                 draft: { config: { ...node.config }, override: node.override },
-                fill: undefined,
+                armedField: undefined,
             },
         ];
+
+        this.armFirst(instance);
     }
 
     openProgramDialog(): void {
@@ -743,6 +775,8 @@ export class WiredState {
 
         this.dialogs = this.dialogs.filter(candidate => candidate.instance !== instance);
 
+        if (this.armed?.instance === instance) this.armed = undefined;
+
         // a block placed for its dialog and never saved was never wanted
         if (dialog.kind === 'node' && dialog.isNew) this.dropUnsaved(dialog.key);
     }
@@ -758,19 +792,17 @@ export class WiredState {
         const config = nodeType ? schemaOnly(dialog.draft.config, nodeType) : dialog.draft.config;
 
         this.dialogs = this.dialogs.filter(candidate => candidate.instance !== instance);
-        this.commit(setOverride(setConfig(program, dialog.key, config), dialog.key, dialog.draft.override));
 
-        if (dialog.fill) this.fillFrom(dialog.fill, config, nodeType);
+        if (this.armed?.instance === instance) this.armed = undefined;
+
+        this.commit(setOverride(setConfig(program, dialog.key, config), dialog.key, dialog.draft.override));
     }
 
-    /**
-     * A "+" on the script, or a field asking for a new selection (D-E32): the chooser,
-     * pre-filtered to what lands there. One chooser at a time — a second "+" moves it.
-     */
-    startAdd(placement: WiredPlacement, family: WiredFamily, fill?: WiredFill): void {
+    /** A "+" on the script: the chooser, pre-filtered to what lands there. One chooser at a time — a second "+" moves it. */
+    startAdd(placement: WiredPlacement, family: WiredFamily): void {
         if (!this.open?.program) return;
 
-        const chooser: WiredDialog = { kind: 'chooser', instance: this.instance(), placement, family, fill };
+        const chooser: WiredDialog = { kind: 'chooser', instance: this.instance(), placement, family };
 
         this.dialogs = [...this.dialogs.filter(dialog => dialog.kind !== 'chooser'), chooser];
     }
@@ -791,26 +823,28 @@ export class WiredState {
         const others = this.dialogs.filter(dialog => dialog.instance !== chooser.instance);
 
         if (needsConfiguring(nodeType)) {
+            const instance = this.instance();
+
             this.open = { ...open, program };
             this.dialogs = [
                 ...others,
                 {
                     kind: 'node',
-                    instance: this.instance(),
+                    instance,
                     key,
                     isNew: true,
                     draft: { config: node.config, override: false },
-                    fill: chooser.fill,
+                    armedField: undefined,
                 },
             ];
+
+            this.armFirst(instance);
 
             return;
         }
 
         this.dialogs = others;
         this.commit(program);
-
-        if (chooser.fill) this.fillFrom(chooser.fill, node.config, nodeType);
     }
 
     remove(key: string): void {
@@ -822,6 +856,9 @@ export class WiredState {
         const kept = next.nodes.map(node => node.key);
 
         this.dialogs = this.dialogs.filter(dialog => dialog.kind !== 'node' || kept.includes(dialog.key));
+
+        if (this.armed && !this.dialog(this.armed.instance)) this.armed = undefined;
+
         this.commit(next);
     }
 
@@ -835,44 +872,95 @@ export class WiredState {
         if (next !== program) this.commit(next);
     }
 
-    /**
-     * Asks the room to point at something for a dialog's field and hands the answer back
-     * shaped for the field; undefined when the author cancelled, so the field keeps what
-     * it had. The editor gives way to the pick strip while the room is being asked (D-E3).
-     */
-    async pick(kind: WiredFieldKind, prompt: string): Promise<unknown> {
-        const stage = room.stage;
-        const asked = PICKS[kind];
+    // ---- the room as an input (D-E40) ----
 
-        if (!stage || !asked) return undefined;
+    /** A dialog's field takes the room's next clicks; "Pick in room" on a field, or the dialog coming forward. */
+    arm(instance: string, field: string): void {
+        const dialog = this.dialog(instance);
 
-        const result = await roomPick.start(stage, asked.mode, prompt, asked.single ? 1 : 0);
+        if (dialog?.kind !== 'node') return;
 
-        if (!result) return undefined;
-
-        const picked = pickValue(result, kind);
-
-        return asked.single ? picked[0] : picked;
+        this.armed = { instance, field };
+        this.dialogs = this.dialogs.map(candidate =>
+            candidate.kind === 'node' && candidate.instance === instance ? { ...candidate, armedField: field } : candidate,
+        );
     }
 
-    /** The same, for a Subject field's pick forms (D-E28). */
-    async pickSubject(form: Exclude<WiredSubjectForm, 'binding'>, prompt: string): Promise<WiredSubject | undefined> {
-        const stage = room.stage;
-
-        if (!stage) return undefined;
-
-        const asked = pickOfForm(form);
-        const result = await roomPick.start(stage, asked.mode, prompt, asked.single ? 1 : 0);
-
-        return result ? subjectFromPick(form, result) : undefined;
+    /** Escape: the room is the player's again; the dialogs stay as they are. */
+    disarm(): void {
+        this.armed = undefined;
     }
 
-    cancelPick(): void {
-        roomPick.cancel();
+    /** A dialog clicked into is the one the room answers: its last armed field, else its first (D-E40). */
+    focusDialog(instance: string): void {
+        const dialog = this.dialog(instance);
+
+        if (dialog?.kind === 'furni') {
+            this.armed = { instance, field: ROLES_PIECE_FIELD };
+
+            return;
+        }
+
+        if (dialog?.kind !== 'node') return;
+
+        if (dialog.armedField !== undefined) this.arm(instance, dialog.armedField);
+        else this.armFirst(instance);
     }
 
-    commitPick(): void {
-        roomPick.commit();
+    /** A room click landed in the armed field: the draft takes it, and the room re-lights from the draft. */
+    pickClicked(fieldId: string, click: RoomPickClick): void {
+        const armed = this.armed;
+        const dialog = armed ? this.dialog(armed.instance) : undefined;
+
+        if (dialog?.kind === 'furni') {
+            if (click.form === 'furni') this.inspect({ furniId: click.pick.furniId, definitionId: click.pick.definitionId, category: click.pick.category });
+
+            return;
+        }
+
+        // only the armed field is answered; a click for any other names a plan the room no longer holds
+        if (dialog?.kind !== 'node' || fieldId !== armed?.field) return;
+
+        const field = this.nodeType(this.node(dialog.key)?.type ?? '')?.fields.find(candidate => candidate.name === fieldId);
+
+        if (!field) return;
+
+        const next = valueAfterClick(field, dialog.draft.config[fieldId], click);
+        const config: Record<string, unknown> = { ...dialog.draft.config };
+
+        if (next === undefined) delete config[fieldId];
+        else config[fieldId] = next;
+
+        this.setDraft(dialog.instance, config, dialog.draft.override);
+    }
+
+    /** The first of a dialog's fields the room can answer, in the schema's order; an advanced one only when nothing else can be. */
+    private armFirst(instance: string): void {
+        const dialog = this.dialog(instance);
+
+        if (dialog?.kind !== 'node') return;
+
+        const fields = this.nodeType(this.node(dialog.key)?.type ?? '')?.fields.filter(field => pickFormsOf(field).length > 0) ?? [];
+        const first = fields.find(field => !field.advanced) ?? fields.at(0);
+
+        if (first) this.arm(instance, first.name);
+    }
+
+    /** A node dialog's fields as the room lights them: those the room can answer, with what the draft holds. */
+    private pickFieldsOf(dialog: Extract<WiredDialog, { kind: 'node' }>): RoomPickField[] {
+        const nodeType = this.nodeType(this.node(dialog.key)?.type ?? '');
+
+        if (!nodeType) return [];
+
+        return nodeType.fields
+            .map(field => pickFieldOf(field, dialog.draft.config[field.name]))
+            .filter((field): field is RoomPickField => field !== undefined);
+    }
+
+    /** Every panel shut at once, and with them whatever the room was answering. */
+    private closeDialogs(): void {
+        this.dialogs = [];
+        this.armed = undefined;
     }
 
     // ---- the window ----
@@ -965,20 +1053,6 @@ export class WiredState {
         );
     }
 
-    /** The name a just-added selection produces goes into the field that asked for it. */
-    private fillFrom(fill: WiredFill, config: Readonly<Record<string, unknown>>, nodeType: WiredNodeType | undefined): void {
-        const asField = nodeType?.fields.find(field => field.kind === 'Binding' && field.produces);
-        const name = asField ? config[asField.name] : undefined;
-
-        if (typeof name !== 'string' || name.length === 0) return;
-
-        this.dialogs = this.dialogs.map(dialog =>
-            dialog.kind === 'node' && dialog.instance === fill.instance
-                ? { ...dialog, draft: { ...dialog.draft, config: { ...dialog.draft.config, [fill.field]: { binding: name } } } }
-                : dialog,
-        );
-    }
-
     private dropUnsaved(key: string): void {
         const open = this.open;
 
@@ -1000,7 +1074,7 @@ export class WiredState {
         this.refusals = [];
         this.saveState = 'clean';
         this.changedBy = undefined;
-        this.dialogs = [];
+        this.closeDialogs();
         this.variables = [];
         this.furniValues = [];
         this.status = undefined;
@@ -1026,42 +1100,6 @@ const schemaOnly = (config: Readonly<Record<string, unknown>>, nodeType: WiredNo
     }
 
     return kept;
-};
-
-/** What each pickable field kind asks the room for, and whether it takes one answer. */
-const PICKS: Partial<Record<WiredFieldKind, { mode: RoomPickMode; single: boolean }>> = {
-    Tile: { mode: 'tile', single: true },
-    TileSet: { mode: 'tile', single: false },
-    Furni: { mode: 'furni', single: true },
-    FurniPicks: { mode: 'furni', single: false },
-    FurniDefinition: { mode: 'furni', single: true },
-    PlayerPicks: { mode: 'player', single: false },
-};
-
-/**
- * What a pick writes into a config field: persistent ids, plus the placement and type a
- * snapshot needs so the editor can name the list without the room. A FurniDefinition keeps
- * only the type of what was clicked — that is the point of clicking one example (D-W21).
- */
-const pickValue = (result: RoomPickResult, kind: WiredFieldKind): unknown[] => {
-    switch (result.mode) {
-        case 'furni':
-            if (kind === 'FurniDefinition') return result.furni.map(pick => pick.definitionId);
-            if (kind === 'Furni') return result.furni.map(pick => pick.furniId);
-
-            return result.furni.map(pick => ({
-                furniId: pick.furniId,
-                x: pick.x,
-                y: pick.y,
-                z: pick.z,
-                rotation: pick.rotation,
-                definitionId: pick.definitionId,
-            }));
-        case 'player':
-            return result.players.map(pick => pick.playerId);
-        case 'tile':
-            return result.tiles.map(tile => ({ x: tile.x, y: tile.y }));
-    }
 };
 
 export const wired = new WiredState();

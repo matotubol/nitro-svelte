@@ -1,6 +1,7 @@
 import { bindingsAt, bindingsFor } from './wiredBindings';
 import { itemOf } from './wiredGraph';
 import type { WiredProgram } from './wiredLayout';
+import type { WiredSubject } from './wiredSubject';
 import { isSubjectEmpty, readSubject } from './wiredSubject';
 import type { WiredField, WiredSubjectForm, WiredVocabulary } from './wiredVocabulary';
 
@@ -24,7 +25,6 @@ const isEmpty = (field: WiredField, value: unknown): boolean => {
     switch (field.kind) {
         case 'TileSet':
         case 'FurniPicks':
-        case 'PlayerPicks':
         case 'NodeList':
             return Array.isArray(value) && value.length === 0;
         case 'Subject':
@@ -35,25 +35,23 @@ const isEmpty = (field: WiredField, value: unknown): boolean => {
 };
 
 /** A form the way the server's refusals say it. */
-const formWord = (form: WiredSubjectForm): string => {
+const formWord = (form: WiredSubjectForm | WiredSubject['form']): string => {
     switch (form) {
         case 'binding':
             return 'a binding';
         case 'furni':
             return 'furniture picked in the room';
-        case 'tile':
-            return 'one tile';
         case 'tiles':
             return 'tiles picked in the room';
-        case 'players':
-            return 'players picked in the room';
         case 'definition':
             return 'a kind of furniture';
+        case 'players':
+            return 'players picked in the room';
     }
 };
 
 /** What an empty pick is missing, in the server's words. */
-const emptyPickWord = (form: WiredSubjectForm): string | undefined => {
+const emptyPickWord = (form: WiredSubject['form']): string | undefined => {
     switch (form) {
         case 'furni':
             return 'must pick at least one piece of furniture';
@@ -132,10 +130,12 @@ export const problemsOf = (program: WiredProgram, vocabulary: WiredVocabulary | 
 
             if (field.kind === 'Subject') {
                 const subject = readSubject(value);
+                // a form nothing publishes any more (D-E37) is refused whatever the field says
+                const allowed = subject && subject.form !== 'players' && (field.subjectForms.length === 0 || field.subjectForms.includes(subject.form));
 
                 if (!subject) {
                     problems.push({ nodeKey: node.key, message: `${field.label}: not something this editor can read` });
-                } else if (field.subjectForms.length > 0 && !field.subjectForms.includes(subject.form)) {
+                } else if (!allowed) {
                     problems.push({
                         nodeKey: node.key,
                         message: `${field.label} cannot be ${formWord(subject.form)}; it takes ${field.subjectForms.map(formWord).join(', ')}`,

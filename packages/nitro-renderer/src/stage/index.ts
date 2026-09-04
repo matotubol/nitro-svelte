@@ -44,6 +44,7 @@ export type { RoomObjectHandle, ScreenBounds } from './room/RoomObjectHandle';
 export type { RoomObjectApi, RoomStage } from './room/RoomStage';
 export { RoomSpecialIds } from './room/RoomStage';
 export type { RoomUpdateFacade } from './room/RoomUpdateFacade';
+export type { TileHighlight } from './room/TileHighlights';
 export type {
     PreviewCreateOptions,
     PreviewerService,

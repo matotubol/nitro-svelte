@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { NitroLogger, RoomObjectCategoryEnum, WiredValueType } from '@nitrodevco/nitro-api';
+    import { RoomObjectCategoryEnum, WiredValueType } from '@nitrodevco/nitro-api';
     import { untrack } from 'svelte';
 
     import { i18n } from '#base/core/i18n.state.svelte';
@@ -87,9 +87,7 @@
         drafts = Object.fromEntries(Object.entries(drafts).filter(([key]) => key !== name));
     };
 
-    const pick = () => {
-        wired.pickPiece(i18n.t('wired.roles.pick', 'Click a piece of furniture')).catch((error: unknown) => NitroLogger.error('Wired pick failed', error));
-    };
+    const armed = $derived(wired.armed?.instance === dialog.instance);
 
     const pieceName = (furniId: number): string => {
         const known = wired.pieceOf(furniId);
@@ -118,6 +116,7 @@
     initialY={y}
     width={320}
     onclose={() => wired.closeDialog(dialog.instance)}
+    onactivate={() => wired.focusDialog(dialog.instance)}
 >
     <div class="dialog">
         <div class="piece">
@@ -130,7 +129,9 @@
                 <span class="none">{i18n.t('wired.roles.none', 'Click a piece of furniture in the room')}</span>
             {/if}
             <span class="spacer"></span>
-            <button type="button" class="nitro-button" onclick={pick}>{i18n.t('wired.pick.furni', 'Select furni')}</button>
+            <button type="button" class="nitro-button" class:armed onclick={() => wired.armRoles()}>
+                {armed ? i18n.t('wired.pick.picking', 'Picking in room') : i18n.t('wired.pick.room', 'Pick in room')}
+            </button>
         </div>
 
         {#if piece}
@@ -193,6 +194,11 @@
         flex-direction: column;
         gap: 8px;
         font-size: 12px;
+    }
+
+    .armed {
+        border-color: rgb(79 216 255 / 0.9);
+        background: rgb(79 216 255 / 0.18);
     }
 
     .piece {

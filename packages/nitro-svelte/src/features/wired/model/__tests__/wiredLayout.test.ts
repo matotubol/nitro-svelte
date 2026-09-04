@@ -20,7 +20,7 @@ const MARATHON: WiredDocument = {
         { key: 'sorry', type: 'effect.say', config: { speaker: '$actor', text: 'Not yet' } },
         { key: 'exits', type: 'selector.furni_picks', config: { as: '$exits', items: [{ furniId: 7 }] } },
         { key: 'wait', type: 'control.delay', config: { ms: 1000 } },
-        { key: 'go', type: 'effect.relocate', config: { targets: '$actor', to: { binding: '$exits' }, pick: 'random' } },
+        { key: 'go', type: 'effect.teleport_player', config: { to: { binding: '$exits' }, pick: 'Random' } },
     ],
     edges: [
         { from: 'enter', to: 'level' },

@@ -111,4 +111,24 @@ describe('room object highlight', () => {
             expect(dirty & SpriteDirtyFlags.FILTERS).toBe(0);
         });
     });
+
+    describe('the secondary level (D-E40)', () => {
+        it('is lit, holds steady across time, and is a different cast from a member', () => {
+            expect(isHighlighted(RoomObjectHighlightEnum.Secondary)).toBe(true);
+            expect(toHighlight(RoomObjectHighlightEnum.Secondary)).toBe(
+                RoomObjectHighlightEnum.Secondary,
+            );
+
+            const early = highlightTint(WHITE, RoomObjectHighlightEnum.Secondary, 0);
+            const later = highlightTint(WHITE, RoomObjectHighlightEnum.Secondary, 275);
+            const member = highlightTint(WHITE, RoomObjectHighlightEnum.Member, 0);
+
+            expect(early).not.toBe(WHITE);
+            expect(later).toBe(early);
+            expect(early).not.toBe(member);
+            // green-cast, so it is never mistaken for the cyan the answering field pulses in
+            expect((early >> 8) & 0xff).toBeGreaterThan(early & 0xff);
+            expect(member & 0xff).toBeGreaterThan((member >> 8) & 0xff);
+        });
+    });
 });

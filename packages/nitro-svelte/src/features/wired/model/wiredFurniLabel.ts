@@ -3,7 +3,7 @@ import { FurnitureTypeEnum, RoomObjectCategoryEnum } from '@nitrodevco/nitro-api
 import { furniData } from '#base/core/furniData.state.svelte';
 import { furnitureIconUrl } from '#base/core/stage/furnitureIcon';
 
-import type { WiredSubjectForm } from './wiredVocabulary';
+import type { WiredSubject } from './wiredSubject';
 
 /*
  * What a picked piece of furniture is called and what it looks like (D-W23). The editor
@@ -26,7 +26,7 @@ export type WiredFurniLabel = {
  * What one picked member is called in a chip: a furniture snapshot by its type, a type by
  * its name, a tile by its coordinates, a player by their id.
  */
-export const pickedMemberLabel = (form: WiredSubjectForm, member: unknown): WiredFurniLabel => {
+export const pickedMemberLabel = (form: WiredSubject['form'], member: unknown): WiredFurniLabel => {
     if (form === 'definition' && typeof member === 'number') {
         return furniLabel(member, RoomObjectCategoryEnum.Floor);
     }

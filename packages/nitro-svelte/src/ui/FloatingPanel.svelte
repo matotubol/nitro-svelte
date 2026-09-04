@@ -34,6 +34,8 @@
         controls?: Snippet;
         /** kept mounted but off screen, so position and drafts survive */
         hidden?: boolean;
+        /** the panel was clicked into: it is the frontmost now, and its owner may act on that */
+        onactivate?: () => void;
     };
 
     const {
@@ -53,7 +55,13 @@
         accent,
         controls,
         hidden = false,
+        onactivate,
     }: Props = $props();
+
+    const activate = () => {
+        windows.bringToFront(id, instance);
+        onactivate?.();
+    };
 
     // initial-value capture is intentional: props seed the position, dragging owns it after
     // svelte-ignore state_referenced_locally
@@ -153,7 +161,7 @@
     data-window={id}
     data-instance={instance}
     {hidden}
-    onpointerdowncapture={() => windows.bringToFront(id, instance)}
+    onpointerdowncapture={activate}
 >
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <header

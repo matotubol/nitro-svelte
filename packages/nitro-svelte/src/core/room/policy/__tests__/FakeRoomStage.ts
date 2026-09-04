@@ -1,6 +1,6 @@
 import type { IRoomObject, IRoomObjectUpdateMessage, IVector3D } from '@nitrodevco/nitro-api';
 import { RoomObjectCategoryEnum, Vector3d } from '@nitrodevco/nitro-api';
-import type { RoomEventName, RoomEventPayloads, RoomObjectHandle, RoomStage } from '@nitrodevco/nitro-renderer';
+import type { RoomEventName, RoomEventPayloads, RoomObjectHandle, RoomStage, TileHighlight } from '@nitrodevco/nitro-renderer';
 
 import type { RoomFrameEmitter, RoomPolicyCanvas } from '../RoomPolicy';
 
@@ -52,6 +52,8 @@ export class CountingBus {
 export type FakeHandleOptions = {
     location?: IVector3D;
     direction?: IVector3D;
+    /** the state the object shows, as a pick snapshots it */
+    state?: number;
     /** RoomObjectVariableEnum keys the policy reads off the model */
     model?: Record<string, unknown>;
 };
@@ -59,12 +61,18 @@ export type FakeHandleOptions = {
 /** Records the update DTOs a policy pushes at an object (tile cursor, ghosts). */
 export class FakeRoomObjectHandle {
     readonly applied: IRoomObjectUpdateMessage[] = [];
+    readonly id: number;
+    readonly category: RoomObjectCategoryEnum;
+    readonly state: number;
     location: IVector3D;
     direction: IVector3D;
 
     private readonly model: Map<string, unknown>;
 
-    constructor(options: FakeHandleOptions = {}) {
+    constructor(id: number, category: RoomObjectCategoryEnum, options: FakeHandleOptions = {}) {
+        this.id = id;
+        this.category = category;
+        this.state = options.state ?? 0;
         this.location = options.location ?? new Vector3d();
         this.direction = options.direction ?? new Vector3d();
         this.model = new Map(Object.entries(options.model ?? {}));
@@ -97,6 +105,8 @@ export class FakeRoomStage {
     readonly emitted: { name: string; payload: unknown }[] = [];
     /** one entry per objects.get — a policy retaining a handle leaves this flat */
     readonly lookups: { category: RoomObjectCategoryEnum; objectId: number }[] = [];
+    /** every set of lit tiles the editor handed the stage, latest last (D-E41) */
+    readonly tileHighlights: TileHighlight[][] = [];
 
     private readonly roomBus = new CountingBus();
     private readonly handles = new Map<string, FakeRoomObjectHandle>();
@@ -146,11 +156,24 @@ export class FakeRoomStage {
     }
 
     addObject(category: RoomObjectCategoryEnum, objectId: number, options: FakeHandleOptions = {}): FakeRoomObjectHandle {
-        const handle = new FakeRoomObjectHandle(options);
+        const handle = new FakeRoomObjectHandle(objectId, category, options);
 
         this.handles.set(`${category}:${objectId}`, handle);
 
         return handle;
+    }
+
+    removeObject(category: RoomObjectCategoryEnum, objectId: number): void {
+        this.handles.delete(`${category}:${objectId}`);
+    }
+
+    setTileHighlights(tiles: readonly TileHighlight[]): void {
+        this.tileHighlights.push([...tiles]);
+    }
+
+    /** the tiles lit right now, as the last call left them */
+    get litTiles(): TileHighlight[] {
+        return this.tileHighlights.at(-1) ?? [];
     }
 
     /** drive a synthetic room-bus event, exactly as the engine would */

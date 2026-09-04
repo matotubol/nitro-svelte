@@ -63,6 +63,7 @@ import {
     ObjectItemDataUpdateMessage,
     ObjectMoveUpdateMessage,
     ObjectStateUpdateMessage,
+    ObjectTileCursorUpdateMessage,
     RoomObjectUpdateMessage,
 } from '../../room/messages';
 import { RoomObject } from '../../room/object';
@@ -101,6 +102,8 @@ import type { RoomObjectEntry } from './RoomObjectRegistry';
 import { RoomObjectRegistry } from './RoomObjectRegistry';
 import { RoomUpdateFacade } from './RoomUpdateFacade';
 import { StageGeometry } from './StageGeometry';
+import type { TileHighlight } from './TileHighlights';
+import { TileHighlightSet } from './TileHighlights';
 import { VisualDataCache } from './VisualDataCache';
 
 // legacy RoomVisualization shading + depth constants
@@ -127,6 +130,8 @@ export const RoomSpecialIds = {
     ROOM: -1,
     CURSOR: -2,
     ARROW: -3,
+    /** the editor's lit tiles count down from here, one cursor-shaped object each (D-E41) */
+    TILE_HIGHLIGHT_FIRST: -100,
 } as const;
 
 const CURSOR_OBJECT_TYPE = 'tile_cursor';
@@ -286,6 +291,7 @@ export class RoomStage {
     private _dispatcher: IEventDispatcher = new EventDispatcher();
     private _eventHandler: StageRoomEventHandler;
     private _registry = new RoomObjectRegistry();
+    private _tileHighlights = new TileHighlightSet(RoomSpecialIds.TILE_HIGHLIGHT_FIRST);
     private _visualCache = new VisualDataCache();
     private _dynamicTextures: DynamicTextureRegistry;
     private _pendingContentTypes: string[] = [];
@@ -551,6 +557,8 @@ export class RoomStage {
 
         for (const entry of this._registry.drain()) this.disposeEntry(entry);
 
+        this._tileHighlights.clear();
+
         for (const plane of this._planes) plane.dispose(this._deps.gpu);
 
         this._planes = [];
@@ -566,6 +574,55 @@ export class RoomStage {
         // the content loader's in-flight download promise may still dispatch into this
         // dispatcher after settle; an empty listener map makes the retained shell inert
         this._dispatcher.dispose();
+    }
+
+    /**
+     * Lights a set of tiles for the editor (D-E41), replacing whatever was lit before; an
+     * empty list clears. Each tile is a tile-cursor object of its own, sat on the floor at
+     * the tile's height and tinted through the same highlight the furniture carries, so it
+     * pulses, holds steady or focuses exactly as a picked chair does. The cursor asset
+     * ignores the mouse, so a lit tile is still the floor to click.
+     */
+    public setTileHighlights(tiles: readonly TileHighlight[]): void {
+        if (this._disposed) return;
+
+        const plan = this._tileHighlights.plan(tiles);
+
+        for (const id of plan.removed)
+            this.removeObject(id, RoomObjectCategoryEnum.Cursor, true);
+
+        for (const entry of plan.changed) {
+            this.getObject(entry.id, RoomObjectCategoryEnum.Cursor)?.model.setValue(
+                RoomObjectVariableEnum.ObjectHighlight,
+                entry.level,
+            );
+        }
+
+        for (const entry of plan.added) {
+            const object = this.createRoomObjectAndInitialize(
+                entry.id,
+                CURSOR_OBJECT_TYPE,
+                RoomObjectCategoryEnum.Cursor,
+            );
+
+            if (!object) {
+                this._tileHighlights.forget(entry.id);
+
+                continue;
+            }
+
+            const z = this._wallProtocol?.getHeight(entry.x, entry.y) ?? 0;
+
+            object.processUpdateMessage(
+                new ObjectTileCursorUpdateMessage(
+                    new Vector3d(entry.x, entry.y, z),
+                    0,
+                    true,
+                    0,
+                ),
+            );
+            object.model.setValue(RoomObjectVariableEnum.ObjectHighlight, entry.level);
+        }
     }
 
     // full port of the legacy react parseMapData: model string -> parser -> planes

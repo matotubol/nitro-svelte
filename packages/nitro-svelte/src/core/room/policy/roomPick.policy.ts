@@ -8,10 +8,12 @@ import { roomPick } from '../roomPick.state.svelte';
 import type { RoomPolicyModule } from './RoomPolicy';
 
 /*
- * Pointing at things for the editor (D-W18). While a pick is running this module claims
- * every click: the selection and pointer policies both stand down on `roomPick.isPicking`,
- * so a pick never walks the player, never opens an infostand and never commits a build
- * gesture. It computes no geometry — a tile arrives already resolved on the tile event.
+ * Pointing at things for the editor (D-W18, D-E40). While a field is armed this module
+ * claims every click: the selection and pointer policies both stand down on
+ * `roomPick.isPicking`, so a click never walks the player, never opens an infostand and
+ * never commits a build gesture. It computes no geometry — a tile arrives already
+ * resolved on the tile event, and a lit tile is a cursor object whose location IS the
+ * tile, so a click on it is the same click.
  */
 export const roomPickPolicy: RoomPolicyModule = ctx => {
     const stage = ctx.stage;
@@ -25,26 +27,29 @@ export const roomPickPolicy: RoomPolicyModule = ctx => {
         switch (category) {
             case RoomObjectCategoryEnum.Floor:
             case RoomObjectCategoryEnum.Wall:
-                roomPick.toggleFurni(event.objectId, category);
+                roomPick.clickFurni(event.objectId, category);
                 return;
-            case RoomObjectCategoryEnum.Unit:
-                roomPick.togglePlayer(event.objectId);
+            case RoomObjectCategoryEnum.Cursor: {
+                const lit = stage.objects.get(category, event.objectId);
+
+                if (lit) roomPick.clickTile(Math.round(lit.location.x), Math.round(lit.location.y));
+
                 return;
+            }
             case RoomObjectCategoryEnum.Room:
                 if (event instanceof RoomObjectTileMouseEvent) {
-                    roomPick.toggleTile(event.tileXAsInt, event.tileYAsInt);
+                    roomPick.clickTile(event.tileXAsInt, event.tileYAsInt);
                 }
 
                 return;
         }
     });
 
-    /* A picked thing that leaves the room leaves the pick with it. */
+    /* A lit thing that leaves the room is no longer lit. */
     ctx.on('object-removed', ({ objectId, category }) => {
         if (!roomPick.isPicking) return;
 
-        if (category === RoomObjectCategoryEnum.Unit) roomPick.dropPlayer(objectId);
-        else roomPick.dropFurni(objectId, category);
+        roomPick.forgetObject(objectId, category);
     });
 
     /*

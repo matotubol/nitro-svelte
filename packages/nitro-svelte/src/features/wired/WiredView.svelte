@@ -8,7 +8,6 @@
     import WiredFurniDialog from './dialogs/WiredFurniDialog.svelte';
     import WiredNodeDialog from './dialogs/WiredNodeDialog.svelte';
     import WiredProgramDialog from './dialogs/WiredProgramDialog.svelte';
-    import WiredPickStrip from './programs/WiredPickStrip.svelte';
     import WiredProgramTabs from './programs/WiredProgramTabs.svelte';
     import WiredReadOnly from './programs/WiredReadOnly.svelte';
     import WiredSaveStrip from './programs/WiredSaveStrip.svelte';
@@ -19,10 +18,11 @@
     /*
      * The wired editor: a floating, resizable window over the room (D-E31) holding one
      * program's script (D-E30), and beside it as many panels as the author opens — a
-     * block's dialog, the chooser, the program's own, the roles panel. Its window-lifetime packet bridge
-     * registers here; the two unasked-for packets are in features/background. While the
-     * room is being asked to point at something the editor gives way to a one-line strip
-     * and the dialogs stay where they are (D-E3).
+     * block's dialog, the chooser, the program's own, the roles panel. Its window-lifetime
+     * packet bridge registers here; the two unasked-for packets are in features/background.
+     * The room is one of the editor's inputs (D-E40): whichever dialog's field is armed,
+     * the room lights what it holds and its clicks land there, and nothing here ever hides
+     * to make room for that.
      */
     wiredEditorHandler();
 
@@ -53,18 +53,32 @@
         wired.restoreWindowSize();
     });
 
+    // The room follows the armed field for as long as the editor is open: every change to
+    // the plan re-arms in place (the room only touches what changed), and the window going
+    // away is the one teardown — so a keystroke in a draft never darkens and relights the room.
+    $effect(() => {
+        const stage = room.stage;
+        const plan = wired.pickPlan;
+
+        if (!stage || !plan) {
+            roomPick.disarm();
+
+            return;
+        }
+
+        roomPick.arm(stage, plan, (field, click) => wired.pickClicked(field, click));
+    });
+
+    $effect(() => () => roomPick.disarm());
+
     const onKeyDown = (event: KeyboardEvent) => {
         if (event.key !== 'Escape') return;
 
-        if (roomPick.isPicking) roomPick.cancel();
+        if (wired.armed) wired.disarm();
     };
 </script>
 
 <svelte:window bind:innerWidth bind:innerHeight onkeydown={onKeyDown} />
-
-{#if roomPick.isPicking}
-    <WiredPickStrip />
-{/if}
 
 <FloatingPanel
     id="wired"
@@ -77,7 +91,6 @@
     minWidth={360}
     minHeight={260}
     onresize={(width: number, height: number) => wired.setWindowSize(width, height)}
-    hidden={roomPick.isPicking}
 >
     {#snippet controls()}
         {#if activeRow}

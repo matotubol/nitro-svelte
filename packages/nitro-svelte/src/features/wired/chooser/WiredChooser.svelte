@@ -3,16 +3,19 @@
     import FloatingPanel from '#base/ui/FloatingPanel.svelte';
 
     import type { WiredFamily } from '../model/wiredFamily';
-    import { FAMILIES, FAMILY_STYLES, familyOfCategory } from '../model/wiredFamily';
-    import type { WiredNodeType } from '../model/wiredVocabulary';
+    import { categoryKey, FAMILIES, FAMILY_STYLES, familyOfKind } from '../model/wiredFamily';
+    import type { WiredNodeCategory, WiredNodeType } from '../model/wiredVocabulary';
+    import { categoriesOf } from '../model/wiredVocabulary';
     import type { WiredDialog } from '../wired.state.svelte';
     import { wired } from '../wired.state.svelte';
 
     /*
      * The catalog, only while something is being added (D-E7): a search box, the family
-     * tabs, and a plain list of what can land where the "+" was pressed. A "+" that can
-     * only take one family (a trigger slot, a group) shows that family alone. Enter places
-     * the first match; the panel is a window, so it stays until it answers or is closed.
+     * tabs, and inside a tab the types under the category headings the server gives them
+     * (D-E42) — a first-time author finds "Push furniture" under Effects › Furniture
+     * without knowing its name. A "+" that can only take one family (a trigger slot, a
+     * group) shows that family alone. Enter places the first match; the panel is a window,
+     * so it stays until it answers or is closed.
      */
     type Props = {
         dialog: Extract<WiredDialog, { kind: 'chooser' }>;
@@ -32,13 +35,16 @@
     const locked = $derived(dialog.placement.at === 'member' || dialog.placement.at === 'trigger');
     const tabs = $derived(FAMILIES.filter(family => family !== 'trigger'));
 
+    const byTitle = (left: WiredNodeType, right: WiredNodeType): number =>
+        i18n.t(left.titleKey, left.title).localeCompare(i18n.t(right.titleKey, right.title));
+
     const rows = $derived.by((): WiredNodeType[] => {
         const nodes = wired.vocabulary?.nodes ?? [];
         const needle = query.trim().toLowerCase();
         const wanted = locked ? dialog.family : tab;
 
         return nodes
-            .filter(node => (needle ? true : familyOfCategory(node.category) === wanted))
+            .filter(node => (needle ? true : familyOfKind(node.kind) === wanted))
             .filter(node => allowed(node))
             .filter(
                 node =>
@@ -46,7 +52,14 @@
                     i18n.t(node.titleKey, node.title).toLowerCase().includes(needle) ||
                     (node.description ?? '').toLowerCase().includes(needle),
             )
-            .sort((left, right) => i18n.t(left.titleKey, left.title).localeCompare(i18n.t(right.titleKey, right.title)));
+            .sort(byTitle);
+    });
+
+    /** The tab's rows under their categories, in the chooser's order; a search is one flat list. */
+    const groups = $derived.by((): { category: WiredNodeCategory | undefined; rows: WiredNodeType[] }[] => {
+        if (query.trim()) return [{ category: undefined, rows }];
+
+        return categoriesOf(rows).map(category => ({ category, rows: rows.filter(node => node.category === category) }));
     });
 
     /** What the placement can legally take: a trigger slot takes triggers, a group its checks, the script anything else. */
@@ -132,19 +145,24 @@
         {/if}
 
         <ul class="rows">
-            {#each rows as node (node.type)}
-                {@const style = FAMILY_STYLES[familyOfCategory(node.category)]}
-                <li>
-                    <button type="button" class="row" onclick={() => wired.choose(node)}>
-                        <span class="glyph" style:background={style.colour}>{style.glyph}</span>
-                        <span class="row-text">
-                            <span class="row-title">{i18n.t(node.titleKey, node.title)}</span>
-                            {#if node.description}
-                                <span class="row-description">{i18n.t(node.descriptionKey ?? '', node.description)}</span>
-                            {/if}
-                        </span>
-                    </button>
-                </li>
+            {#each groups as group (group.category ?? '')}
+                {#if group.category !== undefined}
+                    <li class="heading">{i18n.t(categoryKey(group.category), group.category)}</li>
+                {/if}
+                {#each group.rows as node (node.type)}
+                    {@const style = FAMILY_STYLES[familyOfKind(node.kind)]}
+                    <li>
+                        <button type="button" class="row" onclick={() => wired.choose(node)}>
+                            <span class="glyph" style:background={style.colour}>{style.glyph}</span>
+                            <span class="row-text">
+                                <span class="row-title">{i18n.t(node.titleKey, node.title)}</span>
+                                {#if node.description}
+                                    <span class="row-description">{i18n.t(node.descriptionKey ?? '', node.description)}</span>
+                                {/if}
+                            </span>
+                        </button>
+                    </li>
+                {/each}
             {:else}
                 <li class="none">{i18n.t('wired.chooser.none', 'Nothing matches')}</li>
             {/each}
@@ -210,6 +228,18 @@
         background: rgb(0 0 0 / 0.2);
         list-style: none;
         overflow-y: auto;
+    }
+
+    .heading {
+        position: sticky;
+        top: 0;
+        padding: 3px 8px;
+        background: rgb(30 30 30 / 0.97);
+        color: rgb(255 255 255 / 0.55);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
     }
 
     .row {

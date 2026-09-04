@@ -23,7 +23,7 @@ const marathon = () => {
 
     program = addNode(program, node('enter', 'trigger.player_step_on'), { at: 'trigger' });
     program = addNode(program, node('level', 'condition.variable_compare', { variable: 'lvl', comparison: 'GreaterThanOrEqual', value: 10 }), { at: 'end' });
-    program = addNode(program, node('go', 'effect.relocate', { targets: '$actor', to: { binding: '$exits' } }), { at: 'end' });
+    program = addNode(program, node('go', 'effect.teleport_player', { to: { binding: '$exits' } }), { at: 'end' });
     program = addNode(program, node('exits', 'selector.furni_picks', { as: '$exits', items: [{ furniId: 1 }] }), { at: 'before', key: 'go' });
     program = addNode(program, node('sorry', 'effect.say', { text: 'no' }), { at: 'otherwise', ownerKey: 'level' });
 
@@ -162,23 +162,26 @@ describe('problemsOf', () => {
     it('says what the compiler would refuse, on the node it is about', () => {
         let program = marathon();
 
-        program = setConfig(program, 'go', { targets: { binding: '$nobody' }, to: { tiles: [] } });
+        program = setConfig(program, 'go', { who: { binding: '$nobody' }, to: { tiles: [] } });
         program = addNode(program, node('mute', 'effect.say', { speaker: '$actor' }), { at: 'end' });
         program = addNode(program, node('any', 'condition.any'), { at: 'end' });
         program = addNode(program, node('odd', 'effect.say', { speaker: { tile: { x: 1, y: 2 } }, text: 'x' }), { at: 'end' });
+        program = addNode(program, node('old', 'effect.move_furni', { furni: { players: [7] }, to: { tiles: [{ x: 1, y: 1 }] } }), { at: 'end' });
 
         const problems = problemsOf(program, vocab);
 
-        expect(problems).toContainEqual({ nodeKey: 'go', message: 'targets: nothing before this produces $nobody' });
+        expect(problems).toContainEqual({ nodeKey: 'go', message: 'who: nothing before this produces $nobody' });
         expect(problems).toContainEqual({ nodeKey: 'go', message: 'to must pick at least one tile' });
         expect(problems).toContainEqual({ nodeKey: 'mute', message: 'text: needed' });
         expect(problems).toContainEqual({ nodeKey: 'any', message: 'conditions: nothing inside yet' });
-        expect(problems).toContainEqual({ nodeKey: 'odd', message: 'speaker cannot be one tile; it takes a binding, players picked in the room' });
+        expect(problems).toContainEqual({ nodeKey: 'odd', message: 'speaker cannot be tiles picked in the room; it takes a binding' });
+        // players picked by an older version are shown, and refused whatever the field lists (D-E37)
+        expect(problems).toContainEqual({ nodeKey: 'old', message: 'furni cannot be players picked in the room; it takes a binding, furniture picked in the room' });
         expect(problems.filter(problem => problem.nodeKey === 'level')).toEqual([]);
     });
 
-    it('accepts a subject picked in the room where the field allows it', () => {
-        const program = setConfig(marathon(), 'go', { targets: { furni: [{ furniId: 3 }] }, to: { tile: { x: 4, y: 5 } } });
+    it('accepts a subject picked in the room where the field allows it, one tile spelled the old way included', () => {
+        const program = setConfig(marathon(), 'go', { who: { binding: '$actor' }, to: { tile: { x: 4, y: 5 } } });
 
         expect(problemsOf(program, vocab).filter(problem => problem.nodeKey === 'go')).toEqual([]);
     });

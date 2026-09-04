@@ -1,9 +1,10 @@
-import type { WiredNodeCategory, WiredNodeKind } from './wiredVocabulary';
+import type { WiredNodeKind } from './wiredVocabulary';
 
 /*
  * The five families of the script, one colour, one glyph and one word each and nothing
  * else iconic (D-E8, D-E24). A node's family is its kind; the chooser's tabs are the same
- * five; the word is what a block says at its left edge so a script reads as a sentence.
+ * five, and inside a tab the rows sit under the category the server gives each type
+ * (D-E42); the word is what a block says at its left edge so a script reads as a sentence.
  */
 
 export type WiredFamily = 'trigger' | 'check' | 'selection' | 'effect' | 'flow';
@@ -94,18 +95,5 @@ export const familyOfKind = (kind: WiredNodeKind | undefined): WiredFamily => {
     }
 };
 
-/** Which chooser tab a category sits under. */
-export const familyOfCategory = (category: WiredNodeCategory): WiredFamily => {
-    switch (category) {
-        case 'Triggers':
-            return 'trigger';
-        case 'Conditions':
-            return 'check';
-        case 'Selectors':
-            return 'selection';
-        case 'Control':
-            return 'flow';
-        default:
-            return 'effect';
-    }
-};
+/** The i18n key a category heading is looked up under; the server's English is the fallback. */
+export const categoryKey = (category: string): string => `wired.category.${category.toLowerCase()}`;

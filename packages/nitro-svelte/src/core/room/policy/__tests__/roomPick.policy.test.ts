@@ -1,5 +1,4 @@
 import {
-    AvatarGenderType,
     RoomObjectCategoryEnum,
     RoomObjectHighlightEnum,
     RoomObjectMouseEvent,
@@ -9,8 +8,8 @@ import {
 } from '@nitrodevco/nitro-api';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { RoomPickClick, RoomPickPlan } from '#base/core/room/roomPick.state.svelte';
 import { roomPick } from '#base/core/room/roomPick.state.svelte';
-import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
 import { roomScope } from '#base/lib/Scope';
 
 import { RoomPolicy } from '../RoomPolicy';
@@ -18,62 +17,60 @@ import { roomPickPolicy } from '../roomPick.policy';
 import { FakeRoomStage, fakeRoomObject } from './FakeRoomStage';
 
 const CRATE = 512;
-const RIDER = 7;
 const SHELF = 513;
+const LAMP = 600;
+const LIT_TILE = -100;
+
+const { None, Member, Focused, Secondary } = RoomObjectHighlightEnum;
 
 let stage: FakeRoomStage;
 let policy: RoomPolicy;
+let clicks: { field: string; click: RoomPickClick }[];
 
 /** One CLICK on the room bus, exactly as the picker delivers it. */
 const click = (objectId: number, type: string) => {
     stage.fire(
         'object-mouse',
-        new RoomObjectMouseEvent(
-            RoomObjectMouseEvent.CLICK,
-            fakeRoomObject(objectId, type),
-            1,
-        ),
+        new RoomObjectMouseEvent(RoomObjectMouseEvent.CLICK, fakeRoomObject(objectId, type), 1),
     );
 };
 
 const clickTile = (x: number, y: number) => {
     stage.fire(
         'object-mouse',
-        new RoomObjectTileMouseEvent(
-            RoomObjectMouseEvent.CLICK,
-            fakeRoomObject(0, 'room'),
-            2,
-            x,
-            y,
-            0,
-        ),
+        new RoomObjectTileMouseEvent(RoomObjectMouseEvent.CLICK, fakeRoomObject(0, 'room'), 2, x, y, 0),
     );
 };
+
+const arm = (plan: RoomPickPlan) => roomPick.arm(stage.asStage(), plan, (field, pick) => clicks.push({ field, click: pick }));
+
+const highlightOf = (category: RoomObjectCategoryEnum, objectId: number) =>
+    stage.objects.get(category, objectId)?.getModelValue<number>(RoomObjectVariableEnum.ObjectHighlight);
 
 beforeEach(() => {
     roomScope.reset();
 
     stage = new FakeRoomStage();
+    clicks = [];
 
     stage.setCategory('crate', RoomObjectCategoryEnum.Floor);
-    stage.setCategory('user', RoomObjectCategoryEnum.Unit);
+    stage.setCategory('lamp', RoomObjectCategoryEnum.Wall);
+    stage.setCategory('tile_cursor', RoomObjectCategoryEnum.Cursor);
 
     stage.addObject(RoomObjectCategoryEnum.Floor, CRATE, {
         location: new Vector3d(4, 9, 1.5),
         direction: new Vector3d(2),
+        state: 1,
+        model: { [RoomObjectVariableEnum.FurnitureTypeId]: 77 },
     });
-
-    roomUnits.addUnits([
-        {
-            objectId: RIDER,
-            webId: 4242,
-            name: 'Rider',
-            motto: '',
-            figure: '',
-            gender: AvatarGenderType.Male,
-            userType: 1,
-        },
-    ]);
+    stage.addObject(RoomObjectCategoryEnum.Floor, SHELF, {
+        location: new Vector3d(2, 2, 0),
+        direction: new Vector3d(0),
+        model: { [RoomObjectVariableEnum.FurnitureTypeId]: 77 },
+    });
+    stage.addObject(RoomObjectCategoryEnum.Wall, LAMP, {
+        model: { [RoomObjectVariableEnum.FurnitureTypeId]: 5 },
+    });
 
     policy = new RoomPolicy(stage.asStage(), [roomPickPolicy], {
         frames: stage.asFrameEmitter(),
@@ -86,179 +83,167 @@ afterEach(() => {
     roomScope.reset();
 });
 
+/*
+ * The room as a field's input (D-E40): a plan arms one field, clicks land there in the
+ * form the field takes, and the room lights what every field of the plan holds.
+ */
 describe('room pick policy', () => {
-    it('ignores the room until a pick is running', () => {
+    it('ignores the room until a field is armed', () => {
         click(CRATE, 'crate');
-
-        expect(roomPick.furni).toHaveLength(0);
-    });
-
-    it('collects a furni with its live placement and toggles it back off', async () => {
-        const answer = roomPick.start(stage.asStage(), 'furni', 'pick two exits');
-
-        click(CRATE, 'crate');
-
-        expect(roomPick.furni).toEqual([
-            {
-                furniId: CRATE,
-                x: 4,
-                y: 9,
-                z: 1.5,
-                rotation: 2,
-                definitionId: 0,
-                category: RoomObjectCategoryEnum.Floor,
-            },
-        ]);
-
-        // highlighted while it is part of the answer
-        const handle = stage.addObject(RoomObjectCategoryEnum.Floor, CRATE, {
-            location: new Vector3d(4, 9, 1.5),
-            direction: new Vector3d(2),
-        });
-
-        click(CRATE, 'crate');
-
-        expect(roomPick.furni).toHaveLength(0);
-        expect(handle).toBeDefined();
-
-        click(CRATE, 'crate');
-        roomPick.commit();
-
-        const result = await answer;
-
-        expect(result?.mode).toBe('furni');
-        expect(result?.furni.map(pick => pick.furniId)).toEqual([CRATE]);
-    });
-
-    it('lights a picked furni in the room and puts it out after (D-W22)', async () => {
-        const handle = stage.addObject(RoomObjectCategoryEnum.Floor, CRATE, {
-            location: new Vector3d(1, 1, 0),
-            direction: new Vector3d(0),
-        });
-
-        const answer = roomPick.start(stage.asStage(), 'furni', 'pick');
-
-        click(CRATE, 'crate');
-
-        expect(
-            handle.getModelValue<number>(RoomObjectVariableEnum.ObjectHighlight),
-        ).toBe(RoomObjectHighlightEnum.Member);
-
-        // hovering the row it is listed in says which one it is
-        roomPick.hover(CRATE);
-
-        expect(
-            handle.getModelValue<number>(RoomObjectVariableEnum.ObjectHighlight),
-        ).toBe(RoomObjectHighlightEnum.Focused);
-
-        roomPick.commit();
-        await answer;
-
-        expect(
-            handle.getModelValue<number>(RoomObjectVariableEnum.ObjectHighlight),
-        ).toBe(RoomObjectHighlightEnum.None);
-
-        // nothing is faded any more: a picked chair looks picked, not half-deleted
-        expect(
-            handle.getModelValue<number>(
-                RoomObjectVariableEnum.FurnitureAlphaMultiplier,
-            ),
-        ).toBeUndefined();
-    });
-
-    it('a single-answer field replaces its member instead of collecting a second', async () => {
-        const first = stage.addObject(RoomObjectCategoryEnum.Floor, CRATE, {
-            location: new Vector3d(1, 1, 0),
-            direction: new Vector3d(0),
-        });
-
-        stage.addObject(RoomObjectCategoryEnum.Floor, SHELF, {
-            location: new Vector3d(2, 2, 0),
-            direction: new Vector3d(0),
-        });
-
-        const answer = roomPick.start(stage.asStage(), 'furni', 'pick one', 1);
-
-        click(CRATE, 'crate');
-        click(SHELF, 'crate');
-
-        expect(roomPick.furni.map(pick => pick.furniId)).toEqual([SHELF]);
-        expect(
-            first.getModelValue<number>(RoomObjectVariableEnum.ObjectHighlight),
-        ).toBe(RoomObjectHighlightEnum.None);
-
-        roomPick.cancel();
-        await answer;
-    });
-
-    it('turns a clicked unit into its persistent player id', async () => {
-        const answer = roomPick.start(stage.asStage(), 'player', 'pick a player');
-
-        click(RIDER, 'user');
-        roomPick.commit();
-
-        const result = await answer;
-
-        expect(result?.players).toEqual([
-            { playerId: 4242, name: 'Rider', objectId: RIDER },
-        ]);
-    });
-
-    it('takes tiles off the tile event and never computes one', async () => {
-        const answer = roomPick.start(stage.asStage(), 'tile', 'pick six tiles');
-
-        clickTile(3, 4);
-        clickTile(5, 6);
-        clickTile(3, 4);
-
-        expect(roomPick.tiles).toEqual([{ x: 5, y: 6 }]);
-
-        roomPick.commit();
-
-        expect((await answer)?.tiles).toEqual([{ x: 5, y: 6 }]);
-    });
-
-    it('answers a cancel with nothing at all', async () => {
-        const answer = roomPick.start(stage.asStage(), 'tile', 'pick');
-
         clickTile(1, 1);
-        roomPick.cancel();
 
-        expect(await answer).toBeUndefined();
+        expect(clicks).toEqual([]);
         expect(roomPick.isPicking).toBe(false);
     });
 
-    it('drops a member that leaves the room', async () => {
-        const answer = roomPick.start(stage.asStage(), 'furni', 'pick');
+    it('hands a furni click to the armed field with the live placement and state, and a tile click as a tile', () => {
+        arm({ fields: [{ id: 'to', forms: ['furni', 'tile'], furni: [], tiles: [], definition: undefined }], armed: 'to' });
+
+        click(CRATE, 'crate');
+        clickTile(3, 4);
+
+        expect(clicks).toEqual([
+            {
+                field: 'to',
+                click: {
+                    form: 'furni',
+                    pick: { furniId: CRATE, x: 4, y: 9, z: 1.5, rotation: 2, state: 1, definitionId: 77, category: RoomObjectCategoryEnum.Floor },
+                },
+            },
+            { field: 'to', click: { form: 'tile', tile: { x: 3, y: 4 } } },
+        ]);
+        // the answer is handed on, never kept: a policy retaining a handle would show here
+        expect(stage.lookups.filter(lookup => lookup.objectId === CRATE)).toHaveLength(1);
+    });
+
+    it('refuses a click of a form the field does not take, and says which, until a click it can take', () => {
+        arm({ fields: [{ id: 'furni', forms: ['furni'], furni: [], tiles: [], definition: undefined }], armed: 'furni' });
+
+        clickTile(1, 1);
+
+        expect(clicks).toEqual([]);
+        expect(roomPick.refused).toBe('tile');
+
+        click(LAMP, 'lamp');
+
+        expect(clicks.map(entry => entry.click.form)).toEqual(['furni']);
+        expect(roomPick.refused).toBeUndefined();
+
+        arm({ fields: [{ id: 'tiles', forms: ['tile'], furni: [], tiles: [], definition: undefined }], armed: 'tiles' });
+        click(CRATE, 'crate');
+
+        expect(roomPick.refused).toBe('furni');
+    });
+
+    it('takes the kind of the piece clicked where the field asks for a kind rather than a piece', () => {
+        arm({ fields: [{ id: 'kind', forms: ['definition'], furni: [], tiles: [], definition: undefined }], armed: 'kind' });
 
         click(CRATE, 'crate');
 
-        expect(roomPick.furni).toHaveLength(1);
-
-        stage.fire('object-removed', {
-            objectId: CRATE,
-            category: RoomObjectCategoryEnum.Floor,
-        });
-
-        expect(roomPick.furni).toHaveLength(0);
-
-        roomPick.cancel();
-
-        expect(await answer).toBeUndefined();
+        expect(clicks[0]?.click.form).toBe('definition');
+        expect(clicks[0]?.click.form === 'definition' ? clicks[0].click.pick.definitionId : undefined).toBe(77);
     });
 
-    it('shows the crosshair only while a pick is running', async () => {
-        const answer = roomPick.start(stage.asStage(), 'tile', 'pick');
+    it('lights the armed field as members, the other fields steady, and puts everything out on disarm (D-W22, D-E40)', () => {
+        arm({
+            fields: [
+                { id: 'furni', forms: ['furni'], furni: [{ furniId: CRATE }], tiles: [], definition: undefined },
+                { id: 'to', forms: ['tile'], furni: [], tiles: [{ x: 1, y: 1 }], definition: undefined },
+            ],
+            armed: 'furni',
+        });
+
+        expect(highlightOf(RoomObjectCategoryEnum.Floor, CRATE)).toBe(Member);
+        expect(stage.litTiles).toEqual([{ x: 1, y: 1, level: Secondary }]);
+
+        // re-arming the other field swaps the levels without touching what did not change
+        arm({
+            fields: [
+                { id: 'furni', forms: ['furni'], furni: [{ furniId: CRATE }], tiles: [], definition: undefined },
+                { id: 'to', forms: ['tile'], furni: [], tiles: [{ x: 1, y: 1 }], definition: undefined },
+            ],
+            armed: 'to',
+        });
+
+        expect(highlightOf(RoomObjectCategoryEnum.Floor, CRATE)).toBe(Secondary);
+        expect(stage.litTiles).toEqual([{ x: 1, y: 1, level: Member }]);
+
+        roomPick.disarm();
+
+        expect(highlightOf(RoomObjectCategoryEnum.Floor, CRATE)).toBe(None);
+        expect(stage.litTiles).toEqual([]);
+        expect(roomPick.isPicking).toBe(false);
+
+        // nothing is faded any more: a picked chair looks picked, not half-deleted
+        expect(stage.objects.get(RoomObjectCategoryEnum.Floor, CRATE)?.getModelValue<number>(RoomObjectVariableEnum.FurnitureAlphaMultiplier)).toBeUndefined();
+    });
+
+    it('finds a piece the document names by id alone whichever wall or floor it is on, and lights a whole kind', () => {
+        arm({
+            fields: [{ id: 'furni', forms: ['furni'], furni: [{ furniId: LAMP }], tiles: [], definition: 77 }],
+            armed: 'furni',
+        });
+
+        expect(highlightOf(RoomObjectCategoryEnum.Wall, LAMP)).toBe(Member);
+        expect(highlightOf(RoomObjectCategoryEnum.Floor, CRATE)).toBe(Member);
+        expect(highlightOf(RoomObjectCategoryEnum.Floor, SHELF)).toBe(Member);
+    });
+
+    it('focuses the member a list row hovers, an object or a tile, and lets it go', () => {
+        arm({
+            fields: [{ id: 'to', forms: ['furni', 'tile'], furni: [{ furniId: CRATE }], tiles: [{ x: 2, y: 3 }], definition: undefined }],
+            armed: 'to',
+        });
+
+        roomPick.hover({ objectId: CRATE });
+
+        expect(highlightOf(RoomObjectCategoryEnum.Floor, CRATE)).toBe(Focused);
+
+        roomPick.hover({ tile: { x: 2, y: 3 } });
+
+        expect(highlightOf(RoomObjectCategoryEnum.Floor, CRATE)).toBe(Member);
+        expect(stage.litTiles).toEqual([{ x: 2, y: 3, level: Focused }]);
+
+        roomPick.hover(undefined);
+
+        expect(stage.litTiles).toEqual([{ x: 2, y: 3, level: Member }]);
+    });
+
+    it('reads a click on a lit tile as a click on that tile', () => {
+        stage.addObject(RoomObjectCategoryEnum.Cursor, LIT_TILE, { location: new Vector3d(5, 6, 0) });
+        arm({ fields: [{ id: 'to', forms: ['tile'], furni: [], tiles: [{ x: 5, y: 6 }], definition: undefined }], armed: 'to' });
+
+        click(LIT_TILE, 'tile_cursor');
+
+        expect(clicks).toEqual([{ field: 'to', click: { form: 'tile', tile: { x: 5, y: 6 } } }]);
+    });
+
+    it('forgets a lit member that leaves the room without writing to it', () => {
+        arm({ fields: [{ id: 'furni', forms: ['furni'], furni: [{ furniId: CRATE }], tiles: [], definition: undefined }], armed: 'furni' });
+
+        stage.removeObject(RoomObjectCategoryEnum.Floor, CRATE);
+        stage.fire('object-removed', { objectId: CRATE, category: RoomObjectCategoryEnum.Floor });
+
+        const lookupsBefore = stage.lookups.length;
+
+        roomPick.disarm();
+
+        // nothing to darken: the object is gone and was not asked for again
+        expect(stage.lookups.length).toBe(lookupsBefore);
+    });
+
+    it('shows the crosshair only while a field is armed, and drops everything with the room', () => {
+        arm({ fields: [{ id: 'to', forms: ['tile'], furni: [], tiles: [], definition: undefined }], armed: 'to' });
 
         stage.frame();
 
         expect(stage.cursor).toBe('crosshair');
 
-        roomPick.cancel();
+        roomScope.reset();
         stage.frame();
 
         expect(stage.cursor).toBe('auto');
-        expect(await answer).toBeUndefined();
+        expect(roomPick.isPicking).toBe(false);
     });
 
     it('releases every subscription with the policy', () => {

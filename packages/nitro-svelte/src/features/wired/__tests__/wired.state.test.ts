@@ -46,7 +46,7 @@ const MARATHON = JSON.stringify({
     name: 'marathon door',
     nodes: [
         { key: 'enter', type: 'trigger.player_step_on' },
-        { key: 'go', type: 'effect.relocate', config: { targets: '$actor', to: { tile: { x: 1, y: 1 } } } },
+        { key: 'go', type: 'effect.teleport_player', config: { to: { tiles: [{ x: 1, y: 1 }] } } },
     ],
     edges: [{ from: 'enter', to: 'go' }],
 });
@@ -202,7 +202,7 @@ describe('editing', () => {
 
         const again = nodeDialog('say');
 
-        // a spelling the schema no longer names (relocate's old `tile`) is dropped on the way out
+        // a spelling the schema does not name is dropped on the way out
         wired.setDraft(again.instance, { speaker: '$actor', text: 'hello', delayMs: 500, tile: { x: 1, y: 1 } }, false);
         wired.saveDialog(again.instance);
 
@@ -224,30 +224,96 @@ describe('editing', () => {
         expect(nodeDialogs().map(dialog => dialog.kind === 'node' && dialog.key)).toEqual(['enter']);
     });
 
-    it('adds a selection for a field and hands its name back into the open dialog (D-E32)', () => {
+    it('arms the first pick field when a dialog opens, and the room lights what the draft holds (D-E40)', () => {
         wired.openNodeDialog('go');
 
         const go = nodeDialog('go');
 
-        wired.startAdd({ at: 'before', key: 'go' }, 'selection', { instance: go.instance, field: 'to' });
-        wired.choose(typeOf('selector.furni_picks'));
+        expect(wired.armed).toEqual({ instance: go.instance, field: 'to' });
+        expect(go.armedField).toBe('to');
+        expect(wired.pickPlan).toEqual({
+            fields: [{ id: 'to', forms: ['furni', 'tile'], furni: [], tiles: [{ x: 1, y: 1 }], definition: undefined }],
+            armed: 'to',
+        });
 
-        const picks = nodeDialog('furni_picks');
+        // a click on a tile toggles it in the armed field's draft, in place; a second click takes it out
+        wired.pickClicked('to', { form: 'tile', tile: { x: 2, y: 2 } });
 
-        expect(picks.fill).toEqual({ instance: go.instance, field: 'to' });
-        expect(wired.open?.program?.shape.chain.map(item => item.key)).toEqual(['furni_picks', 'go']);
+        expect(nodeDialog('go').draft.config.to).toEqual({ tiles: [{ x: 1, y: 1 }, { x: 2, y: 2 }] });
 
-        wired.setDraft(picks.instance, { as: '$exits', items: [{ furniId: 3 }] }, false);
-        wired.saveDialog(picks.instance);
+        wired.pickClicked('to', { form: 'tile', tile: { x: 1, y: 1 } });
 
-        expect(nodeDialog('go').draft.config.to).toEqual({ binding: '$exits' });
-        expect(wired.dialogs.map(dialog => dialog.kind)).toEqual(['node']);
+        expect(nodeDialog('go').draft.config.to).toEqual({ tiles: [{ x: 2, y: 2 }] });
+        expect(wired.pickPlan?.fields[0].tiles).toEqual([{ x: 2, y: 2 }]);
 
-        wired.setSaveResult(5, 4, WiredSaveResult.Saved, []);
-        vi.advanceTimersByTime(1100);
+        // a furni click decides the form: the destination is now the piece, and its snapshot rides along
+        wired.pickClicked('to', { form: 'furni', pick: { furniId: 9, x: 4, y: 4, z: 0, rotation: 2, state: 1, definitionId: 77, category: RoomObjectCategoryEnum.Floor } });
+
+        expect(nodeDialog('go').draft.config.to).toEqual({ furni: [{ furniId: 9, x: 4, y: 4, z: 0, rotation: 2, definitionId: 77, state: 1 }] });
+        expect(wired.pickPlan?.fields[0].furni).toEqual([{ furniId: 9 }]);
+
+        // Escape gives the room back; the dialog stays and comes back armed on its last field when clicked into
+        wired.disarm();
+
+        expect(wired.armed).toBeUndefined();
+        expect(wired.pickPlan).toBeUndefined();
+
+        wired.focusDialog(go.instance);
+
+        expect(wired.armed).toEqual({ instance: go.instance, field: 'to' });
+
         wired.saveDialog(go.instance);
 
-        expect(savedDocument().nodes.find(node => node.key === 'go')?.config).toMatchObject({ to: { binding: '$exits' } });
+        expect(wired.armed).toBeUndefined();
+        expect(savedDocument().nodes.find(node => node.key === 'go')?.config).toMatchObject({ to: { furni: [{ furniId: 9 }] } });
+    });
+
+    it('lights every pick field of the dialog and answers for the one armed; a dialog that closes disarms', () => {
+        wired.startAdd({ at: 'end' }, 'effect');
+        wired.choose(typeOf('effect.move_furni'));
+
+        const dialog = nodeDialog('move_furni');
+
+        expect(wired.armed).toEqual({ instance: dialog.instance, field: 'furni' });
+
+        wired.pickClicked('furni', { form: 'furni', pick: { furniId: 3, x: 1, y: 1, z: 0, rotation: 0, state: 0, definitionId: 5, category: RoomObjectCategoryEnum.Floor } });
+        wired.arm(dialog.instance, 'to');
+        wired.pickClicked('to', { form: 'tile', tile: { x: 6, y: 6 } });
+
+        expect(wired.pickPlan).toEqual({
+            fields: [
+                { id: 'furni', forms: ['furni'], furni: [{ furniId: 3 }], tiles: [], definition: undefined },
+                { id: 'to', forms: ['furni', 'tile'], furni: [], tiles: [{ x: 6, y: 6 }], definition: undefined },
+            ],
+            armed: 'to',
+        });
+        expect(nodeDialog('move_furni').armedField).toBe('to');
+
+        // a click the room cannot take for this field reaches nobody; the draft is untouched
+        wired.pickClicked('furni', { form: 'tile', tile: { x: 0, y: 0 } });
+
+        expect(nodeDialog('move_furni').draft.config.furni).toEqual({ furni: [{ furniId: 3, x: 1, y: 1, z: 0, rotation: 0, definitionId: 5, state: 0 }] });
+
+        wired.closeDialog(dialog.instance);
+
+        expect(wired.armed).toBeUndefined();
+        expect(wired.node('move_furni')).toBeUndefined();
+    });
+
+    it('the roles panel arms its piece, and the next furni clicked is the one it is about', () => {
+        wired.armRoles();
+
+        const panel = wired.dialogs.find(dialog => dialog.kind === 'furni');
+
+        expect(panel).toBeDefined();
+        expect(wired.pickPlan).toEqual({ fields: [{ id: 'piece', forms: ['furni'], furni: [], tiles: [], definition: undefined }], armed: 'piece' });
+
+        wired.pickClicked('piece', { form: 'furni', pick: { furniId: 9, x: 1, y: 1, z: 0, rotation: 0, state: 0, definitionId: 38, category: RoomObjectCategoryEnum.Floor } });
+
+        const after = wired.dialogs.find(dialog => dialog.kind === 'furni');
+
+        expect(after?.kind === 'furni' ? after.piece : undefined).toEqual({ furniId: 9, definitionId: 38, category: RoomObjectCategoryEnum.Floor });
+        expect(wired.pickPlan?.fields[0].furni).toEqual([{ furniId: 9 }]);
     });
 
     it('removes and reorders through the same save path', () => {

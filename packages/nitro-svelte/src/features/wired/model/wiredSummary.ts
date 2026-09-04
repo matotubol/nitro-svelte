@@ -1,12 +1,15 @@
 import type { WiredNode } from './wiredDocument';
 import { readSubject } from './wiredSubject';
 import type { WiredField, WiredNodeType } from './wiredVocabulary';
+import { isDefaultValue } from './wiredVocabulary';
 
 /*
  * A block's one line under its title (D-E17): the config, said in the fewest words the
  * schema allows. Nothing per node type — every piece comes from a field's kind and value,
  * so a type the server ships tomorrow summarises itself. A binding is said the way its
- * producer says it (D-E29) when the caller can look that up, else by its name.
+ * producer says it (D-E29) when the caller can look that up, else by its name. An
+ * advanced field (D-E39) speaks only when it was changed from its default, so the common
+ * program's line stays short.
  */
 
 /** Enum names the server publishes as choices, said the way a person would. */
@@ -46,14 +49,16 @@ const subjectPiece = (value: unknown, labelOf: WiredBindingLabeller): string | u
             return labelOf(subject.name);
         case 'furni':
             return subject.members.length > 0 ? count(subject.members.length, 'piece', 'pieces') : undefined;
-        case 'tile':
-            return `${String(subject.tile.x)}, ${String(subject.tile.y)}`;
         case 'tiles':
-            return subject.tiles.length > 0 ? count(subject.tiles.length, 'tile', 'tiles') : undefined;
+            return subject.tiles.length === 1
+                ? `${String(subject.tiles[0].x)}, ${String(subject.tiles[0].y)}`
+                : subject.tiles.length > 0
+                  ? count(subject.tiles.length, 'tile', 'tiles')
+                  : undefined;
+        case 'definition':
+            return 'every piece of one kind';
         case 'players':
             return subject.players.length > 0 ? count(subject.players.length, 'player', 'players') : undefined;
-        case 'definition':
-            return 'one kind';
     }
 };
 
@@ -78,8 +83,6 @@ const pieceOf = (field: WiredField, value: unknown, labelOf: WiredBindingLabelle
             return subjectPiece(value, labelOf);
         case 'Variable':
             return typeof value === 'string' ? value : undefined;
-        case 'Tile':
-            return isTile(value) ? `${String(value.x)}, ${String(value.y)}` : undefined;
         case 'TileSet':
             return Array.isArray(value) && value.length > 0 ? count(value.length, 'tile', 'tiles') : undefined;
         case 'Furni':
@@ -88,25 +91,18 @@ const pieceOf = (field: WiredField, value: unknown, labelOf: WiredBindingLabelle
             return Array.isArray(value) && value.length > 0 ? count(value.length, 'piece', 'pieces') : undefined;
         case 'FurniDefinition':
             return typeof value === 'number' ? 'one kind' : undefined;
-        case 'PlayerPicks':
-            return Array.isArray(value) && value.length > 0 ? count(value.length, 'player', 'players') : undefined;
         case 'NodeList':
             return undefined;
     }
 };
 
-const isTile = (value: unknown): value is { x: number; y: number } =>
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as { x?: unknown }).x === 'number' &&
-    typeof (value as { y?: unknown }).y === 'number';
-
 const asIs: WiredBindingLabeller = name => name;
 
 /**
  * The line: the node's own fields in schema order, the common fields left to the chips,
- * capped at three pieces with a comparison sign riding free (it says nothing without what
- * follows it); the description when the config says nothing.
+ * the advanced ones only where they were changed, capped at three pieces with a
+ * comparison sign riding free (it says nothing without what follows it); the description
+ * when the config says nothing.
  */
 export const summaryOf = (
     node: WiredNode,
@@ -121,7 +117,11 @@ export const summaryOf = (
     for (const field of nodeType.fields) {
         if (field.common) continue;
 
-        const piece = pieceOf(field, node.config[field.name], labelOf);
+        const value = node.config[field.name];
+
+        if (field.advanced && isDefaultValue(field, value)) continue;
+
+        const piece = pieceOf(field, value, labelOf);
 
         if (piece === undefined) continue;
 

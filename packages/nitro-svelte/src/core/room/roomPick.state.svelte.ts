@@ -3,16 +3,14 @@ import {
     RoomObjectHighlightEnum,
     RoomObjectVariableEnum,
 } from '@nitrodevco/nitro-api';
-import type { RoomStage } from '@nitrodevco/nitro-renderer';
+import type { RoomStage, TileHighlight } from '@nitrodevco/nitro-renderer';
 
 import { roomScope } from '#base/lib/Scope';
 
-import { roomUnits } from './roomUnits.state.svelte';
+/** What a click may put into a field: the piece clicked, the tile clicked, or the kind of the piece clicked. */
+export type RoomPickForm = 'furni' | 'tile' | 'definition';
 
-/** What the room is being asked to point at. */
-export type RoomPickMode = 'furni' | 'player' | 'tile';
-
-/** One picked furni, with the live placement the editor stores as its snapshot. */
+/** One picked furni, with the live placement and state the editor stores as its snapshot. */
 export type RoomFurniPick = {
     /** the furniture's own id, which is also its room object id */
     readonly furniId: number;
@@ -20,123 +18,157 @@ export type RoomFurniPick = {
     readonly y: number;
     readonly z: number;
     readonly rotation: number;
+    /** the state it showed when picked, so a snapshot can put it back (D-E36) */
+    readonly state: number;
     /** which furniture type it is, so the editor can name and draw it (D-W21) */
     readonly definitionId: number;
     /** floor or wall, which is the id space that type is looked up in */
     readonly category: RoomObjectCategoryEnum;
 };
 
-export type RoomPlayerPick = {
-    /** the player's persistent id, never the room unit's object id */
-    readonly playerId: number;
-    readonly name: string;
-    /** the unit standing in the room right now, for the highlight */
-    readonly objectId: number;
-};
-
 export type RoomTilePick = { readonly x: number; readonly y: number };
 
-/** Everything one pick run has collected; exactly one list is ever non-empty. */
-export type RoomPickResult = {
-    readonly mode: RoomPickMode;
-    readonly furni: RoomFurniPick[];
-    readonly players: RoomPlayerPick[];
-    readonly tiles: RoomTilePick[];
+/** A piece a field already holds, as the document names it; the room finds its category. */
+export type RoomFurniMember = { readonly furniId: number };
+
+/** One pick field of the dialog the room is answering: what it may take and what it holds now. */
+export type RoomPickField = {
+    readonly id: string;
+    readonly forms: readonly RoomPickForm[];
+    readonly furni: readonly RoomFurniMember[];
+    readonly tiles: readonly RoomTilePick[];
+    /** a kind of furniture, which lights every piece of it in the room */
+    readonly definition: number | undefined;
 };
 
-/** One thing the room is lighting up for this run. */
-type Highlighted = { objectId: number; category: RoomObjectCategoryEnum };
+/** The dialog's pick fields together, and the one the room's clicks go to (D-E40). */
+export type RoomPickPlan = {
+    readonly fields: readonly RoomPickField[];
+    readonly armed: string;
+};
+
+/** What one room click resolved to, handed to whoever owns the armed field's value. */
+export type RoomPickClick =
+    | { readonly form: 'furni'; readonly pick: RoomFurniPick }
+    | { readonly form: 'tile'; readonly tile: RoomTilePick }
+    | { readonly form: 'definition'; readonly pick: RoomFurniPick };
+
+/** Which member a list row is hovering: an object in the room, or a tile. */
+export type RoomPickHover = { readonly objectId: number } | { readonly tile: RoomTilePick };
+
+type Lit = { readonly objectId: number; readonly category: RoomObjectCategoryEnum };
+
+type LitEntry = {
+    readonly member: Lit | undefined;
+    readonly tile: RoomTilePick | undefined;
+    readonly level: RoomObjectHighlightEnum;
+};
+
+const furniKey = (objectId: number, category: RoomObjectCategoryEnum): string =>
+    `f${String(category)}:${String(objectId)}`;
+
+const tileKey = (tile: RoomTilePick): string => `t${String(tile.x)},${String(tile.y)}`;
+
+const FURNI_CATEGORIES: readonly RoomObjectCategoryEnum[] = [
+    RoomObjectCategoryEnum.Floor,
+    RoomObjectCategoryEnum.Wall,
+];
+
+/* eslint-disable svelte/prefer-svelte-reactivity -- the lit table is engine plumbing: no view reads it, and a SvelteMap would make every relight a reactive read. */
 
 /*
- * "Point at things in the room and hand them back" — the editor's half of D-W18. The
+ * "Point at things in the room and hand them back" — the room's half of D-E40. A dialog
+ * arms one of its pick fields; from then until it is disarmed every room click lands in
+ * that field, and the room lights what every field of the dialog holds: the armed one's
+ * members pulse, the others' hold steady, the one a list row hovers is focused. The
  * policy (core/room/policy/roomPick.policy) turns clicks into calls here; this class owns
- * the running pick, the answer the caller is waiting on, and the highlight the room draws
- * around the members.
+ * the running plan, resolves a click to the form the armed field takes, and keeps the
+ * room's highlight in step with the plan it was last given.
  *
- * The highlight is the renderer's (D-W22): this writes a level into each member's
- * `ObjectHighlight` model value and the object's own visualization turns it into a tint on
- * its sprites. Nothing here fades, dims or draws — a picked chair has to look picked, not
- * half-deleted, and the room is the only thing that knows how to draw it.
+ * It owns no value: the field's value belongs to whoever armed it, which hands back the
+ * next picture through `arm` after every click. The highlight is the renderer's (D-W22,
+ * D-E41): a level written into each member's `ObjectHighlight` model value, and the lit
+ * tiles handed to the stage as one set.
  *
  * No geometry: a tile arrives already resolved by the engine's tile event, and a furni's
- * placement is copied off its handle at pick time (rule 8 — the handle is not kept).
+ * placement is copied off its handle at click time (rule 8 — the handle is not kept).
  */
 export class RoomPickState {
-    /** the mode of the running pick, or undefined while nothing is being picked */
-    mode: RoomPickMode | undefined = $state.raw(undefined);
-    /** what a caller may show as "pick two exits", already translated */
-    prompt = $state('');
-    /** how many members the caller will take; 0 is as many as the author points at */
-    limit = $state(0);
+    /** the dialog the room is answering, or undefined while nothing is armed */
+    plan: RoomPickPlan | undefined = $state.raw(undefined);
+
+    /** what the last click was, when the armed field could not take it; cleared by the next click it can */
+    refused: RoomPickForm | undefined = $state.raw(undefined);
 
     /**
      * The member a list row is hovered over, so the room can say which one it is. Screen
-     * feedback only — it is never part of the answer.
+     * feedback only, and deliberately not reactive: `arm` runs inside the editor's effect,
+     * and a rune it read there would re-run that effect on every hover.
      */
-    hoveredObjectId: number | undefined = $state.raw(undefined);
-
-    /** the running pick's members, replaced wholesale so views re-render on a toggle */
-    furni: RoomFurniPick[] = $state.raw([]);
-    players: RoomPlayerPick[] = $state.raw([]);
-    tiles: RoomTilePick[] = $state.raw([]);
-
-    /** resolved by commit() with the picks, or by cancel() with undefined */
-    private settle: ((result: RoomPickResult | undefined) => void) | undefined;
-    /** what this run has lit up, so cancelling puts every one of them back */
-    private highlighted: Highlighted[] = [];
-    /** the stage the run started on; a room change cancels rather than writing to it */
+    private hovered: RoomPickHover | undefined;
+    private onclick: ((fieldId: string, click: RoomPickClick) => void) | undefined;
+    /** the stage the plan was armed on; a room change disarms rather than writing to it */
     private stage: RoomStage | undefined;
+    /** what is lit right now, by key, so the next picture only touches what changed */
+    private lit = new Map<string, LitEntry>();
 
     constructor() {
-        roomScope.onReset(() => this.cancel());
+        roomScope.onReset(() => this.disarm());
     }
 
     get isPicking(): boolean {
-        return this.mode !== undefined;
+        return this.plan !== undefined;
     }
 
-    get count(): number {
-        return this.furni.length + this.players.length + this.tiles.length;
+    /** The field the room's clicks go to, or undefined while nothing is armed. */
+    get armedField(): RoomPickField | undefined {
+        const plan = this.plan;
+
+        return plan?.fields.find(field => field.id === plan.armed);
     }
 
     /**
-     * Starts a run and resolves when the picker commits or cancels. A second start
-     * cancels the first — one pick is in flight at a time, because one room's clicks
-     * cannot be shared. A `limit` of 1 is a field that holds one thing: the next click
-     * replaces the member instead of adding to it.
+     * Arms a plan: from now on clicks reach `onclick` for the armed field, and the room
+     * lights what the plan's fields hold. Called again with the next picture after every
+     * change, so the highlight follows the value rather than a copy of it. Runs inside
+     * the editor's effect, so it writes `plan` and never reads it back.
      */
-    start(
-        stage: RoomStage,
-        mode: RoomPickMode,
-        prompt: string,
-        limit = 0,
-    ): Promise<RoomPickResult | undefined> {
-        this.cancel();
+    arm(stage: RoomStage, plan: RoomPickPlan, onclick: (fieldId: string, click: RoomPickClick) => void): void {
+        if (this.stage !== stage) this.darkenAll();
 
         this.stage = stage;
-        this.mode = mode;
-        this.prompt = prompt;
-        this.limit = limit;
+        this.plan = plan;
+        this.onclick = onclick;
 
-        return new Promise<RoomPickResult | undefined>(resolve => {
-            this.settle = resolve;
-        });
+        this.relight(plan);
     }
 
-    /** Adds a furni to the run, or takes it back out if it is already in. */
-    toggleFurni(objectId: number, category: RoomObjectCategoryEnum): void {
-        if (this.mode !== 'furni') return;
+    /** Escape, a closed dialog, a room change: nothing is lit and clicks are the room's again. */
+    disarm(): void {
+        this.darkenAll();
 
-        if (this.furni.some(pick => pick.furniId === objectId)) {
-            this.furni = this.furni.filter(pick => pick.furniId !== objectId);
+        this.plan = undefined;
+        this.onclick = undefined;
+        this.stage = undefined;
+        this.hovered = undefined;
+        this.refused = undefined;
+    }
 
-            this.forget({ objectId, category });
+    /** A furni clicked: the piece itself where the field takes one, else its kind, else refused. */
+    clickFurni(objectId: number, category: RoomObjectCategoryEnum): void {
+        const field = this.armedField;
+
+        if (!field) return;
+
+        const form = field.forms.includes('furni') ? 'furni' : field.forms.includes('definition') ? 'definition' : undefined;
+
+        if (!form) {
+            this.refused = 'furni';
 
             return;
         }
 
-        const stage = this.stage;
-        const handle = stage?.objects.get(category, objectId);
+        const handle = this.stage?.objects.get(category, objectId);
 
         if (!handle) return;
 
@@ -147,162 +179,163 @@ export class RoomPickState {
             y: handle.location.y,
             z: handle.location.z,
             rotation: handle.direction.x,
-            definitionId:
-                handle.getModelValue<number>(RoomObjectVariableEnum.FurnitureTypeId) ??
-                0,
+            state: handle.state,
+            definitionId: handle.getModelValue<number>(RoomObjectVariableEnum.FurnitureTypeId) ?? 0,
             category,
         };
 
-        this.furni = [...this.clearedIfSingle(this.furni), pick];
-
-        this.light({ objectId, category });
+        this.refused = undefined;
+        this.onclick?.(field.id, { form, pick });
     }
 
-    togglePlayer(objectId: number): void {
-        if (this.mode !== 'player') return;
+    clickTile(x: number, y: number): void {
+        const field = this.armedField;
 
-        const unitMember = { objectId, category: RoomObjectCategoryEnum.Unit };
+        if (!field) return;
 
-        if (this.players.some(pick => pick.objectId === objectId)) {
-            this.players = this.players.filter(pick => pick.objectId !== objectId);
-
-            this.forget(unitMember);
+        if (!field.forms.includes('tile')) {
+            this.refused = 'tile';
 
             return;
         }
 
-        const unit = roomUnits.unit(objectId);
-
-        if (!unit) return;
-
-        this.players = [
-            ...this.clearedIfSingle(this.players),
-            { playerId: unit.webId, name: unit.name, objectId },
-        ];
-
-        this.light(unitMember);
+        this.refused = undefined;
+        this.onclick?.(field.id, { form: 'tile', tile: { x, y } });
     }
 
-    toggleTile(x: number, y: number): void {
-        if (this.mode !== 'tile') return;
-
-        const existing = this.tiles.find(tile => tile.x === x && tile.y === y);
-
-        this.tiles = existing
-            ? this.tiles.filter(tile => tile.x !== x || tile.y !== y)
-            : [...this.clearedIfSingle(this.tiles), { x, y }];
-    }
-
-    /** A furni that left the room can no longer be a member of the run. */
-    dropFurni(objectId: number, category: RoomObjectCategoryEnum): void {
-        if (!this.furni.some(pick => pick.furniId === objectId)) return;
-
-        this.furni = this.furni.filter(pick => pick.furniId !== objectId);
-
-        this.forget({ objectId, category });
-    }
-
-    dropPlayer(objectId: number): void {
-        if (!this.players.some(pick => pick.objectId === objectId)) return;
-
-        this.players = this.players.filter(pick => pick.objectId !== objectId);
-
-        this.forget({ objectId, category: RoomObjectCategoryEnum.Unit });
+    /** A lit member that left the room is no longer lit; the field keeps naming it until its owner drops it. */
+    forgetObject(objectId: number, category: RoomObjectCategoryEnum): void {
+        this.lit.delete(furniKey(objectId, category));
     }
 
     /** Lights the member a list row names harder, and puts the one before it back. */
-    hover(objectId: number | undefined): void {
-        if (this.hoveredObjectId === objectId) return;
+    hover(target: RoomPickHover | undefined): void {
+        this.hovered = target;
 
-        const previous = this.hoveredObjectId;
+        if (this.plan) this.relight(this.plan);
+    }
 
-        this.hoveredObjectId = objectId;
+    /** The picture the plan asks for, keyed the way `lit` is: the armed field's members over the others'. */
+    private wanted(plan: RoomPickPlan): Map<string, LitEntry> {
+        const stage = this.stage;
+        const result = new Map<string, LitEntry>();
 
-        for (const member of this.highlighted) {
-            if (member.objectId !== previous && member.objectId !== objectId) continue;
+        if (!stage) return result;
 
-            this.setHighlight(
-                member,
-                member.objectId === objectId
-                    ? RoomObjectHighlightEnum.Focused
-                    : RoomObjectHighlightEnum.Member,
-            );
+        const hovered = this.hovered;
+
+        const put = (key: string, member: Lit | undefined, tile: RoomTilePick | undefined, base: RoomObjectHighlightEnum) => {
+            const focused =
+                hovered !== undefined &&
+                ('objectId' in hovered
+                    ? member?.objectId === hovered.objectId
+                    : tile?.x === hovered.tile.x && tile.y === hovered.tile.y);
+            const existing = result.get(key);
+
+            // a member of the armed field and of another: the answering field's level wins
+            if (existing && existing.level !== RoomObjectHighlightEnum.Secondary) return;
+
+            result.set(key, { member, tile, level: focused ? RoomObjectHighlightEnum.Focused : base });
+        };
+
+        // the other fields first, so the armed field's levels overwrite theirs
+        const ordered = [...plan.fields].sort((left, right) => Number(left.id === plan.armed) - Number(right.id === plan.armed));
+
+        for (const field of ordered) {
+            const base = field.id === plan.armed ? RoomObjectHighlightEnum.Member : RoomObjectHighlightEnum.Secondary;
+
+            for (const member of field.furni) {
+                const found = this.find(stage, member.furniId);
+
+                if (found) put(furniKey(found.objectId, found.category), found, undefined, base);
+            }
+
+            for (const tile of field.tiles) put(tileKey(tile), undefined, tile, base);
+
+            if (field.definition !== undefined) {
+                for (const piece of this.ofKind(stage, field.definition)) {
+                    put(furniKey(piece.objectId, piece.category), piece, undefined, base);
+                }
+            }
         }
+
+        return result;
     }
 
-    /** Hands the run's members back to whoever started it. */
-    commit(): void {
-        const mode = this.mode;
+    /** Writes the difference between what is lit and what the plan wants. */
+    private relight(plan: RoomPickPlan): void {
+        const stage = this.stage;
 
-        if (!mode) return;
+        if (!stage) return;
 
-        this.finish({
-            mode,
-            furni: this.furni,
-            players: this.players,
-            tiles: this.tiles,
-        });
-    }
+        const wanted = this.wanted(plan);
+        let tilesChanged = false;
 
-    /** Escape, a room change, or a second start: the caller hears undefined. */
-    cancel(): void {
-        if (!this.mode) return;
+        for (const [key, entry] of this.lit) {
+            if (wanted.get(key)?.level === entry.level) continue;
 
-        this.finish(undefined);
-    }
+            if (entry.member && !wanted.has(key)) this.setHighlight(stage, entry.member, RoomObjectHighlightEnum.None);
+            if (entry.tile) tilesChanged = true;
+        }
 
-    private finish(result: RoomPickResult | undefined): void {
-        const settle = this.settle;
+        for (const [key, entry] of wanted) {
+            if (this.lit.get(key)?.level === entry.level) continue;
 
-        this.darkenAll();
+            if (entry.member) this.setHighlight(stage, entry.member, entry.level);
+            if (entry.tile) tilesChanged = true;
+        }
 
-        this.hoveredObjectId = undefined;
-        this.settle = undefined;
-        this.stage = undefined;
-        this.mode = undefined;
-        this.prompt = '';
-        this.limit = 0;
-        this.furni = [];
-        this.players = [];
-        this.tiles = [];
+        this.lit = wanted;
 
-        settle?.(result);
-    }
-
-    /** A field that holds one thing drops whatever it held before taking the next. */
-    private clearedIfSingle<T>(members: T[]): T[] {
-        if (this.limit !== 1) return members;
-
-        this.darkenAll();
-
-        return [];
+        if (tilesChanged) stage.setTileHighlights(this.tilesLit());
     }
 
     private darkenAll(): void {
-        for (const member of this.highlighted)
-            this.setHighlight(member, RoomObjectHighlightEnum.None);
+        const stage = this.stage;
 
-        this.highlighted = [];
+        if (stage) {
+            for (const entry of this.lit.values()) {
+                if (entry.member) this.setHighlight(stage, entry.member, RoomObjectHighlightEnum.None);
+            }
+
+            if (this.tilesLit().length > 0) stage.setTileHighlights([]);
+        }
+
+        this.lit = new Map();
     }
 
-    private light(member: Highlighted): void {
-        this.highlighted = [...this.highlighted, member];
+    private tilesLit(): TileHighlight[] {
+        const tiles: TileHighlight[] = [];
 
-        this.setHighlight(member, RoomObjectHighlightEnum.Member);
+        for (const entry of this.lit.values()) {
+            if (entry.tile) tiles.push({ x: entry.tile.x, y: entry.tile.y, level: entry.level });
+        }
+
+        return tiles;
     }
 
-    private forget(member: Highlighted): void {
-        this.highlighted = this.highlighted.filter(
-            lit => lit.objectId !== member.objectId,
-        );
+    /** A piece the document names by id alone: the room says whether it is on the floor or a wall. */
+    private find(stage: RoomStage, furniId: number): Lit | undefined {
+        for (const category of FURNI_CATEGORIES) {
+            if (stage.objects.get(category, furniId)) return { objectId: furniId, category };
+        }
 
-        this.setHighlight(member, RoomObjectHighlightEnum.None);
+        return undefined;
     }
 
-    private setHighlight(member: Highlighted, level: RoomObjectHighlightEnum): void {
-        this.stage?.objects
-            .get(member.category, member.objectId)
-            ?.setModelValue(RoomObjectVariableEnum.ObjectHighlight, level);
+    private ofKind(stage: RoomStage, definitionId: number): Lit[] {
+        return stage.objects
+            .all()
+            .filter(
+                handle =>
+                    FURNI_CATEGORIES.includes(handle.category) &&
+                    handle.getModelValue<number>(RoomObjectVariableEnum.FurnitureTypeId) === definitionId,
+            )
+            .map(handle => ({ objectId: handle.id, category: handle.category }));
+    }
+
+    private setHighlight(stage: RoomStage, member: Lit, level: RoomObjectHighlightEnum): void {
+        stage.objects.get(member.category, member.objectId)?.setModelValue(RoomObjectVariableEnum.ObjectHighlight, level);
     }
 }
 

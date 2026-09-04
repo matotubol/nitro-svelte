@@ -11,9 +11,9 @@
     /*
      * One block's dialog (D-E11, D-E31): a window of its own with the family band in the
      * title bar, the fields the schema publishes, and Cancel / Save. It is draggable and
-     * stays open while the room is being asked to point at something. The draft lives in
-     * the state so a selection added for one of its fields can hand its name back (D-E32);
-     * the program takes it only on Save, so a Cancel changes nothing.
+     * stays open while the room answers one of its fields (D-E40): clicking into the dialog
+     * makes it the one the room answers. The draft lives in the state so the room can write
+     * a pick straight into it; the program takes it only on Save, so a Cancel changes nothing.
      */
     type Props = {
         dialog: Extract<WiredDialog, { kind: 'node' }>;
@@ -42,6 +42,7 @@
         width={380}
         accent={style.colour}
         onclose={() => wired.closeDialog(dialog.instance)}
+        onactivate={() => wired.focusDialog(dialog.instance)}
     >
         <div class="dialog">
             {#if nodeType.description}
