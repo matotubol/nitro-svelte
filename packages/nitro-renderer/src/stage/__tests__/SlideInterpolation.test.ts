@@ -2,7 +2,7 @@ import type { IVector3D } from '@nitrodevco/nitro-api';
 import { Vector3d, WiredEasing } from '@nitrodevco/nitro-api';
 import { describe, expect, it } from 'vitest';
 
-import { ObjectMoveUpdateMessage } from '../../room/messages';
+import { ObjectAvatarUpdateMessage, ObjectMoveUpdateMessage, RoomObjectUpdateMessage } from '../../room/messages';
 import { MovingObjectLogic } from '../../room/object/logic/MovingObjectLogic';
 import { FakeRoomObject, makeFakeEventHandler } from './FakeRoomObject';
 
@@ -233,5 +233,115 @@ describe('multi-tile walk continuity', () => {
         }
 
         expect(landings).toEqual([0, 1, 2, 3, 4]);
+    });
+});
+
+// A slide that replaces one still in flight, and an absolute position that names where a
+// slide already ends: the two joins a chain of server rows can put in front of the client.
+describe('replacing and settling a slide in flight', () => {
+    const sliding = (easing: WiredEasing = WiredEasing.Linear) => {
+        const fake = new FakeRoomObject();
+        const logic = new MovingObjectLogic();
+
+        logic.eventHandler = makeFakeEventHandler().handler;
+        logic.setObject(fake.asController());
+
+        logic.update(100);
+        logic.processUpdateMessage(
+            new ObjectMoveUpdateMessage(new Vector3d(0, 0, 0), new Vector3d(1, 0, 0), undefined, true, 400, false, easing)
+        );
+        logic.update(ANCHOR);
+
+        return { fake, logic };
+    };
+
+    it('continues a replacement that arrives early from where the old slide is drawn', () => {
+        const { fake, logic } = sliding();
+
+        // half-way through the first slide the next row says 1 -> 2; the object is at 0.5
+        logic.processUpdateMessage(new ObjectMoveUpdateMessage(new Vector3d(1, 0, 0), new Vector3d(2, 0, 0), undefined, true, 400));
+        logic.update(ANCHOR + 200);
+
+        expect(fake.location.x).toBeCloseTo(0.5, 6);
+
+        // and it travels the remaining 1.5 tiles over the new slide's own 400ms, landing on 2
+        logic.update(ANCHOR + 300);
+
+        expect(fake.location.x).toBeCloseTo(0.875, 6);
+
+        logic.update(ANCHOR + 600);
+
+        expect(fake.location.x).toBe(2);
+    });
+
+    it('starts a replacement that arrives on time from the tile, exactly as before', () => {
+        const { fake, logic } = sliding();
+
+        logic.update(ANCHOR + 400);
+        logic.processUpdateMessage(new ObjectMoveUpdateMessage(new Vector3d(1, 0, 0), new Vector3d(2, 0, 0), undefined, true, 400));
+        logic.update(ANCHOR + 416);
+
+        expect(fake.location.x).toBe(1);
+    });
+
+    it('reads the drawn point along the old curve, not along a straight line', () => {
+        const { fake, logic } = sliding(WiredEasing.Smooth);
+
+        logic.processUpdateMessage(new ObjectMoveUpdateMessage(new Vector3d(1, 0, 0), new Vector3d(2, 0, 0), undefined, true, 400));
+        // a quarter through a smooth slide sits well short of a quarter of the way
+        logic.update(ANCHOR + 100);
+
+        expect(fake.location.x).toBeGreaterThan(0);
+        expect(fake.location.x).toBeLessThan(0.25);
+    });
+
+    it('lets a slide finish when an absolute position names its end', () => {
+        const { fake, logic } = sliding();
+
+        logic.update(ANCHOR + 200);
+        // the settle the server sends: the end, pixel-rounded a hair off in z
+        logic.processUpdateMessage(new RoomObjectUpdateMessage(new Vector3d(1, 0, 0.01), undefined));
+        logic.update(ANCHOR + 300);
+
+        expect(fake.location.x).toBeCloseTo(0.75, 6);
+
+        logic.update(ANCHOR + 400);
+
+        expect(fake.location.x).toBe(1);
+    });
+
+    it('lets an avatar keep gliding when a stand names the tile it is gliding onto', () => {
+        const { fake, logic } = sliding();
+
+        logic.update(ANCHOR + 200);
+        logic.processUpdateMessage(new ObjectAvatarUpdateMessage(new Vector3d(1, 0, 0), undefined, undefined, 0, false, 0));
+        logic.update(ANCHOR + 300);
+
+        expect(fake.location.x).toBeCloseTo(0.75, 6);
+    });
+
+    it('still rebases and cancels the slide for an absolute position somewhere else', () => {
+        const { fake, logic } = sliding();
+
+        logic.update(ANCHOR + 200);
+        logic.processUpdateMessage(new RoomObjectUpdateMessage(new Vector3d(5, 5, 0), undefined));
+        fake.calls = [];
+        logic.update(ANCHOR + 300);
+
+        expect(fake.kinds()).toEqual([]);
+        expect(fake.location.x).toBe(5);
+        expect(fake.location.y).toBe(5);
+    });
+
+    it('still takes a real slide that starts where the old one ends', () => {
+        const { fake, logic } = sliding();
+
+        logic.processUpdateMessage(new ObjectMoveUpdateMessage(new Vector3d(1, 0, 0), new Vector3d(1, 3, 0), undefined, true, 400));
+        logic.update(ANCHOR + 200);
+        logic.update(ANCHOR + 300);
+
+        // the replacement started from the drawn 0.5 and is a quarter of the way to (1, 3)
+        expect(fake.location.x).toBeCloseTo(0.625, 6);
+        expect(fake.location.y).toBeCloseTo(0.75, 6);
     });
 });
