@@ -1051,3 +1051,4 @@ export * from './incoming/Wired/WiredSaveResultMessage';
 export * from './incoming/Wired/WiredStatusMessage';
 export * from './incoming/Wired/WiredVariablesMessage';
 export * from './incoming/Wired/WiredVocabularyMessage';
+export * from './outgoing/Users/RespectUserComposer';

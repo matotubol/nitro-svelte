@@ -54,16 +54,39 @@ async function menu(name: string) {
         spacing: buttons.variables.var.find((v: Node) => v.key === 'spacing').value,
         minimize: rect(find(bubble, 'minimize')!),
         minimizeIcon: rect(find(find(bubble, 'minimize')!, 'icon')!),
-        actions: rows.map(row => ({
-            name: row.name,
-            caption: decodeURIComponent(find(row, 'label')?.caption ?? ''),
-            height: row.height,
-        })),
+        actions: rows.map(row => {
+            const icon = find(row, 'icon');
+            return {
+                name: row.name,
+                caption: decodeURIComponent(find(row, 'label')?.caption ?? ''),
+                height: row.height,
+                arrow:
+                    icon?.tags === 'arrow_right' || icon?.tags === 'arrow_left'
+                        ? { ...rect(icon), style: icon.style }
+                        : null,
+            };
+        }),
     };
 }
 const minimized = await read('avatarMenuMinimized');
 const bubble = await read('avatarMenuBubble');
 const signs = find(await read('ownAvatarMenu'), 'signs_grid')!;
+const relationships = find(await read('avatarMenu'), 'relationship_grid')!;
+const relationshipsGrid = {
+    ...rect(relationships),
+    spacing: relationships.variables.var.find((v: Node) => v.key === 'spacing').value,
+    items: (relationships.children.container as Node[]).map(cell => {
+        const button = find(cell, 'button')!;
+        const bitmap = button.children.static_bitmap;
+        return {
+            name: String(cell.name),
+            id: Number(bitmap.caption),
+            cell: rect(cell),
+            button: { ...rect(button), style: button.style },
+            bitmap: rect(bitmap),
+        };
+    }),
+};
 const signsGrid = {
     ...rect(signs),
     spacing: signs.variables.var.find((v: Node) => v.key === 'spacing').value,
@@ -88,6 +111,7 @@ const output = {
     minimized: { width: minimized.width, height: minimized.height },
     pointer: rect(bubble.window.bubble_pointer_down),
     signsGrid,
+    relationshipsGrid,
 };
 const destination = new URL(
     '../../src/features/room/avatarInfo/layouts/avatarMenuLayout.ts',

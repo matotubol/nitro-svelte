@@ -4,16 +4,20 @@ import {
     RoomObjectCategoryEnum,
     RoomObjectUserType,
     RoomObjectVariableEnum,
+    RoomTradeModeEnum,
 } from '@nitrodevco/nitro-api';
 import {
     AvatarExpressionComposer,
     ChangePostureComposer,
     DanceComposer,
     SignComposer,
+    OpenTradingComposer,
 } from '@nitrodevco/nitro-packets';
 import { config } from '#base/core/config.state.svelte';
+import { friends } from '#base/core/friends/friends.state.svelte';
 import { socket } from '#base/core/net/socket.svelte';
 import { room } from '#base/core/room/room.state.svelte';
+import { roomModeration } from '#base/core/room/roomModeration.state.svelte';
 import { roomSelection } from '#base/core/room/roomSelection.state.svelte';
 import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
 import { user } from '#base/core/user/user.state.svelte';
@@ -38,10 +42,24 @@ export class AvatarMenuState {
         const handle = unit
             ? room.stage?.objects.get(RoomObjectCategoryEnum.Unit, unit.objectId)
             : undefined;
+        const tradeType = roomModeration.current?.tradeType;
+        const hasTradingRights = (level: number) => level !== 0 && level !== 2;
         return avatarMenuPermissions({
             active:
                 room.isInRoom && unit?.userType === RoomObjectUserType.User && !!handle,
             self: unit?.webId === user.userId,
+            ignored: !!unit && user.ignoredUserIds.includes(unit.webId),
+            friendship: unit ? friends.status(unit.webId) : 'loading',
+            respectLeft: user.info.respectLeft,
+            relationshipsEnabled:
+                config.values['relationship.status.enabled'] !== false,
+            canTrade:
+                !user.info.accountSafetyLocked &&
+                (tradeType === RoomTradeModeEnum.Everyone ||
+                    (tradeType === RoomTradeModeEnum.RoomOwnerAndRights &&
+                        (room.isOwner ||
+                            hasTradingRights(room.controllerLevel) ||
+                            hasTradingRights(unit?.controllerLevel ?? 0)))),
             spectator: room.isSpectator,
             clubLevel: user.clubLevel,
             // The server effect gates actions immediately; the renderer can delay
@@ -78,6 +96,23 @@ export class AvatarMenuState {
         const unit = roomUnits.unit(selected.objectId);
         if (!unit) return false;
         if (action === 'whisper') chat.beginWhisper(unit.name);
+        else if (action === 'friend') return friends.request(unit.webId);
+        else if (action === 'respect') return user.giveRespect(unit.webId);
+        else if (action === 'trade')
+            socket.send(new OpenTradingComposer({ roomObjectId: unit.objectId }));
+        else if (action === 'no_relationship' || action.startsWith('relationship_')) {
+            const types = {
+                no_relationship: 0,
+                relationship_heart: 1,
+                relationship_smile: 2,
+                relationship_bobba: 3,
+            };
+            return friends.setRelationship(
+                unit.webId,
+                types[action as keyof typeof types],
+            );
+        } else if (action === 'ignore') user.ignoreUser(unit.webId);
+        else if (action === 'unignore') user.unignoreUser(unit.name);
         else if (action.startsWith('sign_'))
             socket.send(new SignComposer({ signType: Number(action.slice(5)) }));
         else if (action === 'sit' || action === 'stand')

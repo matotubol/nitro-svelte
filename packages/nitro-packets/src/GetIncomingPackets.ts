@@ -3,6 +3,8 @@ import type { IncomingPacketConstructor } from '@nitrodevco/nitro-api';
 import {
     AcceptFriendResultMessage,
     AccountPreferencesEventMessage,
+    IgnoredUsersMessage,
+    IgnoreResultMessage,
     AccountSafetyLockStatusChangeMessage,
     AchievementEventMessage,
     AchievementsEventMessage,
@@ -321,6 +323,8 @@ export const GetIncomingPackets = () => {
         [IncomingHeader.UniqueMachineIDMessage]: UniqueMachineIdMessage,
         [IncomingHeader.UserObjectMessage]: UserObjectMessage,
         [IncomingHeader.UserRightsMessage]: UserRightsMessage,
+        [IncomingHeader.IgnoredUsersMessage]: IgnoredUsersMessage,
+        [IncomingHeader.IgnoreResultMessage]: IgnoreResultMessage,
 
         // Inventory Achievements
         [IncomingHeader.AchievementMessage]: AchievementEventMessage,

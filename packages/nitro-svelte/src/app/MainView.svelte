@@ -8,6 +8,8 @@
     import { roomMovementHandler } from '#base/core/room/handlers/roomMovement.handler.svelte';
     import { roomRightsHandler } from '#base/core/room/handlers/roomRights.handler.svelte';
     import { roomModerationHandler } from '#base/core/room/handlers/roomModeration.handler.svelte';
+    import { roomIgnoreHandler } from '#base/core/room/handlers/roomIgnore.handler.svelte';
+    import { friendsHandler } from '#base/core/friends/friends.handler.svelte';
     import { roomStackHeightsHandler } from '#base/core/room/handlers/roomStackHeights.handler.svelte';
     import { roomUsersHandler } from '#base/core/room/handlers/roomUsers.handler.svelte';
     import { userHandler } from '#base/core/user/user.handler.svelte';
@@ -40,6 +42,8 @@
     roomEntryHandler();
     roomRightsHandler();
     roomModerationHandler();
+    roomIgnoreHandler();
+    friendsHandler();
     roomFurnitureHandler();
     roomStackHeightsHandler();
     roomUsersHandler();

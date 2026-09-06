@@ -2,6 +2,7 @@
     import { i18n } from '#base/core/i18n.state.svelte';
     import ObjectMenu from '#base/ui/ObjectMenu.svelte';
     import AvatarSignals from './AvatarSignals.svelte';
+    import AvatarRelationships from './AvatarRelationships.svelte';
 
     import type {
         AvatarMenuAction,
@@ -22,6 +23,7 @@
         | 'signs'
         | 'back'
         | 'moderate'
+        | 'relationship'
         | 'ban_with_duration'
         | 'mute'
         | 'actions';
@@ -35,6 +37,9 @@
         onpage,
         moderation,
         onmoderation,
+        friendship = 'loading',
+        respectLeft = 0,
+        relationshipType = 0,
     }: {
         name: string;
         own: boolean;
@@ -45,8 +50,18 @@
         onpage: (page: Page) => void;
         moderation?: ReturnType<typeof avatarModerationPermissions>;
         onmoderation?: (action: AvatarModerationAction) => void;
+        friendship?: 'loading' | 'available' | 'pending' | 'incoming' | 'friends';
+        respectLeft?: number;
+        relationshipType?: number;
     } = $props();
-    let peerPage = $state<'actions' | 'moderate' | 'ban' | 'mute'>('actions');
+    let peerPage = $state<'actions' | 'moderate' | 'ban' | 'mute' | 'relationship'>(
+        'actions',
+    );
+    const visiblePeerPage = $derived(
+        peerPage === 'relationship' && !permissions.no_relationship.visible
+            ? 'actions'
+            : peerPage,
+    );
 
     const layout = $derived(own ? avatarMenuLayout.own : avatarMenuLayout.peer);
     const entries = $derived.by(() => {
@@ -61,8 +76,9 @@
                 if (!onmoderation) return;
                 for (const action of actions) available[action] = moderation?.[action];
             };
-            if (peerPage === 'actions') {
-                add('whisper');
+            if (visiblePeerPage === 'actions') {
+                add('whisper', 'friend', 'ignore', 'unignore', 'respect', 'trade');
+                available.relationship = permissions.no_relationship;
                 if (
                     onmoderation &&
                     moderation &&
@@ -71,7 +87,8 @@
                     available.moderate = { visible: true, enabled: true };
             } else {
                 available.actions = { visible: true, enabled: true };
-                if (peerPage === 'moderate') {
+                if (visiblePeerPage === 'relationship') add('no_relationship');
+                else if (visiblePeerPage === 'moderate') {
                     addModeration('kick', 'give_rights', 'remove_rights');
                     available.ban_with_duration = moderation?.ban_hour;
                     available.mute = moderation?.mute_2min;
@@ -108,6 +125,7 @@
                           id,
                           enabled: permission.enabled,
                           caption: action.caption.replace(/^\$\{|\}$/g, ''),
+                          arrow: action.arrow ?? undefined,
                       },
                   ]
                 : [];
@@ -115,6 +133,13 @@
     });
     const fallbacks: Partial<Record<MenuAction, string>> = {
         whisper: 'Whisper',
+        friend: 'Ask to be a Friend',
+        trade: 'Trade',
+        respect: 'Respect (%count%)',
+        relationship: 'Relationship',
+        no_relationship: 'Clear relationship',
+        ignore: 'Ignore',
+        unignore: 'Unignore',
         wave: 'Wave',
         laugh: 'Laugh',
         blow: 'Blow a kiss',
@@ -148,6 +173,7 @@
     };
     const activate = (action: MenuAction) => {
         if (action === 'moderate') peerPage = 'moderate';
+        else if (action === 'relationship') peerPage = 'relationship';
         else if (action === 'ban_with_duration') peerPage = 'ban';
         else if (action === 'mute') peerPage = 'mute';
         else if (action === 'actions') peerPage = 'actions';
@@ -166,12 +192,26 @@
     {layout}
     items={entries.map(entry => ({
         id: entry.id,
-        label: i18n.t(entry.caption, fallbacks[entry.id]),
+        label:
+            entry.id === 'friend' && friendship !== 'available'
+                ? (
+                      {
+                          loading: 'Loading friends…',
+                          pending: 'Request pending',
+                          incoming: 'Request received',
+                          friends: 'Friends',
+                      } as const
+                  )[friendship]
+                : i18n.t(entry.caption, fallbacks[entry.id], {
+                      count: String(respectLeft),
+                  }),
         enabled: entry.enabled,
+        arrow: entry.arrow,
         tone:
             !own &&
             (entry.id === 'moderate' ||
-                (entry.id !== 'actions' && peerPage !== 'actions'))
+                (entry.id !== 'actions' &&
+                    ['moderate', 'ban', 'mute'].includes(visiblePeerPage)))
                 ? 'moderation'
                 : 'normal',
         appearance: entry.id === 'moderate' ? 'link' : 'button',
@@ -181,7 +221,32 @@
         if (entry?.enabled) activate(entry.id);
     }}
 >
+    {#snippet titleContent()}
+        {#if !own && relationshipType > 0 && friendship === 'friends'}
+            <span
+                class="absolute top-px left-[5px] flex h-[14px] w-[16px] items-center justify-center"
+            >
+                <img
+                    class="pixel-art max-w-none"
+                    src="/assets/flash/friends/icon-{relationshipType === 1
+                        ? 'heart'
+                        : relationshipType === 2
+                          ? 'smile'
+                          : 'bobba'}.png"
+                    alt="{relationshipType === 1
+                        ? 'Heart'
+                        : relationshipType === 2
+                          ? 'Smile'
+                          : 'Bobba'} relationship"
+                />
+            </span>
+        {/if}
+    {/snippet}
     {#snippet content()}
         {#if own && page === 'signs'}<AvatarSignals {permissions} {onaction} />{/if}
+        {#if !own && visiblePeerPage === 'relationship'}<AvatarRelationships
+                {permissions}
+                {onaction}
+            />{/if}
     {/snippet}
 </ObjectMenu>

@@ -16,6 +16,7 @@ import {
 import { listen } from '#base/core/net/listen.svelte';
 import { room } from '#base/core/room/room.state.svelte';
 import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
+import { user } from '#base/core/user/user.state.svelte';
 
 import type { ChatKind, ChatLocation } from './chat.state.svelte';
 import { chat } from './chat.state.svelte';
@@ -37,6 +38,9 @@ const snapshotLocation = (location: IVector3D | undefined): ChatLocation | undef
 const handleChat = (body: ChatBody, kind: ChatKind): void => {
     const stage = room.stage;
     const unit = roomUnits.unit(body.objectId);
+
+    if (unit?.userType === RoomObjectUserType.User && user.ignoredUserIds.includes(unit.webId))
+        return;
 
     if (stage) {
         stage.update.updateUserAction(

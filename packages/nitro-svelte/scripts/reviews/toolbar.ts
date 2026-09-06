@@ -1,5 +1,17 @@
 import '../../src/index.css';
 import { mount } from 'svelte';
+import { loadConfig, initEngine, loadAvatarAssets } from '../../src/core/boot/loaders';
+import { boot } from '../../src/core/boot/boot.svelte';
 import Review from './ToolbarReview.svelte';
 const target = document.getElementById('root');
-if (target) mount(Review, { target });
+if (target) {
+    mount(Review, { target });
+    // Exercise the real cached face renderer without opening a socket session.
+    try {
+        await loadConfig();
+        await initEngine(1, 1, 1);
+        boot.isAvatarReady = await loadAvatarAssets();
+    } catch (error) {
+        console.error('Toolbar review avatar initialization failed', error);
+    }
+}

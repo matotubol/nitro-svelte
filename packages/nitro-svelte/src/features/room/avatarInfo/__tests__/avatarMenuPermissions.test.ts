@@ -44,7 +44,17 @@ describe('AS3 avatar action permissions', () => {
             Object.entries(peer)
                 .filter(([, row]) => row.visible)
                 .map(([id]) => id),
-        ).toEqual(['whisper']);
+        ).toEqual(['whisper', 'friend', 'ignore']);
+    });
+    it('swaps Ignore for Unignore for an ignored peer', () => {
+        const permissions = avatarMenuPermissions({
+            ...own,
+            self: false,
+            ignored: true,
+        });
+        expect(permissions.ignore.visible).toBe(false);
+        expect(permissions.unignore.enabled).toBe(true);
+        expect(avatarMenuPermissions(own).ignore.visible).toBe(false);
     });
     it('allows no interaction after teardown or in spectator mode', () => {
         for (const context of [

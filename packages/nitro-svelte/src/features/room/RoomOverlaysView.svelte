@@ -3,6 +3,7 @@
 
     import InfostandView from './infostand/InfostandView.svelte';
     import AvatarInfoView from './avatarInfo/AvatarInfoView.svelte';
+    import FriendRequestsView from './friendRequest/FriendRequestsView.svelte';
 
     /*
      * Room-anchored DOM overlays, positioned per frame by RoomObjectAnchor. No packet
@@ -18,6 +19,7 @@
         {#if room.isInRoom}
             <AvatarInfoView />
             <InfostandView />
+            <FriendRequestsView />
         {/if}
     {/key}
 </div>

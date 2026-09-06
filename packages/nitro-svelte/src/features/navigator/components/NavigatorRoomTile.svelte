@@ -1,6 +1,9 @@
 <script lang="ts">
     import { roomEntry } from '#base/core/room/roomEntry.state.svelte';
     import Border from '#base/ui/Border.svelte';
+    import RegionButton from '#base/ui/RegionButton.svelte';
+    import { NAVIGATOR_SKIN } from '#base/theme/skins/navigator';
+    import { navigatorInfoAnchor } from '../navigatorInfoAnchor';
 
     import { navigator } from '../navigator.state.svelte';
     import type { NavigatorRoom } from '../navigatorRoom';
@@ -27,29 +30,23 @@
     let thumbnailFailed = $state(false);
     let badgeFailed = $state(false);
 
-    /** the tile variant drops the bubble lower, as `onTileGoToRoomMouseOver` does */
-    const openInfo = (event: MouseEvent) => {
-        event.stopPropagation();
-
-        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-
-        navigator.toggleInfoRoom(room, {
-            x: rect.right - 6,
-            y: rect.top + rect.height / 2 + 56,
-        });
-    };
 </script>
 
 <Border
     variant={10}
     tint="#ebe9df"
-    class="relative h-[146px] w-[122px] shrink-0 overflow-hidden hover:brightness-105"
+    class="relative h-[146px] w-[122px] shrink-0 overflow-hidden"
 >
-    <button
+    <RegionButton
         type="button"
         class="block h-full w-full cursor-pointer border-0 bg-transparent p-0 text-left"
         title={room.name}
         onclick={() => roomEntry.visit(room)}
+        onpointerenter={event =>
+            navigator.previewInfoRoom(
+                room,
+                navigatorInfoAnchor(event.currentTarget as HTMLButtonElement, 'tile'),
+            )}
     >
         <span
             class="absolute top-[6px] left-[7px] flex h-[108px] w-[108px] items-center justify-center overflow-hidden border border-black bg-black"
@@ -64,22 +61,24 @@
             />
         </span>
         <span
-            class="absolute top-[116px] left-[3px] line-clamp-2 w-[95px] text-[11px] leading-[14px] font-bold text-[#333]"
+            class="absolute top-[116px] left-0 line-clamp-2 w-[100px] px-1.5 pt-0.5 leading-[12px] {NAVIGATOR_SKIN.tileName}"
             >{room.name}</span
         >
-    </button>
+    </RegionButton>
 
     <span
-        class="pointer-events-none absolute bottom-[35px] left-[8px] flex items-center gap-[3px]"
+        class="pointer-events-none absolute top-[93px] left-10"
     >
         <NavigatorUserCount population={room.population} playersMax={room.playersMax} />
-        {#if doorIcon}
-            <span class="habbo-icon {doorIcon}"></span>
-        {/if}
+
     </span>
 
+    {#if doorIcon}
+        <span class="habbo-icon {doorIcon} pointer-events-none absolute top-24 left-[92px]"></span>
+    {/if}
+
     {#if badgeUrl && !badgeFailed}
-        <span class="pointer-events-none absolute top-0 left-[4px] flex items-center">
+        <span class="pointer-events-none absolute -top-[3px] left-1 flex h-[61px] w-[50px] items-center justify-center">
             <img
                 class="[image-rendering:pixelated]"
                 src={badgeUrl}
@@ -89,12 +88,26 @@
         </span>
     {/if}
 
-    <button
+    <RegionButton
         type="button"
-        class="absolute top-[120px] right-[5px] flex cursor-pointer items-center border-0 bg-transparent p-0 opacity-70 hover:opacity-100"
-        aria-label={room.name}
-        onclick={openInfo}
+        class="absolute top-[120px] left-[98px] flex cursor-pointer items-center border-0 bg-transparent size-[18px] p-0"
+        aria-label={`Room info: ${room.name}`}
+        onclick={event =>
+            navigator.toggleInfoRoom(
+                room,
+                navigatorInfoAnchor(event.currentTarget as HTMLButtonElement),
+            )}
+        onpointerenter={event =>
+            navigator.previewInfoRoom(
+                room,
+                navigatorInfoAnchor(event.currentTarget as HTMLButtonElement),
+            )}
+        onfocus={event =>
+            navigator.previewInfoRoom(
+                room,
+                navigatorInfoAnchor(event.currentTarget as HTMLButtonElement),
+            )}
     >
         <span class="habbo-icon icon-navigator-info"></span>
-    </button>
+    </RegionButton>
 </Border>

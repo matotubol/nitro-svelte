@@ -5,6 +5,9 @@ import {
     GetOutgoingPackets,
     LatencyPingRequestComposer,
     LatencyPingResponseMessage,
+    IgnoreUserComposer,
+    IgnoreResultMessage,
+    IgnoredUsersMessage,
 } from '@nitrodevco/nitro-packets';
 import { connectionScope } from '#base/lib/Scope';
 import { SocketClient } from '../socket.svelte';
@@ -194,6 +197,27 @@ describe('connection epochs', () => {
 });
 
 describe('buffered traffic', () => {
+    it('sends Ignore and dispatches its real registered acknowledgement and list frames', () => {
+        const { client, opened } = sockets();
+        const result = vi.fn();
+        const list = vi.fn();
+        scopeReleases.push(client.subscribe(IgnoreResultMessage, result));
+        scopeReleases.push(client.subscribe(IgnoredUsersMessage, list));
+        opened[0].handlers.onOpen();
+        opened[0].handlers.onMessage(authOk().buffer);
+        client.setReady();
+        client.send(new IgnoreUserComposer({ userId: 200 }));
+        expect(headersSent(opened[0]).at(-1)).toBe(headerOf(outgoing, 'IgnoreUserComposer'));
+        expect(new DataView(opened[0].sent.at(-1)!).getInt32(6)).toBe(200);
+        opened[0].handlers.onMessage(frame(headerOf(incoming, 'IgnoreResultMessage'), 1, 200).buffer);
+        opened[0].handlers.onMessage(frame(headerOf(incoming, 'IgnoredUsersMessage'), 1, 200).buffer);
+        expect(result).toHaveBeenCalledExactlyOnceWith({ result: 1, userId: 200 });
+        expect(list).toHaveBeenCalledExactlyOnceWith({ userIds: [200] });
+        opened[0].handlers.onMessage(frame(headerOf(incoming, 'IgnoreResultMessage'), 3, 200).buffer);
+        opened[0].handlers.onMessage(frame(headerOf(incoming, 'IgnoredUsersMessage'), 0).buffer);
+        expect(result).toHaveBeenLastCalledWith({ result: 3, userId: 200 });
+        expect(list).toHaveBeenLastCalledWith({ userIds: [] });
+    });
     it('holds outgoing packets until the handlers are ready', () => {
         const { client, opened } = sockets();
 

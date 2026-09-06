@@ -8,8 +8,8 @@
         "check": "svelte-check --tsconfig ./tsconfig.json",
         "typecheck": "svelte-check --tsconfig ./tsconfig.json",
         "test": "vitest run && bun run layouts:test && bun run layouts:check",
-        "layouts:import": "bun scripts/layouts/importLayouts.ts && bun scripts/layouts/importCatalogShell.ts && bun scripts/layouts/importNavigator.ts && bun scripts/layouts/importRoomCreator.ts && bun scripts/layouts/importInventory.ts && bun scripts/layouts/importAvatarMenu.ts",
-        "layouts:check": "bun scripts/layouts/importLayouts.ts --check && bun scripts/layouts/importCatalogShell.ts --check && bun scripts/layouts/importNavigator.ts --check && bun scripts/layouts/importRoomCreator.ts --check && bun scripts/layouts/importInventory.ts --check && bun scripts/layouts/importAvatarMenu.ts --check",
+        "layouts:import": "bun scripts/layouts/importLayouts.ts && bun scripts/layouts/importCatalogShell.ts && bun scripts/layouts/importNavigator.ts && bun scripts/layouts/importRoomCreator.ts && bun scripts/layouts/importInventory.ts && bun scripts/layouts/importAvatarMenu.ts && bun scripts/layouts/importFriendBar.ts",
+        "layouts:check": "bun scripts/layouts/importLayouts.ts --check && bun scripts/layouts/importCatalogShell.ts --check && bun scripts/layouts/importNavigator.ts --check && bun scripts/layouts/importRoomCreator.ts --check && bun scripts/layouts/importInventory.ts --check && bun scripts/layouts/importAvatarMenu.ts --check && bun scripts/layouts/importFriendBar.ts --check",
         "layouts:test": "bun test scripts/layouts/__tests__",
         "lint": "eslint src",
         "contract": "node ../../scripts/contract.mjs"

@@ -8,6 +8,7 @@ export type RoomModerationFacts = {
     readonly moderation: IRoomModerationSettings;
     readonly canMute: boolean;
     readonly isGroupMember: boolean;
+    readonly tradeType?: number;
 };
 
 const MAX_ROOMS = 64;

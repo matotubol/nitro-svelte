@@ -9,12 +9,14 @@
         items,
         onaction,
         content,
+        titleContent,
     }: {
         title: string;
         layout: ObjectMenuLayout;
         items: readonly ObjectMenuItem[];
         onaction: (id: string) => void;
         content?: Snippet;
+        titleContent?: Snippet;
     } = $props();
     let minimized = $state(false);
     let hovered = $state<string | undefined>(undefined);
@@ -63,6 +65,7 @@
                 {title}
             >
                 {title}
+                {@render titleContent?.()}
             </div>
             <div
                 class="absolute bottom-0 h-px bg-black"
@@ -119,6 +122,18 @@
                                 : undefined}
                             style:width="{layout.label.width}px">{entry.label}</span
                         >
+                        {#if entry.arrow}
+                            <span
+                                class="pointer-events-none absolute bg-white"
+                                aria-hidden="true"
+                                style:left="{entry.arrow.x}px"
+                                style:top="{entry.arrow.y}px"
+                                style:width="{entry.arrow.width}px"
+                                style:height="{entry.arrow.height}px"
+                                style:mask="url('/assets/images/layouts/avatar_menu_icon_{entry
+                                    .arrow.style}.png') center no-repeat"
+                            ></span>
+                        {/if}
                     </Button>
                 </div>
             {/each}

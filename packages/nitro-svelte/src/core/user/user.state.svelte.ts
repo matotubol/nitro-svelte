@@ -1,6 +1,12 @@
 import type { IUserInfo } from '@nitrodevco/nitro-api';
 import { AvatarGenderType } from '@nitrodevco/nitro-api';
-import { InfoRetrieveComposer } from '@nitrodevco/nitro-packets';
+import {
+    InfoRetrieveComposer,
+    GetIgnoredUsersComposer,
+    IgnoreUserComposer,
+    UnignoreUserComposer,
+    RespectUserComposer,
+} from '@nitrodevco/nitro-packets';
 
 import { connectionScope } from '#base/lib/Scope';
 import { socket } from '../net/socket.svelte';
@@ -29,6 +35,38 @@ const INITIAL_INFO: IUserInfo = {
  * refresh(), never compose packets themselves.
  */
 export class UserState {
+    ignoredUserIds: readonly number[] = $state.raw([]);
+
+    setIgnoredUsers(ids: readonly number[]): void {
+        this.ignoredUserIds = [...ids];
+    }
+
+    refreshIgnoredUsers(): void {
+        socket.send(new GetIgnoredUsersComposer({}));
+    }
+
+    ignoreUser(userId: number): void {
+        socket.send(new IgnoreUserComposer({ userId }));
+    }
+
+    unignoreUser(name: string): void {
+        socket.send(new UnignoreUserComposer({ name }));
+    }
+
+    giveRespect(playerId: number): boolean {
+        if (
+            !Number.isInteger(playerId) ||
+            playerId <= 0 ||
+            playerId > 0x7fffffff ||
+            playerId === this.userId ||
+            this.info.respectLeft <= 0
+        )
+            return false;
+        socket.send(new RespectUserComposer({ playerId }));
+        // SessionDataManager consumes the daily allowance on send.
+        this.info = { ...this.info, respectLeft: this.info.respectLeft - 1 };
+        return true;
+    }
     info: IUserInfo = $state.raw(INITIAL_INFO);
     clubLevel = $state(0);
     securityLevel = $state(0);
@@ -50,6 +88,7 @@ export class UserState {
     }
 
     reset(): void {
+        this.ignoredUserIds = [];
         this.info = INITIAL_INFO;
         this.clubLevel = 0;
         this.securityLevel = 0;
@@ -92,7 +131,10 @@ export class UserState {
     }
 
     decreasePetRespects(): void {
-        this.info = { ...this.info, petRespectLeft: Math.max(0, this.info.petRespectLeft - 1) };
+        this.info = {
+            ...this.info,
+            petRespectLeft: Math.max(0, this.info.petRespectLeft - 1),
+        };
     }
 }
 

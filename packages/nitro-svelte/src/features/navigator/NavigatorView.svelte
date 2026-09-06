@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { NAVIGATOR_SKIN } from '#base/theme/skins/navigator';
     import { i18n } from '#base/core/i18n.state.svelte';
     import { windows } from '#base/core/windows.state.svelte';
     import FloatingPanel from '#base/ui/FloatingPanel.svelte';
@@ -42,16 +43,6 @@
         })),
     );
 
-    /*
-     * The first open has no results yet: the tab strip is loaded at login but nothing
-     * runs a search until somebody asks for one. Reopening the window keeps whatever was
-     * last found, because the state singleton outlives the mount.
-     */
-    $effect(() => {
-        if (navigator.hasSearched || navigator.isSearching) return;
-
-        navigator.searchTopLevel(navigator.searchCode);
-    });
     const rects = navigatorLayout.regions;
     // NavigatorView.setLeftPaneVisibility: 159 - 6 + 7 = 160; window shrinks by 153.
     const paneShift = rects.right_pane.x - rects.left_pane.x;
@@ -77,13 +68,13 @@
     initialX={140}
     initialY={80}
 >
-    <div class="relative h-full min-h-0 text-[#333]">
+    <div class="relative h-full min-h-0 {NAVIGATOR_SKIN.text}">
         <div class="absolute -top-[5px] -right-0.5 -left-0.5 h-[33px] bg-white"></div>
         <div style={regionStyle(contentSize, {...rects.top_view_select_tab_context, x: navigator.isLeftPaneHidden ? 35 : rects.top_view_select_tab_context.x, width: navigator.isLeftPaneHidden ? panelWidth - 41 : rects.top_view_select_tab_context.width})}>
             <TabStrip {tabs} inset={8} gap={0} itemWidth={88} selected={navigator.searchCode} label={i18n.t('navigator.title', 'Navigator')} onselect={(code: string) => navigator.searchTopLevel(code)} />
         </div>
         <button type="button" class="absolute flex cursor-pointer items-center justify-center border-0 bg-transparent" style={regionStyle(contentSize, rects.temp_back)} title={i18n.t('navigator.tooltip.left.show.hide', 'Show or hide quick links')} aria-expanded={!navigator.isLeftPaneHidden} onclick={() => navigator.setLeftPaneHidden(!navigator.isLeftPaneHidden)}>
-            <img src="/assets/images/layouts/newnavigator_button_quicklink_add.png" class="pixel-art" alt="" />
+            <span class="habbo-icon icon-search_save"></span>
         </button>
         {#if !navigator.isLeftPaneHidden}
             <div style={regionStyle(contentSize, {...rects.left_pane, vertical:'stretch'})}><NavigatorQuickLinks /></div>

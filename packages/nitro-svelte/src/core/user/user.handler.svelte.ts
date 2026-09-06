@@ -1,5 +1,15 @@
 import { ChangeUserNameResultMessageCode } from '@nitrodevco/nitro-api';
-import { ChangeUserNameResultMessage, EmailStatusResultEventMessage, FigureUpdateEventMessage, NoobnessLevelMessage, PetRespectFailedMessage, UserNameChangedMessage, UserObjectMessage, UserRightsMessage } from '@nitrodevco/nitro-packets';
+import { IgnoredUsersMessage, IgnoreResultMessage } from '@nitrodevco/nitro-packets';
+import {
+    ChangeUserNameResultMessage,
+    EmailStatusResultEventMessage,
+    FigureUpdateEventMessage,
+    NoobnessLevelMessage,
+    PetRespectFailedMessage,
+    UserNameChangedMessage,
+    UserObjectMessage,
+    UserRightsMessage,
+} from '@nitrodevco/nitro-packets';
 
 import { listen } from '#base/core/net/listen.svelte';
 import { user } from '#base/core/user/user.state.svelte';
@@ -13,11 +23,19 @@ import { user } from '#base/core/user/user.state.svelte';
 export const userHandler = (): void => {
     listen(FigureUpdateEventMessage, data => user.setFigure(data.figure, data.gender));
 
-    listen(UserObjectMessage, data => user.setUserInfo(data.userInfo));
+    listen(UserObjectMessage, data => {
+        user.setUserInfo(data.userInfo);
+        user.refreshIgnoredUsers();
+    });
+    listen(IgnoredUsersMessage, data => user.setIgnoredUsers(data.userIds));
+    // Fetch the authoritative list, including any oldest entry evicted at the limit.
+    listen(IgnoreResultMessage, () => user.refreshIgnoredUsers());
 
     listen(NoobnessLevelMessage, data => user.setNoobnessLevel(data.noobnessLevel));
 
-    listen(UserRightsMessage, data => user.setRights(data.clubLevel, data.securityLevel, data.isAmbassador));
+    listen(UserRightsMessage, data =>
+        user.setRights(data.clubLevel, data.securityLevel, data.isAmbassador),
+    );
 
     listen(PetRespectFailedMessage, () => user.decreasePetRespects());
 
@@ -33,5 +51,7 @@ export const userHandler = (): void => {
         user.setName(data.newName, false);
     });
 
-    listen(EmailStatusResultEventMessage, data => user.setEmailVerified(data.isVerified));
+    listen(EmailStatusResultEventMessage, data =>
+        user.setEmailVerified(data.isVerified),
+    );
 };

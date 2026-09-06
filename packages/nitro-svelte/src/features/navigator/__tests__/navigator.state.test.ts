@@ -167,3 +167,19 @@ describe('navigator connection scope', () => {
         expect(navigator.blocks).toHaveLength(1);
     });
 });
+
+
+describe('room info hover', () => {
+    it('only follows hovered rooms after opening, and clicks close the open bubble', () => {
+        navigator.previewInfoRoom(room(1), { x: 100, y: 200 });
+        expect(navigator.infoRoom).toBeUndefined();
+        navigator.toggleInfoRoom(room(1), { x: 100, y: 200 });
+        navigator.previewInfoRoom(room(2), { x: 100, y: 220 });
+        expect(navigator.infoRoom?.roomId).toBe(2);
+        expect(navigator.infoAnchor).toEqual({ x: 100, y: 220 });
+        navigator.toggleInfoRoom(room(2), { x: 100, y: 220 });
+        expect(navigator.infoRoom).toBeUndefined();
+        navigator.previewInfoRoom(room(1), { x: 100, y: 200 });
+        expect(navigator.infoRoom).toBeUndefined();
+    });
+});

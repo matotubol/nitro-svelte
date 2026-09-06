@@ -29,4 +29,5 @@ export interface ObjectMenuItem {
     readonly enabled: boolean;
     readonly tone?: 'normal' | 'moderation';
     readonly appearance?: 'button' | 'link';
+    readonly arrow?: MenuRectangle & { readonly style: number };
 }

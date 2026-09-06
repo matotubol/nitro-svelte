@@ -12,7 +12,7 @@ function Open-Atlas([string]$symbol) {
 $icons = Open-Atlas 'habbo_icons_png'
 try {
     [xml]$xml = Get-Content -Raw -LiteralPath (Join-Path $ExportRoot 'binaryData/2528_habbo_skin_icon_set_xml$70c232c67195c1e7eca21666000b39f51214385630.xml')
-    foreach ($id in @(6,7)) {
+    foreach ($id in @(4,5,6,7,8,21,22)) {
         $template = $xml.skin.templates.template | Where-Object { $_.name -eq "icon_$id" }
         $r = $template.entities.entity.region.Rectangle
         $result = $icons.Clone([System.Drawing.Rectangle]::new([int]$r.x,[int]$r.y,[int]$r.width,[int]$r.height),[System.Drawing.Imaging.PixelFormat]::Format32bppArgb)

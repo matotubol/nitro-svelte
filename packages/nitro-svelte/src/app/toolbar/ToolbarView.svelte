@@ -9,6 +9,9 @@
     import { onDismiss } from '#base/lib/onDismiss.svelte';
     import AvatarImage from '#base/ui/AvatarImage.svelte';
 
+    import FriendBarNotice from './FriendBarNotice.svelte';
+    import FriendBarView from './FriendBarView.svelte';
+    import { friendBar } from './friendBar.state.svelte';
     import ToolbarIcon from './ToolbarIcon.svelte';
     import ToolbarMeMenu from './ToolbarMeMenu.svelte';
     import ToolbarProgressionMenu from './ToolbarProgressionMenu.svelte';
@@ -18,6 +21,7 @@
     let viewportWidth = $state(0);
     let leftWidth = $state(0);
     let rightWidth = $state(0);
+    let friendToolsWidth = $state(0);
     const dock = $derived(chatDock(viewportWidth, leftWidth, rightWidth));
 
     const MENU_IDS = {
@@ -49,6 +53,8 @@
         },
     );
 </script>
+
+<FriendBarNotice />
 
 {#if toolbar.openMenu === 'me'}
     <ToolbarMeMenu id={MENU_IDS.me} bind:ref={menuElement} />
@@ -155,24 +161,34 @@
         </div>
 
         <div class="toolbar-right" bind:clientWidth={rightWidth}>
+            <div class="toolbar-group shrink-0" bind:clientWidth={friendToolsWidth}>
+                <ToolbarIcon icon="icon-friendall" />
+                <ToolbarIcon icon="icon-friendsearch" />
+            </div>
             <div
-                class="toolbar-collapsible"
+                class="toolbar-collapsible toolbar-friends-collapsible"
                 data-collapsed={toolbar.isCollapsed('right')}
                 inert={toolbar.isCollapsed('right')}
             >
                 <div class="toolbar-group">
-                    <ToolbarIcon icon="icon-friendall" />
-                    <ToolbarIcon icon="icon-friendsearch" />
+                    <FriendBarView
+                        availableWidth={Math.max(
+                            0,
+                            viewportWidth - leftWidth - friendToolsWidth - 40,
+                        )}
+                    />
                 </div>
             </div>
-
             <button
                 type="button"
                 class="toolbar-collapse"
                 class:active={toolbar.isCollapsed('right')}
-                aria-label={i18n.t('toolbar.collapse.right', 'Collapse right icons')}
+                aria-label={i18n.t('toolbar.collapse.right', 'Collapse friend tabs')}
                 aria-expanded={!toolbar.isCollapsed('right')}
-                onclick={() => toolbar.toggleSide('right')}
+                onclick={() => {
+                    toolbar.toggleSide('right');
+                    friendBar.close();
+                }}
             ></button>
         </div>
     </div>
@@ -211,6 +227,7 @@
     }
 
     .toolbar-left {
+        flex-shrink: 0;
         padding-top: 1px;
         border-right: 1px solid var(--color-neutral-600);
         padding-right: var(--toolbar-gap);
@@ -256,6 +273,12 @@
         margin-right: 0;
         opacity: 0;
         pointer-events: none;
+    }
+
+    /* Clip the sliding track horizontally while allowing expanded tabs above it. */
+    .toolbar-friends-collapsible > .toolbar-group {
+        overflow: visible;
+        clip-path: inset(-300px 0 -20px 0);
     }
 
     .toolbar-collapse {

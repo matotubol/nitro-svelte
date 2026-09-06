@@ -27,6 +27,17 @@ export const BORDER_SKINS = {
 
 export type BorderVariant = keyof typeof BORDER_SKINS;
 
+/** Atlas crop: retain the original corners while stretching only straight edges. */
+export const BUBBLE_SKINS = {
+    7: {
+        image: 'var(--bubble-7-sliced-src)',
+        slice: '7 7 8 7 fill',
+        width: '7px 7px 8px 7px',
+    },
+} as const satisfies Record<number, SurfaceSkin>;
+
+export type BubbleVariant = keyof typeof BUBBLE_SKINS;
+
 export const FRAME_SKINS = {
     3: {
         image: 'var(--frame-3-default-src)',

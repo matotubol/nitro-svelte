@@ -6,6 +6,7 @@
     import { roomSelection } from '#base/core/room/roomSelection.state.svelte';
     import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
     import { user } from '#base/core/user/user.state.svelte';
+    import { friends } from '#base/core/friends/friends.state.svelte';
     import { onRoomEvent } from '#base/core/stage/stageEvents.svelte';
     import { avatarMenu } from './avatarMenu.state.svelte';
     import { avatarModeration } from './avatarModeration.state.svelte';
@@ -59,6 +60,9 @@
             <AvatarMenu
                 name={unit.name}
                 own={unit.webId === user.userId}
+                friendship={friends.status(unit.webId)}
+                respectLeft={user.info.respectLeft}
+                relationshipType={friends.relationships[unit.webId] ?? 0}
                 {permissions}
                 moderation={avatarModeration.permissions()}
                 onmoderation={(action: AvatarModerationAction) => {
@@ -70,7 +74,12 @@
                 onpage={(page: 'main' | 'expressions' | 'dance' | 'signs') =>
                     avatarMenu.setPage(page)}
                 onaction={(action: AvatarMenuAction) => {
-                    if (avatarMenu.act(action, target)) opened = undefined;
+                    if (
+                        avatarMenu.act(action, target) &&
+                        action !== 'friend' &&
+                        !(action === 'respect' && user.info.respectLeft > 0)
+                    )
+                        opened = undefined;
                 }}
             />
         </RoomObjectMenuAnchor>

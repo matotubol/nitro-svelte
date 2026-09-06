@@ -8,6 +8,7 @@ import {
     AvatarExpressionComposer,
     DanceComposer,
     SignComposer,
+    OpenTradingComposer,
 } from '@nitrodevco/nitro-packets';
 import { config } from '#base/core/config.state.svelte';
 import { user } from '#base/core/user/user.state.svelte';
@@ -16,6 +17,9 @@ import { avatarMenu } from '../avatarMenu.state.svelte';
 import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
 import { roomScope } from '#base/lib/Scope';
 import { chat } from '../../chat/chat.state.svelte';
+import { roomModeration } from '#base/core/room/roomModeration.state.svelte';
+import { friends } from '#base/core/friends/friends.state.svelte';
+import { outgoingHeaderOf } from '#base/core/net/packetRegistry';
 
 const session = vi.hoisted(() => ({
     selected: undefined as { objectId: number; category: number } | undefined,
@@ -25,6 +29,9 @@ const session = vi.hoisted(() => ({
 }));
 vi.mock('#base/core/room/room.state.svelte', () => ({
     room: {
+        id: 10,
+        controllerLevel: 0,
+        isOwner: false,
         get isInRoom() {
             return session.isInRoom;
         },
@@ -38,12 +45,23 @@ vi.mock('#base/core/room/roomSelection.state.svelte', () => ({
     roomSelection: session,
 }));
 vi.mock('#base/core/user/user.state.svelte', () => ({
-    user: { userId: 100, clubLevel: 0 },
+    user: {
+        userId: 100,
+        clubLevel: 0,
+        ignoredUserIds: [],
+        info: { respectLeft: 0, accountSafetyLocked: false },
+        ignoreUser: vi.fn(),
+        unignoreUser: vi.fn(),
+    },
 }));
 vi.mock('#base/core/net/socket.svelte', () => ({ socket: { send: session.send } }));
 
 beforeEach(() => {
+    user.ignoredUserIds = [];
     user.clubLevel = 0;
+    user.info.accountSafetyLocked = false;
+    friends.reset();
+    roomModeration.reset();
     config.values = {};
     roomScope.reset();
     session.send.mockClear();
@@ -64,6 +82,44 @@ beforeEach(() => {
 });
 
 describe('avatar menu actions', () => {
+    it('opens trade with the room object ID and rechecks room and account restrictions', () => {
+        session.selected = { objectId: 2, category: RoomObjectCategoryEnum.Unit };
+        expect(avatarMenu.act('trade', 2)).toBe(false);
+        const facts = {
+            ownerId: 999,
+            groupId: 0,
+            canMute: false,
+            isGroupMember: false,
+            moderation: { whoCanMute: 0, whoCanKick: 0, whoCanBan: 0 },
+        };
+        roomModeration.setRoomMetadata(10, { ...facts, tradeType: 2 });
+        expect(avatarMenu.act('trade', 1)).toBe(false);
+        expect(avatarMenu.act('trade', 2)).toBe(true);
+        expect(session.send.mock.lastCall?.[0]).toBeInstanceOf(OpenTradingComposer);
+        expect(session.send.mock.lastCall?.[0].compose()).toEqual([2]);
+        expect(outgoingHeaderOf(OpenTradingComposer)).toBe(3123);
+        user.info.accountSafetyLocked = true;
+        expect(avatarMenu.act('trade', 2)).toBe(false);
+        user.info.accountSafetyLocked = false;
+        roomModeration.setRoomMetadata(10, { ...facts, tradeType: 1 });
+        expect(avatarMenu.act('trade', 2)).toBe(false);
+        roomUnits.setControllerLevel(2, 2);
+        expect(avatarMenu.act('trade', 2)).toBe(false);
+        roomUnits.setControllerLevel(2, 1);
+        expect(avatarMenu.act('trade', 2)).toBe(true);
+    });
+    it('replaces Add Friend with relationships only after confirmation and sends account IDs', () => {
+        session.selected = { objectId: 2, category: RoomObjectCategoryEnum.Unit };
+        expect(avatarMenu.act('relationship_heart', 2)).toBe(false);
+        friends.updateFriend(200, true);
+        expect(avatarMenu.permissions().friend.visible).toBe(false);
+        expect(avatarMenu.act('relationship_heart', 2)).toBe(true);
+        expect(session.send.mock.lastCall?.[0].compose()).toEqual([200, 1]);
+        expect(avatarMenu.act('no_relationship', 2)).toBe(true);
+        expect(session.send.mock.lastCall?.[0].compose()).toEqual([200, 0]);
+        friends.updateFriend(200, false);
+        expect(avatarMenu.act('relationship_smile', 2)).toBe(false);
+    });
     it('requires the hotel flag and club permission for expression 67', () => {
         expect(avatarMenu.act('67', 1)).toBe(false);
         config.values = { 'avatar.expression.67.enabled': true };

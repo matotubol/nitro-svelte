@@ -287,6 +287,14 @@ export class NavigatorState {
         this.infoAnchor = anchor;
     }
 
+    /** AS3 hover moves an already open bubble without toggling it closed. */
+    previewInfoRoom(room: NavigatorRoom, anchor: NavigatorAnchor): void {
+        if (!this.infoRoom) return;
+
+        this.infoRoom = room;
+        this.infoAnchor = anchor;
+    }
+
     closeInfoRoom(): void {
         this.infoRoom = undefined;
         this.infoAnchor = undefined;

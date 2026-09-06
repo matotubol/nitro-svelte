@@ -1,65 +1,65 @@
 <script lang="ts">
     import { roomEntry } from '#base/core/room/roomEntry.state.svelte';
-
+    import { NAVIGATOR_SKIN } from '#base/theme/skins/navigator';
+    import Border from '#base/ui/Border.svelte';
+    import RegionButton from '#base/ui/RegionButton.svelte';
     import { navigator } from '../navigator.state.svelte';
+    import { navigatorInfoAnchor } from '../navigatorInfoAnchor';
     import type { NavigatorRoom } from '../navigatorRoom';
     import { navigatorDoorModeIcon } from '../navigatorRoom';
     import NavigatorUserCount from './NavigatorUserCount.svelte';
 
-    /** `navigator_entry_row_container` — the one-line result. */
-    type Props = {
-        room: NavigatorRoom;
-        /** the first row of a category is the tinted one (`getModulatedBackgroundColor`) */
-        index: number;
-    };
-
-    const { room, index }: Props = $props();
-
+    const { room, index }: { room: NavigatorRoom; index: number } = $props();
     const doorIcon = $derived(navigatorDoorModeIcon(room.doorMode));
-
-    /*
-     * `RoomEntryElementFactory` opens the bubble 20px right of the row and vertically
-     * centred on the button it was clicked from. A DOM rect, not room geometry.
-     */
-    const openInfo = (event: MouseEvent) => {
-        event.stopPropagation();
-
-        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-
-        navigator.toggleInfoRoom(room, {
-            x: rect.right + 20,
-            y: rect.top + rect.height / 2,
-        });
-    };
 </script>
 
-<div
-    class={[
-        'flex h-[22px] shrink-0 items-center gap-1 rounded-sm px-1 hover:bg-[#cde8f0]',
-        index % 2 === 0 && 'bg-[#eceae0]',
-    ]}
+<Border
+    variant={3}
+    tint={NAVIGATOR_SKIN.rowTints[index % 2]}
+    class="flex h-5 shrink-0 items-center gap-0.5 pr-1.5 {NAVIGATOR_SKIN.text}"
 >
-    <button
-        type="button"
-        class="flex min-w-0 flex-1 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left"
+    <RegionButton
+        class="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1 text-left"
         title={room.name}
         onclick={() => roomEntry.visit(room)}
+        onpointerenter={event =>
+            navigator.previewInfoRoom(
+                room,
+                navigatorInfoAnchor(event.currentTarget as HTMLButtonElement, 'row'),
+            )}
     >
         <NavigatorUserCount population={room.population} playersMax={room.playersMax} />
-        <span class="min-w-0 flex-1 truncate text-[11px] text-[#333]">{room.name}</span>
-        {#if doorIcon}
-            <span class="habbo-icon {doorIcon}"></span>
-        {/if}
-        {#if room.groupBadgeCode.length}
-            <span class="habbo-icon icon-navigator-room-group"></span>
-        {/if}
-    </button>
-    <button
-        type="button"
-        class="flex shrink-0 cursor-pointer items-center border-0 bg-transparent px-0.5 opacity-70 hover:opacity-100"
-        aria-label={room.name}
-        onclick={openInfo}
+        <span class="min-w-0 flex-1 truncate leading-4">{room.name}</span>
+        <span class="flex w-[33px] shrink-0 items-center gap-px">
+            <span class="grid size-4 place-items-center">
+                {#if doorIcon}<span class="habbo-icon {doorIcon}"></span>{/if}
+            </span>
+            <span class="grid size-4 place-items-center">
+                {#if room.groupBadgeCode.length}
+                    <span class="habbo-icon icon-navigator-room-group"></span>
+                {/if}
+            </span>
+        </span>
+    </RegionButton>
+    <RegionButton
+        class="grid size-[18px] shrink-0 cursor-pointer place-items-center"
+        aria-label={`Room info: ${room.name}`}
+        onclick={event =>
+            navigator.toggleInfoRoom(
+                room,
+                navigatorInfoAnchor(event.currentTarget as HTMLButtonElement),
+            )}
+        onpointerenter={event =>
+            navigator.previewInfoRoom(
+                room,
+                navigatorInfoAnchor(event.currentTarget as HTMLButtonElement),
+            )}
+        onfocus={event =>
+            navigator.previewInfoRoom(
+                room,
+                navigatorInfoAnchor(event.currentTarget as HTMLButtonElement),
+            )}
     >
         <span class="habbo-icon icon-navigator-info"></span>
-    </button>
-</div>
+    </RegionButton>
+</Border>

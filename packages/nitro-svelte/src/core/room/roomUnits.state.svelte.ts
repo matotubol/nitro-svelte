@@ -47,6 +47,10 @@ export class RoomUnitsState {
         return this.units[objectId];
     }
 
+    get all(): readonly RoomUnit[] {
+        return Object.values(this.units).filter((unit): unit is RoomUnit => !!unit);
+    }
+
     setOwnObjectId(objectId: number): void {
         this.ownObjectId = objectId;
     }

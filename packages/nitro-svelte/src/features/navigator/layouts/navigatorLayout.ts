@@ -82,5 +82,9 @@ export const navigatorLayout = {
             "width": 450,
             "height": 30
         }
+    },
+    "roomInfo": {
+        "width": 374,
+        "height": 350
     }
 } as const;

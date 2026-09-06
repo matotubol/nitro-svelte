@@ -30,6 +30,19 @@ const classicButton = {
     textColor: '#000000',
 } as const;
 
+const shinyButton = {
+    ...classicButton,
+    slice: '5 fill',
+    width: '5px',
+    padding: '2px 8px 3px',
+    states: {
+        default: 'var(--button-3-default-src)',
+        hovering: 'var(--button-3-hovering-src)',
+        pressed: 'var(--button-3-pressed-src)',
+        disabled: 'var(--button-3-disabled-src)',
+    },
+} as const;
+
 const classicTab = {
     slice: '5 5 2 5 fill',
     width: '5px 5px 0px 5px',
@@ -107,18 +120,8 @@ export const SKINS = {
                 disabled: 'var(--button-2-disabled-src)',
             },
         },
-        3: {
-            ...classicButton,
-            slice: '5 fill',
-            width: '5px',
-            padding: '2px 8px 3px',
-            states: {
-                default: 'var(--button-3-default-src)',
-                hovering: 'var(--button-3-hovering-src)',
-                pressed: 'var(--button-3-pressed-src)',
-                disabled: 'var(--button-3-disabled-src)',
-            },
-        },
+        3: shinyButton,
+        5: { ...shinyButton, textColor: '#ffffff' },
     },
     tabButton: {
         0: { ...classicTab, states: whiteTabStates },

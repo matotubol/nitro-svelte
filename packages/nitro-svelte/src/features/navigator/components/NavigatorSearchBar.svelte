@@ -2,6 +2,7 @@
     import { NavigatorSearchFilterType } from '@nitrodevco/nitro-api';
 
     import { i18n } from '#base/core/i18n.state.svelte';
+    import Button from '#base/ui/Button.svelte';
     import SearchInput from '#base/ui/SearchInput.svelte';
 
     import { navigator } from '../navigator.state.svelte';
@@ -47,7 +48,7 @@
 
 <div class="relative h-full">
     <select
-        class="absolute top-[10px] left-1 h-6 w-[116px] shrink-0 rounded border border-[#999] bg-white py-0 pr-5 pl-1 text-[11px] text-[#333]"
+        class="absolute top-[10px] left-1 h-6 w-[116px] shrink-0 rounded border border-[#999] bg-white py-0 pr-5 pl-1 text-style-u-regular text-black"
         aria-label={i18n.t('navigator.filter.anything', 'Anything')}
         value={type}
         onchange={changeType}
@@ -73,14 +74,16 @@
     <!-- `setTextAndSearchModeFromFilter` only reveals the refresh button once there is
          something to re-run -->
     {#if navigator.filterText.length}
-        <button
+        <Button
+            variant={5}
+            tint="#7cc561"
             type="button"
-            class="absolute top-[10px] left-[375px] flex h-[23px] w-[25px] shrink-0 cursor-pointer items-center justify-center rounded border border-[#568444] bg-[#7cc561] hover:bg-[#8fd473]"
+            class="absolute top-[10px] left-[375px] flex h-[23px] w-[25px] shrink-0 cursor-pointer items-center justify-center"
             aria-label={i18n.t('navigator.refresh', 'Refresh')}
             onclick={() => navigator.refresh()}
         >
             <span class="habbo-icon icon-nav-refresh"></span>
-        </button>
+        </Button>
     {/if}
 </div>
 

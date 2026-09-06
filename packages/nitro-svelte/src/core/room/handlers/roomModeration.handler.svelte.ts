@@ -20,6 +20,7 @@ export const roomModerationHandler = (): void => {
     listen(GetGuestRoomResultMessage, data => {
         roomModeration.setRoomMetadata(data.roomInfo.roomId, {
             ownerId: data.roomInfo.ownerId,
+            tradeType: data.roomInfo.tradeType,
             groupId: data.roomInfo.groupId,
             moderation: data.moderation,
             canMute: data.canMute,

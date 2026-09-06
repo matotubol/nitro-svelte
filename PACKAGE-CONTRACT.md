@@ -3,6 +3,16 @@
 Which package does a thing belong in. Binding for every package in this repo.
 Decidable on purpose: each rule is a question with one answer, not a judgement call.
 
+## Friend-request wire contract
+
+`RequestFriendComposer({ playerId })` uses the target account ID (`RoomUnit.webId`),
+encoded as one positive signed int32 under the existing RequestFriend header (2219).
+This deliberately replaces Habbo's username string payload. Turbo must parse a
+`PlayerId` and pass it directly to `RequestFriendshipAsync(ctx.PlayerId, targetId, ct)`.
+Do not infer payload type or fall back to username parsing; both endpoints must use
+the same contract. The server remains responsible for authentication, target existence,
+self requests, duplicates, limits and permission checks.
+
 ## The layer graph
 
 ```

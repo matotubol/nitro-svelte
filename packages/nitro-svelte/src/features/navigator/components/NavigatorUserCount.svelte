@@ -1,4 +1,6 @@
 <script lang="ts">
+    import Border from '#base/ui/Border.svelte';
+    import { NAVIGATOR_SKIN } from '#base/theme/skins/navigator';
     import { navigatorUserCountColor } from '../navigatorRoom';
 
     /*
@@ -15,10 +17,11 @@
     const color = $derived(navigatorUserCountColor(population, playersMax));
 </script>
 
-<span
-    class="inline-flex min-w-[34px] shrink-0 items-center justify-center gap-0.5 rounded-sm px-[3px] py-px text-[10px] leading-3 font-bold text-black"
-    style:background-color={color}
+<Border
+    variant={3}
+    tint={color}
+    class="inline-flex h-[18px] min-w-10 shrink-0 items-center gap-px px-[3px] leading-[17px] {NAVIGATOR_SKIN.population}"
 >
     <span class="habbo-icon icon-navigator-usercount"></span>
-    <span class="whitespace-nowrap">{population}</span>
-</span>
+    <span class="min-w-[17px] whitespace-nowrap">{population}</span>
+</Border>

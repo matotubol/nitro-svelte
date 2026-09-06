@@ -488,3 +488,4 @@ export * from './Wired/WiredListProgramsComposer';
 export * from './Wired/WiredSaveProgramComposer';
 export * from './Wired/WiredSetProgramEnabledComposer';
 export * from './Wired/WiredSetVariableComposer';
+export * from './Users/RespectUserComposer';

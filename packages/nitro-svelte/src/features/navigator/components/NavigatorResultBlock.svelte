@@ -4,6 +4,9 @@
         NavigatorViewModeType,
     } from '@nitrodevco/nitro-api';
 
+    import { NAVIGATOR_SKIN } from '#base/theme/skins/navigator';
+    import RegionButton from '#base/ui/RegionButton.svelte';
+
     import { i18n } from '#base/core/i18n.state.svelte';
 
     import { navigator } from '../navigator.state.svelte';
@@ -54,21 +57,21 @@
     );
 </script>
 
-<section class="flex shrink-0 flex-col gap-0.5 bg-white">
-    <header class="flex min-h-[22px] items-center gap-0.5 py-0.5 pr-0.5">
+<section class="flex shrink-0 flex-col gap-[5px] bg-white">
+    <header class="flex items-center gap-1 pl-[5px] pr-[14px] {collapsed ? 'h-[26px]' : 'h-[30px]'}">
         {#if isDrillDown}
-            <button
+            <RegionButton
                 type="button"
-                class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px opacity-70 hover:opacity-100"
+                class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px"
                 aria-label={i18n.t('navigator.back', 'Back')}
                 onclick={() => navigator.search(block.searchCode)}
             >
                 <span class="habbo-icon icon-nav-mini"></span>
-            </button>
+            </RegionButton>
         {:else}
-            <button
+            <RegionButton
                 type="button"
-                class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px opacity-70 hover:opacity-100"
+                class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px"
                 aria-expanded={!collapsed}
                 aria-label={collapsed
                     ? i18n.t('navigator.tooltip.category.expand', 'Expand')
@@ -80,23 +83,23 @@
                     class:icon-nav-plus={collapsed}
                     class:icon-nav-minus={!collapsed}
                 ></span>
-            </button>
+            </RegionButton>
         {/if}
 
-        <button
+        <RegionButton
             type="button"
-            class="min-w-0 flex-1 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-[11px] font-bold text-[#333]"
+            class="min-w-0 flex-1 cursor-pointer truncate border-0 bg-transparent p-0 text-left {NAVIGATOR_SKIN.heading}"
             title={caption}
             onclick={() => navigator.toggleCollapsed(block.searchCode)}
         >
             {caption}
-        </button>
+        </RegionButton>
 
-        <div class="flex shrink-0 items-center gap-0.5">
+        <div class="flex shrink-0 items-center gap-[5px]">
             {#if !collapsed}
-                <button
+                <RegionButton
                     type="button"
-                    class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px opacity-70 hover:opacity-100"
+                    class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px"
                     aria-label={isTiles
                         ? i18n.t('navigator.tooltip.rows', 'List')
                         : i18n.t('navigator.tooltip.tiles', 'Thumbnails')}
@@ -113,12 +116,12 @@
                         class:icon-nav-inline={isTiles}
                         class:icon-nav-thumbnail={!isTiles}
                     ></span>
-                </button>
+                </RegionButton>
             {/if}
             {#if canShowMore}
-                <button
+                <RegionButton
                     type="button"
-                    class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px opacity-70 hover:opacity-100"
+                    class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px"
                     aria-label={i18n.t(
                         'navigator.tooltip.category.show.more',
                         'Show more',
@@ -126,12 +129,12 @@
                     onclick={() => navigator.search(block.searchCode)}
                 >
                     <span class="habbo-icon icon-nav-show-more"></span>
-                </button>
+                </RegionButton>
             {/if}
             {#if canSave}
-                <button
+                <RegionButton
                     type="button"
-                    class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px opacity-70 hover:opacity-100"
+                    class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px"
                     aria-label={i18n.t(
                         'navigator.tooltip.add.saved.search',
                         'Save this search',
@@ -139,7 +142,7 @@
                     onclick={() => navigator.saveSearch(block.searchCode, '')}
                 >
                     <span class="habbo-icon icon-search_save"></span>
-                </button>
+                </RegionButton>
             {/if}
         </div>
     </header>
@@ -147,8 +150,8 @@
     {#if !collapsed}
         <div
             class={[
-                'flex pb-1',
-                isTiles ? 'flex-wrap gap-[7px] px-1' : 'flex-col gap-px',
+                'flex px-1 pb-1',
+                isTiles ? 'flex-wrap gap-x-[7px] gap-y-[5px]' : 'flex-col',
             ]}
         >
             {#each block.rooms as room, index (room.roomId)}

@@ -16,12 +16,18 @@
         KickUserComposer,
         AssignRightsComposer,
         RemoveRightsComposer,
+        IgnoreUserComposer,
+        UnignoreUserComposer,
+        AcceptFriendComposer,
+        SetRelationshipStatusComposer,
     } from '@nitrodevco/nitro-packets';
     import { room } from '../../src/core/room/room.state.svelte';
     import { roomSelection } from '../../src/core/room/roomSelection.state.svelte';
     import { roomUnits } from '../../src/core/room/roomUnits.state.svelte';
     import { roomModeration } from '../../src/core/room/roomModeration.state.svelte';
+    import { roomIgnoreHandler } from '../../src/core/room/handlers/roomIgnore.handler.svelte';
     import { user } from '../../src/core/user/user.state.svelte';
+    import { friends } from '../../src/core/friends/friends.state.svelte';
     import { config } from '../../src/core/config.state.svelte';
     import { socket } from '../../src/core/net/socket.svelte';
     import RoomStageHost from '../../src/app/RoomStageHost.svelte';
@@ -29,6 +35,7 @@
     import ChatInput from '../../src/features/room/chat/components/ChatInput.svelte';
 
     let action = $state('No action sent');
+    roomIgnoreHandler();
     let error = $state('');
     let visits = $state(0);
     let walked = 0;
@@ -56,7 +63,19 @@
             const stage = room.stage;
             if (!stage) return;
             const payload = composer.compose();
-            if (composer instanceof AvatarExpressionComposer) {
+            if (composer instanceof AcceptFriendComposer) {
+                friends.updateFriend(Number(payload[1]), true);
+            } else if (composer instanceof SetRelationshipStatusComposer) {
+                friends.updateFriend(Number(payload[0]), true, Number(payload[1]));
+            } else if (composer instanceof IgnoreUserComposer) {
+                user.setIgnoredUsers([...user.ignoredUserIds, Number(payload[0])]);
+            } else if (composer instanceof UnignoreUserComposer) {
+                const target = units.find(unit => unit.name === payload[0]);
+                if (target)
+                    user.setIgnoredUsers(
+                        user.ignoredUserIds.filter(id => id !== target.webId),
+                    );
+            } else if (composer instanceof AvatarExpressionComposer) {
                 stage.update.updateUserAction(
                     1,
                     RoomObjectVariableEnum.FigureSleep,
@@ -140,7 +159,13 @@
         'avatar.sitting.enabled': true,
         'avatar.signs.enabled': true,
     });
-    user.info = { ...user.info, userId: 1, name: 'Alice', figure: units[0].figure };
+    user.info = {
+        ...user.info,
+        userId: 1,
+        name: 'Alice',
+        figure: units[0].figure,
+        respectLeft: 3,
+    };
 
     function openRoom() {
         room.open(99000 + ++visits);
@@ -172,6 +197,7 @@
         stage.update.updateUserOwn(1);
         roomModeration.setRoomMetadata(room.id!, {
             ownerId: 1,
+            tradeType: 2,
             groupId: 0,
             canMute: true,
             isGroupMember: false,
@@ -179,6 +205,8 @@
         });
     }
     openRoom();
+    friends.receiveFragment(1, 0, []);
+    friends.receiveRequests([], true);
     function select(id: number) {
         if (room.stage)
             roomSelection.select(room.stage, id, RoomObjectCategoryEnum.Unit);
@@ -269,6 +297,22 @@
         <button onclick={() => room.close()}>Leave room</button>
         <button onclick={() => room.stage?.camera.panBy(0, -200)}>Top edge</button>
         <button onclick={openRoom}>New room</button>
+        <button
+            onclick={() =>
+                friends.receiveRequests([
+                    { playerId: 2, name: 'Bob', figure: units[1].figure },
+                ])}>Incoming request from Bob</button
+        >
+        <button onclick={() => friends.updateFriend(2, true)}
+            >Bob accepts request</button
+        >
+        <button
+            onclick={() => {
+                friends.reset();
+                friends.receiveFragment(1, 0, []);
+                friends.receiveRequests([], true);
+            }}>Reset friendships</button
+        >
         <span>Visit {visits}; {action}</span>
         {#if error}<span role="alert">{error}</span>{/if}
     </div>

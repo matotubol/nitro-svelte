@@ -13,6 +13,8 @@ import {
 } from '@nitrodevco/nitro-api';
 import {
     ChatMessage,
+    ShoutMessage,
+    WhisperMessage,
     GetGuestRoomResultMessage,
     IncomingHeader,
     UserRemoveMessage,
@@ -23,6 +25,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { room } from '#base/core/room/room.state.svelte';
 import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
+import { user } from '#base/core/user/user.state.svelte';
 import { roomUsersHandler } from '#base/core/room/handlers/roomUsers.handler.svelte';
 import { roomScope } from '#base/lib/Scope';
 
@@ -202,6 +205,7 @@ const releaseAll = (): void => {
 };
 
 beforeEach(() => {
+    user.setIgnoredUsers([]);
     bus.reset();
     engineCalls.length = 0;
 
@@ -214,10 +218,35 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    user.setIgnoredUsers([]);
     roomScope.reset();
 });
 
 describe('chat handler', () => {
+    it.each([ChatMessage, ShoutMessage, WhisperMessage])(
+        'filters ignored account ids before adding chat or animating and resumes after unignore (%s)',
+        packet => {
+            deliver(UsersMessage, usersFrame({
+                webId: 7, name: 'Frank', figure: 'hd-180-1', objectId: 42, gender: 'm',
+            }));
+            engineCalls.length = 0;
+            const frame = () => chatFrame({
+                objectId: 42, text: 'hello', gesture: 3, styleId: 0, trackingId: 0,
+            });
+
+            user.setIgnoredUsers([7]);
+            deliver(packet, frame());
+            expect(chat.entries).toHaveLength(0);
+            expect(engineCalls).toHaveLength(0);
+
+            // A room object id is not an account id; ignoring it must not hide Frank.
+            user.setIgnoredUsers([42]);
+            deliver(packet, frame());
+            expect(chat.entries).toHaveLength(1);
+            expect(engineCalls.some(call => call.kind === 'updateUserAction')).toBe(true);
+        },
+    );
+
     it('keeps guest-room chat settings keyed by room across entry resets', () => {
         const active = {
             mode: 0,

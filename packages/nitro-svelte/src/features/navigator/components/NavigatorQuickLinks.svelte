@@ -41,11 +41,11 @@
     <Border variant={2} tint="#ffa500" class="h-[27px] w-full">
         <button
             type="button"
-            class="relative block h-[21px] w-full cursor-pointer border-0 bg-transparent p-0 text-left text-[12px] font-bold text-white"
+            class="relative block h-[21px] w-full cursor-pointer border-0 bg-transparent p-0 text-left font-ubuntu-bold text-[11px] text-white"
             title={i18n.t('navigator.tooltip.left.show.hide', 'Hide')}
             onclick={() => navigator.setLeftPaneHidden(true)}
         >
-            <img src="/assets/images/layouts/newnavigator_button_quicklink_add.png" class="pixel-art absolute top-[3px] left-[3px]" alt="" />
+            <span class="habbo-icon icon-search_save absolute top-[3px] left-[3px]"></span>
             <span class="absolute top-0.5 right-0 left-5 h-[17px] truncate leading-[17px]">{i18n.t('navigator.quick.links.title', 'Quick links')}</span>
         </button>
     </Border>
@@ -66,7 +66,7 @@
                         aria-label={i18n.t('navigator.tooltip.remove.saved.search', 'Remove')}
                         onclick={event => remove(event, quickLink.id)}
                     >
-                        <img src="/assets/images/layouts/newnavigator_icon_ql_remove.png" class="pixel-art size-2.5" alt="" />
+                        <span class="habbo-icon icon-nav-quicklink-remove"></span>
                     </button>
                 </div>
             {/each}

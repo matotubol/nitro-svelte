@@ -588,9 +588,11 @@
 }
 
 .icon-navigator-usercount {
+    /* navigator.xml room_usercount_icon: fit the 18x18 asset into its 13x14 slot. */
     background: url('/assets/flash/navigator/usercount.png');
-    width: 18px;
-    height: 18px;
+    background-size: 100% 100%;
+    width: 13px;
+    height: 14px;
 }
 
 .icon-nav-favourite-on {
@@ -1238,4 +1240,43 @@
     background: url('/assets/catalog/small_ducket.png');
     height: 11px;
     width: 11px;
+}
+
+/* HabboFriendBarCom bitmap assets; region controls own the hit area. */
+.icon-friendbar-find {
+    background: url('/assets/flash/friends/find-friends.png') center no-repeat;
+    image-rendering: pixelated;
+}
+.icon-friendbar-chat,
+.icon-friendbar-visit,
+.icon-friendbar-profile {
+    width: 30px;
+    height: 30px;
+    background-position: center;
+    background-repeat: no-repeat;
+    image-rendering: pixelated;
+}
+.icon-friendbar-chat {
+    background-image: url('/assets/flash/friends/icon-friendbar-chat.png');
+}
+.icon-friendbar-visit {
+    background-image: url('/assets/flash/friends/icon-friendbar-visit.png');
+}
+.icon-friendbar-profile {
+    background-image: url('/assets/flash/friends/icon-profile.png');
+}
+.icon-friendbar-page-left,
+.icon-friendbar-page-right {
+    display: block;
+    width: 10px;
+    height: 10px;
+    background: #9c9791;
+    mask-position: center;
+    mask-repeat: no-repeat;
+}
+.icon-friendbar-page-left {
+    mask-image: url('/assets/images/layouts/avatar_menu_icon_4.png');
+}
+.icon-friendbar-page-right {
+    mask-image: url('/assets/images/layouts/avatar_menu_icon_5.png');
 }
