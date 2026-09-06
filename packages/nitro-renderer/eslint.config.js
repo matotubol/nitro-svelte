@@ -147,7 +147,7 @@ function lifetimeRules(...exempt) {
         },
         createImageBitmap: {
             selector: "CallExpression[callee.name='createImageBitmap']",
-            message: 'Decoded ImageBitmaps pin their pixels until close(). Decode through TextureUtils.createPngTexture so collection unload can close them.',
+            message: 'Decoded ImageBitmaps pin their pixels until close(). Decode through TextureUtils.createImageTexture so collection unload can close them.',
         },
         gifSprite: {
             selector: "NewExpression[callee.name='GifSprite']",

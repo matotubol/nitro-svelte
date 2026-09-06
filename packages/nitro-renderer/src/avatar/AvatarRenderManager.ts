@@ -15,6 +15,7 @@ import type {
 } from '@nitrodevco/nitro-api';
 import { AvatarGenderType, AvatarSetType } from '@nitrodevco/nitro-api';
 
+import { avatarCollectionKey } from '../assets/AvatarCollectionKey';
 import { AssetAliasCollection } from './alias';
 import { AvatarAssetDownloadManager } from './AvatarAssetDownloadManager';
 import { AvatarFigureContainer } from './AvatarFigureContainer';
@@ -59,11 +60,11 @@ export class AvatarRenderManager implements IAvatarRenderManager {
         this._aliasCollection = new AssetAliasCollection();
         this._avatarAssetDownloadManager = new AvatarAssetDownloadManager(
             this._structure,
-            libraryName => this._aliasCollection.addCollection(libraryName),
+            libraryName => this._aliasCollection.addCollection(avatarCollectionKey('figures', libraryName)),
         );
         this._effectAssetDownloadManager = new EffectAssetDownloadManager(
             this._structure,
-            libraryName => this._aliasCollection.addCollection(libraryName),
+            libraryName => this._aliasCollection.addCollection(avatarCollectionKey('effects', libraryName)),
         );
         this._placeHolderFigure = undefined;
         this._initialized = false;

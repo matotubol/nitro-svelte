@@ -3,6 +3,8 @@ import { AvatarAssetDownloadStatus, NitroLogger } from '@nitrodevco/nitro-api';
 
 import { GetAssetManager } from '#renderer/assets';
 
+import { avatarCollectionKey } from '../assets/AvatarCollectionKey';
+
 export class AvatarAssetDownloadLibrary implements IAvatarAssetDownloadLibrary {
     private _state: AvatarAssetDownloadStatus = AvatarAssetDownloadStatus.NotLoaded;
     private _libraryName: string;
@@ -28,7 +30,7 @@ export class AvatarAssetDownloadLibrary implements IAvatarAssetDownloadLibrary {
             this._revision.toString(),
         );
 
-        if (GetAssetManager().getCollection(this._libraryName))
+        if (GetAssetManager().getCollection(avatarCollectionKey('figures', this._libraryName)))
             this._state = AvatarAssetDownloadStatus.Loaded;
     }
 
@@ -48,12 +50,12 @@ export class AvatarAssetDownloadLibrary implements IAvatarAssetDownloadLibrary {
         this._state = AvatarAssetDownloadStatus.Loading;
 
         const promise = (async () => {
-            let asset = GetAssetManager().getCollection(this._libraryName);
+            let asset = GetAssetManager().getCollection(avatarCollectionKey('figures', this._libraryName));
 
             if (!asset && !(await GetAssetManager().downloadAsset(this._assetUrl)))
                 return false;
 
-            asset = GetAssetManager().getCollection(this._libraryName);
+            asset = GetAssetManager().getCollection(avatarCollectionKey('figures', this._libraryName));
 
             if (!asset) {
                 NitroLogger.error(
@@ -99,7 +101,7 @@ export class AvatarAssetDownloadLibrary implements IAvatarAssetDownloadLibrary {
     public get isLoaded(): boolean {
         return (
             this._state === AvatarAssetDownloadStatus.Loaded &&
-            !!GetAssetManager().getCollection(this._libraryName)
+            !!GetAssetManager().getCollection(avatarCollectionKey('figures', this._libraryName))
         );
     }
 

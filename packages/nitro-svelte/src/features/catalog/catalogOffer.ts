@@ -20,7 +20,7 @@ export type CatalogProduct = {
     readonly productCount: number;
     /** the product's own name, which is not the offer's when a bundle has several */
     readonly name: string;
-    readonly furnitureData: IFurnitureData;
+    readonly furnitureData: IFurnitureData | undefined;
     readonly isUnique: boolean;
     readonly uniqueSize: number;
     readonly uniqueLeft: number;
@@ -94,14 +94,18 @@ const toProduct = (
 ): CatalogProduct | undefined => {
     const furnitureData = furnitureDataFor(product.spriteId, product.productType);
 
-    if (!furnitureData) return undefined;
+    if (!furnitureData && product.productType !== FurnitureTypeEnum.Effect)
+        return undefined;
 
     return {
         productType: product.productType,
         classId: product.spriteId,
         extraParam: product.extraParam,
         productCount: product.quantity,
-        name: localizedName || furnitureData.localizedName,
+        name:
+            localizedName ||
+            furnitureData?.localizedName ||
+            `Effect ${product.spriteId}`,
         furnitureData,
         isUnique: product.isUnique,
         uniqueSize: product.uniqueSize,
@@ -162,24 +166,4 @@ export const toCatalogPage = (page: ICatalogPage): CatalogPage => {
         offers,
         acceptSeasonCurrencyAsCredits: page.acceptSeasonCurrencyAsCredits,
     };
-};
-
-/*
- * The page search box. Nitro-react wires a box that filters nothing; a page can list
- * two hundred offers, so it filters here — against every product name in the offer,
- * because a bundle is found by what is inside it as often as by its own title.
- */
-export const filterCatalogOffers = (
-    offers: readonly CatalogOffer[],
-    searchText: string,
-): readonly CatalogOffer[] => {
-    const needle = searchText.trim().toLowerCase();
-
-    if (!needle.length) return offers;
-
-    return offers.filter(
-        offer =>
-            offer.name.toLowerCase().includes(needle) ||
-            offer.products.some(product => product.name.toLowerCase().includes(needle)),
-    );
 };

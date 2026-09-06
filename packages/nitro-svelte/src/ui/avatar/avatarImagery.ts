@@ -1,6 +1,14 @@
 import type { AvatarGenderType, ExtractedImage } from '@nitrodevco/nitro-api';
-import { AvatarScaleType, AvatarSetType } from '@nitrodevco/nitro-api';
-import { AvatarImageView, GetAvatarRenderManager } from '@nitrodevco/nitro-renderer';
+import {
+    AvatarActionStateType,
+    AvatarScaleType,
+    AvatarSetType,
+} from '@nitrodevco/nitro-api';
+import {
+    AvatarImageView,
+    AvatarPartImageView,
+    GetAvatarRenderManager,
+} from '@nitrodevco/nitro-renderer';
 
 import { LruCache } from '#base/lib/LruCache';
 
@@ -18,7 +26,7 @@ import { LruCache } from '#base/lib/LruCache';
  * viewport, so every figure comes back the same size and stays put. 'face' is the
  * 50x50 head viewport — directions 2 and 3 only.
  */
-export type AvatarCrop = 'avatar' | 'face' | 'imager';
+export type AvatarCrop = 'avatar' | 'face' | 'imager' | 'part';
 
 export type AvatarImageryRequest = {
     figure: string;
@@ -27,6 +35,7 @@ export type AvatarImageryRequest = {
     direction: number;
     scale: number;
     crop: AvatarCrop;
+    effect?: number;
 };
 
 type ComposeAvatarImagery = (
@@ -40,6 +49,17 @@ type ComposeAvatarImagery = (
  * so this compose disposes it, on every path.
  */
 const composeAvatarImagery: ComposeAvatarImagery = async request => {
+    if (request.crop === 'part') {
+        const [type, id, ...colors] = request.figure.split('-');
+        const set = GetAvatarRenderManager()
+            .structureData.getSetType(type)
+            ?.getPartSet(Number(id));
+        return set
+            ? await AvatarPartImageView.renderImage(set, colors.map(Number))
+            : undefined;
+    }
+    if (request.effect && request.effect > 0)
+        await GetAvatarRenderManager().downloadAvatarEffectAsync(request.effect);
     const avatar = await GetAvatarRenderManager().createAvatarImageAsync(
         request.figure,
         AvatarScaleType.Large,
@@ -53,6 +73,11 @@ const composeAvatarImagery: ComposeAvatarImagery = async request => {
 
         avatar.setDirection(AvatarSetType.Full, request.direction);
         avatar.setDirection(AvatarSetType.Head, request.direction);
+        if (request.effect && request.effect > 0) {
+            avatar.initActionAppends();
+            avatar.appendAction(AvatarActionStateType.Effect, request.effect);
+            avatar.endActionAppends();
+        }
 
         return request.crop === 'avatar'
             ? await avatar.getCroppedImageAsync(setType, false, request.scale)
@@ -90,7 +115,7 @@ export class AvatarImagery {
     }
 
     load(request: AvatarImageryRequest): Promise<ExtractedImage | undefined> {
-        const key = `${request.figure}|${request.gender}|${request.headOnly ? 1 : 0}|${request.direction}|${request.scale}|${request.crop}`;
+        const key = `${request.figure}|${request.gender}|${request.headOnly ? 1 : 0}|${request.direction}|${request.scale}|${request.crop}|${request.effect ?? 0}`;
         const cached = this._cache.get(key);
 
         if (cached) return Promise.resolve(cached);
@@ -114,3 +139,5 @@ export class AvatarImagery {
 }
 
 export const avatarImagery = new AvatarImagery();
+// Clothing browsing must not evict room faces or the dressed preview.
+export const avatarPartImagery = new AvatarImagery(composeAvatarImagery, 512);

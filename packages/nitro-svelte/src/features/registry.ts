@@ -9,6 +9,8 @@ import type { FeatureWindowName, WindowName } from '#base/core/windows.state.sve
  * See CLAUDE.md "Feature modules" for the folder layout each one needs.
  */
 export const FEATURES = {
+    clothing: () => import('./clothing'),
+    avatarEditor: () => import('./avatarEditor'),
     catalog: () => import('./catalog'),
     inventory: () => import('./inventory'),
     navigator: () => import('./navigator'),

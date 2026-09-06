@@ -105,6 +105,7 @@
         } else if (page === 'signs') {
             available.back = { visible: true, enabled: true };
         } else {
+            add('change_looks');
             if (permissions.dance_1.visible) available.dance_menu = permissions.dance_1;
             else add('dance', 'dance_stop');
             if (expressionsEnabled)
@@ -132,6 +133,7 @@
         });
     });
     const fallbacks: Partial<Record<MenuAction, string>> = {
+        change_looks: 'Change looks',
         whisper: 'Whisper',
         friend: 'Ask to be a Friend',
         trade: 'Trade',

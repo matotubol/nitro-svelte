@@ -6,6 +6,8 @@ import { AvatarAssetDownloadStatus, NitroLogger } from '@nitrodevco/nitro-api';
 
 import { GetAssetManager } from '#renderer/assets';
 
+import { avatarCollectionKey } from '../assets/AvatarCollectionKey';
+
 export class EffectAssetDownloadLibrary implements IEffectAssetDownloadLibrary {
     private _state: AvatarAssetDownloadStatus = AvatarAssetDownloadStatus.NotLoaded;
     private _libraryName: string;
@@ -33,8 +35,11 @@ export class EffectAssetDownloadLibrary implements IEffectAssetDownloadLibrary {
             this._revision.toString(),
         );
 
-        if (GetAssetManager().getCollection(this._libraryName))
+        const collection = GetAssetManager().getCollection(avatarCollectionKey('effects', this._libraryName));
+        if (collection) {
             this._state = AvatarAssetDownloadStatus.Loaded;
+            this._animations = collection.data.animations ?? [];
+        }
     }
 
     public downloadAsset(): void {
@@ -53,12 +58,12 @@ export class EffectAssetDownloadLibrary implements IEffectAssetDownloadLibrary {
         this._state = AvatarAssetDownloadStatus.Loading;
 
         const promise = (async () => {
-            let asset = GetAssetManager().getCollection(this._libraryName);
+            let asset = GetAssetManager().getCollection(avatarCollectionKey('effects', this._libraryName));
 
             if (!asset && !(await GetAssetManager().downloadAsset(this._assetUrl)))
                 return false;
 
-            asset = GetAssetManager().getCollection(this._libraryName);
+            asset = GetAssetManager().getCollection(avatarCollectionKey('effects', this._libraryName));
 
             if (!asset) {
                 NitroLogger.error(
@@ -108,7 +113,7 @@ export class EffectAssetDownloadLibrary implements IEffectAssetDownloadLibrary {
     public get isLoaded(): boolean {
         return (
             this._state === AvatarAssetDownloadStatus.Loaded &&
-            !!GetAssetManager().getCollection(this._libraryName)
+            !!GetAssetManager().getCollection(avatarCollectionKey('effects', this._libraryName))
         );
     }
 

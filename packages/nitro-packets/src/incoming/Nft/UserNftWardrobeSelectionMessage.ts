@@ -1,18 +1,17 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
 export type UserNftWardrobeSelectionMessageType = {
-  // no fields
-
+    currentTokenId: string;
+    fallbackFigure: string;
+    fallbackGender: string;
 };
 
-export class UserNftWardrobeSelectionMessage implements IIncomingPacket<UserNftWardrobeSelectionMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): UserNftWardrobeSelectionMessageType
-  {
-
-    const packet: UserNftWardrobeSelectionMessageType = {
-    };
-
-    return packet;
-  }
+export class UserNftWardrobeSelectionMessage implements IIncomingPacket<UserNftWardrobeSelectionMessageType> {
+    public parse(wrapper: IMessageDataWrapper): UserNftWardrobeSelectionMessageType {
+        return {
+            currentTokenId: wrapper.readString(),
+            fallbackFigure: wrapper.readString(),
+            fallbackGender: wrapper.readString(),
+        };
+    }
 }

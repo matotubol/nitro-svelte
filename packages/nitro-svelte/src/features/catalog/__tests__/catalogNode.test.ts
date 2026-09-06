@@ -2,6 +2,8 @@ import type { ICatalogNode } from '@nitrodevco/nitro-api';
 import { describe, expect, it } from 'vitest';
 
 import { buildCatalogTree, catalogNodePath } from '../catalogNode';
+import { searchCatalogIndex } from '../catalogSearch';
+import { FurnitureTypeEnum } from '@nitrodevco/nitro-api';
 
 /*
  * The wire node carries four mutable view flags the flash client wrote back into the
@@ -109,5 +111,45 @@ describe('catalog index tree', () => {
         expect(catalogNodePath(tree, tree.topLevel[1]).map(node => node.key)).toEqual([
             '1',
         ]);
+    });
+});
+
+describe('catalog index search', () => {
+    it('normalizes separators and includes visible descendants of matching categories', () => {
+        const tree = buildCatalogTree(root);
+        const result = searchCatalogIndex(tree, {
+            scope: 'catalog',
+            text: 'Furni-ture',
+        });
+        expect(result.kind).toBe('pages');
+        if (result.kind === 'pages')
+            expect(result.nodes.map(node => node.pageId)).toEqual([10, 11]);
+    });
+
+    it('includes page zero and excludes hidden ancestor paths', () => {
+        const tree = buildCatalogTree(
+            wireNode('root', {
+                children: [
+                    wireNode('zero', { pageId: 0 }),
+                    wireNode('hidden', {
+                        visible: false,
+                        children: [wireNode('zero-hidden', { pageId: 1 })],
+                    }),
+                ],
+            }),
+        );
+        expect(
+            searchCatalogIndex(tree, { scope: 'catalog', text: 'zero' }),
+        ).toMatchObject({ kind: 'pages', nodes: [{ pageId: 0 }] });
+    });
+
+    it('reports unavailable global product filters rather than incomplete results', () => {
+        expect(
+            searchCatalogIndex(buildCatalogTree(root), {
+                scope: 'catalog',
+                text: '',
+                filters: { productTypes: [FurnitureTypeEnum.Floor] },
+            }),
+        ).toEqual({ kind: 'unavailable', reason: 'product-index-required' });
     });
 });

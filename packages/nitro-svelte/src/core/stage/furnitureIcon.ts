@@ -37,6 +37,8 @@ export const furnitureIconUrl = (
     furnitureData: IFurnitureData | undefined,
 ): string | undefined => {
     switch (productType) {
+        case FurnitureTypeEnum.Effect:
+            return `/assets/flash/avatareditor/effects/${classId}.png`;
         case FurnitureTypeEnum.Floor:
             return GetNitroStage().snapshots.getFurnitureFloorIconUrl(classId);
         case FurnitureTypeEnum.Wall: {

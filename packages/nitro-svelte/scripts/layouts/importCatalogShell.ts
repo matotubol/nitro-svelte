@@ -31,3 +31,19 @@ const destination = new URL('../../src/features/catalog/layouts/catalogShell.ts'
 if (process.argv.includes('--check')) {
     if ((await readFile(destination, 'utf8')).replace(/\r\n/g, '\n') !== text) throw new Error('Catalog shell XML output is stale');
 } else await writeFile(destination, text);
+
+const product = await read('productViewWidget');
+const controls = product.window.container.children;
+const preview = {
+    width: product.width,
+    height: product.height,
+    regions: Object.fromEntries([
+        ...controls.container_button,
+        ...controls.region.filter((node: any) => node.name.startsWith('toggle_preview_')),
+    ].map((node: any) => [node.name, { ...rect(node), horizontal: 'end', vertical: 'start' }])),
+};
+const previewText = '// Generated from productViewWidget.xml by importCatalogShell.ts.\nexport const productPreviewLayout = ' + JSON.stringify(preview, null, 4) + ' as const;\n';
+const previewDestination = new URL('../../src/ui/room/productPreviewLayout.generated.ts', import.meta.url);
+if (process.argv.includes('--check')) {
+    if ((await readFile(previewDestination, 'utf8')).replace(/\r\n/g, '\n') !== previewText) throw new Error('Product preview XML output is stale');
+} else await writeFile(previewDestination, previewText);

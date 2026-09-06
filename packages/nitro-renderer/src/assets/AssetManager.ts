@@ -6,13 +6,13 @@ import {
     type IGraphicAssetCollection,
     NitroLogger,
 } from '@nitrodevco/nitro-api';
-import JSZip from 'jszip';
-import type { SpritesheetData, Texture } from 'pixi.js';
+import type { Texture } from 'pixi.js';
 import { Spritesheet } from 'pixi.js';
 import { GifSource } from 'pixi.js/gif';
 
-import { NitroBundle, TextureUtils } from '../utils';
+import { TextureUtils } from '../utils/TextureUtils';
 import { GraphicAssetCollection } from './GraphicAssetCollection';
+import { mergeAtlasDocuments, parseNitroAtlasManifest } from './NitroAtlasManifest';
 
 // per-attempt cap: a hung fetch would otherwise pin its awaiter (e.g. a disposed room)
 const FETCH_TIMEOUT_MS = 30_000;
@@ -34,6 +34,7 @@ const URL_TEXTURE_LIMIT = 48;
 // misses are a probe-side cache; a hard cap keeps 24h of unique probe strings from
 // accumulating (a reset only costs the next probe one collection scan)
 const MISSING_ASSET_LIMIT = 20_000;
+const MANIFEST_URL_LIMIT = 4096;
 
 // never evicted: the room planes read their collection outside the manager (no
 // touches), the cursor/arrow/placeholders must exist the moment any object is
@@ -57,6 +58,13 @@ export class AssetManager implements IAssetManager {
     private _assets: Map<string, IGraphicAsset> = new Map();
     private _assetOwners: Map<string, GraphicAssetCollection> = new Map();
     private _downloadPromises: Map<string, Promise<boolean>> = new Map();
+    private _libraryPromises = new Map<string, Promise<void>>();
+    // URL aliases only; bounded and removed with their collection on eviction.
+    private _manifestCollections = new Map<string, string>();
+    private _activeManifests = 0;
+    private _manifestWaiters: (() => void)[] = [];
+    private _activeImages = 0;
+    private _imageWaiters: (() => void)[] = [];
     private _missingAssets: Set<string> = new Set();
     private _sweepTimer: ReturnType<typeof setInterval> | null = null;
     private _budgetBytes: number = DEFAULT_COLLECTION_BUDGET_BYTES;
@@ -210,6 +218,12 @@ export class AssetManager implements IAssetManager {
             spritesheet?.textures,
         );
 
+        return this.registerCollection(collection);
+    }
+
+    private registerCollection(
+        collection: GraphicAssetCollection,
+    ): GraphicAssetCollection {
         for (const [name, texture] of collection.textures.entries())
             this.setTexture(name, texture);
 
@@ -273,6 +287,9 @@ export class AssetManager implements IAssetManager {
 
     private unloadCollection(collection: GraphicAssetCollection): void {
         this._collections.delete(collection.name);
+        for (const [url, name] of this._manifestCollections) {
+            if (name === collection.name) this._manifestCollections.delete(url);
+        }
 
         for (const [name, owner] of this._assetOwners) {
             if (owner !== collection) continue;
@@ -281,11 +298,9 @@ export class AssetManager implements IAssetManager {
             this._assets.delete(name);
         }
 
-        const source = collection.textureSource;
-
         for (const [name, texture] of this._textures) {
             if (
-                (source && texture.source === source) ||
+                collection.textureSources.has(texture.source) ||
                 collection.textures.get(name) === texture
             ) {
                 this._textures.delete(name);
@@ -343,6 +358,9 @@ export class AssetManager implements IAssetManager {
 
         if (existing) return existing;
 
+        const collectionName = this._manifestCollections.get(url);
+        if (collectionName && this.getCollection(collectionName)) return true;
+
         const promise = this.downloadAssetInternal(url).finally(() =>
             this._downloadPromises.delete(url),);
 
@@ -355,18 +373,35 @@ export class AssetManager implements IAssetManager {
         try {
             const cleanUrl = url.split(/[?#]/, 1)[0];
             const ext = cleanUrl.slice(cleanUrl.lastIndexOf('.') + 1).toLowerCase();
-            const response = await this.fetchWithRetry(url);
+            const responseData = await this.fetchAssetBytes(url, ext === 'json');
 
-            if (!response) return false;
-
-            const responseData = await response.arrayBuffer();
+            if (!responseData) return false;
 
             switch (ext) {
-                case 'nitro': {
-                    const zip = await JSZip.loadAsync(responseData);
-                    const bundle = await NitroBundle.fromZip(zip);
-
-                    await this.processNitroBundle(bundle);
+                case 'json': {
+                    const manifest = parseNitroAtlasManifest(
+                        JSON.parse(new TextDecoder().decode(responseData)),
+                    );
+                    const collectionName = manifest.collection ?? manifest.library;
+                    if (this._collections.has(collectionName)) {
+                        this.rememberManifest(url, collectionName);
+                        break;
+                    }
+                    let loading = this._libraryPromises.get(
+                        manifest.collection ?? manifest.library,
+                    );
+                    if (!loading) {
+                        loading = this.processAtlasManifest(manifest, url).finally(() =>
+                            this._libraryPromises.delete(
+                                manifest.collection ?? manifest.library,
+                            ),);
+                        this._libraryPromises.set(
+                            manifest.collection ?? manifest.library,
+                            loading,
+                        );
+                    }
+                    await loading;
+                    this.rememberManifest(url, collectionName);
                     break;
                 }
                 case 'gif': {
@@ -409,6 +444,40 @@ export class AssetManager implements IAssetManager {
         }
     }
 
+    // Keep a large room's manifest burst out of the browser's network queue so
+    // atlas images can start before every library's metadata has downloaded.
+    // Hold the slot through body consumption, but never through image loading.
+    private async fetchAssetBytes(
+        url: string,
+        manifest: boolean,
+    ): Promise<ArrayBuffer | undefined> {
+        if (manifest) {
+            if (this._activeManifests >= 4)
+                await new Promise<void>(resolve => this._manifestWaiters.push(resolve));
+            else this._activeManifests++;
+        }
+        try {
+            const response = await this.fetchWithRetry(url);
+            return response ? await response.arrayBuffer() : undefined;
+        } finally {
+            if (manifest) {
+                const next = this._manifestWaiters.shift();
+                if (next) next();
+                else this._activeManifests--;
+            }
+        }
+    }
+
+    private rememberManifest(url: string, collectionName: string): void {
+        this._manifestCollections.delete(url);
+        this._manifestCollections.set(url, collectionName);
+        if (this._manifestCollections.size > MANIFEST_URL_LIMIT) {
+            const oldest = this._manifestCollections.keys().next().value;
+            if (oldest !== undefined) this._manifestCollections.delete(oldest);
+        }
+        this.getCollection(collectionName);
+    }
+
     private async fetchWithRetry(
         url: string,
         maxAttempts: number = 3,
@@ -446,48 +515,110 @@ export class AssetManager implements IAssetManager {
         return this._collections;
     }
 
-    private async processNitroBundle(bundle: NitroBundle): Promise<void> {
-        if (!bundle) return;
-
-        let assetData: IAssetData & { name?: string } = { type: '' };
-        let spritesheet: Spritesheet | undefined = undefined;
-
-        for (const key in bundle.files) {
-            const name = key.substring(0, key.lastIndexOf('.'));
-            const value = bundle.files[key];
-
-            try {
-                if (name.endsWith('_spritesheet')) {
-                    const spritesheetData = value as SpritesheetData;
-
-                    if (!spritesheetData.meta?.image) continue;
-
-                    const texture = bundle.textures[spritesheetData.meta.image];
-
-                    if (texture) {
-                        spritesheet = new Spritesheet(texture, spritesheetData);
-
-                        await spritesheet.parse();
-
-                        this.setTexture(name, texture);
-                    }
-                } else {
-                    assetData = { ...assetData, ...value };
-                }
-            } catch (err) {
-                NitroLogger.error(err);
-
-                continue;
-            }
+    // Cap fetch + decode work across libraries; a room with hundreds of libraries
+    // must not decode hundreds of images into temporary CPU buffers at once.
+    private async loadAtlasImage(url: string, mime: string): Promise<Texture> {
+        if (this._activeImages >= 8)
+            await new Promise<void>(resolve => this._imageWaiters.push(resolve));
+        else this._activeImages++;
+        try {
+            const response = await this.fetchWithRetry(url);
+            if (!response) throw new Error(`Atlas download failed: ${url}`);
+            return await TextureUtils.createImageTexture(
+                await response.arrayBuffer(),
+                mime,
+            );
+        } finally {
+            const next = this._imageWaiters.shift();
+            if (next) next();
+            else this._activeImages--;
         }
+    }
 
-        // `type` describes the asset contents (hr, ch, furniture, ...), not the
-        // identity of the downloaded library. Figure scale variants frequently
-        // share a type, so using it as the collection key makes whichever request
-        // finishes last replace the other. Converted bundles expose their stable
-        // library identity as `name`; furniture bundles without a name keep type.
-        if (assetData.name) assetData.type = assetData.name;
-
-        this.createCollection(assetData, spritesheet);
+    private async processAtlasManifest(
+        manifest: ReturnType<typeof parseNitroAtlasManifest>,
+        url: string,
+    ): Promise<void> {
+        const data = mergeAtlasDocuments(manifest);
+        const roots = new Map<string, Texture>();
+        const sheets: Spritesheet[] = [];
+        const textures: Record<string, Texture> = Object.create(null);
+        let collection: GraphicAssetCollection | undefined;
+        try {
+            const base = new URL(
+                url,
+                typeof document === 'undefined' ? undefined : document.baseURI,
+            );
+            // Start independent atlas pages together, still bounded by loadAtlasImage.
+            // Settle every allocation before cleanup, including late successes after
+            // another page failed; Promise.all would leak those decoded bitmaps.
+            const images = await Promise.allSettled(
+                manifest.images.map(async path => {
+                    roots.set(
+                        path,
+                        await this.loadAtlasImage(
+                            new URL(path, base).href,
+                            path.toLowerCase().endsWith('.webp')
+                                ? 'image/webp'
+                                : 'image/png',
+                        ),
+                    );
+                }),
+            );
+            for (const result of images) {
+                if (result.status === 'rejected') throw result.reason;
+            }
+            for (const document of manifest.documents) {
+                const sheetData = document.spritesheet;
+                if (!sheetData) continue;
+                const root = roots.get(sheetData.meta.image!)!;
+                for (const item of Object.values(sheetData.frames)) {
+                    const { x, y, w, h } = item.frame;
+                    if (
+                        x + (item.rotated ? h : w) > root.source.pixelWidth ||
+                        y + (item.rotated ? w : h) > root.source.pixelHeight
+                    )
+                        throw new Error('Atlas frame exceeds decoded image bounds');
+                }
+                const sheet = new Spritesheet(root, sheetData);
+                sheets.push(sheet);
+                await sheet.parse();
+                for (const [name, texture] of Object.entries(sheet.textures)) {
+                    const key = GraphicAssetCollection.removeFileExtension(name);
+                    if (textures[key]) throw new Error(`Duplicate atlas frame: ${key}`);
+                    textures[key] = texture;
+                }
+            }
+            collection = new GraphicAssetCollection(
+                data,
+                undefined,
+                textures,
+                manifest.collection ?? manifest.library,
+                [...roots.values()].map(texture => texture.source),
+            );
+            this.registerCollection(collection);
+            // The collection owns sources + frames now; remove temporary full-image
+            // views so their resize listeners cannot retain them for the session.
+            for (const root of roots.values()) root.destroy(false);
+        } catch (error) {
+            if (collection) collection.unload();
+            for (const sheet of sheets) {
+                for (const texture of Object.values(sheet.textures))
+                    if (!texture.destroyed) texture.destroy(false);
+            }
+            for (const root of roots.values()) {
+                if (root.destroyed) continue;
+                const source = root.source;
+                const resource = (
+                    source as unknown as { resource?: { close?: () => void } }
+                ).resource;
+                root.destroy(false);
+                if (!source.destroyed) {
+                    TextureUtils.destroySource(source);
+                    resource?.close?.();
+                }
+            }
+            throw error;
+        }
     }
 }

@@ -18,6 +18,7 @@
     } & (
             | { family?: 'button'; variant?: SkinVariant<'button'> }
             | { family: 'buttonThick'; variant?: SkinVariant<'buttonThick'> }
+            | { family: 'containerButton'; variant?: SkinVariant<'containerButton'> }
         );
 
     const {
@@ -36,9 +37,17 @@
         [
             variant === undefined
                 ? ''
-                : family === 'buttonThick'
-                  ? skinVariables('buttonThick', variant as SkinVariant<'buttonThick'>)
-                  : skinVariables('button', variant),
+                : family === 'containerButton'
+                  ? skinVariables(
+                        'containerButton',
+                        variant as SkinVariant<'containerButton'>,
+                    )
+                  : family === 'buttonThick'
+                    ? skinVariables(
+                          'buttonThick',
+                          variant as SkinVariant<'buttonThick'>,
+                      )
+                    : skinVariables('button', variant as SkinVariant<'button'>),
             skinBindings(family),
         ]
             .filter(Boolean)

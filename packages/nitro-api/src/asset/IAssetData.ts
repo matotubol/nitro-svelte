@@ -8,6 +8,8 @@ import type { ISpritesheetData } from './spritesheet';
 import type { IAssetVisualizationData } from './visualization';
 
 export interface IAssetData {
+    /** Sprite-library identity when distinct from the asset content type. */
+    name?: string;
     type: string;
     visualizationType?: string;
     logicType?: string;

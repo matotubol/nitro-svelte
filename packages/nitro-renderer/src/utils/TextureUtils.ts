@@ -31,11 +31,25 @@ export class TextureUtils {
     public static async createPngTexture(
         bytes: ArrayBuffer | Uint8Array,
     ): Promise<Texture> {
-        const resource = await createImageBitmap(
-            new Blob([bytes as BlobPart], { type: 'image/png' }),
-        );
+        return this.createImageTexture(bytes);
+    }
 
-        return new Texture({ source: new ImageSource({ resource }) });
+    public static async createImageTexture(
+        bytes: ArrayBuffer | Uint8Array,
+        mimeType: string = 'image/png',
+    ): Promise<Texture> {
+        const resource = await createImageBitmap(
+            new Blob([bytes as BlobPart], { type: mimeType }),
+        );
+        let source: ImageSource | undefined;
+        try {
+            source = new ImageSource({ resource });
+            return new Texture({ source });
+        } catch (error) {
+            if (source) this.destroySource(source);
+            resource.close();
+            throw error;
+        }
     }
 
     // The third of the repo's four RenderTexture factories (TextureArena's pooled

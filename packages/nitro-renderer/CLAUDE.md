@@ -5,6 +5,33 @@ Binding for any change under `packages/nitro-renderer`. Sits under the root
 decides how code inside it manages lifetime. A client must survive a week: the bar for
 every rule here is "does this hold at hour 160", not "does it work in a demo".
 
+## Atlas loading
+
+Production assets use `nitro-atlas` version 1 manifests with embedded normalized
+metadata and relative PNG/WebP images. ZIP and binary Nitro belong only to the offline
+converter. `AssetManager` validates documents and frame bounds, deduplicates in-flight
+libraries, and limits image fetch/decode work to eight concurrent operations. The manager
+allows at most four concurrent manifest requests, held until their
+bodies are consumed. This keeps room metadata bursts from queuing ahead of atlas
+images in the browser. Manifest slots are released before waiting for images. A library
+starts its independent images together under the global image limit and settles every
+image promise before failure cleanup. Successful manifest URL aliases skip repeat HTTP
+requests while their collection is resident; this index is capped at 4096 entries and
+purged on collection eviction so reloads remain possible. A library
+registers only after every spritesheet parsed. The optional manifest collection field
+specifies a canonical collection identity independently of library filename/content type.
+Figure/effect collections use figures/<library> and effects/<library>; their download
+probes and alias-registration callbacks share avatarCollectionKey, while raw sprite
+and animation names stay unchanged. This prevents furniture filename collisions.
+Furniture/pet visualization data uses metadata name (falling back to type) as the sprite
+prefix; collection data retains its original content type. Both room and snapshot
+visualization construction share this initializer.
+`GraphicAssetCollection` owns every atlas source and frame in a multi-image library.
+Failed loads destroy temporary views, destroy sources through `TextureUtils`, and close
+decoded bitmaps; successful loads transfer source ownership to collection unload.
+TextureUtils.createImageTexture owns bitmap cleanup if texture construction fails;
+createPngTexture delegates to it.
+
 ## The ownership model
 
 Every GPU-backed or decoded-pixel resource has exactly one owner with a named release
@@ -274,3 +301,15 @@ collection map is a byte-budgeted cache, not a permanent registry:
 
 Keep this file and the eslint rules in sync in the same change, per the root
 `CLAUDE.md` rule.
+
+### Product preview orchestration
+
+stage/services/ProductPreview composes the existing PreviewRoomHandle and RoomStage
+verb surfaces. It owns one removable before-render hook. select() reuses existing
+RoomContentLoader and AvatarRenderManager async downloads and rejects stale or disposed
+completions before mutating the room. Repeated avatar selections update figure/effect
+in place; camera framing is fixed for avatars and only measured for ready furniture
+on explicit selection/rotation/resize. There is no additional renderer, ticker,
+readback pipeline or asset cache. dispose() invalidates pending work and releases the
+hook and handle together. ProductPreview tests cover delayed selections, disposal,
+visible room planes, stable avatar framing, actions and bounded furniture fitting.

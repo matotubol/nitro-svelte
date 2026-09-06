@@ -1,7 +1,6 @@
 <script lang="ts">
     import { furnitureIconUrl } from '#base/core/stage/furnitureIcon';
     import Border from '#base/ui/surfaces/Border.svelte';
-    import Tooltip from '#base/ui/overlays/Tooltip.svelte';
 
     import { catalog } from '../catalog.state.svelte';
     import type { CatalogOffer } from '../catalogOffer';
@@ -38,26 +37,28 @@
     <CatalogOfferPrice {offer} />
 {/snippet}
 
-<Tooltip text={offer.name}>
-    <button
-        type="button"
-        class="relative block w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-[#63c5e9]"
-        aria-label={offer.name}
-        aria-pressed={isSelected}
-        onclick={() => catalog.selectOffer(offer)}
-    >
-        {#if isSelected}
-            <Border variant={3} tint="#63c5e9" class="w-full p-0.5">
-                <Border variant={3} class="flex w-full flex-col items-center gap-[3px] py-[3px]">
-                    {@render content()}
-                </Border>
+<button
+    type="button"
+    class="relative block w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-[#63c5e9]"
+    aria-label={offer.name}
+    aria-pressed={isSelected}
+    disabled={catalog.isBusy}
+    onclick={() => catalog.selectOffer(offer)}
+>
+    {#if isSelected}
+        <Border variant={3} tint="#63c5e9" class="w-full p-0.5">
+            <Border
+                variant={3}
+                class="flex w-full flex-col items-center gap-[3px] py-[3px]"
+            >
+                {@render content()}
             </Border>
-        {:else}
-            <span class="block w-full p-0.5">
-                <span class="flex w-full flex-col items-center gap-[3px] py-[3px]">
-                    {@render content()}
-                </span>
+        </Border>
+    {:else}
+        <span class="block w-full p-0.5">
+            <span class="flex w-full flex-col items-center gap-[3px] py-[3px]">
+                {@render content()}
             </span>
-        {/if}
-    </button>
-</Tooltip>
+        </span>
+    {/if}
+</button>

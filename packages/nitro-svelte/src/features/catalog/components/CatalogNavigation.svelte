@@ -18,9 +18,34 @@
 </script>
 
 <Border variant={6} blend={0.5} class="relative h-full overflow-hidden">
-    <ScrollArea style={regionStyle(catalogShell.regions.navigation, catalogShell.navigationList)}>
+    <ScrollArea
+        style={regionStyle(
+            catalogShell.regions.navigation,
+            catalogShell.navigationList,
+        )}
+    >
         <div class="flex min-w-0 flex-col">
-            {#if nodes.length}
+            {#if catalog.searchResults?.kind === 'unavailable'}
+                <span role="status" class="p-1 text-[11px] text-[#666]"
+                    >{i18n.t(
+                        'catalog.search.filters_unavailable',
+                        'Product filters are available on the current page only.',
+                    )}</span
+                >
+            {:else if catalog.searchResults?.kind === 'pages'}
+                {#each catalog.searchResults.nodes as node (node.key)}
+                    <button
+                        type="button"
+                        class="p-1 text-left text-[11px] text-[#666] hover:bg-[#82d1ed]"
+                        onclick={() => catalog.openPageById(node.pageId)}
+                        >{node.title}</button
+                    >
+                {:else}
+                    <span role="status" class="p-1 text-[11px] text-[#666]"
+                        >{i18n.t('catalog.search.no_pages', 'No matching pages.')}</span
+                    >
+                {/each}
+            {:else if nodes.length}
                 {#each nodes as node (node.key)}
                     <CatalogNavigationItem {node} />
                 {/each}

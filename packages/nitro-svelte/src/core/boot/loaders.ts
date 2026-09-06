@@ -13,6 +13,7 @@ import {
 } from '@nitrodevco/nitro-renderer';
 
 import { config } from '../config.state.svelte';
+import { figureData as figureCatalogue } from '../figureData.state.svelte';
 import type { FurniDataState } from '../furniData.state.svelte';
 import { furniData } from '../furniData.state.svelte';
 import { i18n } from '../i18n.state.svelte';
@@ -201,6 +202,7 @@ export const loadAvatarAssets = async (signal?: AbortSignal): Promise<boolean> =
 
     // Figure data must exist before either map can release queued avatar requests.
     manager.structure.injectFigureData(figureData);
+    figureCatalogue.setData(figureData);
     manager.processFigureMap(figureMap.libraries, avatarAssetUrl);
     manager.processEffectMap(effectMap.effects, effectAssetUrl);
 

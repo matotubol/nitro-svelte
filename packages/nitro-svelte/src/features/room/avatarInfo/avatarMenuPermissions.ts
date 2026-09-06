@@ -4,6 +4,7 @@ export const AVATAR_MENU_SIGN_IDS = [
 ] as const;
 export type AvatarMenuSignId = (typeof AVATAR_MENU_SIGN_IDS)[number];
 export type AvatarMenuAction =
+    | 'change_looks'
     | '67'
     | `sign_${AvatarMenuSignId}`
     | 'whisper'
@@ -66,6 +67,7 @@ export function avatarMenuPermissions(
         enabled: visible && enabled,
     });
     return {
+        change_looks: row(own),
         ...(Object.fromEntries(
             AVATAR_MENU_SIGN_IDS.map(id => [
                 `sign_${id}`,

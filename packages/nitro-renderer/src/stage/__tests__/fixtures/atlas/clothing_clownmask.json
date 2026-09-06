@@ -1,0 +1,158 @@
+{
+    "format": "nitro-atlas",
+    "version": 1,
+    "library": "clothing_clownmask",
+    "documents": [
+        {
+            "data": {
+                "name": "clothing_clownmask",
+                "logicType": "furniture_purchasable_clothing",
+                "visualizationType": "furniture_animated",
+                "assets": [
+                    {
+                        "name": "clothing_clownmask_64_a_0_0",
+                        "x": 15,
+                        "y": 41
+                    },
+                    {
+                        "name": "clothing_clownmask_icon_a",
+                        "x": 14,
+                        "y": 13
+                    },
+                    {
+                        "name": "clothing_clownmask_64_a_2_0",
+                        "source": "clothing_clownmask_64_a_0_0",
+                        "x": 15,
+                        "y": 41,
+                        "flipH": true
+                    }
+                ],
+                "logic": {
+                    "model": {
+                        "dimensions": {
+                            "x": 1,
+                            "y": 1,
+                            "z": 0.95
+                        },
+                        "directions": [0, 90]
+                    }
+                },
+                "visualizations": [
+                    {
+                        "angle": 360,
+                        "layerCount": 1,
+                        "size": 1
+                    },
+                    {
+                        "angle": 45,
+                        "layerCount": 1,
+                        "size": 64,
+                        "directions": [
+                            {
+                                "id": 0
+                            },
+                            {
+                                "id": 2
+                            }
+                        ],
+                        "animations": [
+                            {
+                                "layers": [
+                                    {
+                                        "id": 0
+                                    }
+                                ],
+                                "id": 0
+                            },
+                            {
+                                "layers": [
+                                    {
+                                        "frameSequences": [
+                                            {
+                                                "frames": [
+                                                    {
+                                                        "id": 1
+                                                    }
+                                                ]
+                                            }
+                                        ],
+                                        "id": 0
+                                    }
+                                ],
+                                "id": 1
+                            }
+                        ]
+                    }
+                ]
+            },
+            "spritesheet": {
+                "frames": {
+                    "clothing_clownmask_64_a_0_0": {
+                        "frame": {
+                            "x": 0,
+                            "y": 0,
+                            "w": 32,
+                            "h": 48
+                        },
+                        "rotated": false,
+                        "trimmed": false,
+                        "spriteSourceSize": {
+                            "x": 0,
+                            "y": 0,
+                            "w": 32,
+                            "h": 48
+                        },
+                        "sourceSize": {
+                            "w": 32,
+                            "h": 48
+                        },
+                        "pivot": {
+                            "x": 0.5,
+                            "y": 0.5
+                        }
+                    },
+                    "clothing_clownmask_icon_a": {
+                        "frame": {
+                            "x": 0,
+                            "y": 48,
+                            "w": 28,
+                            "h": 29
+                        },
+                        "rotated": false,
+                        "trimmed": false,
+                        "spriteSourceSize": {
+                            "x": 0,
+                            "y": 0,
+                            "w": 28,
+                            "h": 29
+                        },
+                        "sourceSize": {
+                            "w": 28,
+                            "h": 29
+                        },
+                        "pivot": {
+                            "x": 0.5,
+                            "y": 0.5
+                        }
+                    }
+                },
+                "meta": {
+                    "image": "images/0001.png",
+                    "format": "RGBA8888",
+                    "size": {
+                        "w": 32,
+                        "h": 77
+                    },
+                    "scale": 1
+                }
+            }
+        }
+    ],
+    "images": ["images/0001.png"],
+    "files": {
+        "images/0001.png": {
+            "sha256": "6d774bd2dac3e7296bf6662458001413bdbfeef647e4e09a1a51cdc93c4cb437",
+            "bytes": 3405
+        }
+    }
+}

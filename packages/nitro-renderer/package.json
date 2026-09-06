@@ -21,7 +21,6 @@
     },
     "dependencies": {
         "@nitrodevco/nitro-api": "workspace:*",
-        "jszip": "catalog:",
         "pixi-filters": "^6.1.5",
         "pixi.js": "catalog:"
     },

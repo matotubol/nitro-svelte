@@ -4,6 +4,10 @@ import { resolveSkinState, SKINS, skinBindings, skinVariables } from '../control
 import { themeVariables } from '../../selection';
 
 describe('skin interaction resolution', () => {
+    it('uses the original shiny artwork and white caption for thick button style 6', () => {
+        expect(SKINS.buttonThick[6].states).toEqual(SKINS.buttonThick[3].states);
+        expect(SKINS.buttonThick[6].textColor).toBe('#ffffff');
+    });
     const states = {
         default: 'idle',
         hovering: 'hover',
@@ -41,6 +45,12 @@ describe('skin interaction resolution', () => {
 });
 
 describe('inherited skin variables', () => {
+    it('keeps container-button style 5 distinct from the thin text-button skin', () => {
+        const style = skinVariables('containerButton', 5);
+        expect(style).toContain('/containerbutton/4-default.png');
+        expect(style).toContain('6 6 7 6 fill');
+        expect(style).not.toContain('--button-3-default-src');
+    });
     it('writes complete family values, including resets for a nested non-pill skin', () => {
         expect(skinVariables('tabButton', 3)).toContain(
             '--skin-tab-button-max-height:32px',

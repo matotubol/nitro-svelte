@@ -1,34 +1,43 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
-
     import { catalog } from '../catalog.state.svelte';
-    import CatalogDefaultLayout from '../layouts/CatalogDefaultLayout.svelte';
-    import CatalogOfferGrid from './CatalogOfferGrid.svelte';
-    import CatalogProductPreview from './CatalogProductPreview.svelte';
-    import CatalogPurchase from './CatalogPurchase.svelte';
+    import { catalogLayoutLoader } from '../catalogLayouts';
 
-    // The default template remains the fallback until another page layout is ported.
-    const isEmpty = $derived(
-        !catalog.isBusy && !!catalog.activePage && catalog.visibleOffers.length === 0,
-    );
+    const page = $derived(catalog.activePage);
+    const loader = $derived(page ? catalogLayoutLoader(page.layoutCode) : undefined);
+    const layout = $derived(loader?.());
 </script>
 
-<CatalogDefaultLayout busy={catalog.isBusy}>
-    {#snippet preview()}
-        <CatalogProductPreview />
-    {/snippet}
-    {#snippet offers()}
-        {#if isEmpty}
-            <span class="block p-2 text-[11px] text-white/45">
-                {catalog.searchText.length
-                    ? i18n.t('catalog.search.noresults', 'Nothing matches that search.')
-                    : i18n.t('catalog.page.empty', 'This page has nothing for sale.')}
-            </span>
-        {:else}
-            <CatalogOfferGrid />
-        {/if}
-    {/snippet}
-    {#snippet purchase()}
-        <CatalogPurchase />
-    {/snippet}
-</CatalogDefaultLayout>
+{#if page}
+    {#if layout}
+        {#await layout}
+            <p role="status" class="p-3 text-xs text-[#666]">
+                {i18n.t('generic.loading', 'Loading...')}
+            </p>
+        {:then module}
+            <module.default {page} />
+        {:catch}
+            <p role="alert" class="p-3 text-xs text-[#666]">
+                {i18n.t(
+                    'catalog.page.load_failed',
+                    'This shop page could not be loaded. Please reopen the page to try again.',
+                )}
+            </p>
+        {/await}
+    {:else}
+        <p role="status" class="p-3 text-xs text-[#666]">
+            {i18n.t(
+                'catalog.page.unsupported',
+                'This shop page is not available in this client yet.',
+            )}
+        </p>
+    {/if}
+{:else if catalog.isBusy}
+    <p role="status" class="p-3 text-xs text-[#666]">
+        {i18n.t('generic.loading', 'Loading...')}
+    </p>
+{:else if catalog.tree}
+    <p class="p-3 text-xs text-[#666]">
+        {i18n.t('catalog.page.choose', 'Choose a page from the shop categories.')}
+    </p>
+{/if}

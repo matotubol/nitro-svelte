@@ -1,3 +1,4 @@
+import { BindClothingComposer } from './outgoing/Inventory/Clothing/BindClothingComposer';
 import { RespectUserComposer } from './outgoing/Users/RespectUserComposer';
 import type { OutgoingPacketConstructor } from '@nitrodevco/nitro-api';
 
@@ -319,6 +320,7 @@ export const GetOutgoingPackets = () => {
         [OutgoingHeader.RejectQuestComposer]: RejectQuestComposer,
         [OutgoingHeader.StartCampaignComposer]: StartCampaignComposer,
         [OutgoingHeader.UpdateFigureDataComposer]: UpdateFigureDataComposer,
+        [OutgoingHeader.BindClothingComposer]: BindClothingComposer,
         [OutgoingHeader.AmbassadorAlertComposer]: AmbassadorAlertComposer,
         [OutgoingHeader.AssignRightsComposer]: AssignRightsComposer,
         [OutgoingHeader.BanUserWithDurationComposer]: BanUserWithDurationComposer,

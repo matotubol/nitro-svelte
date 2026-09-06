@@ -5,7 +5,7 @@
     import { boot } from '#base/core/boot/boot.svelte';
 
     import type { AvatarCrop } from './avatarImagery';
-    import { avatarImagery } from './avatarImagery';
+    import { avatarImagery, avatarPartImagery } from './avatarImagery';
 
     type Props = {
         figure: string;
@@ -14,7 +14,11 @@
         direction?: number;
         scale?: number;
         crop?: AvatarCrop;
+        effectId?: number;
         offsetY?: number;
+        placeholder?: string;
+        /** Fixed bitmap wrapper; align copied pixels as the source client does. */
+        frame?: { width: number; height: number };
     };
 
     const {
@@ -24,7 +28,10 @@
         direction = 0,
         scale = 1,
         crop = 'avatar',
+        effectId = 0,
         offsetY,
+        placeholder,
+        frame,
     }: Props = $props();
 
     const backgroundOffsetY = $derived(offsetY ?? (crop === 'avatar' ? -8 : 0));
@@ -46,6 +53,7 @@
             direction,
             scale,
             crop,
+            effect: effectId,
         };
         // avatar assets stream in after the socket connects; asking earlier only
         // yields a placeholder figure
@@ -61,7 +69,7 @@
 
         const controller = new AbortController();
 
-        avatarImagery
+        (crop === 'part' ? avatarPartImagery : avatarImagery)
             .load(request)
             .then(image => {
                 // hold the previous frame until this one is ready: blanking between
@@ -79,14 +87,23 @@
 
 <div
     class="avatar-image"
-    style:width="{rendered?.width ?? 0}px"
-    style:height="{rendered?.height ?? 0}px"
-    style:background-image={rendered ? `url(${rendered.url})` : 'none'}
-    style:background-position="center {backgroundOffsetY}px"
+    style:width="{frame?.width ?? rendered?.width ?? (placeholder ? 50 : 0)}px"
+    style:height="{frame?.height ?? rendered?.height ?? (placeholder ? 50 : 0)}px"
+    style:background-image={rendered
+        ? `url(${rendered.url})`
+        : placeholder
+          ? `url(${placeholder})`
+          : 'none'}
+    style:background-position={rendered && frame
+        ? `${Math.trunc((frame.width - rendered.width) / 2)}px ${Math.trunc((frame.height - rendered.height) / 2) + backgroundOffsetY}px`
+        : rendered
+          ? `center ${backgroundOffsetY}px`
+          : 'center'}
 ></div>
 
 <style>
     .avatar-image {
+        flex-shrink: 0;
         background-repeat: no-repeat;
         pointer-events: none;
         /* the figure is extracted at scale 1; on a HiDPI screen the browser upscales

@@ -22,7 +22,7 @@ export class GraphicAssetCollection implements IGraphicAssetCollection {
     private _unloaded: boolean = false;
 
     private _type: string;
-    private _textureSource: TextureSource | undefined;
+    private _textureSources: Set<TextureSource>;
     private _data: IAssetData;
     private _textures: Map<string, Texture>;
     private _assets: Map<string, IGraphicAsset>;
@@ -33,15 +33,17 @@ export class GraphicAssetCollection implements IGraphicAssetCollection {
         data: IAssetData,
         source: TextureSource | undefined,
         textures: Record<string, Texture> | undefined,
+        libraryName: string = data.type,
+        sources: TextureSource[] = source ? [source] : [],
     ) {
         if (!data) throw new Error('invalid_collection');
 
-        this._type = data.type;
-        this._textureSource = source;
+        this._type = libraryName;
+        this._textureSources = new Set(sources);
 
         // atlases are session-lifetime by design; ImageSource defaults GPU GC to on,
         // which would evict off-screen atlases and hitch on re-upload (one write per source)
-        if (source) source.autoGarbageCollect = false;
+        for (const atlas of this._textureSources) atlas.autoGarbageCollect = false;
 
         this._data = data;
         this._textures = new Map();
@@ -49,8 +51,15 @@ export class GraphicAssetCollection implements IGraphicAssetCollection {
         this._palettes = new Map();
         this._paletteAssetNames = [];
 
-        this.addLibraryAsset(textures);
-        this.define(data);
+        try {
+            this.addLibraryAsset(textures);
+            this.define(data);
+        } catch (error) {
+            // Construction has not transferred ownership to the manager yet.
+            // Recycle assets/palettes; the loader still owns source/frame cleanup.
+            this.dispose();
+            throw error;
+        }
     }
 
     public static removeFileExtension(name: string): string {
@@ -89,11 +98,12 @@ export class GraphicAssetCollection implements IGraphicAssetCollection {
     // (hitmaps and palette remaps read it) plus the GPU copy that opted out of
     // pixi's texture GC — both counted against the eviction budget
     public get byteEstimate(): number {
-        const source = this._textureSource;
+        if (!this._textureSources.size) return 65536;
 
-        if (!source) return 65536;
-
-        return source.pixelWidth * source.pixelHeight * 4 * 2;
+        let bytes = 0;
+        for (const source of this._textureSources)
+            bytes += source.pixelWidth * source.pixelHeight * 4 * 2;
+        return bytes;
     }
 
     // Full teardown for eviction: after this the collection serves nothing and the
@@ -113,9 +123,7 @@ export class GraphicAssetCollection implements IGraphicAssetCollection {
 
         this._textures.clear();
 
-        const source = this._textureSource;
-
-        if (source) {
+        for (const source of this._textureSources) {
             const resource = (
                 source as unknown as { resource?: { close?: () => void } }
             ).resource;
@@ -127,7 +135,7 @@ export class GraphicAssetCollection implements IGraphicAssetCollection {
             resource?.close?.();
         }
 
-        this._textureSource = undefined;
+        this._textureSources.clear();
     }
 
     public define(data: IAssetData): void {
@@ -229,7 +237,8 @@ export class GraphicAssetCollection implements IGraphicAssetCollection {
                 asset.texture.frame.width !== asset.texture.source.width ||
                 asset.texture.frame.height !== asset.texture.source.height;
 
-            if (!isSubTexture) TextureUtils.destroyTexture(asset.texture);
+            if (!isSubTexture && !this._textureSources.has(asset.texture.source))
+                TextureUtils.destroyTexture(asset.texture);
         }
 
         asset.recycle();
@@ -274,7 +283,11 @@ export class GraphicAssetCollection implements IGraphicAssetCollection {
     }
 
     public get textureSource(): TextureSource | undefined {
-        return this._textureSource;
+        return this._textureSources.values().next().value;
+    }
+
+    public get textureSources(): ReadonlySet<TextureSource> {
+        return this._textureSources;
     }
 
     public get textures(): Map<string, Texture> {

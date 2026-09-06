@@ -13,6 +13,7 @@ import { roomCursorPolicy } from './roomCursor.policy';
 import { roomPickPolicy } from './roomPick.policy';
 import { roomPointerPolicy } from './roomPointer.policy';
 import { roomSelectionPolicy } from './roomSelection.policy';
+import { roomClothingPolicy } from './roomClothing.policy';
 import { roomUsePolicy } from './roomUse.policy';
 
 /*
@@ -74,6 +75,7 @@ export const ROOM_POLICY_MODULES: readonly RoomPolicyModule[] = [
     roomPickPolicy,
     roomPointerPolicy,
     roomUsePolicy,
+    roomClothingPolicy,
     roomCursorPolicy,
     roomCameraPolicy,
     roomBuildPolicy,

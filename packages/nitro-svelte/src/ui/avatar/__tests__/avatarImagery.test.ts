@@ -4,6 +4,11 @@ import type { ExtractedImage } from '@nitrodevco/nitro-api';
 import { AvatarGenderType } from '@nitrodevco/nitro-api';
 import type { AvatarImageryRequest } from '../avatarImagery';
 import { AvatarImagery } from '../avatarImagery';
+import {
+    AvatarPartImageView,
+    GetAvatarRenderManager,
+} from '@nitrodevco/nitro-renderer';
+import type { IFigurePartSet, ISetType } from '@nitrodevco/nitro-api';
 
 /*
  * The whole point of the cache: a room of 200 users spamming chat costs one GPU
@@ -31,6 +36,32 @@ const image = (figure: string): ExtractedImage => ({
 });
 
 describe('AvatarImagery', () => {
+    it('routes clothing to raw part layers without creating a dressed avatar', async () => {
+        const manager = GetAvatarRenderManager();
+        const set = { id: 210, type: 'ch' } as IFigurePartSet;
+        const resolveSet = vi.fn(() => set);
+        const lookup = vi
+            .spyOn(manager.structureData, 'getSetType')
+            .mockReturnValue({ getPartSet: resolveSet } as unknown as ISetType);
+        const render = vi
+            .spyOn(AvatarPartImageView, 'renderImage')
+            .mockResolvedValue(image('shirt'));
+        const fullAvatar = vi.spyOn(manager, 'createAvatarImageAsync');
+        try {
+            const imagery = new AvatarImagery();
+            const shirt = request('ch-210-66-82', { crop: 'part', headOnly: false });
+            await imagery.load(shirt);
+            await imagery.load(shirt);
+            expect(lookup).toHaveBeenCalledWith('ch');
+            expect(resolveSet).toHaveBeenCalledWith(210);
+            expect(render).toHaveBeenCalledExactlyOnceWith(set, [66, 82]);
+            expect(fullAvatar).not.toHaveBeenCalled();
+        } finally {
+            lookup.mockRestore();
+            render.mockRestore();
+            fullAvatar.mockRestore();
+        }
+    });
     it('coalesces concurrent same-key loads into one compose', async () => {
         let release: (value: ExtractedImage) => void = () => undefined;
 

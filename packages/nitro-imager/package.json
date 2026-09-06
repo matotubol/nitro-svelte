@@ -18,7 +18,6 @@
         "dotenv": "^17.4.2",
         "gl": "^8.1.6",
         "hono": "^4.12.31",
-        "jszip": "catalog:",
         "pixi.js": "catalog:"
     },
     "devDependencies": {

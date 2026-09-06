@@ -62,6 +62,21 @@ const whiteTabStates = {
 /** Flash style IDs and slice metrics from the React Button/TabButton skin tables. */
 export const SKINS = {
     buttonThick: {
+        // habbo_element_description: style 6 reuses shiny-thick artwork and
+        // the white-text layout, with the caller's 0x00aa00 tint.
+        6: {
+            ...classicButton,
+            slice: '5 fill',
+            width: '5px',
+            padding: '2px 10px 3px',
+            textColor: '#ffffff',
+            states: {
+                default: 'var(--buttonthick-3-default-src)',
+                hovering: 'var(--buttonthick-3-hovering-src)',
+                pressed: 'var(--buttonthick-3-pressed-src)',
+                disabled: 'var(--buttonthick-3-disabled-src)',
+            },
+        },
         0: {
             ...classicButton,
             slice: '4 fill',
@@ -123,6 +138,22 @@ export const SKINS = {
         3: shinyButton,
         5: { ...shinyButton, textColor: '#ffffff' },
     },
+    // Element description: container_button 4/5 share shiny_large, unlike button 5.
+    containerButton: {
+        0: { ...classicButton, states: { default: 'var(--button-0-default-src)' } },
+        5: {
+            ...classicButton,
+            slice: '6 6 7 6 fill',
+            width: '6px 6px 7px 6px',
+            padding: '0px',
+            states: {
+                default: "url('/assets/images/containerbutton/4-default.png')",
+                hovering: "url('/assets/images/containerbutton/4-hovering.png')",
+                pressed: "url('/assets/images/containerbutton/4-pressed.png')",
+                disabled: "url('/assets/images/containerbutton/4-disabled.png')",
+            },
+        },
+    },
     tabButton: {
         0: { ...classicTab, states: whiteTabStates },
         1: {
@@ -170,6 +201,7 @@ export const resolveSkinState = <T>(
 };
 
 const familyPrefix: Record<SkinFamily, string> = {
+    containerButton: 'container-button',
     buttonThick: 'button-thick',
     button: 'button',
     tabButton: 'tab-button',

@@ -1,6 +1,9 @@
 import type { IncomingPacketConstructor } from '@nitrodevco/nitro-api';
 
 import {
+    HotLooksMessage,
+    UserNftWardrobeMessage,
+    UserNftWardrobeSelectionMessage,
     AcceptFriendResultMessage,
     AccountPreferencesEventMessage,
     IgnoredUsersMessage,
@@ -307,6 +310,10 @@ import { IncomingHeader } from './IncomingHeader';
 
 export const GetIncomingPackets = () => {
     return {
+        [IncomingHeader.HotLooksMessage]: HotLooksMessage,
+        [IncomingHeader.UserNftWardrobeMessage]: UserNftWardrobeMessage,
+        [IncomingHeader.UserNftWardrobeSelectionMessage]:
+            UserNftWardrobeSelectionMessage,
         // Advertisement
         [IncomingHeader.InterstitialMessage]: InterstitialMessage,
         [IncomingHeader.RoomAdErrorMessage]: RoomAdErrorEventMessage,
@@ -351,52 +358,68 @@ export const GetIncomingPackets = () => {
         [IncomingHeader.InitCameraMessage]: InitCameraMessage,
         [IncomingHeader.ThumbnailStatusMessage]: ThumbnailStatusMessage,
         [IncomingHeader.CampaignCalendarDataMessage]: CampaignCalendarDataMessage,
-        [IncomingHeader.CampaignCalendarDoorOpenedMessage]: CampaignCalendarDoorOpenedMessage,
+        [IncomingHeader.CampaignCalendarDoorOpenedMessage]:
+            CampaignCalendarDoorOpenedMessage,
         [IncomingHeader.BonusRareInfoMessage]: BonusRareInfoMessage,
-        [IncomingHeader.BuildersClubSubscriptionStatusMessage]: BuildersClubSubscriptionStatusMessage,
+        [IncomingHeader.BuildersClubSubscriptionStatusMessage]:
+            BuildersClubSubscriptionStatusMessage,
         [IncomingHeader.BundleDiscountRulesetMessage]: BundleDiscountRulesetMessage,
         [IncomingHeader.CatalogIndexMessage]: CatalogIndexMessage,
         [IncomingHeader.CatalogPageMessage]: CatalogPageMessage,
-        [IncomingHeader.CatalogPageWithEarliestExpiryMessage]: CatalogPageWithEarliestExpiryMessage,
+        [IncomingHeader.CatalogPageWithEarliestExpiryMessage]:
+            CatalogPageWithEarliestExpiryMessage,
         [IncomingHeader.CatalogPublishedMessage]: CatalogPublishedMessage,
         [IncomingHeader.ClubGiftInfoMessage]: ClubGiftInfoEventMessage,
         [IncomingHeader.ClubGiftSelectedMessage]: ClubGiftSelectedEventMessage,
         [IncomingHeader.GiftReceiverNotFoundMessage]: GiftReceiverNotFoundEventMessage,
-        [IncomingHeader.GiftWrappingConfigurationMessage]: GiftWrappingConfigurationEventMessage,
+        [IncomingHeader.GiftWrappingConfigurationMessage]:
+            GiftWrappingConfigurationEventMessage,
         [IncomingHeader.HabboClubExtendOfferMessage]: HabboClubExtendOfferMessage,
         [IncomingHeader.HabboClubOffersMessage]: HabboClubOffersMessage,
-        [IncomingHeader.LimitedEditionSoldOutMessage]: LimitedEditionSoldOutEventMessage,
-        [IncomingHeader.LimitedOfferAppearingNextMessage]: LimitedOfferAppearingNextMessage,
+        [IncomingHeader.LimitedEditionSoldOutMessage]:
+            LimitedEditionSoldOutEventMessage,
+        [IncomingHeader.LimitedOfferAppearingNextMessage]:
+            LimitedOfferAppearingNextMessage,
         [IncomingHeader.NotEnoughBalanceMessage]: NotEnoughBalanceMessage,
         [IncomingHeader.ProductOfferMessage]: ProductOfferEventMessage,
         [IncomingHeader.PurchaseErrorMessage]: PurchaseErrorMessage,
         [IncomingHeader.PurchaseNotAllowedMessage]: PurchaseNotAllowedMessage,
         [IncomingHeader.PurchaseOKMessage]: PurchaseOKMessage,
         [IncomingHeader.RoomAdPurchaseInfoMessage]: RoomAdPurchaseInfoEventMessage,
-        [IncomingHeader.SeasonalCalendarDailyOfferMessage]: SeasonalCalendarDailyOfferMessage,
+        [IncomingHeader.SeasonalCalendarDailyOfferMessage]:
+            SeasonalCalendarDailyOfferMessage,
         [IncomingHeader.SellablePetPalettesMessage]: SellablePetPalettesMessage,
         [IncomingHeader.SnowWarGameTokensMessage]: SnowWarGameTokensMessageMessage,
         [IncomingHeader.TargetedOfferMessage]: TargetedOfferEventMessage,
-        [IncomingHeader.TargetedOfferNotFoundMessage]: TargetedOfferNotFoundEventMessage,
+        [IncomingHeader.TargetedOfferNotFoundMessage]:
+            TargetedOfferNotFoundEventMessage,
         [IncomingHeader.VoucherRedeemErrorMessage]: VoucherRedeemErrorMessage,
         [IncomingHeader.VoucherRedeemOkMessage]: VoucherRedeemOkMessage,
-        [IncomingHeader.CollectableMintableItemTypesMessage]: CollectableMintableItemTypesMessage,
-        [IncomingHeader.CollectibleMintableItemResultMessage]: CollectibleMintableItemResultMessage,
-        [IncomingHeader.CollectibleMintingEnabledMessage]: CollectibleMintingEnabledMessage,
-        [IncomingHeader.CollectibleMintTokenCountMessage]: CollectibleMintTokenCountMessage,
-        [IncomingHeader.CollectibleMintTokenOffersMessage]: CollectibleMintTokenOffersMessage,
-        [IncomingHeader.CollectibleWalletAddressesMessage]: CollectibleWalletAddressesMessage,
+        [IncomingHeader.CollectableMintableItemTypesMessage]:
+            CollectableMintableItemTypesMessage,
+        [IncomingHeader.CollectibleMintableItemResultMessage]:
+            CollectibleMintableItemResultMessage,
+        [IncomingHeader.CollectibleMintingEnabledMessage]:
+            CollectibleMintingEnabledMessage,
+        [IncomingHeader.CollectibleMintTokenCountMessage]:
+            CollectibleMintTokenCountMessage,
+        [IncomingHeader.CollectibleMintTokenOffersMessage]:
+            CollectibleMintTokenOffersMessage,
+        [IncomingHeader.CollectibleWalletAddressesMessage]:
+            CollectibleWalletAddressesMessage,
         [IncomingHeader.EmeraldBalanceMessage]: EmeraldBalanceMessage,
         [IncomingHeader.NftBonusItemClaimResultMessage]: NftBonusItemClaimResultMessage,
         [IncomingHeader.NftCollectionsMessage]: NftCollectionsMessage,
         [IncomingHeader.NftCollectionsScoreMessage]: NftCollectionsScoreMessage,
-        [IncomingHeader.NftRewardItemClaimResultMessage]: NftRewardItemClaimResultMessage,
+        [IncomingHeader.NftRewardItemClaimResultMessage]:
+            NftRewardItemClaimResultMessage,
         [IncomingHeader.NftTransferAssetsResultMessage]: NftTransferAssetsResultMessage,
         [IncomingHeader.NftTransferFeeMessage]: NftTransferFeeMessage,
         [IncomingHeader.SilverBalanceMessage]: SilverBalanceMessage,
         [IncomingHeader.AcceptFriendResultMessage]: AcceptFriendResultMessage,
         [IncomingHeader.ConsoleMessageHistoryMessage]: ConsoleMessageHistoryMessage,
-        [IncomingHeader.FindFriendsProcessResultMessage]: FindFriendsProcessResultMessage,
+        [IncomingHeader.FindFriendsProcessResultMessage]:
+            FindFriendsProcessResultMessage,
         [IncomingHeader.FollowFriendFailedMessage]: FollowFriendFailedMessage,
         [IncomingHeader.FriendListFragmentMessage]: FriendListFragmentMessage,
         [IncomingHeader.FriendListUpdateMessage]: FriendListUpdateMessage,
@@ -420,26 +443,33 @@ export const GetIncomingPackets = () => {
         [IncomingHeader.BadgePointLimitsMessage]: BadgePointLimitsEventMessage,
         [IncomingHeader.BadgeReceivedMessage]: BadgeReceivedEventMessage,
         [IncomingHeader.BadgesMessage]: BadgesEventMessage,
-        [IncomingHeader.IsBadgeRequestFulfilledMessage]: IsBadgeRequestFulfilledEventMessage,
+        [IncomingHeader.IsBadgeRequestFulfilledMessage]:
+            IsBadgeRequestFulfilledEventMessage,
         [IncomingHeader.BotAddedToInventoryMessage]: BotAddedToInventoryEventMessage,
         [IncomingHeader.BotInventoryMessage]: BotInventoryEventMessage,
-        [IncomingHeader.BotRemovedFromInventoryMessage]: BotRemovedFromInventoryEventMessage,
+        [IncomingHeader.BotRemovedFromInventoryMessage]:
+            BotRemovedFromInventoryEventMessage,
         [IncomingHeader.FigureSetIdsMessage]: FigureSetIdsEventMessage,
         [IncomingHeader.FurniListAddOrUpdateMessage]: FurniListAddOrUpdateEventMessage,
         [IncomingHeader.FurniListMessage]: FurniListEventMessage,
         [IncomingHeader.FurniListInvalidateMessage]: FurniListInvalidateEventMessage,
         [IncomingHeader.FurniListRemoveMessage]: FurniListRemoveEventMessage,
-        [IncomingHeader.FurniListRemoveMultipleMessage]: FurniListRemoveMultipleEventMessage,
+        [IncomingHeader.FurniListRemoveMultipleMessage]:
+            FurniListRemoveMultipleEventMessage,
         [IncomingHeader.PostItPlacedMessage]: PostItPlacedEventMessage,
-        [IncomingHeader.ConfirmBreedingRequestMessage]: ConfirmBreedingRequestEventMessage,
-        [IncomingHeader.ConfirmBreedingResultMessage]: ConfirmBreedingResultEventMessage,
-        [IncomingHeader.GoToBreedingNestFailureMessage]: GoToBreedingNestFailureEventMessage,
+        [IncomingHeader.ConfirmBreedingRequestMessage]:
+            ConfirmBreedingRequestEventMessage,
+        [IncomingHeader.ConfirmBreedingResultMessage]:
+            ConfirmBreedingResultEventMessage,
+        [IncomingHeader.GoToBreedingNestFailureMessage]:
+            GoToBreedingNestFailureEventMessage,
         [IncomingHeader.NestBreedingSuccessMessage]: NestBreedingSuccessEventMessage,
         [IncomingHeader.PetAddedToInventoryMessage]: PetAddedToInventoryEventMessage,
         [IncomingHeader.PetBreedingMessage]: PetBreedingEventMessage,
         [IncomingHeader.PetInventoryMessage]: PetInventoryEventMessage,
         [IncomingHeader.PetReceivedMessage]: PetReceivedMessage,
-        [IncomingHeader.PetRemovedFromInventoryMessage]: PetRemovedFromInventoryEventMessage,
+        [IncomingHeader.PetRemovedFromInventoryMessage]:
+            PetRemovedFromInventoryEventMessage,
         [IncomingHeader.CreditBalanceMessage]: CreditBalanceEventMessage,
         [IncomingHeader.TradeOpenFailedMessage]: TradeOpenFailedEventPaserMessage,
         [IncomingHeader.TradeSilverFeeMessage]: TradeSilverFeeMessage,
@@ -451,15 +481,18 @@ export const GetIncomingPackets = () => {
         [IncomingHeader.TradingItemListMessage]: TradingItemListEventMessage,
         [IncomingHeader.TradingNotOpenMessage]: TradingNotOpenEventMessage,
         [IncomingHeader.TradingOpenMessage]: TradingOpenEventMessage,
-        [IncomingHeader.TradingOtherNotAllowedMessage]: TradingOtherNotAllowedEventMessage,
-        [IncomingHeader.TradingYouAreNotAllowedMessage]: TradingYouAreNotAllowedEventMessage,
+        [IncomingHeader.TradingOtherNotAllowedMessage]:
+            TradingOtherNotAllowedEventMessage,
+        [IncomingHeader.TradingYouAreNotAllowedMessage]:
+            TradingYouAreNotAllowedEventMessage,
         [IncomingHeader.CancelMysteryBoxWaitMessage]: CancelMysteryBoxWaitMessage,
         [IncomingHeader.GotMysteryBoxPrizeMessage]: GotMysteryBoxPrizeMessage,
         [IncomingHeader.MysteryBoxKeysMessage]: MysteryBoxKeysMessage,
         [IncomingHeader.ShowMysteryBoxWaitMessage]: ShowMysteryBoxWaitMessage,
         [IncomingHeader.CanCreateRoomEventMessage]: CanCreateRoomEventMessage,
         [IncomingHeader.CanCreateRoomMessage]: CanCreateRoomMessage,
-        [IncomingHeader.CategoriesWithVisitorCountMessage]: CategoriesWithVisitorCountMessage,
+        [IncomingHeader.CategoriesWithVisitorCountMessage]:
+            CategoriesWithVisitorCountMessage,
         [IncomingHeader.CompetitionRoomsDataMessage]: CompetitionRoomsDataMessage,
         [IncomingHeader.ConvertedRoomIdMessage]: ConvertedRoomIdMessage,
         [IncomingHeader.DoorbellMessage]: DoorbellMessage,
@@ -478,17 +511,21 @@ export const GetIncomingPackets = () => {
         [IncomingHeader.RoomRatingMessage]: RoomRatingMessage,
         [IncomingHeader.UserEventCatsMessage]: UserEventCatsMessage,
         [IncomingHeader.UserFlatCatsMessage]: UserFlatCatsMessage,
-        [IncomingHeader.NavigatorCollapsedCategoriesMessage]: NavigatorCollapsedCategoriesMessage,
+        [IncomingHeader.NavigatorCollapsedCategoriesMessage]:
+            NavigatorCollapsedCategoriesMessage,
         [IncomingHeader.NavigatorLiftedRoomsMessage]: NavigatorLiftedRoomsMessage,
         [IncomingHeader.NavigatorMetaDataMessage]: NavigatorMetadataMessage,
         [IncomingHeader.NavigatorSavedSearchesMessage]: NavigatorSavedSearchesMessage,
-        [IncomingHeader.NavigatorSearchResultBlocksMessage]: NavigatorSearchResultBlocksMessage,
+        [IncomingHeader.NavigatorSearchResultBlocksMessage]:
+            NavigatorSearchResultBlocksMessage,
         [IncomingHeader.NewNavigatorPreferencesMessage]: NewNavigatorPreferencesMessage,
         [IncomingHeader.ActivityPointsMessage]: ActivityPointsMessage,
         [IncomingHeader.ClubGiftNotificationMessage]: ClubGiftNotificationEventMessage,
         [IncomingHeader.ElementPointerMessage]: ElementPointerMessage,
-        [IncomingHeader.HabboAchievementNotificationMessage]: HabboAchievementNotificationMessage,
-        [IncomingHeader.HabboActivityPointNotificationMessage]: HabboActivityPointNotificationMessage,
+        [IncomingHeader.HabboAchievementNotificationMessage]:
+            HabboAchievementNotificationMessage,
+        [IncomingHeader.HabboActivityPointNotificationMessage]:
+            HabboActivityPointNotificationMessage,
         [IncomingHeader.HabboBroadcastMessage]: HabboBroadcastMessage,
         [IncomingHeader.InfoFeedEnableMessage]: InfoFeedEnableMessage,
         [IncomingHeader.MOTDNotificationMessage]: MOTDNotificationEventMessage,
@@ -511,8 +548,10 @@ export const GetIncomingPackets = () => {
         [IncomingHeader.RoomFilterSettingsMessage]: RoomFilterSettingsMessage,
         [IncomingHeader.UserNftChatStylesMessage]: UserNftChatStylesMessage,
         [IncomingHeader.UserTypingMessage]: UserTypingMessage,
-        [IncomingHeader.BuildersClubPlacementWarningMessage]: BuildersClubPlacementWarningMessage,
-        [IncomingHeader.FavoriteMembershipUpdateMessage]: FavoriteMembershipUpdateMessage,
+        [IncomingHeader.BuildersClubPlacementWarningMessage]:
+            BuildersClubPlacementWarningMessage,
+        [IncomingHeader.FavoriteMembershipUpdateMessage]:
+            FavoriteMembershipUpdateMessage,
         [IncomingHeader.FloorHeightMapMessage]: FloorHeightMapMessage,
         [IncomingHeader.FurnitureAliasesMessage]: FurnitureAliasesMessage,
         [IncomingHeader.HeightMapMessage]: HeightMapMessage,
@@ -534,7 +573,8 @@ export const GetIncomingPackets = () => {
         [IncomingHeader.ObjectUpdateMessage]: ObjectUpdateMessage,
         [IncomingHeader.RoomEntryInfoMessage]: RoomEntryInfoMessage,
         [IncomingHeader.RoomPropertyMessage]: RoomPropertyMessage,
-        [IncomingHeader.RoomVisualizationSettingsMessage]: RoomVisualizationSettingsMessage,
+        [IncomingHeader.RoomVisualizationSettingsMessage]:
+            RoomVisualizationSettingsMessage,
         [IncomingHeader.SlideObjectBundleMessage]: SlideObjectBundleMessage,
         [IncomingHeader.SpecialRoomEffectMessage]: SpecialRoomEffectMessage,
         [IncomingHeader.UserChangeMessage]: UserChangeMessage,
@@ -543,11 +583,13 @@ export const GetIncomingPackets = () => {
         [IncomingHeader.UserUpdateMessage]: UserUpdateMessage,
         [IncomingHeader.WiredMovementsMessage]: WiredMovementsMessage,
         [IncomingHeader.AreaHideMessage]: AreaHideMessage,
-        [IncomingHeader.CustomStackingHeightUpdateMessage]: CustomStackingHeightUpdateMessage,
+        [IncomingHeader.CustomStackingHeightUpdateMessage]:
+            CustomStackingHeightUpdateMessage,
         [IncomingHeader.CustomUserNotificationMessage]: CustomUserNotificationMessage,
         [IncomingHeader.DiceValueMessage]: DiceValueMessage,
         [IncomingHeader.FurniRentOrBuyoutOfferMessage]: FurniRentOrBuyoutOfferMessage,
-        [IncomingHeader.GuildFurniContextMenuInfoMessage]: GuildFurniContextMenuInfoMessage,
+        [IncomingHeader.GuildFurniContextMenuInfoMessage]:
+            GuildFurniContextMenuInfoMessage,
         [IncomingHeader.OneWayDoorStatusMessage]: OneWayDoorStatusMessage,
         [IncomingHeader.OpenPetPackageRequestedMessage]: OpenPetPackageRequestedMessage,
         [IncomingHeader.OpenPetPackageResultMessage]: OpenPetPackageResultMessage,
@@ -587,18 +629,21 @@ export const GetIncomingPackets = () => {
         [IncomingHeader.NoSuchFlatMessage]: NoSuchFlatEventMessage,
         [IncomingHeader.RoomSettingsDataMessage]: RoomSettingsDataEventMessage,
         [IncomingHeader.RoomSettingsSavedMessage]: RoomSettingsSavedEventMessage,
-        [IncomingHeader.RoomSettingsSaveErrorMessage]: RoomSettingsSaveErrorEventMessage,
+        [IncomingHeader.RoomSettingsSaveErrorMessage]:
+            RoomSettingsSaveErrorEventMessage,
         [IncomingHeader.YouAreNotSpectatorMessage]: YouAreNotSpectatorMessage,
         [IncomingHeader.YouArePlayingGameMessage]: YouArePlayingGameMessage,
         [IncomingHeader.YouAreSpectatorMessage]: YouAreSpectatorMessage,
-        [IncomingHeader.AccountSafetyLockStatusChangeMessage]: AccountSafetyLockStatusChangeMessage,
+        [IncomingHeader.AccountSafetyLockStatusChangeMessage]:
+            AccountSafetyLockStatusChangeMessage,
         [IncomingHeader.ApproveNameMessage]: ApproveNameMessage,
         [IncomingHeader.ChangeEmailResultMessage]: ChangeEmailResultEventMessage,
         [IncomingHeader.EmailStatusResultMessage]: EmailStatusResultEventMessage,
         [IncomingHeader.ExtendedProfileChangedMessage]: ExtendedProfileChangedMessage,
         [IncomingHeader.ScrSendUserInfoMessage]: ScrSendUserInfoMessage,
         [IncomingHeader.CreditVaultStatusMessage]: CreditVaultStatusMessage,
-        [IncomingHeader.IncomeRewardClaimResponseMessage]: IncomeRewardClaimResponseMessage,
+        [IncomingHeader.IncomeRewardClaimResponseMessage]:
+            IncomeRewardClaimResponseMessage,
         [IncomingHeader.IncomeRewardStatusMessage]: IncomeRewardStatusMessage,
 
         // Perk
@@ -614,7 +659,6 @@ export const GetIncomingPackets = () => {
 
         // Tracking
         [IncomingHeader.LatencyPingResponseMessage]: LatencyPingResponseMessage,
-
 
         [IncomingHeader.WiredProgramChangedMessage]: WiredProgramChangedMessage,
         [IncomingHeader.WiredProgramListMessage]: WiredProgramListMessage,

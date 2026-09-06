@@ -1,33 +1,31 @@
 <script lang="ts">
+    import { untrack } from 'svelte';
+    import { catalogNavigation } from '#base/core/catalogNavigation.state.svelte';
     import { furniData } from '#base/core/furniData.state.svelte';
     import { i18n } from '#base/core/i18n.state.svelte';
     import { regionStyle } from '#base/ui/layout/layout';
     import { catalogShell } from './layouts/catalogShell';
     import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
-    import SearchInput from '#base/ui/controls/SearchInput.svelte';
+    import CatalogSearch from './components/CatalogSearch.svelte';
     import TabStrip from '#base/ui/controls/TabStrip.svelte';
 
     import { catalog } from './catalog.state.svelte';
-    import { catalogBrowseHandler } from './catalogBrowse.handler.svelte';
-    import { catalogPurchaseHandler } from './catalogPurchase.handler.svelte';
     import CatalogAlert from './components/CatalogAlert.svelte';
     import CatalogHeader from './components/CatalogHeader.svelte';
     import CatalogNavigation from './components/CatalogNavigation.svelte';
     import CatalogPage from './components/CatalogPage.svelte';
     import CatalogPurchaseConfirm from './components/CatalogPurchaseConfirm.svelte';
 
-    // Window-lifetime bridges: nothing in the catalog matters while it is closed.
-    catalogBrowseHandler();
-    catalogPurchaseHandler();
+    $effect(() => {
+        if (catalog.tree && catalogNavigation.request)
+            untrack(() => catalog.navigateToRequestedPage());
+    });
 
     const tabs = $derived(
         catalog.tree?.topLevel
             .filter(node => node.visible)
             .map(node => ({ id: node.key, label: node.title })) ?? [],
     );
-
-    // the box is a control, not the filter: the filter is state, because the grid reads it
-    let searchText = $state(catalog.searchText);
 
     /*
      * The index is fetched on first open and only then. It is gated on furnidata because
@@ -40,13 +38,6 @@
         catalog.requestIndex();
     });
 
-    /* Loading a page drops the filter with it, so the box follows the state back down. */
-    $effect(() => {
-        if (catalog.searchText.length) return;
-
-        searchText = '';
-    });
-
     const selectTab = (key: string) => {
         const node = catalog.tree?.byKey.get(key);
 
@@ -57,7 +48,8 @@
 <FloatingPanel
     id="catalog"
     variant={3}
-    edgeToEdge contentBottomInset={catalogShell.margins.bottom}
+    edgeToEdge
+    contentBottomInset={catalogShell.margins.bottom}
     skins={{ tabButton: 3, button: 1 }}
     width={catalogShell.width}
     height={catalogShell.height}
@@ -69,7 +61,6 @@
         <div style={regionStyle(catalogShell, catalogShell.regions.tabs)}>
             <TabStrip
                 inset={catalogShell.tabSelector.left}
-
                 gap={0}
                 {tabs}
                 selected={catalog.activeTab?.key}
@@ -81,18 +72,15 @@
             <CatalogHeader />
         </div>
         <div style={regionStyle(catalogShell, catalogShell.regions.search)}>
-            <SearchInput
-                variant={105}
-                bind:value={searchText}
-                placeholder={i18n.t('catalog.search', 'Search')}
-                onsubmit={() => catalog.setSearchText(searchText)}
-                onclear={() => catalog.setSearchText('')}
-            />
+            <CatalogSearch />
         </div>
         <div style={regionStyle(catalogShell, catalogShell.regions.navigation)}>
             <CatalogNavigation />
         </div>
-        <div class="overflow-hidden" style={regionStyle(catalogShell, catalogShell.regions.page)}>
+        <div
+            class="overflow-hidden"
+            style={regionStyle(catalogShell, catalogShell.regions.page)}
+        >
             <CatalogPage />
         </div>
     </div>
@@ -107,5 +95,3 @@
 {#if catalog.alert}
     <CatalogAlert alert={catalog.alert} />
 {/if}
-
-

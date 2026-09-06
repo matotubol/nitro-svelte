@@ -9,7 +9,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { furniData } from '#base/core/furniData.state.svelte';
 
-import { filterCatalogOffers, toCatalogOffer } from '../catalogOffer';
+import { toCatalogOffer } from '../catalogOffer';
+import { filterPageOffers } from '../catalogSearch';
 
 const furniture = (id: number, localizedName: string): IFurnitureData => ({
     type: FurnitureTypeEnum.Floor,
@@ -85,6 +86,12 @@ afterEach(() => {
 });
 
 describe('catalog offer seam', () => {
+    it('retains effect offers without furniture data and safely filters them', () => {
+        const effect = toCatalogOffer(wireOffer({ products: [wireProduct({ productType: FurnitureTypeEnum.Effect, spriteId: 1 })] }));
+        expect(effect?.product.productType).toBe(FurnitureTypeEnum.Effect);
+        expect(effect?.product.furnitureData).toBeUndefined();
+        expect(filterPageOffers([effect!], { scope: 'page', text: '', filters: { furnitureCategories: ['chair'] } })).toEqual([]);
+    });
     it('resolves a product against furnidata and names it from the product data', () => {
         furniData.floorItems = { 1: furniture(1, 'Plain sofa') };
         furniData.productData = { sofa_offer: productData('sofa_offer', 'Red sofa') };
@@ -187,7 +194,9 @@ describe('catalog page filter', () => {
         const lamp = offerNamed(2, 'Desk lamp');
 
         expect(sofa && lamp).toBeDefined();
-        expect(filterCatalogOffers([sofa!, lamp!], 'sofa')).toEqual([sofa]);
+        expect(
+            filterPageOffers([sofa!, lamp!], { scope: 'page', text: 'sofa' }),
+        ).toEqual([sofa]);
     });
 
     it('finds a bundle by what is inside it', () => {
@@ -203,13 +212,65 @@ describe('catalog page filter', () => {
         );
 
         expect(bundle).toBeDefined();
-        expect(filterCatalogOffers([bundle!], 'rug')).toEqual([bundle]);
+        expect(filterPageOffers([bundle!], { scope: 'page', text: 'rug' })).toEqual([
+            bundle,
+        ]);
     });
 
     it('returns the list untouched when the box is empty or only spaces', () => {
         const sofa = offerNamed(1, 'Red Sofa');
         const offers = [sofa!];
 
-        expect(filterCatalogOffers(offers, '   ')).toBe(offers);
+        expect(filterPageOffers(offers, { scope: 'page', text: '   ' })).toBe(offers);
+    });
+});
+
+describe('typed catalog product filters', () => {
+    it('requires one product to satisfy all requested filters in a bundle', () => {
+        furniData.floorItems = {
+            1: {
+                ...furniture(1, 'Clothing'),
+                specialType: FurnitureSpecialType.FigurePurchasableSet,
+                category: 'wearable',
+            },
+            2: { ...furniture(2, 'Chair'), category: 'seating' },
+        };
+        const bundle = toCatalogOffer(
+            wireOffer({
+                products: [wireProduct({ spriteId: 1 }), wireProduct({ spriteId: 2 })],
+            }),
+        )!;
+        expect(
+            filterPageOffers([bundle], {
+                scope: 'page',
+                text: '',
+                filters: {
+                    furnitureCategories: ['wearable'],
+                    specialTypes: [FurnitureSpecialType.FigurePurchasableSet],
+                },
+            }),
+        ).toEqual([bundle]);
+        expect(
+            filterPageOffers([bundle], {
+                scope: 'page',
+                text: '',
+                filters: {
+                    furnitureCategories: ['seating'],
+                    specialTypes: [FurnitureSpecialType.FigurePurchasableSet],
+                },
+            }),
+        ).toEqual([]);
+        expect(
+            filterPageOffers([bundle], {
+                scope: 'page',
+                text: '',
+                filters: {
+                    productTypes: [FurnitureTypeEnum.Wall],
+                },
+            }),
+        ).toEqual([]);
+        expect(
+            filterPageOffers([bundle], { scope: 'catalog', text: 'missing' }),
+        ).toEqual([bundle]);
     });
 });

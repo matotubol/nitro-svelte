@@ -16,6 +16,8 @@
     HeadAccessory = 'ha',
     HeadAccessoryExtra = 'he',
     Legs = 'lg',
+    Misc = 'mc',
+    Pet = 'pt',
     LeftCoatSleeve = 'lc',
     LeftHand = 'lh',
     LeftHandItem = 'li',
@@ -29,7 +31,7 @@
     Shoes = 'sh',
     Ss = 'ss',
     Standard = 'std',
-    WaistAccessory = 'wa'
+    WaistAccessory = 'wa',
 }
 
 const DEFAULT_FRAME = 0;

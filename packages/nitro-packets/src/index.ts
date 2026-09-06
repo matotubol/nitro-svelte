@@ -1052,3 +1052,5 @@ export * from './incoming/Wired/WiredStatusMessage';
 export * from './incoming/Wired/WiredVariablesMessage';
 export * from './incoming/Wired/WiredVocabularyMessage';
 export * from './outgoing/Users/RespectUserComposer';
+
+export * from './outgoing/Inventory/Clothing/BindClothingComposer';

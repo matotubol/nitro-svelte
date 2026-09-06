@@ -1,18 +1,17 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
 export type AvatarEffectAddedMessageType = {
-  // no fields
-
+    effectId: number;
+    duration: number;
+    isPermanent: boolean;
 };
 
-export class AvatarEffectAddedMessage implements IIncomingPacket<AvatarEffectAddedMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): AvatarEffectAddedMessageType
-  {
-
-    const packet: AvatarEffectAddedMessageType = {
-    };
-
-    return packet;
-  }
+export class AvatarEffectAddedMessage implements IIncomingPacket<AvatarEffectAddedMessageType> {
+    public parse(wrapper: IMessageDataWrapper): AvatarEffectAddedMessageType {
+        return {
+            effectId: wrapper.readInt(),
+            duration: wrapper.readInt(),
+            isPermanent: wrapper.readBoolean(),
+        };
+    }
 }

@@ -1,4 +1,5 @@
 export class OutgoingHeader {
+    public static BindClothingComposer = 455;
     public static BreedPetsComposer = 3464;
     public static CustomizePetWithFurniComposer = 3327;
     public static GetPetInfoComposer = 2919;

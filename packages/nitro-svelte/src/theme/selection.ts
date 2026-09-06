@@ -7,6 +7,9 @@ export type SkinSelection = { [F in SkinFamily]?: SkinVariant<F> } & {
 
 export const themeVariables = (selection: SkinSelection): string =>
     [
+        selection.containerButton !== undefined
+            ? skinVariables('containerButton', selection.containerButton)
+            : '',
         selection.buttonThick !== undefined
             ? skinVariables('buttonThick', selection.buttonThick)
             : '',

@@ -10,8 +10,8 @@ import { listen } from '#base/core/net/listen.svelte';
 import { catalog } from './catalog.state.svelte';
 
 /*
- * The four answers a purchase can get. Open-only: a purchase only starts from the
- * confirmation dialog, so no answer can outlive the window that asked.
+ * Purchase answers can arrive after the window closes. Background registration
+ * keeps the pending transaction attached to its originating page and offer.
  *
  * Every one of them is dropped unless a purchase is actually in flight (the state's own
  * guard) — these headers are shared with the gift and club flows.

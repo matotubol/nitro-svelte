@@ -5,7 +5,6 @@ export * from './GetRenderer';
 export * from './GetTicker';
 export * from './GetTickerTime';
 export * from './IsDev';
-export * from './NitroBundle';
 export * from './SubmitTally';
 export * from './TextureDeathAudit';
 export * from './TexturePool';

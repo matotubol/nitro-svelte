@@ -15,6 +15,9 @@
     type Tab = {
         id: Id;
         label: string;
+        icon?: string;
+        /** Original bitmap wrapper geometry, independent of button text padding. */
+        iconFrame?: { x: number; y: number; width: number; height: number };
     };
 
     type Props = {
@@ -28,6 +31,7 @@
         inset?: number;
         gap?: number;
         itemWidth?: number;
+        itemHeight?: number;
     };
 
     const {
@@ -39,6 +43,7 @@
         inset = 4,
         gap = 2,
         itemWidth,
+        itemHeight,
     }: Props = $props();
 
     const skinStyle = $derived(
@@ -65,12 +70,35 @@
             role="tab"
             class="skin-control flex-1 text-center focus-visible:-outline-offset-2 aria-selected:font-bold"
             style:flex={itemWidth === undefined ? undefined : `0 0 ${itemWidth}px`}
+            style:height={itemHeight === undefined ? undefined : `${itemHeight}px`}
+            title={tab.label}
             data-skin-selected={tab.id === selected}
             aria-selected={tab.id === selected}
             onclick={() => onselect(tab.id)}
         >
             <SkinBackground />
-            <span class="block truncate">{tab.label}</span>
+            {#if tab.icon}
+                {#if tab.iconFrame}
+                    <span
+                        class="pointer-events-none absolute grid place-items-center"
+                        style:left="{tab.iconFrame.x}px"
+                        style:top="{tab.iconFrame.y}px"
+                        style:width="{tab.iconFrame.width}px"
+                        style:height="{tab.iconFrame.height}px"
+                    >
+                        <img src={tab.icon} alt="" class="max-w-none" />
+                    </span>
+                {:else}
+                    <img
+                        src={tab.icon}
+                        alt=""
+                        class="mx-auto [image-rendering:pixelated]"
+                    />
+                {/if}
+                <span class="sr-only">{tab.label}</span>
+            {:else}
+                <span class="block truncate">{tab.label}</span>
+            {/if}
         </button>
     {/each}
 </div>

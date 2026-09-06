@@ -46,7 +46,7 @@ export class FurnitureVisualizationData implements IObjectVisualizationData {
 
         if (!asset) return false;
 
-        this._type = asset.type;
+        this._type = asset.name ?? asset.type;
 
         if (!asset.visualizations || !this.defineVisualizations(asset.visualizations)) {
             this.reset();

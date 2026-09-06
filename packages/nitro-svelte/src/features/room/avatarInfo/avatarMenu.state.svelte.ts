@@ -21,6 +21,7 @@ import { roomModeration } from '#base/core/room/roomModeration.state.svelte';
 import { roomSelection } from '#base/core/room/roomSelection.state.svelte';
 import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
 import { user } from '#base/core/user/user.state.svelte';
+import { windows } from '#base/core/windows.state.svelte';
 import { roomScope } from '#base/lib/Scope';
 import { chat } from '../chat/chat.state.svelte';
 import { avatarMenuPermissions, type AvatarMenuAction } from './avatarMenuPermissions';
@@ -95,7 +96,8 @@ export class AvatarMenuState {
             return false;
         const unit = roomUnits.unit(selected.objectId);
         if (!unit) return false;
-        if (action === 'whisper') chat.beginWhisper(unit.name);
+        if (action === 'change_looks') windows.show('avatarEditor');
+        else if (action === 'whisper') chat.beginWhisper(unit.name);
         else if (action === 'friend') return friends.request(unit.webId);
         else if (action === 'respect') return user.giveRespect(unit.webId);
         else if (action === 'trade')

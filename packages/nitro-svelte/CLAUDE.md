@@ -65,6 +65,18 @@ single-view feature does not. Never pre-create structure.
 
 ## Shared UI ownership and usage
 
+Friend-bar result alerts are reference-backed non-modal notifications.
+`HabboFriendBarView.onFindFriendsNotification` calls `notify(..., 16)`;
+`HabboWindowManagerComponent.notify` creates `AlertDialog` with modal=false.
+Do not route this through `ModalDialog` or add a backdrop/outside-click dismissal.
+`scripts/layouts/sources/friendBarAlert.xml` preserves the decompiled
+`habbo_window_alert` source. `importFriendBarAlert.ts` generates the toolbar-owned
+278x141 layout, summary (33,39,210,57), and sole centered thick3 OK button
+(114,106,50,24). Frame3/header3 supply the draggable header and close control.
+Browser verification covered failure/success, exact bounds, background interaction,
+and OK/close dismissal using the actual component with injected result state.
+The full server-driven GO flow was not exercised in that verification.
+
 Features own actions and screen composition. UI owns reusable interaction and
 rendering. Theme owns shared visual data. Navigator-only row styling belongs in
 `features/navigator/navigatorSkin.ts`; friend-bar styling belongs beside the toolbar.
@@ -114,7 +126,7 @@ default. Frame3 panels also provide their existing button0/tab3 defaults. Nested
 scopes change only named families. Buttons and tabs default to 0; scrollbars to 3.
 Numeric zero is a real choice, not an absent override.
 
-Supported artwork: button 0/1/2/3/5, buttonThick 0/3, tabButton 0/1/2/3,
+Supported artwork: button 0/1/2/3/5, buttonThick 0/3/6, tabButton 0/1/2/3,
 scrollbar 0/1/3/100. Scrollbar100 is the 9px vertical skin without vertical arrow
 buttons; horizontal overflow uses skin3 artwork. Native scrolling remains browser-owned.
 Add artwork/metrics to the appropriate registry, with state and inheritance tests.
@@ -446,7 +458,7 @@ retain an ancestor's resolved values. This requires no context, subscriptions or
 shared mutable state. Theme uses `display: contents` to preserve the owner's layout.
 
 `FloatingPanel` and `ModalDialog` accept the same `skins` defaults. Catalog and navigator use frame3
-and tabs3. The registry supports button 0/1/2/3/5, buttonThick 0/3, tabButton 0–3 and scrollbar 0/1/3/100.
+and tabs3. The registry supports button 0/1/2/3/5, buttonThick 0/3/6, tabButton 0–3 and scrollbar 0/1/3/100.
 The catalog purchase button uses buttonThick3 with the reference green tint.
 Add skin metadata in the registry,
 not conditionals in each feature. Components remain in `ui/`; theme metadata is
@@ -484,8 +496,11 @@ Feature templates and their generated definitions live together in
 `catalog/layouts/CatalogDefaultLayout.svelte`: the Ubuntu default XML provides its
 240px preview, growing offer grid, and 55px bottom-anchored purchase region. The
 purchase region combines the XML quantity, total and purchase widgets because
-`CatalogPurchase` currently owns all three behaviors. Unsupported catalog layout
-codes retain this default arrangement until their own templates are ported.
+`CatalogPurchase` currently owns all three behaviors. `catalogLayouts.ts` dispatches
+by exact server layout code through typed lazy imports. Only `default_3x3` maps to
+this template; unsupported codes show an unavailable-page message and expose no
+purchase action. Manifest aliases that require unported behavior (color grouping,
+effects, bots) are not automatically registered as compatible.
 
 `bun run layouts:import` in this package selectively regenerates plain layout data
 from checked-in XML sources under `scripts/layouts/sources`. Use `--source <path>`
@@ -804,6 +819,14 @@ AvatarPostureType/RoomAvatarModule support Stand/Sit only, so no inert Lay row i
 against a real isolated RoomStage; it records composers and simulates server replies
 without a network connection. Idle echoes FigureSleep, allowing closed eyes and Zzz
 to be inspected. Turbo owns authoritative sleep/wake state and late-entry snapshots.
+Production library URLs in `public/config/nitro-config.json` point to
+`/converted/{generic,furniture,pet,figures,effects}/%libname%/manifest.json`.
+The renderer owns manifest validation, relative image requests and texture ownership;
+the client only supplies library URL templates. Upstream `.nitro` files remain
+offline converter inputs in `web/bundled`. Boot requires converted generic libraries
+`avatar_additions`, `HabboRoomContent`, `TileCursor`, `SelectionArrow`,
+`PlaceHolderFurniture`, `PlaceHolderWallItem` and `PlaceHolderPet`.
+
 The avatar asset stream loads avatar_additions for sleeping, typing and expression
 symbols; the renderer pins this boot-only collection against cache eviction.
 It is fixture evidence, not a live-room integration test.
@@ -869,3 +892,166 @@ newer presence over older fragments. FindNewFriends/FollowFriend and result/erro
 packets already have Turbo handlers. Chat/profile and the full friends/search windows
 remain unported; their controls are inactive rather than dispatching to absent UI.
 The toolbar-review.html fixture includes empty, one-online, overflow, wide and narrow modes.
+
+### Change looks port
+
+`features/avatarEditor` owns the editor, clothing palettes, misc (`pt`/`mc`), hot
+looks, NFT selection, effects and wardrobe. It opens from My Clothes and the own
+avatar menu. The XML importer owns frame, category, grid, preview, outfit and
+wardrobe geometry; views use shared controls and `regionStyle`. Category semantics
+come from the AS3 category models. UI-only category IDs remain feature-local;
+`AvatarFigurePartType` in nitro-api includes the figure-data `pt`/`mc` values.
+The four newly needed misc icons are reproducible with
+`scripts/layouts/extractAvatarEditorAssets.ps1 -ExportRoot <decompilation/out>`.
+
+Boot publishes plain IFigureData through `core/figureData.state.svelte.ts`; the
+editor never reaches an engine singleton. Set and palette IDs use last-definition
+semantics before filtering, matching renderer SetType/Palette maps (the real
+catalogue has duplicate hair ID 3004). Clothing ownership, gender, mandatory parts,
+club restrictions and color layers are checked before saving. Ordinary saves retain
+server-authoritative own-user updates. Invalid selections are normalized for review
+before a second save. NFT saves send the owned outfit ID; leaving that tab restores
+the editable outfit. Late fallback responses must not replace a modified draft.
+Connection reset clears all account-owned data. Closed-window packet bridges retain
+inventory pushes. AvatarImage effectId is part of its cache key; effect libraries
+load before composing, and failed requests are not cached. Effects are static image
+previews, with remaining time refreshed by an effect-owned TimerBag.
+
+Client codecs and registrations now cover NFT wardrobe/selection and hot looks from
+AS3, plus effect packets from Turbo's serializers. `avatar-editor-review.html` uses
+the real renderer, figure catalogue and editor with recorded fixture sends. It
+exercises duplicate IDs, wardrobe saving, misc wearables and NFT/effect selection;
+it does not establish connected-server NFT/hot-look behavior.
+
+Server/asset handoff: Turbo's GetUserNftWardrobe, GetSelectedNftWardrobeOutfit,
+SaveUserNftWardrobe and GetHotLooks handlers remain empty. SaveUserNftWardrobe's
+incoming record needs a string outfit ID; GetHotLooks needs an integer count.
+NFT list responses are count + (id, figure, gender, tokenId, contractKey) strings;
+selection is (currentTokenId, fallbackFigure, fallbackGender); hot looks are count
++ (gender, figure) strings. Effect inventory/actions have Turbo serializers.
+Effect libraries are downloaded from upstream by `EffectMap` library name and
+converted under `/converted/effects/<lib>/manifest.json`, including Spotlight.
+Username-change dialogs and a live room preview remain absent. Effects shop navigation retains its configured named destination
+through catalog lazy mounting and index loading (core/catalogNavigation.state.svelte.ts).
+A missing configured page falls back to the first visible catalog section.
+
+AvatarEditor clothing thumbnails use AvatarPartImage and AvatarPartImageView,
+never gender validation or a dressed figure. BodyModel's hd-only exception is
+retained. Intersection visibility gates composition and recoloring. A separate
+bounded 512-entry part cache prevents clothing browsing from evicting room faces.
+Pending cells show the original download bitmap. XML bitmap wrappers position tab
+art outside text padding at native size; the tab skin stays 32px high, as specified
+by habbo_skin_button_tab_3. MiscView in this export defines only pt and mc, using
+pet and ellipsis artwork. Effects uses embedded fx_icon_<id> bitmaps, its FX heading,
+amount overlays and original green style-6 shop button. Save uses untinted thick3.
+Palette width follows AvatarEditorGridView's full-width / split-layer behavior.
+Dressed previews use the fixed imager viewport with zero shared chat offset; this
+is not the original animated room_previewer widget with room shadows.
+
+Verification covers focused state/imagery/catalog/skin tests, layout generation,
+Svelte checks, touched-file lint, production build and browser review. The review
+records composers and named catalog requests; it is not connected-server evidence.
+
+
+### Purchased clothing binding
+
+`core/clothing` owns permanent figure-set/class-name snapshots and visit-scoped
+confirmation/pending intent. `roomClothing.policy` routes the renderer's clothing
+widget request, respecting picker/build gates. `features/clothing` lazy-loads the
+source frame and clothing content XML through `importClothing.ts`; it uses shared
+FloatingPanel, AvatarImage and thick3 Button. Source furnidata category 23 maps to
+Nitro's `specialType`; `category` is the separate textual furnidata classification.
+The editor reads the same core ownership list. The background clothing handler
+retains both lists from 2302 while either window is closed.
+
+Confirm rechecks the live floor item, owner, product and preview, then sends 455
+with one int32 room object ID. The matching class name in a full 2302 snapshot
+acknowledges binding; only a fresh pending request (5 seconds), with unchanged
+own figure/gender, sends 119 to equip. Object removal before acknowledgement is
+expected. Already-bound products equip without another bind. Room reset clears
+pending intent/dialog/timers; connection reset also clears permanent ownership.
+Turbo must persist/consume atomically and send real snapshots at login and after
+binding. State/policy tests and the editor review fixture cover client behavior;
+fixture acknowledgement is simulated, not connected-server verification.
+
+
+### Catalog navigation and layout foundation
+
+The immutable catalog index separates node keys, content page IDs and layout codes.
+Top-level index children are sections; the root is structural and never displayed.
+Section selection walks visible descendants depth-first in packet order until a
+page ID >= 0 is found, falling back to the section's own nonnegative ID. Page zero
+is ordinary content, not a reserved front page. A sidebar folder with ID -1 only
+expands/collapses; it retains the displayed content and its header. An empty section
+clears content and pending page intent, and never sends a negative page request.
+Direct name/ID/offer actions open ancestors without toggling an already open branch.
+Named hidden/missing destinations fall back to the first visible section; explicit
+ID links can reach indexed hidden pages, matching CatalogNavigator.openPageById.
+Stale node objects from an older index are rejected. Core catalogNavigation retains
+typed front-page, name, page-ID and offer-ID intent through lazy mounting/loading.
+
+Catalog browse and purchase handlers register in background.svelte.ts: closing the
+window cannot lose page/index replies, purchase acknowledgements or republish
+invalidation. Reopening keeps valid content; republish resets browsing and reloads
+on open while retaining a submitted purchase. Connection reset clears all catalog
+session state. Page selection clears stale content while loading and only accepts
+its outstanding page ID once. The wire has no request sequence/version: two
+in-flight responses for the same page ID across refresh cannot be distinguished.
+Purchase confirmations freeze page ID, offer, quantity and extra parameter. Shared
+purchase actions reject unsupported layouts and selections outside the current page.
+
+For a new layout, add a typed lazy entry in catalogLayouts.ts and its owning page
+component, then compose existing preview/grid/purchase widgets with generated layout
+regions where compatible. Each module receives CatalogLayoutProps.page; catalog
+state owns selection, browsing and purchase actions, while layout-specific controls
+belong to their page component. Do not encode tab names or page IDs in renderers.
+Do not register aliases until their widgets and purchase parameters are supported.
+The current offer resolver still supports floor/wall furniture and drops unresolved
+or non-furniture-only offers; pets, effects, badges and other product models must be
+ported with their layouts. Effects now resolve without furnidata; the shared product
+widget supports clothing furniture (specialType 23) and effect avatars.
+
+CatalogSearchQuery separates `page` product filtering from `catalog` index search.
+The Items scope filters only offers on the loaded page; Pages searches visible
+index names/captions and matching descendants, retaining real page IDs for opening.
+Product filters are typed by product type, furnidata category and special type;
+all predicates must match the same product in a bundle. Catalog-wide product
+filters explicitly return `product-index-required`, never partial loaded-page
+results. AS3 HabboCatalog.performSearch builds furniture entries from furnidata and
+intersects purchase/rent offer IDs with CatalogNavigator's index, then resolves a
+selected result through ordinary offer/page requests. That full furniture search,
+its result preview and filter controls are future work; no new server search packet
+or catalog-wide product-search claim is introduced here. `catalog-review.html`
+exercises nested folders, page zero, unsupported layouts, named links, held replies,
+republish and reopening against isolated fixture sends, without real purchases.
+
+Browser verification of the foundation fixture covered page-zero startup, direct
+section content, unsupported Pets, page-index search, named navigation, reopen,
+republish and rejection of a held stale reply after selecting an empty section.
+The fixture reported no browser errors. This verifies client behavior without a
+connected Turbo session; it does not establish missing layout or product parity.
+
+### Catalog live product preview
+
+Default and clothing use one compatible layout loader. Page requests retain the
+mounted page, clear selection and gate stale selection/purchases with isBusy; replies
+replace its dynamic data. CatalogPage has no page-keyed remount. The unselected pane
+uses PageLocalization image[1]/text[1] (teaser/description). The same preview canvas
+stays mounted but hidden and paused behind this information view.
+
+ProductRoomPreview owns a PreviewRoomHandle through core/stage/productPreview.
+ProductPreview adds only subject selection, actions and framing policy to existing
+PreviewerService/RoomStage. Existing content and avatar download managers preload
+assets before scene mutation; selection versions reject late completions and dispose
+invalidates pending work. Clothing/effect updates reuse the same avatar object and
+fixed room anchor; animation bounds never steer its camera. Ready furniture is fitted
+once per selection/rotation/resize. The room floor/walls remain visible.
+
+productViewWidget.xml feeds importCatalogShell's generated control regions. Rotation
+uses container_button style 5 (shiny_large, the existing containerbutton/4 artwork),
+with icon-set styles 2/3 tinted black, not text-button style 5 or context arrows.
+Button now supports that separate skin family. Magnifier artwork is reproducible with
+extractProductPreviewAssets.ps1; the action icon reuses the avatar-editor bitmap.
+Actions cycle stand/walk/sit/lie, with eight-way rotation except valid sit/lay facings.
+Catalog grid and preview controls have no hover tooltips. Bundles retain their contents
+grid. This does not add purchase/bind/equip packets to preview actions.

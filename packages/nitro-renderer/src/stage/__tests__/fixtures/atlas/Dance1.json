@@ -1,0 +1,310 @@
+{
+    "format": "nitro-atlas",
+    "version": 1,
+    "library": "Dance1",
+    "documents": [
+        {
+            "data": {
+                "animations": [
+                    {
+                        "name": "dance.1",
+                        "desc": "Dance 1",
+                        "frames": [
+                            {
+                                "bodyparts": [
+                                    {
+                                        "id": "leftarm",
+                                        "frame": 0,
+                                        "action": "Move",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "torso",
+                                        "frame": 0,
+                                        "action": "Move",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "head",
+                                        "frame": 0,
+                                        "action": "Default",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "rightarm",
+                                        "frame": 0,
+                                        "action": "CarryItem",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    }
+                                ]
+                            },
+                            {
+                                "bodyparts": [
+                                    {
+                                        "id": "leftarm",
+                                        "frame": 0,
+                                        "action": "Move",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "torso",
+                                        "frame": 0,
+                                        "action": "Move",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "head",
+                                        "frame": 0,
+                                        "action": "Default",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "rightarm",
+                                        "frame": 0,
+                                        "action": "CarryItem",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    }
+                                ]
+                            },
+                            {
+                                "bodyparts": [
+                                    {
+                                        "id": "leftarm",
+                                        "frame": 0,
+                                        "action": "Move",
+                                        "dx": 0,
+                                        "dy": -1,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "torso",
+                                        "frame": 0,
+                                        "action": "Default",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "head",
+                                        "frame": 0,
+                                        "action": "Default",
+                                        "dx": 0,
+                                        "dy": -1,
+                                        "dd": 1
+                                    },
+                                    {
+                                        "id": "rightarm",
+                                        "frame": 0,
+                                        "action": "CarryItem",
+                                        "dx": 0,
+                                        "dy": -1,
+                                        "dd": 0
+                                    }
+                                ]
+                            },
+                            {
+                                "bodyparts": [
+                                    {
+                                        "id": "leftarm",
+                                        "frame": 1,
+                                        "action": "Move",
+                                        "dx": 0,
+                                        "dy": -1,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "torso",
+                                        "frame": 0,
+                                        "action": "Default",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "head",
+                                        "frame": 0,
+                                        "action": "Default",
+                                        "dx": 0,
+                                        "dy": -1,
+                                        "dd": 1
+                                    },
+                                    {
+                                        "id": "rightarm",
+                                        "frame": 3,
+                                        "action": "Move",
+                                        "dx": 0,
+                                        "dy": -1,
+                                        "dd": 0
+                                    }
+                                ]
+                            },
+                            {
+                                "bodyparts": [
+                                    {
+                                        "id": "leftarm",
+                                        "frame": 0,
+                                        "action": "CarryItem",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "torso",
+                                        "frame": 2,
+                                        "action": "Move",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "head",
+                                        "frame": 0,
+                                        "action": "Default",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "rightarm",
+                                        "frame": 2,
+                                        "action": "Move",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    }
+                                ]
+                            },
+                            {
+                                "bodyparts": [
+                                    {
+                                        "id": "leftarm",
+                                        "frame": 0,
+                                        "action": "CarryItem",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "torso",
+                                        "frame": 2,
+                                        "action": "Move",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "head",
+                                        "frame": 0,
+                                        "action": "Default",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "rightarm",
+                                        "frame": 2,
+                                        "action": "Move",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    }
+                                ]
+                            },
+                            {
+                                "bodyparts": [
+                                    {
+                                        "id": "leftarm",
+                                        "frame": 0,
+                                        "action": "CarryItem",
+                                        "dx": 0,
+                                        "dy": -1,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "torso",
+                                        "frame": 0,
+                                        "action": "Default",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "head",
+                                        "frame": 0,
+                                        "action": "Default",
+                                        "dx": 0,
+                                        "dy": -1,
+                                        "dd": -1
+                                    },
+                                    {
+                                        "id": "rightarm",
+                                        "frame": 2,
+                                        "action": "Move",
+                                        "dx": 0,
+                                        "dy": -1,
+                                        "dd": 0
+                                    }
+                                ]
+                            },
+                            {
+                                "bodyparts": [
+                                    {
+                                        "id": "leftarm",
+                                        "frame": 1,
+                                        "action": "Move",
+                                        "dx": 0,
+                                        "dy": -1,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "torso",
+                                        "frame": 0,
+                                        "action": "Default",
+                                        "dx": 0,
+                                        "dy": 0,
+                                        "dd": 0
+                                    },
+                                    {
+                                        "id": "head",
+                                        "frame": 0,
+                                        "action": "Default",
+                                        "dx": 0,
+                                        "dy": -1,
+                                        "dd": -1
+                                    },
+                                    {
+                                        "id": "rightarm",
+                                        "frame": 3,
+                                        "action": "Move",
+                                        "dx": 0,
+                                        "dy": -1,
+                                        "dd": 0
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ],
+                "name": "Dance1"
+            }
+        }
+    ],
+    "images": [],
+    "files": {}
+}

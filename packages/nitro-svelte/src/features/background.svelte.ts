@@ -1,7 +1,11 @@
+import { catalogBrowseHandler } from './catalog/catalogBrowse.handler.svelte';
+import { catalogPurchaseHandler } from './catalog/catalogPurchase.handler.svelte';
+import { clothingHandler } from '#base/core/clothing/clothing.handler.svelte';
 import { inventoryFurniHandler } from './inventory/inventoryFurni.handler.svelte';
 import { inventoryPlacementHandler } from './inventory/inventoryPlacement.handler.svelte';
 import { navigatorSessionHandler } from './navigator/navigatorSession.handler.svelte';
 import { wiredChangesHandler } from './wired/wiredChanges.handler.svelte';
+import { avatarEditorInventoryHandler } from './avatarEditor/avatarEditorInventory.handler.svelte';
 
 /*
  * Handlers for packets the server pushes while a feature's window is closed. MainView
@@ -9,6 +13,10 @@ import { wiredChangesHandler } from './wired/wiredChanges.handler.svelte';
  * chunk: packets + state modules only, NEVER view components.
  */
 export const registerBackgroundHandlers = (): void => {
+    catalogBrowseHandler();
+    catalogPurchaseHandler();
+    clothingHandler();
+    avatarEditorInventoryHandler();
     // the tab strip, saved searches and favourites all load at login
     navigatorSessionHandler();
 

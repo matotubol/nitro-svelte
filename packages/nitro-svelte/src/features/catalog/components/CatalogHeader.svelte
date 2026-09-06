@@ -10,7 +10,7 @@
      */
     const DEFAULT_HEADER_IMAGE = 'catalog_header_roombuilder';
 
-    const node = $derived(catalog.activeNode);
+    const node = $derived(catalog.contentNode);
 
     const headerImageUrl = $derived.by(() => {
         const template = config.getString('asset.urls.catalog');
@@ -33,9 +33,7 @@
     const description = $derived(catalog.activePage?.textDatas[0] ?? '');
 </script>
 
-<div
-    class="relative h-full w-full overflow-hidden bg-[#376275]"
->
+<div class="relative h-full w-full overflow-hidden bg-[#376275]">
     <div class="absolute inset-0.5 bg-[#0e3f52]"></div>
     {#if headerImageUrl}
         <img
@@ -45,19 +43,19 @@
         />
     {/if}
     {#if iconUrl}
-        <div class="absolute top-[30px] left-6 grid h-[35px] w-10 place-items-center overflow-hidden">
-            <img
-                class="pixel-art max-w-none scale-200"
-                src={iconUrl}
-                alt=""
-            />
+        <div
+            class="absolute top-[30px] left-6 grid h-[35px] w-10 place-items-center overflow-hidden"
+        >
+            <img class="pixel-art max-w-none scale-200" src={iconUrl} alt="" />
         </div>
     {/if}
     <span class="absolute top-[11px] left-20 text-[20px] font-bold text-white">
         {node?.title ?? ''}
     </span>
     {#if description.length}
-        <span class="absolute top-[34px] left-20 w-[475px] text-[11px] leading-[17px] text-white">
+        <span
+            class="absolute top-[34px] left-20 w-[475px] text-[11px] leading-[17px] text-white"
+        >
             {description}
         </span>
     {/if}

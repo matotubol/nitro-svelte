@@ -102,6 +102,19 @@ export const catalogNodePath = (
     return path;
 };
 
-/** `activateNode` drops into the first listed child rather than showing an empty tab. */
-export const firstVisibleChild = (node: CatalogNode): CatalogNode | undefined =>
-    node.children.find(child => child.visible);
+/** CatalogNavigator.getPathToNodeWithLayout: visible, depth-first, packet order. */
+export const firstCatalogPage = (
+    nodes: readonly CatalogNode[],
+): CatalogNode | undefined => {
+    for (const node of nodes) {
+        if (!node.visible) continue;
+        if (node.pageId >= 0) return node;
+        const descendant = firstCatalogPage(node.children);
+        if (descendant) return descendant;
+    }
+    return undefined;
+};
+
+/** Section selection prefers its descendants; a leaf section can itself be a page. */
+export const catalogSectionPage = (node: CatalogNode): CatalogNode | undefined =>
+    firstCatalogPage(node.children) ?? (node.pageId >= 0 ? node : undefined);

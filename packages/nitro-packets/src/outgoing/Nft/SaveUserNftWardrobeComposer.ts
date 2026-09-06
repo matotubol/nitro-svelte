@@ -1,12 +1,8 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
-
-export type SaveUserNftWardrobeComposerType = object;
-
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
+export type SaveUserNftWardrobeComposerType = { id: string };
 export class SaveUserNftWardrobeComposer implements IOutgoingPacket<SaveUserNftWardrobeComposerType> {
-    public constructor(private params: SaveUserNftWardrobeComposerType) { }
-
-    public compose(): (number | string | boolean)[] {
-        return [
-        ];
+    constructor(private params: SaveUserNftWardrobeComposerType) {}
+    compose(): (number | string | boolean)[] {
+        return [this.params.id];
     }
 }
