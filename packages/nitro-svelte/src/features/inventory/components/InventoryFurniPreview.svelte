@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from '#base/ui/Button.svelte';
     import { furniData } from '#base/core/furniData.state.svelte';
     import { i18n } from '#base/core/i18n.state.svelte';
     import { furnitureIconUrl } from '#base/core/stage/furnitureIcon';
@@ -62,129 +63,46 @@
     const hint = $derived(placementHint(inventory.placementError));
 </script>
 
-<div class="preview">
+<div class="relative h-full w-full text-[12px] text-black">
     {#if group}
-        <div class="artwork">
-            {#if iconUrl}
-                <img src={iconUrl} alt="" />
-            {/if}
-        </div>
-
-        <span class="name">{groupName(group)}</span>
-
-        {#if description}
-            <span class="description">{description}</span>
-        {/if}
-
-        {#if rarity}
-            <span class="rarity">{rarity}</span>
-        {/if}
-
-        <div class="spacer"></div>
-
-        {#if canStepPhotos}
-            <button
-                type="button"
-                class="nitro-button"
-                onclick={() => inventory.showNextItem()}
-            >
-                {i18n.t('inventory.furni.next', 'Next photo')}
-            </button>
-        {/if}
-
-        {#if hint}
-            <span class="hint">{hint}</span>
-        {/if}
-
-        <button
-            type="button"
-            class="nitro-button nitro-button-primary"
-            disabled={!inventory.canPlace}
-            onclick={() => inventory.place()}
+        <div
+            class="absolute top-0 left-[5px] grid h-[130px] w-[170px] place-items-center overflow-hidden"
         >
-            {i18n.t('inventory.furni.placetoroom', 'Place in room')}
-        </button>
+            {#if iconUrl}<img
+                    src={iconUrl}
+                    alt=""
+                    class="max-h-none max-w-none [image-rendering:pixelated]"
+                />{/if}
+        </div>
+        <!-- The AS3 list removes unavailable actions and keeps its bottom edge at y235. -->
+        <div class="absolute bottom-[2px] left-0 flex w-[180px] flex-col gap-px">
+            <strong class="min-h-[17px] leading-[17px]">{groupName(group)}</strong>
+            {#if description}<span class="max-h-[45px] overflow-hidden leading-[15px]"
+                    >{description}</span
+                >{/if}
+            {#if rarity}<span class="leading-[17px]">{rarity}</span>{/if}
+            <div class="h-[12px]"></div>
+            {#if canStepPhotos}
+                <Button
+                    variant={3}
+                    class="h-[23px]"
+                    onclick={() => inventory.showNextItem()}
+                    >{i18n.t('inventory.furni.next', 'Next photo')}</Button
+                >
+            {/if}
+            {#if hint}<span class="text-[10px] leading-[13px]">{hint}</span>{/if}
+            <Button
+                variant={3}
+                class="h-[22px] w-[180px]"
+                disabled={!inventory.canPlace}
+                onclick={() => inventory.place()}
+            >
+                {i18n.t('inventory.furni.placetoroom', 'Place in room')}
+            </Button>
+        </div>
     {:else}
-        <span class="empty">
+        <div class="grid h-full place-items-center text-center text-[11px]">
             {i18n.t('inventory.furni.select.info', 'Select an item to see it here')}
-        </span>
+        </div>
     {/if}
 </div>
-
-<style>
-    .preview {
-        display: flex;
-        width: 180px;
-        min-height: 0;
-        flex: 0 0 auto;
-        flex-direction: column;
-        gap: 4px;
-        padding: 6px;
-        border: 1px solid rgb(0 0 0 / 0.4);
-        border-radius: 3px;
-        background: rgb(0 0 0 / 0.25);
-    }
-
-    /* `furni_preview_widget` is a fixed 170x130 box the artwork sits inside, not a
-       stretched pane — the rows under it keep their own heights whatever it holds */
-    .artwork {
-        display: grid;
-        height: 130px;
-        flex: 0 0 auto;
-        place-items: center;
-        overflow: hidden;
-    }
-
-    .artwork img {
-        max-width: 100%;
-        max-height: 100%;
-        image-rendering: pixelated;
-        transform: scale(1.5);
-        transform-origin: center;
-    }
-
-    .name {
-        flex: 0 0 auto;
-        overflow: hidden;
-        color: #ffffff;
-        font-size: 12px;
-        font-weight: 700;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .description {
-        min-height: 0;
-        /* `word_wrap = true` over the XML's 30-to-45 band: two to three lines of 15 */
-        max-height: 45px;
-        flex: 0 1 auto;
-        color: rgb(255 255 255 / 0.7);
-        font-size: 11px;
-        line-height: 15px;
-        overflow: hidden;
-    }
-
-    .rarity {
-        flex: 0 0 auto;
-        color: #ffb11b;
-        font-size: 10px;
-    }
-
-    .spacer {
-        flex: 1 1 auto;
-    }
-
-    .hint {
-        flex: 0 0 auto;
-        color: rgb(255 255 255 / 0.5);
-        font-size: 10px;
-        line-height: 13px;
-    }
-
-    .empty {
-        margin: auto;
-        color: rgb(255 255 255 / 0.45);
-        font-size: 11px;
-        text-align: center;
-    }
-</style>

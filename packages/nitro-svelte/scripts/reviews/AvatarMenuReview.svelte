@@ -1,0 +1,280 @@
+<script lang="ts">
+    import { untrack } from 'svelte';
+    import {
+        AvatarGenderType,
+        RoomObjectCategoryEnum,
+        RoomObjectUserType,
+        RoomObjectVariableEnum,
+        Vector3d,
+    } from '@nitrodevco/nitro-api';
+    import {
+        AvatarExpressionComposer,
+        ChangePostureComposer,
+        DanceComposer,
+        SignComposer,
+        MoveAvatarComposer,
+        KickUserComposer,
+        AssignRightsComposer,
+        RemoveRightsComposer,
+    } from '@nitrodevco/nitro-packets';
+    import { room } from '../../src/core/room/room.state.svelte';
+    import { roomSelection } from '../../src/core/room/roomSelection.state.svelte';
+    import { roomUnits } from '../../src/core/room/roomUnits.state.svelte';
+    import { roomModeration } from '../../src/core/room/roomModeration.state.svelte';
+    import { user } from '../../src/core/user/user.state.svelte';
+    import { config } from '../../src/core/config.state.svelte';
+    import { socket } from '../../src/core/net/socket.svelte';
+    import RoomStageHost from '../../src/app/RoomStageHost.svelte';
+    import RoomOverlaysView from '../../src/features/room/RoomOverlaysView.svelte';
+    import ChatInput from '../../src/features/room/chat/components/ChatInput.svelte';
+
+    let action = $state('No action sent');
+    let error = $state('');
+    let visits = $state(0);
+    let walked = 0;
+    const units = ['Alice', 'Bob', 'Edge'].map((name, index) => ({
+        objectId: index + 1,
+        webId: index + 1,
+        name,
+        motto: 'Object menu renderer fixture',
+        figure: 'hd-180-1.hr-100-40.ch-210-66.lg-270-82.sh-290-80',
+        gender: AvatarGenderType.Male,
+        userType: RoomObjectUserType.User,
+        controllerLevel: 0,
+    }));
+    const locations = [
+        new Vector3d(3, 3, 0),
+        new Vector3d(5, 3, 0),
+        new Vector3d(1, 6, 0),
+    ];
+    const previousSend = socket.send;
+    // This isolated fixture echoes the corresponding server update into the real
+    // RoomStage. It has no socket and never mutates a connected room.
+    socket.send = composer =>
+        untrack(() => {
+            action = `Fixture operation: ${composer.constructor.name}`;
+            const stage = room.stage;
+            if (!stage) return;
+            const payload = composer.compose();
+            if (composer instanceof AvatarExpressionComposer) {
+                stage.update.updateUserAction(
+                    1,
+                    RoomObjectVariableEnum.FigureSleep,
+                    payload[0] === 5 ? 1 : 0,
+                );
+                if (payload[0] !== 5)
+                    stage.update.updateUserAction(
+                        1,
+                        RoomObjectVariableEnum.FigureExpression,
+                        Number(payload[0]),
+                    );
+            } else if (composer instanceof DanceComposer) {
+                stage.update.updateUserAction(1, RoomObjectVariableEnum.FigureSleep, 0);
+                stage.update.updateUserAction(
+                    1,
+                    RoomObjectVariableEnum.FigureDance,
+                    Number(payload[0]),
+                );
+            } else if (composer instanceof SignComposer) {
+                stage.update.updateUserAction(1, RoomObjectVariableEnum.FigureSleep, 0);
+                stage.update.updateUserAction(
+                    1,
+                    RoomObjectVariableEnum.FigureSign,
+                    Number(payload[0]),
+                );
+            } else if (composer instanceof ChangePostureComposer) {
+                const handle = stage.objects.get(RoomObjectCategoryEnum.Unit, 1);
+                if (handle) {
+                    const location = handle.location;
+                    stage.update.updateUser(
+                        1,
+                        new Vector3d(location.x, location.y, location.z),
+                        undefined,
+                        Number(payload[0]) === 1,
+                        0,
+                        new Vector3d(90),
+                        90,
+                    );
+                    stage.update.updateUserPosture(
+                        1,
+                        Number(payload[0]) === 1 ? 'sit' : 'std',
+                        '0',
+                    );
+                    stage.update.updateUserAction(
+                        1,
+                        RoomObjectVariableEnum.FigureSleep,
+                        0,
+                    );
+                }
+            } else if (composer instanceof MoveAvatarComposer) {
+                const x = Number(payload[0]),
+                    y = Number(payload[1]);
+                stage.update.updateUserAction(1, RoomObjectVariableEnum.FigureSleep, 0);
+                stage.update.updateUser(
+                    1,
+                    new Vector3d(x, y, 0),
+                    undefined,
+                    false,
+                    0,
+                    new Vector3d(90),
+                    90,
+                );
+                stage.update.updateUserPosture(1, 'std', '0');
+            } else if (composer instanceof KickUserComposer) {
+                roomUnits.removeUnit(Number(payload[0]));
+                stage.update.removeUser(Number(payload[0]));
+            } else if (composer instanceof AssignRightsComposer) {
+                roomUnits.setControllerLevel(Number(payload[0]), 1);
+            } else if (composer instanceof RemoveRightsComposer) {
+                roomUnits.setControllerLevel(Number(payload[1]), 0);
+            }
+            roomUnits.notifyAvatarStateChanged();
+        });
+    $effect(() => () => {
+        socket.send = previousSend;
+        room.close();
+    });
+    config.set({
+        ...config.values,
+        'avatar.expressions_menu.enabled': true,
+        'avatar.sitting.enabled': true,
+        'avatar.signs.enabled': true,
+    });
+    user.info = { ...user.info, userId: 1, name: 'Alice', figure: units[0].figure };
+
+    function openRoom() {
+        room.open(99000 + ++visits);
+        walked = 0;
+        room.setEntryTile({ x: 0, y: 2, rotation: 2 });
+        room.setFloorPlan(
+            'xxxxxxxx\r0000000x\r0000000x\r0000000x\r0000000x\r0000000x\r0000000x\rxxxxxxxx',
+            -1,
+        );
+        const stage = room.stage!;
+        stage.scene.setBackgroundVisible(false);
+        stage.camera.centerOnTile(3, 3, 0);
+        roomUnits.addUnits(units);
+        roomUnits.setOwnObjectId(1);
+        room.isOwner = true;
+        room.controllerLevel = 4;
+        for (const unit of units) {
+            stage.update.addUser(
+                unit.objectId,
+                locations[unit.objectId - 1],
+                new Vector3d(90),
+                90,
+                unit.userType,
+                unit.figure,
+                unit.gender,
+            );
+            stage.update.updateUserPosture(unit.objectId, 'std', '0');
+        }
+        stage.update.updateUserOwn(1);
+        roomModeration.setRoomMetadata(room.id!, {
+            ownerId: 1,
+            groupId: 0,
+            canMute: true,
+            isGroupMember: false,
+            moderation: { whoCanMute: 0, whoCanKick: 0, whoCanBan: 0 },
+        });
+    }
+    openRoom();
+    function select(id: number) {
+        if (room.stage)
+            roomSelection.select(room.stage, id, RoomObjectCategoryEnum.Unit);
+    }
+</script>
+
+<svelte:window onerror={event => (error = event.message)} />
+
+<div class="fixed inset-0 overflow-hidden bg-[#263b42] text-white">
+    <RoomStageHost />
+    <RoomOverlaysView />
+    <div
+        class="absolute top-0 left-0 z-50 flex w-full flex-wrap items-center gap-4 bg-white p-3 text-black"
+    >
+        <strong>Isolated renderer fixture</strong>
+        <button onclick={() => select(1)}>Select self</button>
+        <button onclick={() => select(2)}>Select Bob</button>
+        <button onclick={() => select(3)}>Select edge avatar</button>
+        <button
+            onclick={() => {
+                if (room.stage) roomSelection.deselect(room.stage);
+            }}>Floor click</button
+        >
+        <button onclick={() => room.stage?.camera.panBy(60, 0)}>Pan camera</button>
+        <button
+            onclick={() => {
+                walked = (walked + 1) % 2;
+                room.stage?.update.updateUser(
+                    2,
+                    locations[1],
+                    new Vector3d(5, 3 + walked, 0),
+                    false,
+                    0,
+                    new Vector3d(90),
+                    90,
+                );
+            }}>Walk Bob</button
+        >
+        <button
+            onclick={() => {
+                user.clubLevel = user.clubLevel ? 0 : 1;
+            }}>Toggle club</button
+        >
+        <button
+            onclick={() => {
+                room.isOwner = !room.isOwner;
+                room.controllerLevel = room.isOwner ? 4 : 0;
+                const metadata = roomModeration.current;
+                if (room.id !== undefined && metadata)
+                    roomModeration.setRoomMetadata(room.id, {
+                        ...metadata,
+                        ownerId: room.isOwner ? 1 : 99,
+                    });
+            }}>Toggle room owner</button
+        >
+        <button
+            onclick={() => {
+                room.isOwner = false;
+                room.controllerLevel = 1;
+                const metadata = roomModeration.current;
+                if (room.id !== undefined && metadata)
+                    roomModeration.setRoomMetadata(room.id, {
+                        ...metadata,
+                        ownerId: 99,
+                        moderation: { whoCanMute: 1, whoCanKick: 1, whoCanBan: 1 },
+                    });
+            }}>Use room rights</button
+        >
+        <button
+            onclick={() => {
+                const metadata = roomModeration.current;
+                if (room.id !== undefined && metadata)
+                    roomModeration.setRoomMetadata(room.id, {
+                        ...metadata,
+                        moderation: { whoCanMute: 0, whoCanKick: 0, whoCanBan: 0 },
+                    });
+            }}>Owner-only moderation</button
+        >
+        <button
+            onclick={() => {
+                const id = roomSelection.selected?.objectId;
+                if (id) {
+                    roomUnits.removeUnit(id);
+                    room.stage?.update.removeUser(id);
+                }
+            }}>Remove selected</button
+        >
+        <button onclick={() => room.close()}>Leave room</button>
+        <button onclick={() => room.stage?.camera.panBy(0, -200)}>Top edge</button>
+        <button onclick={openRoom}>New room</button>
+        <span>Visit {visits}; {action}</span>
+        {#if error}<span role="alert">{error}</span>{/if}
+    </div>
+    {#key room.stage}{#if room.isInRoom}<div
+                class="absolute bottom-3 left-1/2 -translate-x-1/2"
+            >
+                <ChatInput />
+            </div>{/if}{/key}
+</div>

@@ -1,4 +1,12 @@
 <script lang="ts" generics="Id extends string | number">
+    import {
+        skinBindings,
+        type SkinVariant,
+        skinVariables,
+    } from '#base/theme/skins/skin';
+
+    import SkinBackground from './SkinBackground.svelte';
+
     /*
      * The tab row across the top of a window. Shared: the navigator draws its top-level
      * search codes with it and the catalog its root nodes, and both want the same
@@ -15,68 +23,45 @@
         onselect: (id: Id) => void;
         /** labelled for screen readers; every strip on screen needs its own name */
         label: string;
+        /** Flash skin ID: default, black, white, or shiny. */
+        variant?: SkinVariant<'tabButton'>;
+        inset?: number;
+        gap?: number;
+        itemWidth?: number;
     };
 
-    const { tabs, selected, onselect, label }: Props = $props();
+    const { tabs, selected, onselect, label, variant, inset = 4, gap = 2, itemWidth }: Props = $props();
+
+    const skinStyle = $derived(
+        [
+            variant === undefined ? '' : skinVariables('tabButton', variant),
+            skinBindings('tabButton'),
+        ]
+            .filter(Boolean)
+            .join(';'),
+    );
 </script>
 
-<div class="tab-strip" role="tablist" aria-label={label}>
+<div
+    class="flex min-h-(--skin-min-height) items-end"
+    style:gap="{gap}px"
+    style:padding-inline="{inset}px"
+    style={skinStyle}
+    role="tablist"
+    aria-label={label}
+>
     {#each tabs as tab (tab.id)}
         <button
             type="button"
             role="tab"
-            class="tab"
-            class:selected={tab.id === selected}
+            class="skin-control flex-1 text-center focus-visible:-outline-offset-2 aria-selected:font-bold"
+            style:flex={itemWidth === undefined ? undefined : `0 0 ${itemWidth}px`}
+            data-skin-selected={tab.id === selected}
             aria-selected={tab.id === selected}
             onclick={() => onselect(tab.id)}
         >
-            {tab.label}
+            <SkinBackground />
+            <span class="block truncate">{tab.label}</span>
         </button>
     {/each}
 </div>
-
-<style>
-    .tab-strip {
-        display: flex;
-        align-items: flex-end;
-        gap: 2px;
-        min-height: 22px;
-        padding: 0 4px;
-    }
-
-    .tab {
-        flex: 1 1 0;
-        min-width: 0;
-        padding: 3px 6px 4px;
-        border: 1px solid rgb(0 0 0 / 0.35);
-        border-bottom: 0;
-        border-radius: 4px 4px 0 0;
-        background: rgb(0 0 0 / 0.25);
-        color: rgb(255 255 255 / 0.6);
-        font-size: 11px;
-        line-height: 1;
-        text-align: center;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        overflow: hidden;
-        cursor: pointer;
-    }
-
-    .tab:hover {
-        color: rgb(255 255 255 / 0.85);
-    }
-
-    /* the selected tab joins the surface below: 1px taller, no seam under it */
-    .tab.selected {
-        margin-bottom: -1px;
-        padding-bottom: 5px;
-        background: rgb(255 255 255 / 0.1);
-        color: #ffffff;
-        font-weight: 700;
-    }
-
-    .tab:focus-visible {
-        outline: 2px solid #21c1e2;
-        outline-offset: -2px;
-    }
-</style>

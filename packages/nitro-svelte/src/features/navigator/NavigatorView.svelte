@@ -2,8 +2,11 @@
     import { i18n } from '#base/core/i18n.state.svelte';
     import { windows } from '#base/core/windows.state.svelte';
     import FloatingPanel from '#base/ui/FloatingPanel.svelte';
+    import { regionStyle } from '#base/theme/layouts/layout';
+    import { navigatorLayout } from './layouts/navigatorLayout';
     import TabStrip from '#base/ui/TabStrip.svelte';
 
+    import NavigatorAction from './components/NavigatorAction.svelte';
     import NavigatorQuickLinks from './components/NavigatorQuickLinks.svelte';
     import NavigatorResults from './components/NavigatorResults.svelte';
     import NavigatorRoomCreator from './components/NavigatorRoomCreator.svelte';
@@ -49,71 +52,77 @@
 
         navigator.searchTopLevel(navigator.searchCode);
     });
+    const rects = navigatorLayout.regions;
+    // NavigatorView.setLeftPaneVisibility: 159 - 6 + 7 = 160; window shrinks by 153.
+    const paneShift = rects.right_pane.x - rects.left_pane.x;
+    const panelWidth = $derived(navigatorLayout.width - (navigator.isLeftPaneHidden ? paneShift : 0));
+    const contentSize = { width: 572, height: 589 };
 </script>
 
 <FloatingPanel
     id="navigator"
+    clipContent={false}
+    variant={3}
+    contentHorizontalInset={navigatorLayout.margins.left}
+    contentTopInset={navigatorLayout.margins.top}
+    contentBottomInset={navigatorLayout.margins.bottom}
+    skins={{ tabButton: 3, button: 1 }}
+    width={panelWidth}
+    height={navigatorLayout.height}
+    resizable
+    resizeDirection="y"
+    minWidth={panelWidth}
+    minHeight={500}
     title={i18n.t('navigator.title', 'Navigator')}
     initialX={140}
     initialY={80}
 >
-    <div class="navigator">
-        <TabStrip
-            {tabs}
-            selected={navigator.searchCode}
-            label={i18n.t('navigator.title', 'Navigator')}
-            onselect={(code: string) => navigator.searchTopLevel(code)}
-        />
-
-        <div class="body">
-            {#if navigator.isLeftPaneHidden}
-                <button
-                    type="button"
-                    class="show-left"
-                    title={i18n.t('navigator.tooltip.left.show.hide', 'Show quick links')}
-                    onclick={() => navigator.setLeftPaneHidden(false)}
-                >
-                    <span class="habbo-icon icon-search_save"></span>
-                </button>
-            {:else}
-                <NavigatorQuickLinks />
-            {/if}
-
-            <div class="right">
-                <NavigatorSearchBar />
-                <NavigatorResults />
-
-                <div class="actions">
-                    <button
-                        type="button"
-                        class="nitro-button"
+    <div class="relative h-full min-h-0 text-[#333]">
+        <div class="absolute -top-[5px] -right-0.5 -left-0.5 h-[33px] bg-white"></div>
+        <div style={regionStyle(contentSize, {...rects.top_view_select_tab_context, x: navigator.isLeftPaneHidden ? 35 : rects.top_view_select_tab_context.x, width: navigator.isLeftPaneHidden ? panelWidth - 41 : rects.top_view_select_tab_context.width})}>
+            <TabStrip {tabs} inset={8} gap={0} itemWidth={88} selected={navigator.searchCode} label={i18n.t('navigator.title', 'Navigator')} onselect={(code: string) => navigator.searchTopLevel(code)} />
+        </div>
+        <button type="button" class="absolute flex cursor-pointer items-center justify-center border-0 bg-transparent" style={regionStyle(contentSize, rects.temp_back)} title={i18n.t('navigator.tooltip.left.show.hide', 'Show or hide quick links')} aria-expanded={!navigator.isLeftPaneHidden} onclick={() => navigator.setLeftPaneHidden(!navigator.isLeftPaneHidden)}>
+            <img src="/assets/images/layouts/newnavigator_button_quicklink_add.png" class="pixel-art" alt="" />
+        </button>
+        {#if !navigator.isLeftPaneHidden}
+            <div style={regionStyle(contentSize, {...rects.left_pane, vertical:'stretch'})}><NavigatorQuickLinks /></div>
+        {/if}
+        <div style={regionStyle(contentSize, {...rects.right_pane, x:navigator.isLeftPaneHidden ? 7 : rects.right_pane.x, vertical:'stretch'})}>
+            <div style={regionStyle(rects.right_pane, rects.search_tools)}><NavigatorSearchBar /></div>
+            <div style={regionStyle(rects.right_pane, {...rects.block_results, vertical:'stretch'})}><NavigatorResults /></div>
+            <div class="absolute right-4 bottom-0 left-0 flex h-[60px] gap-4">
+                    <NavigatorAction
+                        variant={4}
+                        image="/assets/images/layouts/newnavigator_create_room.png"
+                        label={i18n.t('navigator.create.room', 'Create a room')}
                         title={i18n.t('navigator.tooltip.create.room', 'Create a room')}
                         onclick={() => navigator.openCreator()}
-                    >
-                        {i18n.t('navigator.create.room', 'Create a room')}
-                    </button>
-
-                    <!-- `onSearchResults` shows exactly one of these two, never both -->
+                    />
                     {#if isNavigatorPromoteView(navigator.searchCode)}
-                        <button
-                            type="button"
-                            class="nitro-button"
-                            title={i18n.t('navigator.tooltip.promote.room', 'Promote a room')}
+                        <NavigatorAction
+                            variant={5}
+                            image="/assets/images/layouts/newnavigator_promote_room.png"
+                            label={i18n.t('navigator.promote.room', 'Promote a room')}
+                            title={i18n.t(
+                                'navigator.tooltip.promote.room',
+                                'Promote a room',
+                            )}
                             onclick={() => windows.show('catalog')}
-                        >
-                            {i18n.t('navigator.promote.room', 'Promote a room')}
-                        </button>
+                        />
                     {:else}
-                        <button
-                            type="button"
-                            class="nitro-button"
-                            title={i18n.t('navigator.tooltip.random.room', 'Take me somewhere')}
+                        <NavigatorAction
+                            variant={5}
+                            image="/assets/images/layouts/newnavigator_random_room.png"
+                            label={i18n.t('navigator.random.room', 'Take me somewhere')}
+                            title={i18n.t(
+                                'navigator.tooltip.random.room',
+                                'Take me somewhere',
+                            )}
                             onclick={() => navigator.goToRandomRoom()}
-                        >
-                            {i18n.t('navigator.random.room', 'Take me somewhere')}
-                        </button>
+                        />
                     {/if}
-                </div>
+
             </div>
         </div>
     </div>
@@ -134,52 +143,4 @@
     {/key}
 {/if}
 
-<style>
-    .navigator {
-        display: flex;
-        width: var(--spacing-nav-w);
-        height: var(--spacing-nav-h);
-        flex-direction: column;
-        gap: 4px;
-    }
 
-    .body {
-        display: flex;
-        min-height: 0;
-        flex: 1 1 auto;
-        border: 1px solid rgb(0 0 0 / 0.35);
-        border-radius: 3px;
-        background: rgb(0 0 0 / 0.2);
-        overflow: hidden;
-    }
-
-    .show-left {
-        display: flex;
-        flex: 0 0 auto;
-        align-items: flex-start;
-        padding: 5px 4px;
-        border: 0;
-        border-right: 1px solid rgb(0 0 0 / 0.35);
-        background: rgb(251 168 0 / 0.85);
-        cursor: pointer;
-    }
-
-    .right {
-        display: flex;
-        min-width: 0;
-        flex: 1 1 auto;
-        flex-direction: column;
-        gap: 4px;
-        padding: 4px;
-    }
-
-    .actions {
-        display: flex;
-        flex: 0 0 auto;
-        gap: 4px;
-    }
-
-    .actions .nitro-button {
-        flex: 1 1 0;
-    }
-</style>

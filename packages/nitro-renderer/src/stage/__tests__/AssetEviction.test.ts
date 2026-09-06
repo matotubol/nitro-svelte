@@ -155,6 +155,7 @@ describe('AssetManager collection eviction', () => {
     it('never evicts pinned collections (room planes, cursor, arrow, placeholders)', () => {
         const manager = setup();
         const pinned = [
+            'avatar_additions',
             'room',
             'tile_cursor',
             'selection_arrow',

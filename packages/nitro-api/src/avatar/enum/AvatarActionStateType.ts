@@ -17,6 +17,7 @@ export enum AvatarActionStateType {
     SnowboardUp = 'sbup',
     SnowboardSquat = 'sbsq',
     Wave = 'wave',
+    SixSeven = '67',
 
     // Gestures
     Gesture = 'gest',
@@ -94,15 +95,19 @@ export class AvatarActionStateTypeUtilities {
     ];
 
     public static getExpression(expressionId: number): AvatarActionStateType | undefined {
+        if (expressionId === 67) return AvatarActionStateType.SixSeven;
         return AvatarActionStateTypeUtilities.EXPRESSION_MAP[expressionId];
     }
 
     public static getExpressionId(expression: AvatarActionStateType): number {
+        if (expression === AvatarActionStateType.SixSeven) return 67;
         return AvatarActionStateTypeUtilities.EXPRESSION_MAP.indexOf(expression);
     }
 
     public static getExpressionTimeout(expressionId: number): number {
         switch (expressionId) {
+            case 67:
+                return 990;
             case 1:
                 return 5000;
             case 2:

@@ -25,7 +25,7 @@ src/
               (FloatingPanel, AvatarImage). Flat — ui/ IS the components folder.
               A component's plain-ts backing lives beside it (avatarImagery.ts,
               the figure-keyed cache behind AvatarImage) — never a second home.
-  theme/      styling vocabulary only: css tokens, fonts, utilities. No components.
+  theme/      styling vocabulary only: typed skin metadata, css tokens, fonts, utilities. No components.
   lib/        game-agnostic infrastructure. May import nitro-api utils; nothing else
               from this repo.
 ```
@@ -46,7 +46,7 @@ importing across.
 First "yes" decides it.
 
 1. **Could it ship unchanged in a non-game Svelte app?** → `lib/`.
-2. **Is it pure styling vocabulary (css tokens, fonts, utility classes)?** → `theme/`.
+2. **Is it pure styling vocabulary (skin metadata, css tokens, fonts, utility classes)?** → `theme/`.
 3. **Is it a component more than one owner renders?** → `ui/`.
 4. **Do only one feature's views and its handler touch it?** → `features/<name>/`.
 5. **Does core code (a policy, another domain) or more than one feature need it?**
@@ -60,7 +60,7 @@ First "yes" decides it.
 A domain is a single file at its layer root until it grows a second file (tests count);
 then it becomes a folder. This is why `config.state.svelte.ts` sits flat while `room/`
 is a tree, why `user.handler.svelte.ts` sits beside its state while room's six handlers
-live under `room/handlers/`, and why `chat/` has a `components/` folder while a
+live under `room/handlers/`, and why `room/chat/` has a `components/` folder while a
 single-view feature does not. Never pre-create structure.
 
 ## File roles (the suffix contract)
@@ -104,9 +104,9 @@ wrong.
 
 **The path carries the domain; the file carries the full name.** Sibling folders
 never repeat a shared prefix — the moment a second `roomX/` folder would appear, both
-nest under one `room/` folder and drop the prefix (`features/room/build/`, never
-`features/roomBuild/` + `features/roomWidgets/`). Files inside keep the fully
-qualified name (`RoomMoverIcon`, `roomLifecycle.handler`) so a grep lands once and
+nest under one `room/` folder and drop the prefix (`features/room/avatarInfo/`, never
+`features/roomAvatarInfo/` + `features/roomInfostand/`). Files inside keep the fully
+qualified name (`RoomNameBubbleView`, `roomLifecycle.handler`) so a grep lands once and
 an import reads unambiguously. This is exactly nitro-react's `handlers/room/` shape.
 
 ## One loop
@@ -304,8 +304,8 @@ per-instance (two profiles side by side), that is one extension inside `WindowsS
 
 Several features sharing a domain nest under one **cluster folder** with a single
 `index.ts` as the cluster's public surface; subfolders drop the domain prefix, files
-keep full names (Naming). `features/room/` is the model: `build/` and `widgets/`
-inside it, one index exporting both, and the deep-import rules apply to the cluster
+keep full names (Naming). `features/room/` is the model: `avatarInfo/`, `infostand/`,
+`chat/` and `entry/` inside it, one index exporting its public surfaces. Deep-import rules apply to the cluster
 as a whole. The same shape serves ONE feature whose components fall into unrelated
 concerns: `features/wired/` keeps its state and handlers at the root and splits its
 ~30 components into `script/ chooser/ dialogs/ fields/ programs/`, each folder holding
@@ -313,11 +313,115 @@ its components directly, with `model/` for the rune-free logic (`.ts` only, all
 unit-tested). A flat `components/` of thirty files is the drift this avoids; a feature
 under about fifteen components stays flat.
 
-Deliberate deviations, not precedents: `chat` and `room/widgets` are mounted
-unconditionally by MainView (their packet bridges must be live before room entry —
-the `room` cluster has no registry entry at all: overlays, not windows);
-`room/build` is only overlay chrome, its state and behaviour live in `core/room`
-because policies (core) drive them.
+Deliberate deviations, not precedents: MainView mounts `room/chat` and the room
+overlay host unconditionally; the host keys avatar and infostand views to each room
+stage. Core room packet bridges are registered before room entry. The `room` cluster
+has no registry entry: these are overlays, not lazy windows. `app/RoomMoverIcon.svelte`
+is private cursor chrome for `RoomStageHost`; build state and behaviour remain in
+`core/room` because policies drive them.
+
+## Theme skins
+
+### Active port and handoff record
+
+User scope: port the actual catalog and navigator from React/XML, including their
+images, frame chrome, controls and scrollbars. Foundations alone are not completion.
+Use Tailwind for normal structure, shared theme components for skins, custom CSS
+only for special rendering. Preserve existing actions/protocol behavior. Fonts last.
+
+Reference repository: `C:/Users/mato/Documents/nitro/nitro-copy/packages/nitro-react`.
+XML export: `C:/Users/mato/Desktop/habbo-decomp/out`. Active client is this repository
+(`nitro-next`), not the task's original `turbo-cloud` working directory.
+
+Implemented foundations: typed button/tab skins, scoped inheritance, named layout
+regions, selective default-catalog XML import. Current visual pass adds the actual
+catalog shell (570x635, frame3, tabs3, 184px navigation, 360px page), light surfaces,
+original scrollbar/close-button/frame artwork and widget styling. Navigator follows
+the 578x628 `navigator_frame_2` XML. Visual browser verification is required before
+calling a screen port complete; passing unit tests is not visual parity.
+
+Catalog shell geometry is authoritative from `catalog_ubuntu_with_tabs` XML:
+570px frame, tabs x0/y5/w568/h30, banner x1/y35/w568/h90, search x8/y131,
+page x200/y131/w360. Use `edgeToEdge` on its frame; inherited 5px content
+insets clip the banner and shift the body. Header icon is x24/y30/w40/h35
+with native art zoom2; title x80/y11 and description x80/y34. Do not replace
+these coordinates with visual approximations. Fresh browser load verified edges.
+Offer grid rendering still follows the current React widget: six
+columns, gap4, artwork32 and content-sized selection. Category rows now use XML
+21px geometry and right/down arrows from CatalogNodeRenderable. The older `catalogGridItem.ts` XML template geometry
+is not used by this React-style grid. Empty purchase prompt is 30px high.
+
+Still to assess/finish: live renderer-backed product room preview (current catalog
+uses real product icons on black, not a live room), additional catalog page codes,
+dialogs and all unported control skins, exact source asset/layout comparison, then
+fonts. Do not claim complete screen parity while these gaps remain.
+
+Pre-existing user edits in socket reconnect-token code/tests and catalog state,
+price and state tests must remain untouched by visual refactoring. Repository-wide
+verify has existing renderer lint failures; report client checks separately.
+
+`theme/skins/skin.ts` holds typed Flash skin IDs, state fallback and nine-slice
+metadata. `theme/theme.css` holds image URLs and uses `@theme static` because skin
+selection happens at runtime. `ui/SkinBackground.svelte` renders the decorative
+layer; native controls own interaction and accessibility. No font styles are ported.
+
+`<Theme skins={{ button: 2, tabButton: 1 }}>` supplies subtree defaults through
+family-specific CSS variables. Nested scopes override only named families;
+`<Button variant={1}>` overrides its inherited button skin. Standalone controls
+fall back to skin 0. Each control binds variables locally so nested scopes do not
+retain an ancestor's resolved values. This requires no context, subscriptions or
+shared mutable state. Theme uses `display: contents` to preserve the owner's layout.
+
+`FloatingPanel` accepts the same `skins` defaults. Catalog and navigator use frame3
+and tabs3. The registry supports button 0–2, buttonThick 0/3 and tabButton 0–3.
+The catalog purchase button uses buttonThick3 with the reference green tint.
+Add skin metadata in the registry,
+not conditionals in each feature. Components remain in `ui/`; theme metadata is
+plain TypeScript and CSS, with state fallback covered by unit tests.
+
+Frame3 supplies child-skin defaults; other frame/control variants remain later
+steps. SearchInput105 uses native-size standalone pen/clear PNGs. The shared icon
+atlas is a zero-specificity fallback so it cannot replace standalone icon images.
+Scrollbar3 repeats its center grip between fixed 5px caps. Catalog controls were
+browser-checked with real local artwork, including typed search and its clear state.
+Navigator's native filter select still needs Dropmenu4; navigator visual parity is
+not yet verified. The reference scripts `extract-skin-assets.ts` and
+`generate-layout-views.ts` expect local `scripts/binaryData` and `scripts/images`,
+not the desktop decompilation directory directly. The former extracts skin states;
+the latter generates React layouts. Fonts come last.
+
+## Layout templates
+
+Use Tailwind utilities for normal layout, spacing and state styling. Shared visual
+vocabulary belongs in theme utilities and skin metadata, not duplicated feature
+style blocks. Scoped CSS is reserved for special rendering, such as the shared
+nine-slice layer's state precedence. XML coordinates are dynamic data, so the layout
+primitive emits their inline positioning styles; it does not create bespoke CSS
+for each feature.
+
+`theme/layouts/layout.ts` describes design dimensions and named regions. The shared
+`ui/Layout.svelte` fills those regions with typed Svelte snippets. Each axis can pin
+to its start/end edge or stretch between both edges; native CSS preserves those
+gaps when the parent grows. Design dimensions form the minimum size. Smaller hosts
+scroll instead of shrinking fixed artwork or overlapping controls. Layout does not
+create state, interpret XML at runtime, or couple a feature to another feature.
+
+Feature templates and their generated definitions live together in
+`features/<feature>/layouts/` once that feature needs both. The first template is
+`catalog/layouts/CatalogDefaultLayout.svelte`: the Ubuntu default XML provides its
+240px preview, growing offer grid, and 55px bottom-anchored purchase region. The
+purchase region combines the XML quantity, total and purchase widgets because
+`CatalogPurchase` currently owns all three behaviors. Unsupported catalog layout
+codes retain this default arrangement until their own templates are ported.
+
+`bun run layouts:import` in this package selectively regenerates plain layout data
+from checked-in XML sources under `scripts/layouts/sources`. Use `--source <path>`
+for a decompilation export instead. `bun run layouts:check` reports source/output
+drift without writing; `bun run layouts:test` tests the importer. The XML parser is
+a development dependency only. Import mappings name the regions and anchors
+explicitly; they never guess Flash behavior or generate feature event handlers.
+Adding another template requires an explicit import mapping and a feature-owned
+Svelte view, not a bulk replacement of existing feature code.
 
 ## Svelte 5 — runes only
 
@@ -397,3 +501,240 @@ file, the eslint config and the code in one commit.
 
 The last row is the reviewer's checklist. Everything above it will catch you
 mechanically; everything in it you must catch yourself.
+
+Catalog shell correction: `scripts/layouts/importCatalogShell.ts` imports the checked-in
+catalog shell, tab_context_3 and scrollable_itemlist_ubuntu XML. Build checks generated
+`catalogShell.ts` for drift. Frame margins are 0/33/0/3. Tabs use the nested selector's
+8px left/right insets and zero gap; TopViewSelector distributes its width equally.
+Navigation viewport is x3/y5/w178/h423 within x8/y159/w184/h433. Browser measured
+screen x191/y257/w178/h423 for a window at x180/y60, and four 138px tabs starting x188.
+Do not infer child bounds from only the outer XML element: inspect nested skin layouts
+and explicit margin overrides. Do not call the complete catalog XML port finished;
+the offer grid still uses the React widget and must be migrated separately.
+
+Navigator XML pass: `importNavigator.ts` generates checked layout metadata from
+`sources/navigator.xml`. Frame uses 3/36/3/3 margins, tabs are native 88px (the AS3
+navigator selector does not distribute them as the catalog does), results 407x423,
+quicklinks viewport136x509 with skin100 9px scrollbar, no arrow buttons, 2px row gaps.
+AS3 pane hiding reduces width578 to425 and moves the right pane x159 to7; browser
+verified hiding/restoring and region measurements. Search and action bounds follow XML.
+Action bitmap wrappers preserve native-size artwork. The supplied create-room PNG is
+only23x23; investigate its original asset mapping before claiming artwork parity.
+Remaining navigator work: filter dropmenu4 needs a resolved skin (native select still
+used), quicklink/header details and populated result templates/dialogs need a full XML
+comparison; fonts remain last. Do not call the entire navigator port complete.
+
+Navigator crop/asset correction: resolve asset symbols through HabboWindowManagerCom.as,
+not PNG basenames. newnavigator_create_room maps to create_room_png$a2b1a3639913a0ce480d03942c22d4dd
+and images/2878_create_room_png$a2b1a3639913a0ce480d03942c22d4dd-91093649.png (187x59).
+The23x23 key was the wrong symbol and has been replaced. Action region clips inside
+its2px frame inset (185x56); image wrapper remains186x59. Navigator permits content
+overflow for its negative tab/header offsets, while results own scroll clipping.
+Saved searches use tinted Border2 header,17px rows/gap2, original10px remove bitmap,
+and hover/focus reveal without invented hover background. Fresh browser checked
+full action borders, corrected artwork, tab tops and saved-search list.
+
+Saved-search visual reference supplied by user overrides earlier approximations: orange #ffa500 header visible height21 with white12px bold label; rows12px/17px with2px gap; remove16px white/black outlined control inset5px from list right. Font family remains unchanged.
+
+Create-room dialog uses roomCreatorLayout.ts generated from roc_create_room XML with 585x367 frame and 6/25/6/7 content margins. Two 137x99 thumbnail columns use Border0, original select_arrow/tile_icon assets mapped from HabboNavigatorCom. Browser checked typing and model selection without submission. Modal dismissal and existing creation payload retained. Native dropdown popup skins, club badge art and original model metadata audit remain; fonts last.
+
+Classic button0 and buttonThick0 states were re-extracted from the actual habbo_blue_skin atlas via extractClassicButtons.ps1. Thick0 uses4px caps, not Stretch; regular0 uses3px caps. Classic scrollbar0 tiles a17x1 center scanline behind its grip so endcaps never stretch through the thumb. Fresh browser checked enabled Create/Cancel and scrollbar; no room submitted.
+Inventory furniture pass: inventoryLayout.ts is generated from the furniture branch of
+inventory.xml and checked by layouts:check. Frame490x342 uses6/35/6/6 margins;
+contentArea5,35; grid284x221 has six42px columns/gap2 and skin3 scrollbar17px.
+Tiles use Border5 tintcacaca/unseen9ccb65, native-size centered clipped artwork,
+original selection outline and count badge. Preview action list anchors bottom2,
+as the source ON_RESIZE_ALIGN_BOTTOM flag requires; the renderer room preview is
+still an item-icon fallback. Existing placement/photo/filter state remains intact.
+Empty/loading source artwork is included. extractInventoryAssets.ps1 resolves symbols
+through HabboWindowManagerCom.as, so filenames are never guessed. No font work.
+Select.svelte implements style0 with a top-layer popover, source frame/arrow/row assets,
+6px list insets,19px rows, gray hover/selection, opening over the control (DropBaseController),
+keyboard arrows/Home/End/Enter/Escape/Tab and initial-letter matching. Inventory filters
+use this reusable component; the navigator search filter has not been migrated.
+Browser checked populated/empty, search/clear, dependent filter options, keyboard choice
+and Escape. inventory-review.html is a dev-only fixture using scripts/reviews with no
+server inventory request. Other categories (pets/bots/badges/rentals), live preview,
+trade/recycle/unique/chest overlays and pagination remain outside this furniture pass.
+Repository verify still fails on existing renderer lint issues; client checks pass.
+
+Create Room now reuses Select for category, numeric capacity and trading. Select accepts
+string or numeric values and a trigger id for labels. Escape stops at an open select
+instead of bubbling to onDismiss and closing the modal. ModalDialog has opt-in draggable
+chrome; Create Room enables it. FloatingPanel and ModalDialog share lib/panelDrag.ts
+(pointer capture, control exclusion, pointer cancel/lost capture cleanup). Browser measured
+Create Room moving +100/-100 and Inventory moving +100/+50; selected capacity25,
+verified Escape preserves the dialog and Cancel closes it without creating a room.
+
+Chat now lives under features/room/chat, including its handlers, state, bubble assets and
+tests; MainView mounts its handler/bubbles and passes its input into ToolbarView's snippet.
+Both visual parts retain room.stage keyed lifetimes. ToolbarView measures its actual left,
+right and available widths with Svelte bindings. toolbarLayout.ts follows
+RoomChatInputView.updatePosition: the38px input starts at desktop-44 when it clears the
+icon groups, otherwise desktop-100. Background uses Border9 tint686661 at bottom-3,
+height54; icon row46 high,45px hit regions/gap8. Collapse updates docking and makes
+hidden icons inert. Chat no longer independently guesses a bottom offset. Original471px
+input width is retained (the unsupported habbicon control's space remains reserved).
+Browser checked inline placement after collapse and raised placement at900px;
+chat handler/bubble-flow and docking tests pass. toolbar-review.html is a dev-only fixture.
+
+
+### Room chat flow (AS3 behavior port)
+
+`features/room/chat/ChatBubbleFlow.ts` owns simulation timing, anchors, measured DOM
+geometry and the fixed 150ms visualization interpolation. `chatCollision.ts` ports
+ChatFlowStage's 20-iteration pair solver: 240px half-height colliders for short
+free-flow bubbles, sideways impulses up to 15, upward impulses capped at 8 per
+iteration, and insertion/scroll attraction. Distant speakers can share a row;
+line-by-line uses extended colliders, 19px scroll spacers and 85/190 desktop margins.
+Bubble birth is the simulation TOP at a quarter of the viewport, not the bottom.
+Camera projection deltas preserve collision displacement; tails follow the live
+speaker and fall back to the captured tile when the speaker leaves.
+
+Collision heights include the DOM pointer overflow before subtracting the original
+10px visualization overlap and style insets. `chatCollisionStyles.ts` is generated
+from chatstyles.xml, HabboFreeFlowChatCom's asset mapping and regPoints overlapRect.
+Regenerate with `bun scripts/layouts/importChatCollision.ts <decomp/out>` and format
+the generated file with the repository Prettier configuration. Do not tune a global
+pixel overlap to compensate for missing style geometry. Fonts remain a separate pass.
+
+Guest-room metadata stores chat settings by room ID (so navigator previews cannot
+change the active room); room entry reads its mode, width (2000/350/240) and scroll
+cadence (3000/6000/12000ms). Cache clears on connection reset. The separate incoming
+RoomChatSettingsMessage is still a packet stub; live setting edits are not bridged.
+The stage frame signal drives motion and offscreen cleanup; there are no independent
+expiry timers. `chat-flow-review.html` exercises real bubbles with deterministic
+speaker anchors, bursts, pan, walking, styles and both modes, without a server.
+
+
+### Room overlay ownership
+
+`features/room/RoomOverlaysView.svelte` mounts room-lifetime overlays. Room subfolders
+follow coherent user-facing responsibilities, with private views, state and packet
+handlers together, like the decompiled widget/handler owners. Add trading or other
+owners only when their functionality exists; do not pre-create folders or collect
+unrelated controls under a generic widgets folder.
+
+`infostand/InfostandView.svelte` owns the panel's response to selection,
+reopening/focus and the shared panel; `components/InfostandFurniture.svelte` and
+`components/InfostandPlayer.svelte` own the respective contents. Furniture metadata
+belongs beside its host in `infostandFurnitureInfo.ts`. Player rendering is limited
+to RoomObjectUserType.User; other units show basic text until pet and bot widgets
+are ported. Add those siblings when implemented, not empty folders now.
+
+`avatarInfo/` owns avatar interaction overlays: hover/selection name labels and the
+selected-user action menu, following the decompiled AvatarInfoWidget ownership.
+`RoomNameBubbleView` and its private `components/RoomObjectNameBubble` remain name
+labels; `AvatarInfoView` coordinates menu disclosure against core selection, while
+`components/AvatarMenu` chooses avatar actions. `ui/ObjectMenu.svelte` owns reusable
+object-menu chrome and accepts named, permission-checked items. Future pet/bot owners
+reuse that shell, with their own action models. `ui/RoomObjectMenuAnchor.svelte` owns
+menu placement; `ui/RoomObjectAnchor.svelte` remains the simple name-label anchor.
+Renderer handles still compute screen bounds and object screen locations.
+`entry/` owns password/doorbell prompts; `chat/` owns chat input, bubble flow and its
+packet bridge. `app/RoomMoverIcon.svelte` sits beside its sole consumer RoomStageHost,
+because it follows the cursor rather than an object in the room.
+
+Core selection, room-unit state, entry operations and build policies remain shared
+room facts and behavior; do not duplicate them in individual overlay owners. Room
+exports remain behind its root index.ts.
+
+### Object menus and avatar actions
+
+The source chain is AvatarInfoWidget → OwnAvatarMenuView/AvatarMenuView →
+AvatarContextInfoButtonView → ButtonMenuView → ContextInfoView. Checked XML and
+`scripts/layouts/importAvatarMenu.ts` supply own/peer widths (115/151), 4px content
+margins, 26px rows with 1px gaps, and clipped 35px shiny-thick buttons. The bubble
+paint is inset 6px independently of its content. `extractAvatarMenuAssets.ps1`
+extracts original icon and button skins; shared buttonThick style 3 uses 5px caps.
+
+Repeat user selection toggles the menu; another selection, floor dismissal, removal,
+Escape or room teardown hides it. The infostand has independent visibility. Open
+menus suppress name labels. Submenus and minimization change presentation only.
+Per user feedback, placement deliberately replaces AS3's 25-frame maximum filter
+and avatar overlap: it filters sprite extent relative to the renderer anchor with
+a time-based response and deadband, follows walking/camera translation immediately,
+and uses the source 25px inset for tall avatars to attach near the head instead of
+adding an excessive gap above the full sprite bounds. Hover freezes the anchor, so resized submenus still grow
+upward; viewport clamping and below-object fallback keep controls reachable.
+
+Avatar actions currently support whisper draft/focus; wave/idle; club laugh/blow/67;
+sit/stand; dance/stop and club dances; and all 18 Signals. The own Actions,
+sitting and Signals flags are enabled in the local hotel configuration. Signals
+use the source column widths 34/33/33, 25px rows, 1px gaps and original symbols;
+the item grid auto-sizes to 155px rather than its stale XML design-time height152.
+State actions revalidate the selected unit,
+spectator state, club level, effect and posture before invoking existing composers.
+RoomUnits retains server effect intent, since visual effects can apply after a
+delay; packet-boundary avatar revision updates other model-backed permissions.
+Whisper uses the existing chat owner and sends nothing until the user submits.
+
+Peer moderation uses the source Moderate, Ban and Mute submenus: kick,
+2/5/10-minute mute, hour/day/permanent ban, and give/remove rights. Existing composers
+map to functioning Turbo RoomSecurityModule operations. Actions recheck current room,
+selection, target controller, source moderation settings and spectator status.
+RoomInfoUpdated refreshes active-room metadata through the existing room-info action,
+so changes to who may kick/mute/ban reach open menus without re-entering the room.
+RoomEntryInfo also requests fresh metadata on every visit: normal navigator entry
+does not fetch a preview, so permission availability must never depend on previewing.
+Give/remove rights are hidden in group rooms, matching the server. Turbo currently
+requires room rights (or a server-only global rank capability) for moderation and
+does not apply the advertised everyone-kick setting; the client conservatively hides
+visitor moderation until that server discrepancy is resolved. Source settings still
+restrict the client even where the server currently permits a broader action.
+
+This is not full avatar-menu parity. Friendship, trading, ignore, respect,
+reporting, profile, avatar editor, effects inventory, hand-item control,
+Wired click interception/inspection and pet/bot-specific action workflows
+are not exposed as inert rows. Activated inventory-effect and riding facts remain
+unported; current effect gates are conservative. The selected-badges dependency
+remains the verified empty server GetSelectedBadgesMessageHandler.HandleAsync.
+Lying down has no supported posture request: both PostureTypeEnum and the server's
+AvatarPostureType/RoomAvatarModule support Stand/Sit only, so no inert Lay row is shown.
+`avatar-menu-review.html` exercises real menu/infostand/chat views and selection
+against a real isolated RoomStage; it records composers and simulates server replies
+without a network connection. Idle echoes FigureSleep, allowing closed eyes and Zzz
+to be inspected. Turbo owns authoritative sleep/wake state and late-entry snapshots.
+The avatar asset stream loads avatar_additions for sleeping, typing and expression
+symbols; the renderer pins this boot-only collection against cache eviction.
+It is fixture evidence, not a live-room integration test.
+
+
+### Infostand XML/AS3 port
+
+The standard furniture/player infostands use `InfostandPanel` with original border
+skins (furniture 2 tinted #3d3d3d, player 1), 190px width, 10px insets and the small
+close bitmap. They are docked, not object-anchored FloatingPanels. The desktop XML
+places the infostand 5px from the right and 10px from the bottom; the AS3 desktop
+layout applies another 47px toolbar offset, giving bottom 57px. Kept source XML:
+`scripts/layouts/sources/infostandFurniture.xml` and `infostandPlayer.xml`.
+
+Furniture contents use 5px list spacing, a 170x130 image region, owner row and a
+moderator ID row; actions sit underneath with 10px spacing and button skin 1.
+The exported furniture XML has no description_text node, so the AS3 description
+setter is a no-op; do not invent a description row. `infostandPermissions.ts`
+ports ordinary move/rotate/pickup/eject/use visibility. State actions re-read the
+selection and permissions; existing roomBuild operations do the actual move,
+rotation and pickup. Snapshot requests preserve color, state, direction, extras
+and object data, go through core/stage, and ignore stale async results.
+
+Player content uses 3px spacing, the 67x130 portrait, a 2x3 badge grid and measured
+motto height clamped to 23–50px. Own motto submission uses Enter and a 2-second
+throttle. Other mottos are read-only. RoomUnits now retains activity points and
+carry item updates; activity rows honor activity.point.display.enabled. Badges
+and relationships are cached by web ID for the room lifetime. The relationship
+composer/parser were completed against Turbo.Protocol's serializer; packet tests
+cover the wire order. Selected-badge fetching remains blocked by the server's
+empty GetSelectedBadges handler. Incoming badge data is rendered when available.
+
+This standard pass does not include group/profile navigation, rental/purchase/BC
+flows, special jukebox/crackable/chest/NFT/LTD widgets, or pet/bot variants. Those
+need their own data/actions; do not display inert controls as implemented features.
+`infostand-review.html` loads the real renderer and asset data, renders both panels
+and switches furniture ownership permissions. Its action buttons record fixture
+actions; connected-room actions are exercised through InfostandState instead.
+
+Infostand furniture previews use a room-reset, bounded 64-entry promise cache.
+State 0 and direction 180 reuse room-loaded asset collections through SnapshotService;
+repeat selection does not recompose or read pixels back. Legacy/map animation state
+is normalized on copied stuff data, preserving custom appearance and the live model.

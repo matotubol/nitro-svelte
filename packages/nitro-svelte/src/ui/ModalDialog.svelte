@@ -2,7 +2,10 @@
     import type { Snippet } from 'svelte';
 
     import { windows } from '#base/core/windows.state.svelte';
+    import { startPanelDrag } from '#base/lib/panelDrag';
     import { onDismiss } from '#base/lib/onDismiss.svelte';
+    import NineSlice from './NineSlice.svelte';
+    import { FRAME_SKINS } from '#base/theme/skins/surface';
 
     /*
      * A centred prompt over a dim layer: door prompts, purchase confirmations, the room
@@ -11,7 +14,7 @@
      * backdrop closes, focus starts inside) are written once here.
      *
      * Not a FloatingPanel: a modal is not a window. It never enters windows.visible, is
-     * not draggable, and always draws above the whole stack.
+     * always draws above the whole stack.
      */
     type Props = {
         title: string;
@@ -20,6 +23,9 @@
         /** the button row; rendered flush at the bottom of the body */
         actions?: Snippet;
         width?: number;
+        height?: number;
+        variant?: 3;
+        draggable?: boolean;
         /** an in-flight request holds the dialog open until the server answers */
         busy?: boolean;
         /** a colour band down the header's left edge, for dialogs that belong to a family */
@@ -32,11 +38,25 @@
         children,
         actions,
         width = 260,
+        height,
+        variant,
+        draggable = false,
         busy = false,
         accent,
     }: Props = $props();
 
     let dialog = $state<HTMLElement>();
+    let offsetX = $state(0);
+    let offsetY = $state(0);
+    const startDrag = (event: PointerEvent) => {
+        if (!draggable) return;
+        const startX = offsetX;
+        const startY = offsetY;
+        startPanelDrag(event, (deltaX, deltaY) => {
+            offsetX = startX + deltaX;
+            offsetY = startY + deltaY;
+        });
+    };
 
     // a modal is always open while mounted; the owner unmounts it to close
     onDismiss(
@@ -49,25 +69,49 @@
 <div class="modal-layer" style:z-index={windows.modalZIndex}>
     <div
         bind:this={dialog}
-        class="modal"
+        class={variant === 3 ? 'relative isolate text-black drop-shadow-lg' : 'modal'}
         style:width="{width}px"
+        style:height={height === undefined ? undefined : `${height}px`}
+        style:translate="{offsetX}px {offsetY}px"
         role="dialog"
         aria-modal="true"
         aria-label={title}
     >
-        <header class="modal-header" style:border-left={accent ? `4px solid ${accent}` : undefined}>
-            <span class="modal-title">{title}</span>
+        {#if variant === 3}
+            <NineSlice {...FRAME_SKINS[3]} tint="#418db0" />
+            <NineSlice
+                image={FRAME_SKINS[3].overlay}
+                slice={FRAME_SKINS[3].slice}
+                width={FRAME_SKINS[3].width}
+            />
+        {/if}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <header
+            onpointerdown={startDrag}
+            style:cursor={draggable ? 'move' : undefined}
+            class={variant === 3
+                ? 'relative flex h-[25px] items-center justify-center px-8 text-xs font-bold text-white'
+                : 'modal-header'}
+            style:border-left={accent ? `4px solid ${accent}` : undefined}
+        >
+            <span class={variant === 3 ? '' : 'modal-title'}>{title}</span>
             <button
                 type="button"
-                class="modal-close"
+                class={variant === 3
+                    ? 'nitro-close-button absolute top-[6px] right-[9px]'
+                    : 'modal-close'}
                 aria-label="Close"
                 disabled={busy}
                 onclick={onclose}
             >
-                ✕
+                {#if variant !== 3}✕{/if}
             </button>
         </header>
-        <div class="modal-body">
+        <div
+            class={variant === 3
+                ? 'absolute top-[25px] right-[6px] bottom-[7px] left-[6px]'
+                : 'modal-body'}
+        >
             {@render children()}
         </div>
         {#if actions}

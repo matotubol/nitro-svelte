@@ -1,9 +1,45 @@
 @utility nine-slice-border {
-    @apply [border-image-repeat:stretch] pixel-art;
+    @apply pixel-art [border-image-repeat:stretch];
+}
+
+@utility nitro-inset-surface {
+    border: 1px solid var(--surface-inset-border);
+    border-radius: var(--surface-inset-radius);
+    background: var(--surface-inset-background);
+}
+
+@utility skin-control {
+    @apply relative isolate cursor-pointer border-0 bg-transparent text-[11px] leading-none disabled:cursor-default;
+    min-width: var(--skin-min-width);
+    min-height: var(--skin-min-height);
+    max-height: var(--skin-max-height);
+    padding: var(--skin-padding);
+    color: var(--skin-text-color);
+
+    &:focus-visible {
+        outline: 2px solid var(--skin-focus-color, #21c1e2);
+    }
+}
+
+@utility nitro-close-button {
+    @apply pixel-art h-5 w-[19px] shrink-0 cursor-pointer border-0 bg-no-repeat;
+    background-image: var(--closebutton-src);
+    background-position: 0 0;
+    &:hover {
+        background-position: -19px 0;
+    }
+    &:active {
+        background-position: -38px 0;
+    }
+}
+
+@utility nitro-frame-resize {
+    @apply pixel-art absolute right-[3px] bottom-1 size-5 touch-none bg-no-repeat;
+    background-image: var(--scaler-src);
 }
 
 @utility sprite {
-    @apply inline-block bg-no-repeat pixel-art;
+    @apply pixel-art inline-block bg-no-repeat;
 }
 
 @utility pixel-art {

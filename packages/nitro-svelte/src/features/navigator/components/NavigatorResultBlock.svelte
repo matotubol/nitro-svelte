@@ -1,5 +1,8 @@
 <script lang="ts">
-    import { NavigatorActionAllowedType, NavigatorViewModeType } from '@nitrodevco/nitro-api';
+    import {
+        NavigatorActionAllowedType,
+        NavigatorViewModeType,
+    } from '@nitrodevco/nitro-api';
 
     import { i18n } from '#base/core/i18n.state.svelte';
 
@@ -21,14 +24,18 @@
     const { block }: Props = $props();
 
     const collapsed = $derived(navigator.isCollapsed(block.searchCode));
-    const isTiles = $derived(navigator.viewModeOf(block) === NavigatorViewModeType.Tiles);
+    const isTiles = $derived(
+        navigator.viewModeOf(block) === NavigatorViewModeType.Tiles,
+    );
 
     /*
      * `getOpenCategoryElement` swaps the collapse arrow out for a back arrow once the
      * server says this block is a drill-down. "Show more" and "back" are the same call
      * on different codes: the server decides which by what it allows.
      */
-    const isDrillDown = $derived(block.actionAllowed === NavigatorActionAllowedType.Back);
+    const isDrillDown = $derived(
+        block.actionAllowed === NavigatorActionAllowedType.Back,
+    );
     const canShowMore = $derived(
         block.actionAllowed === NavigatorActionAllowedType.Collapsed ||
             block.actionAllowed === NavigatorActionAllowedType.Expanded,
@@ -40,16 +47,19 @@
     const caption = $derived(
         block.title.length
             ? block.title
-            : i18n.t(`navigator.searchcode.title.${block.searchCode}`, block.searchCode),
+            : i18n.t(
+                  `navigator.searchcode.title.${block.searchCode}`,
+                  block.searchCode,
+              ),
     );
 </script>
 
-<section class="block">
-    <header class="header">
+<section class="flex shrink-0 flex-col gap-0.5 bg-white">
+    <header class="flex min-h-[22px] items-center gap-0.5 py-0.5 pr-0.5">
         {#if isDrillDown}
             <button
                 type="button"
-                class="control"
+                class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px opacity-70 hover:opacity-100"
                 aria-label={i18n.t('navigator.back', 'Back')}
                 onclick={() => navigator.search(block.searchCode)}
             >
@@ -58,48 +68,61 @@
         {:else}
             <button
                 type="button"
-                class="control"
+                class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px opacity-70 hover:opacity-100"
                 aria-expanded={!collapsed}
                 aria-label={collapsed
                     ? i18n.t('navigator.tooltip.category.expand', 'Expand')
                     : i18n.t('navigator.tooltip.category.collapse', 'Collapse')}
                 onclick={() => navigator.toggleCollapsed(block.searchCode)}
             >
-                <span class="habbo-icon" class:icon-nav-plus={collapsed} class:icon-nav-minus={!collapsed}></span>
+                <span
+                    class="habbo-icon"
+                    class:icon-nav-plus={collapsed}
+                    class:icon-nav-minus={!collapsed}
+                ></span>
             </button>
         {/if}
 
         <button
             type="button"
-            class="caption"
+            class="min-w-0 flex-1 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-[11px] font-bold text-[#333]"
             title={caption}
             onclick={() => navigator.toggleCollapsed(block.searchCode)}
         >
             {caption}
         </button>
 
-        <div class="controls">
+        <div class="flex shrink-0 items-center gap-0.5">
             {#if !collapsed}
                 <button
                     type="button"
-                    class="control"
+                    class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px opacity-70 hover:opacity-100"
                     aria-label={isTiles
                         ? i18n.t('navigator.tooltip.rows', 'List')
                         : i18n.t('navigator.tooltip.tiles', 'Thumbnails')}
                     onclick={() =>
                         navigator.changeViewMode(
                             block.searchCode,
-                            isTiles ? NavigatorViewModeType.Rows : NavigatorViewModeType.Tiles,
+                            isTiles
+                                ? NavigatorViewModeType.Rows
+                                : NavigatorViewModeType.Tiles,
                         )}
                 >
-                    <span class="habbo-icon" class:icon-nav-inline={isTiles} class:icon-nav-thumbnail={!isTiles}></span>
+                    <span
+                        class="habbo-icon"
+                        class:icon-nav-inline={isTiles}
+                        class:icon-nav-thumbnail={!isTiles}
+                    ></span>
                 </button>
             {/if}
             {#if canShowMore}
                 <button
                     type="button"
-                    class="control"
-                    aria-label={i18n.t('navigator.tooltip.category.show.more', 'Show more')}
+                    class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px opacity-70 hover:opacity-100"
+                    aria-label={i18n.t(
+                        'navigator.tooltip.category.show.more',
+                        'Show more',
+                    )}
                     onclick={() => navigator.search(block.searchCode)}
                 >
                     <span class="habbo-icon icon-nav-show-more"></span>
@@ -108,8 +131,11 @@
             {#if canSave}
                 <button
                     type="button"
-                    class="control"
-                    aria-label={i18n.t('navigator.tooltip.add.saved.search', 'Save this search')}
+                    class="flex cursor-pointer items-center border-0 bg-transparent px-0.5 py-px opacity-70 hover:opacity-100"
+                    aria-label={i18n.t(
+                        'navigator.tooltip.add.saved.search',
+                        'Save this search',
+                    )}
                     onclick={() => navigator.saveSearch(block.searchCode, '')}
                 >
                     <span class="habbo-icon icon-search_save"></span>
@@ -119,7 +145,12 @@
     </header>
 
     {#if !collapsed}
-        <div class="body" class:tiles={isTiles}>
+        <div
+            class={[
+                'flex pb-1',
+                isTiles ? 'flex-wrap gap-[7px] px-1' : 'flex-col gap-px',
+            ]}
+        >
             {#each block.rooms as room, index (room.roomId)}
                 {#if isTiles}
                     <NavigatorRoomTile {room} />
@@ -130,70 +161,3 @@
         </div>
     {/if}
 </section>
-
-<style>
-    .block {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-    }
-
-    .header {
-        display: flex;
-        align-items: center;
-        gap: 2px;
-        padding: 2px 2px 2px 0;
-    }
-
-    .caption {
-        min-width: 0;
-        flex: 1 1 auto;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        color: rgb(255 255 255 / 0.85);
-        cursor: pointer;
-        font-size: 11px;
-        font-weight: 700;
-        overflow: hidden;
-        text-align: left;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .controls {
-        display: flex;
-        flex: 0 0 auto;
-        align-items: center;
-        gap: 2px;
-    }
-
-    .control {
-        display: flex;
-        align-items: center;
-        padding: 1px 2px;
-        border: 0;
-        background: transparent;
-        cursor: pointer;
-        opacity: 0.6;
-    }
-
-    .control:hover {
-        opacity: 1;
-    }
-
-    .body {
-        display: flex;
-        flex-direction: column;
-        gap: 1px;
-        padding-bottom: 4px;
-    }
-
-    /* the tile layout wraps rather than fixing three per row: the pane is resizable
-       here, where flash's was not */
-    .body.tiles {
-        flex-direction: row;
-        flex-wrap: wrap;
-        gap: 4px;
-    }
-</style>

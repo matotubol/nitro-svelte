@@ -15,29 +15,10 @@
     const color = $derived(navigatorUserCountColor(population, playersMax));
 </script>
 
-<span class="usercount" style:background-color={color}>
+<span
+    class="inline-flex min-w-[34px] shrink-0 items-center justify-center gap-0.5 rounded-sm px-[3px] py-px text-[10px] leading-3 font-bold text-black"
+    style:background-color={color}
+>
     <span class="habbo-icon icon-navigator-usercount"></span>
-    <span class="count">{population}</span>
+    <span class="whitespace-nowrap">{population}</span>
 </span>
-
-<style>
-    .usercount {
-        display: inline-flex;
-        min-width: 34px;
-        flex: 0 0 auto;
-        align-items: center;
-        justify-content: center;
-        gap: 2px;
-        padding: 1px 3px;
-        border-radius: 3px;
-        color: #000000;
-        font-size: 10px;
-        font-weight: 700;
-        line-height: 12px;
-    }
-
-    .count {
-        /* the icon is fixed width; the number takes what is left without wrapping */
-        white-space: nowrap;
-    }
-</style>

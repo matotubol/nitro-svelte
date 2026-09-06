@@ -1,5 +1,7 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
+    import Border from '#base/ui/Border.svelte';
+    import Button from '#base/ui/Button.svelte';
     import { user } from '#base/core/user/user.state.svelte';
 
     import { catalog } from '../catalog.state.svelte';
@@ -26,17 +28,17 @@
 </script>
 
 {#if offer}
-    <div class="purchase">
-        <div class="cost">
+    <div class="flex h-full w-full flex-col gap-1 px-1.5 text-[#333]">
+        <div class="flex min-w-0 items-center justify-between gap-2">
             {#if offer.bundlePurchaseAllowed}
                 <CatalogQuantitySpinner />
             {/if}
 
-            <span class="prices">
+            <span class="ml-auto flex items-center gap-1">
                 {#each prices as price, index (catalogCurrencyKey(price.currency))}
-                    <span class="price">
-                        {#if index > 0}<span class="plus">+</span>{/if}
-                        <span class="amount">{price.amount}</span>
+                    <span class="flex items-center gap-0.5">
+                        {#if index > 0}<span class="text-[13px] font-bold">+</span>{/if}
+                        <span class="text-[13px] font-bold">{price.amount}</span>
                         <span
                             class="habbo-icon {catalogCurrencyIcon(
                                 price.currency,
@@ -52,76 +54,30 @@
         <!-- No gift button: gifting needs a recipient and a wrapping dialog of its own,
              and a Gift that silently buys for yourself is worse than none. It lands with
              PurchaseFromCatalogAsGiftComposer and that dialog, together. -->
-        <div class="buttons">
-            <button
+        <div class="flex min-h-0 flex-1 items-center justify-end gap-1">
+            <Button
                 type="button"
-                class="nitro-button nitro-button-primary"
+                family="buttonThick"
+                variant={3}
+                tint="#00aa00"
+                class="h-6 w-1/2 text-xs font-bold text-white"
                 disabled={offer.isSoldOut || user.info.accountSafetyLocked}
                 onclick={() => catalog.openPurchase()}
             >
                 {offer.isSoldOut
                     ? i18n.t('catalog.limited.sold_out', 'Sold out')
                     : buyLabel}
-            </button>
+            </Button>
         </div>
     </div>
 {:else}
-    <div class="empty">
-        <span>{i18n.t('catalog.purchase.select.info', 'Select an item to buy it')}</span
+    <div class="flex h-full items-end">
+        <Border
+            variant={6}
+            blend={0.5}
+            class="flex h-[30px] w-full items-center justify-center px-1.5 text-[11px] text-[#666]"
         >
+            <span>{i18n.t('catalog.purchase.select.info', 'Select an item to buy it')}</span>
+        </Border>
     </div>
 {/if}
-
-<style>
-    .purchase,
-    .empty {
-        display: flex;
-        width: 100%;
-        height: 100%;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 0 6px;
-        border: 1px solid rgb(0 0 0 / 0.35);
-        border-radius: 3px;
-        background: rgb(0 0 0 / 0.2);
-    }
-
-    .empty {
-        justify-content: center;
-        color: rgb(255 255 255 / 0.45);
-        font-size: 11px;
-    }
-
-    .cost {
-        display: flex;
-        min-width: 0;
-        flex-direction: column;
-        gap: 4px;
-    }
-
-    .prices {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-    }
-
-    .price {
-        display: flex;
-        align-items: center;
-        gap: 2px;
-    }
-
-    .amount,
-    .plus {
-        color: #ffffff;
-        font-size: 13px;
-        font-weight: 700;
-    }
-
-    .buttons {
-        display: flex;
-        flex: 0 0 auto;
-        gap: 4px;
-    }
-</style>

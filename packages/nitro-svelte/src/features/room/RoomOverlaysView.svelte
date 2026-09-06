@@ -1,0 +1,23 @@
+<script lang="ts">
+    import { room } from '#base/core/room/room.state.svelte';
+
+    import InfostandView from './infostand/InfostandView.svelte';
+    import AvatarInfoView from './avatarInfo/AvatarInfoView.svelte';
+
+    /*
+     * Room-anchored DOM overlays, positioned per frame by RoomObjectAnchor. No packet
+     * bridge of its own: unit identity is core/room/roomUnits, so the entry burst is
+     * caught whether or not an overlay is mounted.
+     */
+</script>
+
+<div class="pointer-events-none absolute inset-0 overflow-hidden">
+    <!-- One overlay lifetime per room visit: phase leaves and re-enters isInRoom inside a
+         single packet handler, so the stage is the identity that changes. -->
+    {#key room.stage}
+        {#if room.isInRoom}
+            <AvatarInfoView />
+            <InfostandView />
+        {/if}
+    {/key}
+</div>

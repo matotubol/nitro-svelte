@@ -1072,6 +1072,9 @@ export class AvatarVisualization
 
             if (expression !== undefined) {
                 switch (expression) {
+                    case AvatarActionStateType.SixSeven:
+                        this._avatarImage.appendAction(AvatarActionStateType.Dance, 67);
+                        break;
                     case AvatarActionStateType.Dance:
                         this._avatarImage.appendAction(AvatarActionStateType.Dance, 2);
                         break;

@@ -153,16 +153,43 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-describe('token-first handshake', () => {
-    it('redeems a stored token instead of the SSO ticket', () => {
+describe('initial login and reconnect credentials', () => {
+    it('redeems a stored token on reload without an explicit SSO ticket', () => {
         stubTokenStore(TOKEN_A);
 
-        const { opened } = sockets('spent-ticket');
+        const { opened } = sockets();
 
         opened[0].handlers.onOpen();
 
         expect(headersSent(opened[0])).toEqual([CLIENT_HELLO_HEADER, RECONNECT_HEADER]);
         expect(sentBodyString(opened[0].sent[1])).toBe(TOKEN_A);
+    });
+
+    it('uses a new explicit ticket instead of the previous user token', () => {
+        const store = stubTokenStore(TOKEN_A);
+        const { opened } = sockets('1');
+
+        opened[0].handlers.onOpen();
+
+        expect(headersSent(opened[0])).toEqual([CLIENT_HELLO_HEADER, SSO_TICKET_HEADER]);
+        expect(sentBodyString(opened[0].sent[1])).toBe('1');
+        expect(store.has(TOKEN_KEY)).toBe(false);
+    });
+
+    it('does not fall back to the previous user when the new ticket is rejected', () => {
+        vi.useFakeTimers();
+
+        const store = stubTokenStore(TOKEN_A);
+        const { client, opened } = sockets('invalid-ticket');
+
+        opened[0].handlers.onOpen();
+        expect(headersSent(opened[0])).toEqual([CLIENT_HELLO_HEADER, SSO_TICKET_HEADER]);
+        opened[0].handlers.onClose(4003, '');
+        vi.advanceTimersByTime(PAST_BACKOFF_MS);
+
+        expect(client.phase).toBe('closed');
+        expect(opened).toHaveLength(1);
+        expect(store.has(TOKEN_KEY)).toBe(false);
     });
 
     it('falls back to the SSO ticket when no token is held', () => {

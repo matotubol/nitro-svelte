@@ -29,6 +29,7 @@ import {
     HabboAvatarGeometry,
     HabboAvatarPartSets,
 } from './data';
+import { avatarSixSevenAnimation } from './data/avatarSixSevenAnimation';
 import { EffectAssetDownloadManager } from './EffectAssetDownloadManager';
 import { FigureDataContainer } from './FigureDataContainer';
 import { PlaceHolderAvatarImage } from './PlaceHolderAvatarImage';
@@ -79,6 +80,7 @@ export class AvatarRenderManager implements IAvatarRenderManager {
         this._structure.actionManager.updateActions(HabboAvatarActionsDefault);
         this._structure.actionManager.updateActions(HabboAvatarActions);
         this._structure.initAnimation(HabboAvatarAnimations);
+        this._structure.registerAnimations([avatarSixSevenAnimation]);
         this._structure.initFigureData(HabboAvatarFigureDataDefault);
         this._aliasCollection.init();
         this._initialized = true;

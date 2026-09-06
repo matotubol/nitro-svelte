@@ -1,4 +1,9 @@
 {
+    "infostand.use.button.enabled": true,
+    "avatar.expressions_menu.enabled": true,
+    "avatar.sitting.enabled": true,
+    "avatar.signs.enabled": true,
+    "avatar.expression.67.enabled": true,
     "production.version": "WIN63-202601121721-391685409",
     "gamedata.urls.externalTexts": "http://localhost:5555/gamedata/ExternalTexts.json",
     "furnituredata.url": "http://localhost:5555/gamedata/FurnitureData.json",

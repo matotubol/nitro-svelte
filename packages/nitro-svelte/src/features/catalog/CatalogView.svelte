@@ -1,6 +1,8 @@
 <script lang="ts">
     import { furniData } from '#base/core/furniData.state.svelte';
     import { i18n } from '#base/core/i18n.state.svelte';
+    import { regionStyle } from '#base/theme/layouts/layout';
+    import { catalogShell } from './layouts/catalogShell';
     import FloatingPanel from '#base/ui/FloatingPanel.svelte';
     import SearchInput from '#base/ui/SearchInput.svelte';
     import TabStrip from '#base/ui/TabStrip.svelte';
@@ -54,34 +56,44 @@
 
 <FloatingPanel
     id="catalog"
+    variant={3}
+    edgeToEdge contentBottomInset={catalogShell.margins.bottom}
+    skins={{ tabButton: 3, button: 1 }}
+    width={catalogShell.width}
+    height={catalogShell.height}
     title={i18n.t('catalog.title', 'Shop')}
     initialX={180}
     initialY={60}
 >
-    <div class="catalog">
-        <TabStrip
-            {tabs}
-            selected={catalog.activeTab?.key}
-            label={i18n.t('catalog.title', 'Shop')}
-            onselect={selectTab}
-        />
+    <div class="relative h-full min-h-0">
+        <div style={regionStyle(catalogShell, catalogShell.regions.tabs)}>
+            <TabStrip
+                inset={catalogShell.tabSelector.left}
 
-        <CatalogHeader />
-
-        <div class="body">
-            <div class="sidebar">
-                <SearchInput
-                    bind:value={searchText}
-                    placeholder={i18n.t('catalog.search', 'Search')}
-                    onsubmit={() => catalog.setSearchText(searchText)}
-                    onclear={() => catalog.setSearchText('')}
-                />
-                <CatalogNavigation />
-            </div>
-
-            <div class="page">
-                <CatalogPage />
-            </div>
+                gap={0}
+                {tabs}
+                selected={catalog.activeTab?.key}
+                label={i18n.t('catalog.title', 'Shop')}
+                onselect={selectTab}
+            />
+        </div>
+        <div style={regionStyle(catalogShell, catalogShell.regions.header)}>
+            <CatalogHeader />
+        </div>
+        <div style={regionStyle(catalogShell, catalogShell.regions.search)}>
+            <SearchInput
+                variant={105}
+                bind:value={searchText}
+                placeholder={i18n.t('catalog.search', 'Search')}
+                onsubmit={() => catalog.setSearchText(searchText)}
+                onclear={() => catalog.setSearchText('')}
+            />
+        </div>
+        <div style={regionStyle(catalogShell, catalogShell.regions.navigation)}>
+            <CatalogNavigation />
+        </div>
+        <div class="overflow-hidden" style={regionStyle(catalogShell, catalogShell.regions.page)}>
+            <CatalogPage />
         </div>
     </div>
 </FloatingPanel>
@@ -96,36 +108,4 @@
     <CatalogAlert alert={catalog.alert} />
 {/if}
 
-<style>
-    .catalog {
-        display: flex;
-        width: var(--spacing-catalog-w);
-        height: var(--spacing-catalog-h);
-        flex-direction: column;
-        gap: 4px;
-    }
 
-    .body {
-        display: flex;
-        min-height: 0;
-        flex: 1 1 auto;
-        gap: 6px;
-    }
-
-    .sidebar {
-        display: flex;
-        width: 164px;
-        min-height: 0;
-        flex: 0 0 auto;
-        flex-direction: column;
-        gap: 4px;
-    }
-
-    .page {
-        display: flex;
-        min-width: 0;
-        min-height: 0;
-        flex: 1 1 auto;
-        flex-direction: column;
-    }
-</style>

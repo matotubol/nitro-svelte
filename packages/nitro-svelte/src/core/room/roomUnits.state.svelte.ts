@@ -12,6 +12,11 @@ export type RoomUnit = {
     readonly figure: string;
     readonly gender: AvatarGenderType;
     readonly userType: RoomObjectUserType;
+    readonly activityPoints?: number;
+    readonly carryItem?: number;
+    /** Server-requested effect; rendering may apply it after a visual delay. */
+    readonly effectId?: number;
+    readonly controllerLevel?: number;
 };
 
 /*
@@ -21,11 +26,18 @@ export type RoomUnit = {
  * be a second source of truth waiting to drift.
  */
 export class RoomUnitsState {
+    /** Packet-boundary invalidation for ephemeral avatar model reads in controls. */
+    avatarStateRevision = $state(0);
+
+    notifyAvatarStateChanged(): void {
+        this.avatarStateRevision += 1;
+    }
+
     /** which unit is the player's own — packets about "you" carry no objectId */
     ownObjectId: number | undefined = $state(undefined);
 
     /* raw + replaced wholesale (rule 7): turns over on packet boundaries, never per frame */
-    private units: Record<number, RoomUnit> = $state.raw({});
+    private units: Partial<Record<number, RoomUnit>> = $state.raw({});
 
     constructor() {
         roomScope.onReset(() => this.reset());
@@ -57,8 +69,34 @@ export class RoomUnitsState {
 
         this.units = {
             ...this.units,
-            [objectId]: { ...previous, figure, motto, gender: (gender as AvatarGenderType) || previous.gender },
+            [objectId]: {
+                ...previous,
+                figure,
+                motto,
+                gender: gender ? (gender as AvatarGenderType) : previous.gender,
+            },
         };
+    }
+
+    setCarryItem(objectId: number, itemType: number): void {
+        const unit = this.units[objectId];
+        if (unit)
+            this.units = {
+                ...this.units,
+                [objectId]: { ...unit, carryItem: itemType },
+            };
+    }
+
+    setEffect(objectId: number, effectId: number): void {
+        const unit = this.units[objectId];
+        if (!unit) return;
+        this.units = { ...this.units, [objectId]: { ...unit, effectId } };
+    }
+
+    setControllerLevel(objectId: number, controllerLevel: number): void {
+        const unit = this.units[objectId];
+        if (!unit || unit.controllerLevel === controllerLevel) return;
+        this.units = { ...this.units, [objectId]: { ...unit, controllerLevel } };
     }
 
     removeUnit(objectId: number): void {
@@ -74,6 +112,7 @@ export class RoomUnitsState {
     }
 
     reset(): void {
+        this.avatarStateRevision = 0;
         this.units = {};
         this.ownObjectId = undefined;
     }

@@ -1,15 +1,19 @@
 ﻿@import 'tailwindcss';
-@source "**/*.{ts,svelte,css}";
-@source inline("grid-cols-{1..12}");
+@source '**/*.{ts,svelte,css}';
+@source inline('grid-cols-{1..12}');
 
 @import './theme/base.css';
 @import './theme/theme.css';
+@import './theme/scrollbar.css';
 @import './theme/fonts.css';
 @import './theme/utilities.css';
 @import './theme/icons.css';
 @import './theme/habbo-icons.css';
 
 @theme static {
+    --surface-inset-border: rgb(0 0 0 / 0.35);
+    --surface-inset-radius: 3px;
+    --surface-inset-background: rgb(0 0 0 / 0.2);
     /* Typography */
     --font-sans: 'Ubuntu', system-ui, sans-serif;
     --font-size-base: 0.875rem;
@@ -19,8 +23,8 @@
     --spacing-card-header-h: 32px;
     --spacing-nav-w: 420px;
     --spacing-nav-h: 440px;
-    --spacing-catalog-w: 540px;
-    --spacing-catalog-h: 540px;
+    --spacing-catalog-w: 550px;
+    --spacing-catalog-h: 570px;
     --spacing-inv-w: 528px;
     --spacing-inv-h: 320px;
 

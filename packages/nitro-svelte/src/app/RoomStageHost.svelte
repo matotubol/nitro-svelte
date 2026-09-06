@@ -1,7 +1,7 @@
 <script lang="ts">
     import { GetNitroStage } from '@nitrodevco/nitro-renderer';
 
-    import { RoomMoverIcon } from '#base/features/room';
+    import RoomMoverIcon from './RoomMoverIcon.svelte';
 
     // NitroStage owns the single canvas; we only give it a host element.
     // attach/detach are strictly paired via effect teardown.

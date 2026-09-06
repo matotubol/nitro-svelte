@@ -14,7 +14,6 @@ import type { CatalogNode, CatalogTree } from './catalogNode';
 import { catalogNodePath, firstVisibleChild } from './catalogNode';
 import type { CatalogOffer, CatalogPage } from './catalogOffer';
 import { filterCatalogOffers } from './catalogOffer';
-import { catalogCurrencyBalance, catalogOfferPrices } from './catalogPrice';
 
 /*
  * The only catalog this client opens. The wire carries a second one (BUILDERS_CLUB) that
@@ -155,8 +154,8 @@ export class CatalogState {
     }
 
     /*
-     * The refusals the client can answer on its own. The server checks all of them
-     * again — this only spares the player a round trip and a dialog that opens to fail.
+     * Open confirmation after the local account guards. Affordability belongs to
+     * the server: displayed balances can lag and payment permissions can waive costs.
      */
     openPurchase(): void {
         const offer = this.activeOffer;
@@ -167,16 +166,6 @@ export class CatalogState {
 
         if (user.clubLevel < offer.clubLevel) {
             this.alert = { kind: 'clubRequired' };
-
-            return;
-        }
-
-        const shortage = catalogOfferPrices(offer, this.quantity).find(
-            price => price.amount > catalogCurrencyBalance(price.currency),
-        );
-
-        if (shortage) {
-            this.alert = { kind: 'notEnough', currency: shortage.currency };
 
             return;
         }

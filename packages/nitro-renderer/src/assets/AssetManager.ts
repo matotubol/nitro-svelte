@@ -40,6 +40,7 @@ const MISSING_ASSET_LIMIT = 20_000;
 // created, and nothing re-downloads any of these after boot — eviction would be
 // permanent for the session
 const PINNED_COLLECTIONS = new Set([
+    'avatar_additions',
     'room',
     'tile_cursor',
     'selection_arrow',

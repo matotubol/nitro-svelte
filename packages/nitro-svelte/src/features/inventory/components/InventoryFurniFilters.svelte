@@ -3,79 +3,59 @@
         InventoryMainFilterEnum,
         InventoryTypeFilterEnum,
     } from '@nitrodevco/nitro-api';
-
     import { i18n } from '#base/core/i18n.state.svelte';
-    import SearchInput from '#base/ui/SearchInput.svelte';
+    import Border from '#base/ui/Border.svelte';
+    import Select from '#base/ui/Select.svelte';
 
     import { inventory } from '../inventory.state.svelte';
     import { INVENTORY_MAIN_FILTERS } from '../inventoryFilter';
     import { mainFilterLabel, typeFilterLabel } from '../inventoryLabels';
-
-    /*
-     * `inventory.xml` draws these as flash `dropmenu` controls; native selects carry the
-     * same behaviour with keyboard and screen-reader support this package would
-     * otherwise have to rebuild, and `nitro-field` is the shared skin every other form
-     * control here already wears.
-     *
-     * The box is a control, not the filter — the filter is state, because the grid reads
-     * it — and this one filters a list already in hand, so it applies per keystroke
-     * rather than on Enter.
-     */
-    let searchText = $state(inventory.searchText);
-
-    const applySearch = (text: string) => inventory.setSearchText(text);
 </script>
 
-<div class="filters">
-    <SearchInput
-        bind:value={searchText}
-        placeholder={i18n.t('generic.search', 'Search')}
-        oninput={applySearch}
-    />
-
-    <select
-        class="nitro-field"
-        aria-label={i18n.t('inventory.furni.filter.main', 'Placement')}
-        value={inventory.mainFilter}
-        onchange={event =>
-            inventory.setMainFilter(
-                event.currentTarget.value as InventoryMainFilterEnum,
-            )}
-    >
-        {#each INVENTORY_MAIN_FILTERS as filter (filter)}
-            <option value={filter}>{mainFilterLabel(filter)}</option>
-        {/each}
-    </select>
-
-    <select
-        class="nitro-field"
-        aria-label={i18n.t('inventory.furni.filter.type', 'Type')}
-        value={inventory.typeFilter}
-        onchange={event =>
-            inventory.setTypeFilter(
-                event.currentTarget.value as InventoryTypeFilterEnum,
-            )}
-    >
-        {#each inventory.typeFilters as filter (filter)}
-            <option value={filter}>{typeFilterLabel(filter)}</option>
-        {/each}
-    </select>
-</div>
-
-<style>
-    .filters {
-        display: flex;
-        flex: 0 0 auto;
-        align-items: center;
-        gap: 4px;
-    }
-
-    .filters :global(.search-input) {
-        flex: 1 1 auto;
-    }
-
-    .filters select {
-        width: 130px;
-        flex: 0 0 auto;
-    }
-</style>
+<Border variant={3} tint="#cacaca" class="h-full w-full">
+    <Border variant={0} class="absolute top-[3px] left-[4px] h-[20px] w-[139px]">
+        <input
+            class="absolute top-[2px] left-[3px] h-[15px] w-[122px] border-0 bg-transparent p-0 text-[12px] leading-[15px] text-black focus:outline-none"
+            aria-label={i18n.t('generic.search', 'Search')}
+            value={inventory.searchText}
+            oninput={event => inventory.setSearchText(event.currentTarget.value)}
+        />
+        {#if inventory.searchText}
+            <button
+                type="button"
+                class="absolute top-0 left-[120px] grid size-[20px] place-items-center bg-transparent"
+                aria-label={i18n.t('generic.clear', 'Clear search')}
+                onclick={() => inventory.setSearchText('')}
+                ><img
+                    src="/assets/images/layouts/inventory_clear_filter.png"
+                    alt=""
+                    class="[image-rendering:pixelated]"
+                /></button
+            >
+        {/if}
+    </Border>
+    <div class="absolute top-[2px] left-[150px] h-[21px] w-[119px]">
+        <Select
+            label={i18n.t('inventory.furni.filter.main', 'Placement')}
+            value={inventory.mainFilter}
+            options={INVENTORY_MAIN_FILTERS.map(value => ({
+                value,
+                label: mainFilterLabel(value),
+            }))}
+            onchange={(value: InventoryMainFilterEnum) =>
+                inventory.setMainFilter(value)}
+        />
+    </div>
+    <div class="absolute top-[2px] left-[274px] h-[21px] w-[119px]">
+        <Select
+            label={i18n.t('inventory.furni.filter.type', 'Type')}
+            value={inventory.typeFilter}
+            options={inventory.typeFilters.map(value => ({
+                value,
+                label: typeFilterLabel(value),
+            }))}
+            onchange={(value: InventoryTypeFilterEnum) =>
+                inventory.setTypeFilter(value)}
+        />
+    </div>
+</Border>

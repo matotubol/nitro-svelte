@@ -1,6 +1,7 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
     import { TimerBag } from '#base/lib/TimerBag';
+    import ScrollArea from '#base/ui/ScrollArea.svelte';
 
     import { navigator } from '../navigator.state.svelte';
     import NavigatorResultBlock from './NavigatorResultBlock.svelte';
@@ -24,53 +25,22 @@
     });
 </script>
 
-<div class="results">
-    <div class="scroll">
+<div class="relative h-full min-h-0">
+    <ScrollArea class="flex h-full flex-col gap-0.5 pr-0.5">
         {#each navigator.blocks as block, index (`${block.searchCode}-${index}`)}
             <NavigatorResultBlock {block} />
         {/each}
 
         {#if navigator.hasSearched && !navigator.blocks.length}
-            <p class="empty">
+            <p class="m-0 px-1 py-4 text-center text-[11px] text-[#666]">
                 {i18n.t('navigator.search.returned.no.results', 'No rooms found')}
             </p>
         {/if}
-    </div>
+    </ScrollArea>
 
     {#if navigator.isSearching}
         <!-- `search_waiting_for_results_mask`: the previous list stays readable underneath -->
-        <div class="mask"></div>
+        <div class="absolute inset-0 cursor-progress bg-[#eceae0]/75"></div>
     {/if}
 </div>
 
-<style>
-    .results {
-        position: relative;
-        min-height: 0;
-        flex: 1 1 auto;
-    }
-
-    .scroll {
-        display: flex;
-        height: 100%;
-        flex-direction: column;
-        gap: 2px;
-        overflow-y: auto;
-        padding-right: 2px;
-    }
-
-    .empty {
-        margin: 0;
-        padding: 16px 4px;
-        color: rgb(255 255 255 / 0.5);
-        font-size: 11px;
-        text-align: center;
-    }
-
-    .mask {
-        position: absolute;
-        inset: 0;
-        background: rgb(0 0 0 / 0.35);
-        cursor: progress;
-    }
-</style>

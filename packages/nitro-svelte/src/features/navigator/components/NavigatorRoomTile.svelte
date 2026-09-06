@@ -1,5 +1,6 @@
 <script lang="ts">
     import { roomEntry } from '#base/core/room/roomEntry.state.svelte';
+    import Border from '#base/ui/Border.svelte';
 
     import { navigator } from '../navigator.state.svelte';
     import type { NavigatorRoom } from '../navigatorRoom';
@@ -39,19 +40,38 @@
     };
 </script>
 
-<div class="tile">
-    <button type="button" class="enter" title={room.name} onclick={() => roomEntry.visit(room)}>
-        <span class="thumb">
+<Border
+    variant={10}
+    tint="#ebe9df"
+    class="relative h-[146px] w-[122px] shrink-0 overflow-hidden hover:brightness-105"
+>
+    <button
+        type="button"
+        class="block h-full w-full cursor-pointer border-0 bg-transparent p-0 text-left"
+        title={room.name}
+        onclick={() => roomEntry.visit(room)}
+    >
+        <span
+            class="absolute top-[6px] left-[7px] flex h-[108px] w-[108px] items-center justify-center overflow-hidden border border-black bg-black"
+        >
             <img
-                src={thumbnailFailed ? NAVIGATOR_ROOM_THUMBNAIL_PLACEHOLDER : thumbnailUrl}
+                class="h-[106px] w-[106px] object-cover [image-rendering:pixelated]"
+                src={thumbnailFailed
+                    ? NAVIGATOR_ROOM_THUMBNAIL_PLACEHOLDER
+                    : thumbnailUrl}
                 alt=""
                 onerror={() => (thumbnailFailed = true)}
             />
         </span>
-        <span class="name">{room.name}</span>
+        <span
+            class="absolute top-[116px] left-[3px] line-clamp-2 w-[95px] text-[11px] leading-[14px] font-bold text-[#333]"
+            >{room.name}</span
+        >
     </button>
 
-    <span class="overlay top">
+    <span
+        class="pointer-events-none absolute bottom-[35px] left-[8px] flex items-center gap-[3px]"
+    >
         <NavigatorUserCount population={room.population} playersMax={room.playersMax} />
         {#if doorIcon}
             <span class="habbo-icon {doorIcon}"></span>
@@ -59,102 +79,22 @@
     </span>
 
     {#if badgeUrl && !badgeFailed}
-        <span class="overlay badge">
-            <img src={badgeUrl} alt="" onerror={() => (badgeFailed = true)} />
+        <span class="pointer-events-none absolute top-0 left-[4px] flex items-center">
+            <img
+                class="[image-rendering:pixelated]"
+                src={badgeUrl}
+                alt=""
+                onerror={() => (badgeFailed = true)}
+            />
         </span>
     {/if}
 
-    <button type="button" class="info" aria-label={room.name} onclick={openInfo}>
+    <button
+        type="button"
+        class="absolute top-[120px] right-[5px] flex cursor-pointer items-center border-0 bg-transparent p-0 opacity-70 hover:opacity-100"
+        aria-label={room.name}
+        onclick={openInfo}
+    >
         <span class="habbo-icon icon-navigator-info"></span>
     </button>
-</div>
-
-<style>
-    .tile {
-        position: relative;
-        width: 110px;
-        border: 1px solid rgb(0 0 0 / 0.35);
-        border-radius: 4px;
-        background: rgb(255 255 255 / 0.08);
-        overflow: hidden;
-    }
-
-    .tile:hover {
-        background: rgb(255 255 255 / 0.16);
-    }
-
-    .enter {
-        display: block;
-        width: 100%;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        color: inherit;
-        cursor: pointer;
-        text-align: left;
-    }
-
-    .thumb {
-        display: flex;
-        height: 74px;
-        align-items: center;
-        justify-content: center;
-        background: rgb(0 0 0 / 0.3);
-        overflow: hidden;
-    }
-
-    .thumb img {
-        max-width: 100%;
-        max-height: 100%;
-        image-rendering: pixelated;
-    }
-
-    .name {
-        display: block;
-        padding: 3px 4px;
-        overflow: hidden;
-        color: #ffffff;
-        font-size: 11px;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .overlay {
-        position: absolute;
-        display: flex;
-        align-items: center;
-        gap: 3px;
-        pointer-events: none;
-    }
-
-    .overlay.top {
-        top: 3px;
-        left: 3px;
-    }
-
-    .overlay.badge {
-        top: 3px;
-        right: 3px;
-    }
-
-    .overlay.badge img {
-        image-rendering: pixelated;
-    }
-
-    .info {
-        position: absolute;
-        right: 2px;
-        bottom: 2px;
-        display: flex;
-        align-items: center;
-        padding: 0 2px;
-        border: 0;
-        background: transparent;
-        cursor: pointer;
-        opacity: 0.55;
-    }
-
-    .info:hover {
-        opacity: 1;
-    }
-</style>
+</Border>

@@ -15,9 +15,6 @@
 
     const { node }: Props = $props();
 
-    /** the tab is depth 0, so a row directly under it indents by nothing */
-    const indent = $derived((node.depth - 1) * 12);
-
     const children = $derived(node.children.filter(child => child.visible));
     const isOpen = $derived(catalog.isOpen(node));
     const isActive = $derived(catalog.isActive(node));
@@ -31,74 +28,34 @@
 
 <button
     type="button"
-    class="item"
-    class:active={isActive}
-    style:padding-left="{4 + indent}px"
+    class="group relative block h-[21px] w-full shrink-0 cursor-pointer border-0 bg-transparent p-0 text-left text-[11px] font-bold focus-visible:outline-2 focus-visible:-outline-offset-2"
     aria-current={isActive ? 'page' : undefined}
     aria-expanded={children.length ? isOpen : undefined}
     onclick={() => catalog.activate(node)}
 >
-    {#if iconUrl}
-        <img class="icon" src={iconUrl} alt="" />
-    {/if}
-    <span class="label">{node.title}</span>
+    <span
+        class={['absolute top-0 right-0 left-px bg-[#82d1ed] group-hover:block', isActive ? 'block' : 'hidden']}
+        style:height={node.depth === 1 ? '20px' : '19px'}
+    >
+        <span class="absolute top-0.5 right-0 left-0 bg-[#63c5e9]" style:height={node.depth === 1 ? '16px' : '15px'}></span>
+    </span>
+    <span class="absolute grid size-5 place-items-center overflow-hidden" style:left="{node.depth === 1 ? 0 : 15}px" style:top="{node.depth === 1 ? 1 : 0}px">
+        {#if iconUrl}<img class="pixel-art max-w-none" src={iconUrl} alt="" />{/if}
+    </span>
+    <span
+        class={['absolute right-[18px] h-[17px] truncate leading-[17px] group-hover:text-white', isActive ? 'text-white' : node.depth === 1 ? 'text-[#666]' : 'text-[#52819a] italic']}
+        style:left="{node.depth === 1 ? 26 : 42}px"
+        style:top="{node.depth === 1 ? 2 : 1}px"
+    >{node.title}</span>
     {#if children.length}
-        <span
-            class="habbo-icon disclosure"
-            class:icon-tri-arrow-down={isOpen}
-            class:icon-tri-arrow-right={!isOpen}
-        ></span>
+        <span class="absolute top-[6px] left-[145px] size-[15px]">
+            <span class="habbo-icon pixel-art absolute top-0 left-0 brightness-[0.6]" aria-hidden="true" class:icon-tri-arrow-down={isOpen} class:icon-tri-arrow-right={!isOpen}></span>
+        </span>
     {/if}
 </button>
-
-{#if isOpen}
+{#if isOpen && children.length}
     {#each children as child (child.key)}
         <CatalogNavigationItem node={child} />
     {/each}
 {/if}
 
-<style>
-    .item {
-        display: flex;
-        height: 21px;
-        flex: 0 0 auto;
-        align-items: center;
-        gap: 4px;
-        padding: 0 4px;
-        border: 0;
-        background: transparent;
-        color: rgb(255 255 255 / 0.65);
-        font-size: 11px;
-        text-align: left;
-        cursor: pointer;
-    }
-
-    .item:hover {
-        background: rgb(255 255 255 / 0.1);
-        color: #ffffff;
-    }
-
-    .item.active {
-        background: rgb(255 255 255 / 0.16);
-        color: #ffffff;
-        font-weight: 700;
-    }
-
-    .icon {
-        flex: 0 0 auto;
-        image-rendering: pixelated;
-    }
-
-    .label {
-        min-width: 0;
-        flex: 1 1 auto;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .disclosure {
-        flex: 0 0 auto;
-        opacity: 0.7;
-    }
-</style>

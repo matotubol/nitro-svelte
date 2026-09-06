@@ -7,6 +7,7 @@
     import { roomLifecycleHandler } from '#base/core/room/handlers/roomLifecycle.handler.svelte';
     import { roomMovementHandler } from '#base/core/room/handlers/roomMovement.handler.svelte';
     import { roomRightsHandler } from '#base/core/room/handlers/roomRights.handler.svelte';
+    import { roomModerationHandler } from '#base/core/room/handlers/roomModeration.handler.svelte';
     import { roomStackHeightsHandler } from '#base/core/room/handlers/roomStackHeights.handler.svelte';
     import { roomUsersHandler } from '#base/core/room/handlers/roomUsers.handler.svelte';
     import { userHandler } from '#base/core/user/user.handler.svelte';
@@ -15,11 +16,13 @@
     import { user } from '#base/core/user/user.state.svelte';
     import { wallet } from '#base/core/user/wallet.state.svelte';
     import GpuStatsOverlay from '#base/core/diagnostics/GpuStatsOverlay.svelte';
-    import ChatView from '#base/features/chat';
+    import { room } from '#base/core/room/room.state.svelte';
     import {
+        ChatView,
+        ChatInput,
         RoomDoorbellView,
         RoomDoorView,
-        RoomWidgetsView,
+        RoomOverlaysView,
     } from '#base/features/room';
 
     import FeatureHost from './FeatureHost.svelte';
@@ -36,6 +39,7 @@
     roomLifecycleHandler();
     roomEntryHandler();
     roomRightsHandler();
+    roomModerationHandler();
     roomFurnitureHandler();
     roomStackHeightsHandler();
     roomUsersHandler();
@@ -68,14 +72,20 @@
 >
     <!-- not a window: mounted unconditionally so its packet handlers are live
          before room entry, and inside #ui-container for the window z-index stack -->
-    <RoomWidgetsView />
+    <RoomOverlaysView />
     <ChatView />
     <!-- door prompts and the doorbell are not windows: the server forwards players into
          locked rooms, and rights holders answer the bell, with everything else closed -->
     <RoomDoorView />
     <RoomDoorbellView />
     <FeatureHost />
-    <ToolbarView />
+    <ToolbarView>
+        {#snippet chat()}
+            {#key room.stage}
+                {#if room.isInRoom}<ChatInput />{/if}
+            {/key}
+        {/snippet}
+    </ToolbarView>
     <GameDataBanner />
     <ReconnectOverlay />
     <!-- dev-only, self-gated on config renderer.debug.gpuStats -->

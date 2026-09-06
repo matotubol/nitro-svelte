@@ -33,10 +33,20 @@
     };
 </script>
 
-<div class="row" class:tinted={index % 2 === 0}>
-    <button type="button" class="enter" title={room.name} onclick={() => roomEntry.visit(room)}>
+<div
+    class={[
+        'flex h-[22px] shrink-0 items-center gap-1 rounded-sm px-1 hover:bg-[#cde8f0]',
+        index % 2 === 0 && 'bg-[#eceae0]',
+    ]}
+>
+    <button
+        type="button"
+        class="flex min-w-0 flex-1 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left"
+        title={room.name}
+        onclick={() => roomEntry.visit(room)}
+    >
         <NavigatorUserCount population={room.population} playersMax={room.playersMax} />
-        <span class="name">{room.name}</span>
+        <span class="min-w-0 flex-1 truncate text-[11px] text-[#333]">{room.name}</span>
         {#if doorIcon}
             <span class="habbo-icon {doorIcon}"></span>
         {/if}
@@ -44,65 +54,12 @@
             <span class="habbo-icon icon-navigator-room-group"></span>
         {/if}
     </button>
-    <button type="button" class="info" aria-label={room.name} onclick={openInfo}>
+    <button
+        type="button"
+        class="flex shrink-0 cursor-pointer items-center border-0 bg-transparent px-0.5 opacity-70 hover:opacity-100"
+        aria-label={room.name}
+        onclick={openInfo}
+    >
         <span class="habbo-icon icon-navigator-info"></span>
     </button>
 </div>
-
-<style>
-    .row {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        height: 20px;
-        padding: 0 4px;
-        border-radius: 2px;
-    }
-
-    .row.tinted {
-        background: rgb(255 255 255 / 0.06);
-    }
-
-    .row:hover {
-        background: rgb(255 255 255 / 0.14);
-    }
-
-    .enter {
-        display: flex;
-        min-width: 0;
-        flex: 1 1 auto;
-        align-items: center;
-        gap: 4px;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        color: inherit;
-        cursor: pointer;
-        text-align: left;
-    }
-
-    .name {
-        min-width: 0;
-        flex: 1 1 auto;
-        overflow: hidden;
-        color: #ffffff;
-        font-size: 11px;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .info {
-        display: flex;
-        flex: 0 0 auto;
-        align-items: center;
-        padding: 0 2px;
-        border: 0;
-        background: transparent;
-        cursor: pointer;
-        opacity: 0.55;
-    }
-
-    .info:hover {
-        opacity: 1;
-    }
-</style>

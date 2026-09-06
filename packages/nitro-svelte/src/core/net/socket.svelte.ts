@@ -183,6 +183,11 @@ export class SocketClient {
             return;
         }
 
+        // An explicit ticket starts a new login and may belong to another player.
+        // Discard the previous login before opening the transport; tokens issued
+        // by this login still take priority on subsequent automatic reconnects.
+        if (opts.ssoTicket) this.clearReconnectToken();
+
         this.opts = opts;
         this.openConnection();
     }

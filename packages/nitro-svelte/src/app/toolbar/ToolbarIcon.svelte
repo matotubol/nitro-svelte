@@ -1,6 +1,8 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
 
+    import { TOOLBAR_ICON_LAYOUT } from './toolbarIconLayout';
+
     import Tooltip from '#base/ui/Tooltip.svelte';
 
     type Props = {
@@ -25,6 +27,18 @@
         ref = $bindable(),
         children,
     }: Props = $props();
+    const layout = $derived(
+        TOOLBAR_ICON_LAYOUT[icon] ?? {
+            height: 41,
+            x: 0,
+            y: 0,
+            width: 45,
+            bitmapHeight: 41,
+        },
+    );
+    const geometry = $derived(
+        `--icon-hit-height:${layout.height}px;--icon-x:${layout.x}px;--icon-y:${layout.y}px;--icon-bitmap-width:${layout.width}px;--icon-bitmap-height:${layout.bitmapHeight}px`,
+    );
 </script>
 
 <!--
@@ -39,24 +53,32 @@
         <button
             bind:this={ref}
             type="button"
-            class="toolbar-icon {icon}"
+            class="toolbar-icon"
+            style={geometry}
             aria-label={label}
             aria-expanded={expanded}
             aria-controls={controls}
             {onclick}
         >
-            {@render children?.()}
+            <span class="toolbar-bitmap"
+                ><span class="toolbar-art {icon}">{@render children?.()}</span></span
+            >
         </button>
     </Tooltip>
 {:else}
-    <span bind:this={ref} class="toolbar-icon {icon}" aria-hidden="true">
-        {@render children?.()}
+    <span bind:this={ref} class="toolbar-icon" style={geometry} aria-hidden="true">
+        <span class="toolbar-bitmap"
+            ><span class="toolbar-art {icon}">{@render children?.()}</span></span
+        >
     </span>
 {/if}
 
 <style>
     .toolbar-icon {
-        display: inline-block;
+        position: relative;
+        display: block;
+        width: var(--toolbar-icon-width, 45px);
+        height: var(--icon-hit-height);
         flex-shrink: 0;
         padding: 0;
         border: 0;
@@ -68,6 +90,22 @@
            the browser upscales them on a HiDPI screen */
         image-rendering: pixelated;
         filter: drop-shadow(1px 1px 0 rgb(0 0 0 / 0.3));
+    }
+
+    .toolbar-bitmap {
+        position: absolute;
+        left: var(--icon-x);
+        top: var(--icon-y);
+        width: var(--icon-bitmap-width);
+        height: var(--icon-bitmap-height);
+        display: grid;
+        place-items: center;
+    }
+
+    .toolbar-art {
+        display: block;
+        background-repeat: no-repeat;
+        background-position: center;
     }
 
     button.toolbar-icon {

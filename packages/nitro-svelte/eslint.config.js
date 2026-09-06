@@ -375,7 +375,7 @@ export default defineConfig([
             'no-restricted-imports': imports({ groups: [I.features, I.app, I.game] }),
         },
     },
-    // theme/ is css-only today; the override stays so a future script inherits the bans
+    // Skin metadata and shared controls stay independent of feature modules and app/.
     {
         files: ['src/theme/**', 'src/ui/**'],
         rules: { 'no-restricted-imports': imports({ groups: [I.features, I.app] }) },

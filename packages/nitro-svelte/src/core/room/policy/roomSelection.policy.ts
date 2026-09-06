@@ -11,6 +11,7 @@ import type { RoomPolicyModule } from './RoomPolicy';
  */
 export const roomSelectionPolicy: RoomPolicyModule = ctx => {
     const stage = ctx.stage;
+    let objectClickId: number | undefined;
 
     ctx.on('object-mouse', event => {
         // a pick owns the whole gesture: clicking a member of the answer is not
@@ -24,25 +25,44 @@ export const roomSelectionPolicy: RoomPolicyModule = ctx => {
                 // a click on the room reads as "clicked away" — except while build mode
                 // has an operation in flight, where it is the click that commits it
                 if (category === RoomObjectCategoryEnum.Room) {
+                    // The floor behind furniture receives the same click. It must
+                    // not dismiss the infostand opened by that object.
+                    if (event.eventId > 0 && event.eventId === objectClickId) return;
                     if (!roomSelection.isOperationActive) roomSelection.deselect(stage);
 
                     return;
                 }
+
+                if (
+                    category === RoomObjectCategoryEnum.Floor ||
+                    category === RoomObjectCategoryEnum.Wall ||
+                    category === RoomObjectCategoryEnum.Unit
+                )
+                    objectClickId = event.eventId;
 
                 // modifier-key clicks (rotate, pick up) select first either way
                 roomSelection.select(stage, event.objectId, category);
 
                 return;
             case RoomObjectMouseEvent.DOUBLE_CLICK:
-                stage.events.emit('object-double-clicked', { objectId: event.objectId, category });
+                stage.events.emit('object-double-clicked', {
+                    objectId: event.objectId,
+                    category,
+                });
 
                 return;
             case RoomObjectMouseEvent.MOUSE_ENTER:
-                stage.events.emit('object-roll-over', { objectId: event.objectId, category });
+                stage.events.emit('object-roll-over', {
+                    objectId: event.objectId,
+                    category,
+                });
 
                 return;
             case RoomObjectMouseEvent.MOUSE_LEAVE:
-                stage.events.emit('object-roll-out', { objectId: event.objectId, category });
+                stage.events.emit('object-roll-out', {
+                    objectId: event.objectId,
+                    category,
+                });
 
                 return;
         }

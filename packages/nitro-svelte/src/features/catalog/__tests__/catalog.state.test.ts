@@ -237,27 +237,39 @@ describe('catalog purchase', () => {
         expect(catalog.alert).toEqual({ kind: 'clubRequired' });
     });
 
-    it('names the empty purse rather than opening a doomed confirmation', () => {
-        wallet.setCredits(5);
-        selectOffer(offer({ priceInCredits: 10 }));
+    it('submits purchases with empty displayed purses for the server to authorize', () => {
+        wallet.setCredits(0);
+        selectOffer(
+            offer({ priceInCredits: 10, priceInActivityPoints: 20, priceInSilver: 5 }),
+        );
 
         catalog.openPurchase();
 
+        expect(catalog.confirmation).toBeDefined();
+        expect(catalog.alert).toBeUndefined();
+        catalog.confirmPurchase();
+        expect(catalog.isPurchasePending).toBe(true);
+        catalog.purchaseSucceeded(700);
         expect(catalog.confirmation).toBeUndefined();
-        expect(catalog.alert).toEqual({
-            kind: 'notEnough',
-            currency: { kind: 'credits' },
-        });
+        expect(wallet.credits).toBe(0);
     });
 
-    it('prices a bundle by the quantity when checking the purse', () => {
+    it('preserves bundle quantity and displays an affordability refusal from the server', () => {
         wallet.setCredits(15);
         selectOffer(offer({ priceInCredits: 10, bundlePurchaseAllowed: true }));
 
         catalog.setQuantity(2);
         catalog.openPurchase();
 
-        expect(catalog.alert?.kind).toBe('notEnough');
+        expect(catalog.confirmation?.quantity).toBe(2);
+        expect(catalog.alert).toBeUndefined();
+        catalog.confirmPurchase();
+        catalog.purchaseFailed({ kind: 'notEnough', currency: { kind: 'credits' } });
+        expect(catalog.isPurchasePending).toBe(false);
+        expect(catalog.alert).toEqual({
+            kind: 'notEnough',
+            currency: { kind: 'credits' },
+        });
     });
 
     it('ignores a quantity on an offer the server does not let you bundle', () => {

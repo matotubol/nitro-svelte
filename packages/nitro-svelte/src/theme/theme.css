@@ -1,4 +1,9 @@
-@theme {
+/* Skin IDs are selected at runtime, so their image variables must survive pruning. */
+@theme static {
+    --button-2-default-src: url('/assets/images/button/2-default.png');
+    --button-2-hovering-src: url('/assets/images/button/2-hovering.png');
+    --button-2-pressed-src: url('/assets/images/button/2-pressed.png');
+    --button-2-disabled-src: url('/assets/images/button/2-disabled.png');
     --border-0-default-src: url('/assets/images/border/0-default.png');
     --border-1-default-src: url('/assets/images/border/1-default.png');
     --border-2-default-src: url('/assets/images/border/2-default.png');

@@ -45,9 +45,9 @@
     };
 </script>
 
-<div class="search-bar">
+<div class="relative h-full">
     <select
-        class="nitro-field filter-type"
+        class="absolute top-[10px] left-1 h-6 w-[116px] shrink-0 rounded border border-[#999] bg-white py-0 pr-5 pl-1 text-[11px] text-[#333]"
         aria-label={i18n.t('navigator.filter.anything', 'Anything')}
         value={type}
         onchange={changeType}
@@ -57,10 +57,14 @@
         {/each}
     </select>
 
-    <div class="field">
+    <div class="absolute top-[10px] left-[133px] w-[235px]">
         <SearchInput
+            variant={4}
             bind:value={text}
-            placeholder={i18n.t('navigator.filter.input.placeholder', 'filter rooms by...')}
+            placeholder={i18n.t(
+                'navigator.filter.input.placeholder',
+                'filter rooms by...',
+            )}
             onsubmit={submit}
             onclear={() => navigator.searchWithFilter(type, '')}
         />
@@ -71,7 +75,7 @@
     {#if navigator.filterText.length}
         <button
             type="button"
-            class="refresh"
+            class="absolute top-[10px] left-[375px] flex h-[23px] w-[25px] shrink-0 cursor-pointer items-center justify-center rounded border border-[#568444] bg-[#7cc561] hover:bg-[#8fd473]"
             aria-label={i18n.t('navigator.refresh', 'Refresh')}
             onclick={() => navigator.refresh()}
         >
@@ -80,36 +84,3 @@
     {/if}
 </div>
 
-<style>
-    .search-bar {
-        display: flex;
-        flex: 0 0 auto;
-        align-items: center;
-        gap: 4px;
-    }
-
-    .filter-type {
-        width: 90px;
-        flex: 0 0 auto;
-    }
-
-    .field {
-        min-width: 0;
-        flex: 1 1 auto;
-    }
-
-    .refresh {
-        display: flex;
-        flex: 0 0 auto;
-        align-items: center;
-        padding: 3px 4px;
-        border: 1px solid rgb(0 0 0 / 0.4);
-        border-radius: 3px;
-        background: #7cc561;
-        cursor: pointer;
-    }
-
-    .refresh:hover {
-        background: #8fd473;
-    }
-</style>

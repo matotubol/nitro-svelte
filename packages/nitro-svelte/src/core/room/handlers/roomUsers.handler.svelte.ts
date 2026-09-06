@@ -58,6 +58,8 @@ const toRoomUnit = (avatar: IRoomAvatar): RoomUnit => ({
     figure: avatar.figure,
     gender: genderOf(avatar) ?? AvatarGenderType.Unisex,
     userType: avatar.avatarType,
+    activityPoints: (avatar as IRoomAvatar & { activityPoints?: number })
+        .activityPoints,
 });
 
 export const roomUsersHandler = (): void => {
@@ -93,9 +95,15 @@ export const roomUsersHandler = (): void => {
     listen(UserUpdateMessage, data => {
         const stage = room.stage;
 
-        if (!stage) return;
-
         for (const update of data.updates) {
+            const status = parseUserStatus(update.actions);
+            const level = Number(status.flatControl);
+            roomUnits.setControllerLevel(
+                update.objectId,
+                Number.isSafeInteger(level) && level >= 0 ? level : 0,
+            );
+            if (!stage) continue;
+
             stage.update.updateUser(
                 update.objectId,
                 unitLocation(
@@ -112,8 +120,6 @@ export const roomUsersHandler = (): void => {
                 new Vector3d(update.bodyRotation),
                 update.headRotation,
             );
-
-            const status = parseUserStatus(update.actions);
 
             // always written, including the '' clear: flat control is sticky on the
             // room object, so a tick that stops reporting it has to say so
@@ -138,6 +144,7 @@ export const roomUsersHandler = (): void => {
                 );
             }
         }
+        roomUnits.notifyAvatarStateChanged();
     });
 
     listen(UserChangeMessage, data => {
@@ -160,6 +167,7 @@ export const roomUsersHandler = (): void => {
             RoomObjectVariableEnum.FigureDance,
             data.danceStyle,
         );
+        roomUnits.notifyAvatarStateChanged();
     });
 
     listen(ExpressionMessage, data => {
@@ -187,6 +195,7 @@ export const roomUsersHandler = (): void => {
     });
 
     listen(CarryObjectMessage, data => {
+        roomUnits.setCarryItem(data.objectId, data.itemType);
         room.stage?.update.updateUserAction(
             data.objectId,
             RoomObjectVariableEnum.FigureCarryObject,
@@ -203,6 +212,7 @@ export const roomUsersHandler = (): void => {
     });
 
     listen(AvatarEffectMessage, data => {
+        roomUnits.setEffect(data.objectId, data.effectId);
         room.stage?.update.updateUserEffect(
             data.objectId,
             data.effectId,

@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import {
+    avatarMenuPermissions,
+    type AvatarMenuContext,
+} from '../avatarMenuPermissions';
+
+const own: AvatarMenuContext = {
+    active: true,
+    self: true,
+    spectator: false,
+    clubLevel: 0,
+    effect: 0,
+    dancing: false,
+    posture: 'std',
+    canStandUp: false,
+    sittingEnabled: true,
+};
+
+describe('AS3 avatar action permissions', () => {
+    it('shows 67 only with its hotel flag and enables it for an effect-free club member', () => {
+        expect(avatarMenuPermissions({ ...own, clubLevel: 1 })['67'].visible).toBe(
+            false,
+        );
+        const member = { ...own, clubLevel: 1, sixSevenEnabled: true };
+        expect(avatarMenuPermissions(member)['67'].enabled).toBe(true);
+        expect(avatarMenuPermissions({ ...member, effect: 29 })['67'].enabled).toBe(
+            false,
+        );
+    });
+    it('offers signs only to self when the hotel enables them', () => {
+        expect(avatarMenuPermissions(own).sign_0.visible).toBe(false);
+        expect(
+            avatarMenuPermissions({ ...own, signsEnabled: true }).sign_17.enabled,
+        ).toBe(true);
+        expect(
+            avatarMenuPermissions({ ...own, signsEnabled: true, self: false }).sign_17
+                .visible,
+        ).toBe(false);
+    });
+    it('separates own expressions from peer whisper', () => {
+        expect(avatarMenuPermissions(own).whisper.visible).toBe(false);
+        const peer = avatarMenuPermissions({ ...own, self: false });
+        expect(
+            Object.entries(peer)
+                .filter(([, row]) => row.visible)
+                .map(([id]) => id),
+        ).toEqual(['whisper']);
+    });
+    it('allows no interaction after teardown or in spectator mode', () => {
+        for (const context of [
+            { ...own, active: false },
+            { ...own, spectator: true },
+        ])
+            expect(
+                Object.values(avatarMenuPermissions(context)).some(row => row.enabled),
+            ).toBe(false);
+    });
+    it('swaps free dance for stop after the server confirms dancing', () => {
+        expect(avatarMenuPermissions(own).dance.enabled).toBe(true);
+        const dancing = avatarMenuPermissions({ ...own, dancing: true });
+        expect(dancing.dance.visible).toBe(false);
+        expect(dancing.dance_stop.enabled).toBe(true);
+    });
+    it('restricts club dances and expressions to the source club membership gate', () => {
+        expect(avatarMenuPermissions(own).dance_2.visible).toBe(false);
+        expect(avatarMenuPermissions({ ...own, clubLevel: 1 }).dance_2.enabled).toBe(
+            true,
+        );
+        expect(avatarMenuPermissions(own).laugh.enabled).toBe(false);
+        expect(avatarMenuPermissions({ ...own, clubLevel: 2 }).laugh.enabled).toBe(
+            true,
+        );
+    });
+    it('disables movement expressions for effects and swimming but preserves idle', () => {
+        for (const effect of [29, 30, 185]) {
+            const rows = avatarMenuPermissions({ ...own, clubLevel: 2, effect });
+            expect(rows.wave.enabled).toBe(false);
+            expect(rows.sit.visible).toBe(false);
+            expect(rows.laugh.enabled).toBe(false);
+            expect(rows.dance_1.enabled).toBe(false);
+            expect(rows.idle.enabled).toBe(true);
+        }
+    });
+    it('only offers sitting from standing and standing when the engine permits it', () => {
+        expect(avatarMenuPermissions(own).sit.visible).toBe(true);
+        const seated = avatarMenuPermissions({
+            ...own,
+            posture: 'sit',
+            canStandUp: true,
+        });
+        expect(seated.sit.visible).toBe(false);
+        expect(seated.stand.visible).toBe(true);
+        expect(
+            avatarMenuPermissions({ ...own, sittingEnabled: false }).sit.visible,
+        ).toBe(false);
+    });
+});

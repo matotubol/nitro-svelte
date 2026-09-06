@@ -30,116 +30,43 @@
 </script>
 
 {#if offer}
-    <div class="preview">
-        <div class="artwork">
+    <div
+        class="relative flex h-full w-full flex-col items-center justify-center gap-1.5 bg-black p-1.5 text-white"
+    >
+        <!-- Product icons remain the fallback until the renderer preview is connected. -->
+        <div class="flex min-h-0 flex-1 flex-wrap items-center justify-center gap-2">
             {#each products as entry (entry.key)}
-                <span class="product" class:single={products.length === 1}>
+                <span class="relative grid place-items-center">
                     {#if entry.iconUrl}
-                        <img src={entry.iconUrl} alt={entry.product.name} />
+                        <img
+                            class="max-h-24 max-w-24 [image-rendering:pixelated]"
+                            src={entry.iconUrl}
+                            alt={entry.product.name}
+                        />
                     {/if}
                     {#if entry.product.productCount > 1}
-                        <span class="count">{entry.product.productCount}x</span>
+                        <span
+                            class="absolute -right-1 -bottom-1 rounded bg-black/65 px-1 text-[10px] font-bold"
+                            >{entry.product.productCount}x</span
+                        >
                     {/if}
                 </span>
             {/each}
         </div>
-
-        <span class="name">{offer.name}</span>
-
+        <span class="absolute top-[22px] left-[5px] max-w-[175px] text-xs font-bold"
+            >{offer.name}</span
+        >
         {#if offer.product.isUnique}
-            <span class="unique">
+            <span class="shrink-0 text-[10px] text-amber-400">
                 {i18n.t('catalog.limited_edition_left', 'Limited edition')}
                 {offer.product.uniqueLeft}/{offer.product.uniqueSize}
             </span>
         {/if}
     </div>
 {:else}
-    <div class="empty">
-        <span
-            >{i18n.t(
-                'catalog.purchase.select.info',
-                'Select an item to see it here',
-            )}</span
-        >
+    <div
+        class="flex h-full items-center justify-center bg-black p-1.5 text-center text-[11px] text-white/60"
+    >
+        {i18n.t('catalog.purchase.select.info', 'Select an item to see it here')}
     </div>
 {/if}
-
-<style>
-    .preview,
-    .empty {
-        display: flex;
-        width: 100%;
-        height: 100%;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        padding: 6px;
-    }
-
-    .empty {
-        color: rgb(255 255 255 / 0.45);
-        font-size: 11px;
-        text-align: center;
-    }
-
-    .artwork {
-        display: flex;
-        min-height: 0;
-        flex: 1 1 auto;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-    }
-
-    .product {
-        position: relative;
-        display: grid;
-        place-items: center;
-    }
-
-    .product img {
-        max-width: 96px;
-        max-height: 96px;
-        image-rendering: pixelated;
-    }
-
-    /* a single product gets the whole pane; a bundle shares it and stays smaller */
-    .product.single img {
-        max-width: 128px;
-        max-height: 128px;
-        transform: scale(1.5);
-        transform-origin: center;
-    }
-
-    .count {
-        position: absolute;
-        right: -4px;
-        bottom: -4px;
-        padding: 0 3px;
-        border-radius: 3px;
-        background: rgb(0 0 0 / 0.65);
-        color: #ffffff;
-        font-size: 10px;
-        font-weight: 700;
-    }
-
-    .name {
-        flex: 0 0 auto;
-        max-width: 100%;
-        overflow: hidden;
-        color: #ffffff;
-        font-size: 12px;
-        font-weight: 700;
-        text-align: center;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .unique {
-        flex: 0 0 auto;
-        color: #ffb11b;
-        font-size: 10px;
-    }
-</style>

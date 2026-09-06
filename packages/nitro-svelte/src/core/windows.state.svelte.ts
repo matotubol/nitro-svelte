@@ -4,7 +4,7 @@ const BASE_FRAME_Z_INDEX = 100;
 export type FeatureWindowName = 'catalog' | 'inventory' | 'navigator' | 'wired';
 
 /** Panels that mount themselves and only borrow open/close + stacking. Owner in the comment. */
-export type PanelWindowName = 'roomInfostand'; // features/room/widgets infostand
+export type PanelWindowName = 'roomInfostand'; // features/room/infostand
 
 /** Every name windows.visible may hold. A typo is a compile error, not a window that silently never opens. */
 export type WindowName = FeatureWindowName | PanelWindowName;
@@ -47,11 +47,12 @@ export class WindowsState {
         const index = this.visible.indexOf(name);
 
         if (index >= 0) this.visible.splice(index, 1);
-        else this.visible.push(name);
+        else this.show(name);
     }
 
     show(name: WindowName): void {
         if (this.visible.indexOf(name) === -1) this.visible.push(name);
+        this.bringToFront(name);
     }
 
     hide(name: WindowName): void {

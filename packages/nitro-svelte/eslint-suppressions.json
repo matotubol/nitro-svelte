@@ -34,12 +34,7 @@
       "count": 1
     }
   },
-  "src/core/room/roomUnits.state.svelte.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
-    }
-  },
-  "src/features/chat/components/ChatBubbleLayer.svelte": {
+  "src/features/room/chat/components/ChatBubbleLayer.svelte": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 4
     }

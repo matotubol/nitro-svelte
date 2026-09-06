@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Border from './Border.svelte';
     /*
      * A filter box with the flash client's trailing affordance: a pen while empty, a
      * cross once there is something to clear. Shared by the navigator's room filter and
@@ -13,6 +14,7 @@
      */
     type Props = {
         value: string;
+        variant?: 4 | 105;
         placeholder: string;
         oninput?: (value: string) => void;
         onsubmit?: () => void;
@@ -22,6 +24,7 @@
     let {
         value = $bindable(),
         placeholder,
+        variant,
         oninput,
         onsubmit,
         onclear,
@@ -48,11 +51,17 @@
     };
 </script>
 
-<div class="search-input">
+{#snippet field()}
     <input
         bind:this={input}
         bind:value
         type="text"
+        class={[
+            'min-w-0 flex-1 border-0 bg-transparent text-[11px] leading-4 outline-0',
+            variant !== undefined
+                ? 'text-[#666] placeholder:text-[#666]'
+                : 'text-white placeholder:text-white/40',
+        ]}
         aria-label={placeholder}
         {placeholder}
         oninput={event => oninput?.(event.currentTarget.value)}
@@ -60,59 +69,32 @@
     />
     <button
         type="button"
-        class="affordance"
+        class="flex size-5 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0"
         aria-label={placeholder}
         aria-hidden={value.length === 0}
         tabindex={value.length ? 0 : -1}
         onclick={clear}
     >
-        <span
-            class="habbo-icon"
-            class:icon-nav-close={value.length > 0}
-            class:icon-nav-small-pen={value.length === 0}
-        ></span>
+        <img
+            src={value.length > 0
+                ? '/assets/flash/navigator/icons/close.png'
+                : '/assets/flash/navigator/icons/small_pen.png'}
+            width={value.length > 0 ? 11 : 17}
+            height={value.length > 0 ? 12 : 18}
+            class="pixel-art shrink-0"
+            alt=""
+        />
     </button>
-</div>
+{/snippet}
 
-<style>
-    .search-input {
-        display: flex;
-        align-items: center;
-        gap: 2px;
-        min-width: 0;
-        padding: 1px 3px;
-        border: 1px solid rgb(0 0 0 / 0.4);
-        border-radius: 3px;
-        background: rgb(0 0 0 / 0.3);
-    }
-
-    input {
-        flex: 1 1 auto;
-        min-width: 0;
-        border: 0;
-        background: transparent;
-        color: #ffffff;
-        font-size: 11px;
-        line-height: 16px;
-        outline: 0;
-    }
-
-    input::placeholder {
-        color: rgb(255 255 255 / 0.4);
-    }
-
-    .affordance {
-        display: flex;
-        flex: 0 0 auto;
-        align-items: center;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        cursor: pointer;
-        opacity: 0.6;
-    }
-
-    .affordance:hover {
-        opacity: 1;
-    }
-</style>
+{#if variant !== undefined}
+    <Border {variant} class="flex h-6 min-w-0 items-center gap-0.5 py-0.5 pr-0.5 pl-1">
+        {@render field()}
+    </Border>
+{:else}
+    <div
+        class="flex min-w-0 items-center gap-0.5 rounded-[3px] border border-black/40 bg-black/30 px-[3px] py-px"
+    >
+        {@render field()}
+    </div>
+{/if}

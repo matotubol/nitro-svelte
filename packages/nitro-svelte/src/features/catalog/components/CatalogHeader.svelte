@@ -34,64 +34,31 @@
 </script>
 
 <div
-    class="header"
-    style:background-image={headerImageUrl ? `url(${headerImageUrl})` : undefined}
+    class="relative h-full w-full overflow-hidden bg-[#376275]"
 >
-    {#if iconUrl}
-        <img class="icon" src={iconUrl} alt="" />
+    <div class="absolute inset-0.5 bg-[#0e3f52]"></div>
+    {#if headerImageUrl}
+        <img
+            class="pointer-events-none absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 scale-200 opacity-10 grayscale [image-rendering:pixelated]"
+            src={headerImageUrl}
+            alt=""
+        />
     {/if}
-
-    <div class="copy">
-        <span class="title">{node?.title ?? ''}</span>
-        {#if description.length}
-            <span class="description">{description}</span>
-        {/if}
-    </div>
+    {#if iconUrl}
+        <div class="absolute top-[30px] left-6 grid h-[35px] w-10 place-items-center overflow-hidden">
+            <img
+                class="pixel-art max-w-none scale-200"
+                src={iconUrl}
+                alt=""
+            />
+        </div>
+    {/if}
+    <span class="absolute top-[11px] left-20 text-[20px] font-bold text-white">
+        {node?.title ?? ''}
+    </span>
+    {#if description.length}
+        <span class="absolute top-[34px] left-20 w-[475px] text-[11px] leading-[17px] text-white">
+            {description}
+        </span>
+    {/if}
 </div>
-
-<style>
-    .header {
-        position: relative;
-        display: flex;
-        height: 74px;
-        flex: 0 0 auto;
-        align-items: center;
-        gap: 8px;
-        padding: 0 10px;
-        border: 1px solid rgb(0 0 0 / 0.35);
-        border-radius: 4px;
-        background-color: rgb(0 0 0 / 0.25);
-        background-position: center;
-        background-repeat: no-repeat;
-        overflow: hidden;
-    }
-
-    .icon {
-        flex: 0 0 auto;
-        image-rendering: pixelated;
-        transform: scale(2);
-        transform-origin: center;
-    }
-
-    .copy {
-        display: flex;
-        min-width: 0;
-        flex-direction: column;
-        gap: 2px;
-    }
-
-    /* the art behind is arbitrary hotel imagery, so the copy carries its own contrast */
-    .title {
-        color: #ffffff;
-        font-size: 15px;
-        font-weight: 700;
-        text-shadow: 0 1px 2px rgb(0 0 0 / 0.85);
-    }
-
-    .description {
-        color: rgb(255 255 255 / 0.85);
-        font-size: 11px;
-        line-height: 14px;
-        text-shadow: 0 1px 2px rgb(0 0 0 / 0.85);
-    }
-</style>

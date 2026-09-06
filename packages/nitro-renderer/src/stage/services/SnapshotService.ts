@@ -390,7 +390,12 @@ export class SnapshotService {
 
         if (state > -1 || request.objectData) {
             const legacyState = request.objectData?.getLegacyString();
-            const updateState = legacyState?.length ? parseInt(legacyState) : state;
+            const updateState =
+                state > -1
+                    ? state
+                    : legacyState?.length
+                      ? parseInt(legacyState)
+                      : state;
 
             object.processUpdateMessage(
                 new ObjectDataUpdateMessage(updateState, request.objectData),

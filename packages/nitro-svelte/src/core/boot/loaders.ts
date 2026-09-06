@@ -5,6 +5,7 @@ import type {
 } from '@nitrodevco/nitro-api';
 import { NitroLogger } from '@nitrodevco/nitro-api';
 import {
+    GetAssetManager,
     GetAvatarRenderManager,
     GetNitroStage,
     GetRoomContentLoader,
@@ -162,6 +163,7 @@ export const loadProductData = async (): Promise<void> => {
 };
 
 export const loadAvatarAssets = async (signal?: AbortSignal): Promise<boolean> => {
+    const genericAssetUrl = config.getString('asset.urls.generic');
     const figureMapUrl = config.getString('figuremap.url');
     const effectMapUrl = config.getString('effectmap.url');
     const avatarAssetUrl = config.getString('asset.urls.avatar');
@@ -169,6 +171,7 @@ export const loadAvatarAssets = async (signal?: AbortSignal): Promise<boolean> =
     const figureDataUrl = config.getString('figuredata.url');
 
     if (
+        !genericAssetUrl ||
         !figureMapUrl ||
         !effectMapUrl ||
         !figureDataUrl ||
@@ -181,7 +184,7 @@ export const loadAvatarAssets = async (signal?: AbortSignal): Promise<boolean> =
 
     manager.init();
 
-    const [figureMap, effectMap, figureData] = await Promise.all([
+    const [figureMap, effectMap, figureData, additionsReady] = await Promise.all([
         fetchJson<{ libraries: IFigureMapLibrary[] }>(
             figureMapUrl,
             'figuremap',
@@ -189,9 +192,12 @@ export const loadAvatarAssets = async (signal?: AbortSignal): Promise<boolean> =
         ),
         fetchJson<{ effects: IEffectMapLibrary[] }>(effectMapUrl, 'effectmap', signal),
         fetchJson<IFigureData>(figureDataUrl, 'figuredata', signal),
+        GetAssetManager().downloadAsset(
+            genericAssetUrl.replace('%libname%', 'avatar_additions'),
+        ),
     ]);
 
-    if (signal?.aborted) return false;
+    if (signal?.aborted || !additionsReady) return false;
 
     // Figure data must exist before either map can release queued avatar requests.
     manager.structure.injectFigureData(figureData);

@@ -1,9 +1,13 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import { on } from 'svelte/events';
+    import { startPanelDrag } from '#base/lib/panelDrag';
 
     import type { WindowName } from '#base/core/windows.state.svelte';
     import { windows } from '#base/core/windows.state.svelte';
+    import { type SkinSelection, themeVariables } from '#base/theme/skins/skin';
+    import { FRAME_SKINS } from '#base/theme/skins/surface';
+    import NineSlice from './NineSlice.svelte';
 
     /*
      * The one window chrome: a draggable header, a close button, the stack order from the
@@ -13,6 +17,17 @@
     type Props = {
         /** window name — wires z-index, focus and close to the window manager */
         id: WindowName;
+        /** Skin defaults inherited by themed controls inside this panel. */
+        skins?: SkinSelection;
+        variant?: 3;
+        contentClass?: string;
+        /** Allow full-width artwork; the feature then owns its content insets. */
+        edgeToEdge?: boolean;
+        contentBottomInset?: number;
+        contentTopInset?: number;
+        contentHorizontalInset?: number;
+        clipContent?: boolean;
+        resizeDirection?: 'all' | 'y';
         /** a second panel of the same window open at once; stacking keys on it too */
         instance?: string;
         title: string;
@@ -40,6 +55,15 @@
 
     const {
         id,
+        skins = {},
+        variant,
+        contentClass = '',
+        edgeToEdge = false,
+        contentBottomInset = 9,
+        contentTopInset = 33,
+        contentHorizontalInset = 5,
+        clipContent = true,
+        resizeDirection = 'all',
         instance,
         title,
         children,
@@ -76,39 +100,13 @@
     const shownWidth = $derived(dragWidth ?? width);
     const shownHeight = $derived(dragHeight ?? height);
 
-    // Pointer-capture drag: move/up listeners live on the header element and
-    // are removed on release; if the panel unmounts mid-drag they die with it.
     const startDrag = (event: PointerEvent) => {
-        if (event.button !== 0) return;
-        // pointer capture retargets the compatibility click to the header, so a drag
-        // started from a header control would swallow that control's own click
-        if ((event.target as HTMLElement | null)?.closest('button, input, label, select')) return;
-
-        const header = event.currentTarget as HTMLElement;
-        const pointerId = event.pointerId;
-        const offsetX = event.clientX - x;
-        const offsetY = event.clientY - y;
-
-        header.setPointerCapture(pointerId);
-
-        const move = (e: PointerEvent) => {
-            if (e.pointerId !== pointerId) return;
-
-            x = e.clientX - offsetX;
-            y = e.clientY - offsetY;
-        };
-
-        const stop = (e: PointerEvent) => {
-            if (e.pointerId !== pointerId) return;
-
-            offMove();
-            offUp();
-            offCancel();
-        };
-
-        const offMove = on(header, 'pointermove', move);
-        const offUp = on(header, 'pointerup', stop);
-        const offCancel = on(header, 'pointercancel', stop);
+        const startX = x;
+        const startY = y;
+        startPanelDrag(event, (deltaX, deltaY) => {
+            x = startX + deltaX;
+            y = startY + deltaY;
+        });
     };
 
     const startResize = (event: PointerEvent) => {
@@ -119,21 +117,29 @@
         const startX = event.clientX;
         const startY = event.clientY;
         const startWidth = shownWidth ?? grip.parentElement?.offsetWidth ?? minWidth;
-        const startHeight = shownHeight ?? grip.parentElement?.offsetHeight ?? minHeight;
+        const startHeight =
+            shownHeight ?? grip.parentElement?.offsetHeight ?? minHeight;
 
         grip.setPointerCapture(pointerId);
 
         const move = (e: PointerEvent) => {
             if (e.pointerId !== pointerId) return;
 
-            dragWidth = Math.max(minWidth, Math.round(startWidth + e.clientX - startX));
-            dragHeight = Math.max(minHeight, Math.round(startHeight + e.clientY - startY));
+            dragWidth =
+                resizeDirection === 'y'
+                    ? startWidth
+                    : Math.max(minWidth, Math.round(startWidth + e.clientX - startX));
+            dragHeight = Math.max(
+                minHeight,
+                Math.round(startHeight + e.clientY - startY),
+            );
         };
 
         const stop = (e: PointerEvent) => {
             if (e.pointerId !== pointerId) return;
 
-            if (dragWidth !== undefined && dragHeight !== undefined) onresize?.(dragWidth, dragHeight);
+            if (dragWidth !== undefined && dragHeight !== undefined)
+                onresize?.(dragWidth, dragHeight);
 
             dragWidth = undefined;
             dragHeight = undefined;
@@ -152,7 +158,15 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <section
-    class="pointer-events-auto absolute flex max-h-[calc(100vh-72px)] flex-col rounded-md border border-black/40 bg-neutral-800/95 text-white shadow-xl"
+    style={themeVariables(
+        variant === 3 ? { tabButton: 3, button: 0, ...skins } : skins,
+    )}
+    class={[
+        'pointer-events-auto absolute isolate flex max-h-[calc(100vh-72px)] flex-col',
+        variant === 3
+            ? 'text-black drop-shadow-[3px_3px_2px_#0006]'
+            : 'rounded-md border border-black/40 bg-neutral-800/95 text-white shadow-xl',
+    ]}
     style:left="{x}px"
     style:top="{y}px"
     style:width={shownWidth === undefined ? undefined : `${shownWidth}px`}
@@ -163,31 +177,68 @@
     {hidden}
     onpointerdowncapture={activate}
 >
+    {#if variant === 3}
+        <NineSlice {...FRAME_SKINS[3]} tint="#418db0" />
+        <NineSlice
+            image={FRAME_SKINS[3].overlay}
+            slice={FRAME_SKINS[3].slice}
+            width={FRAME_SKINS[3].width}
+        />
+    {/if}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <header
-        class="h-card-header-h flex flex-none cursor-move items-center gap-3 px-2 select-none"
+        class={[
+            'relative flex flex-none cursor-move items-center gap-3 select-none',
+            variant === 3 ? 'mx-[9px] h-[33px] text-white' : 'h-card-header-h px-2',
+        ]}
         style:border-left={accent ? `4px solid ${accent}` : undefined}
+        style:height={variant === 3 ? `${contentTopInset}px` : undefined}
         onpointerdown={startDrag}
     >
-        <span class="min-w-0 flex-1 truncate text-sm font-bold">{title}</span>
+        <span
+            class={[
+                'min-w-0 flex-1 truncate font-bold',
+                variant === 3 ? 'px-6 text-center text-xs' : 'text-sm',
+            ]}>{title}</span
+        >
         {#if controls}
             {@render controls()}
         {/if}
         <button
             type="button"
-            class="cursor-pointer px-1 text-white/70 hover:text-white"
+            class={variant === 3
+                ? 'nitro-close-button absolute right-0 focus-visible:outline-2 focus-visible:outline-white'
+                : 'cursor-pointer px-1 text-white/70 hover:text-white'}
             aria-label="Close"
             onclick={close}
         >
-            ✕
+            {#if variant !== 3}✕{/if}
         </button>
     </header>
-    <div class="flex min-h-0 flex-1 flex-col overflow-auto p-2">
+    <div
+        class={[
+            'relative flex min-h-0 flex-1 flex-col',
+            variant === 3
+                ? clipContent
+                    ? 'overflow-hidden'
+                    : 'overflow-visible'
+                : 'overflow-auto p-2',
+            contentClass,
+        ]}
+        style:margin-bottom={variant === 3 ? `${contentBottomInset}px` : undefined}
+        style:margin-inline={variant === 3 && !edgeToEdge
+            ? `${contentHorizontalInset}px`
+            : undefined}
+    >
         {@render children()}
     </div>
     {#if resizable}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="grip" onpointerdown={startResize}></div>
+        <div
+            class={variant === 3 ? 'nitro-frame-resize' : 'grip'}
+            style:cursor={resizeDirection === 'y' ? 'ns-resize' : 'nwse-resize'}
+            onpointerdown={startResize}
+        ></div>
     {/if}
 </section>
 
@@ -200,6 +251,16 @@
         height: 14px;
         cursor: nwse-resize;
         touch-action: none;
-        background: linear-gradient(135deg, transparent 50%, rgb(255 255 255 / 0.35) 50%, rgb(255 255 255 / 0.35) 60%, transparent 60%, transparent 75%, rgb(255 255 255 / 0.35) 75%, rgb(255 255 255 / 0.35) 85%, transparent 85%);
+        background: linear-gradient(
+            135deg,
+            transparent 50%,
+            rgb(255 255 255 / 0.35) 50%,
+            rgb(255 255 255 / 0.35) 60%,
+            transparent 60%,
+            transparent 75%,
+            rgb(255 255 255 / 0.35) 75%,
+            rgb(255 255 255 / 0.35) 85%,
+            transparent 85%
+        );
     }
 </style>

@@ -30,10 +30,12 @@
     };
 </script>
 
-<label class="spinner">
-    <span class="label">{i18n.t('catalog.bundlewidget.quantity', 'Quantity')}</span>
+<label class="flex shrink-0 items-center gap-1">
+    <span class="text-[11px] text-[#333]"
+        >{i18n.t('catalog.bundlewidget.quantity', 'Quantity')}</span
+    >
     <input
-        class="nitro-field input"
+        class="h-5 w-11 rounded border border-[#919191] bg-white px-1 text-center text-[11px] text-black focus-visible:outline-2 focus-visible:outline-[#63c5e9]"
         type="text"
         inputmode="numeric"
         maxlength={String(CATALOG_MAX_PURCHASE_QUANTITY).length}
@@ -46,22 +48,3 @@
         onkeydown={keydown}
     />
 </label>
-
-<style>
-    .spinner {
-        display: flex;
-        flex: 0 0 auto;
-        align-items: center;
-        gap: 4px;
-    }
-
-    .label {
-        color: rgb(255 255 255 / 0.6);
-        font-size: 11px;
-    }
-
-    .input {
-        width: 44px;
-        text-align: center;
-    }
-</style>

@@ -2,6 +2,8 @@
     import type { INavigatorQuickLink } from '@nitrodevco/nitro-api';
 
     import { i18n } from '#base/core/i18n.state.svelte';
+    import Border from '#base/ui/Border.svelte';
+    import ScrollArea from '#base/ui/ScrollArea.svelte';
 
     import { navigator } from '../navigator.state.svelte';
     import { NAVIGATOR_CATEGORY_PREFIX } from '../navigatorSearchCode';
@@ -34,117 +36,41 @@
     };
 </script>
 
-<aside class="quick-links">
-    <button
-        type="button"
-        class="header"
-        title={i18n.t('navigator.tooltip.left.show.hide', 'Hide')}
-        onclick={() => navigator.setLeftPaneHidden(true)}
-    >
-        <span class="habbo-icon icon-search_save"></span>
-        <span class="title">{i18n.t('navigator.quick.links.title', 'Quick links')}</span>
-    </button>
-
-    <div class="list">
-        {#each navigator.savedSearches as quickLink (quickLink.id)}
-            <div class="link">
-                <button
-                    type="button"
-                    class="open"
-                    title={captionOf(quickLink)}
-                    onclick={() => navigator.search(quickLink.searchCode, quickLink.filter)}
-                >
-                    {captionOf(quickLink)}
-                </button>
-                <button
-                    type="button"
-                    class="remove"
-                    aria-label={i18n.t('navigator.tooltip.remove.saved.search', 'Remove')}
-                    onclick={event => remove(event, quickLink.id)}
-                >
-                    <span class="habbo-icon icon-nav-quicklink-remove"></span>
-                </button>
-            </div>
-        {/each}
+<Border variant={2} class="relative h-full overflow-hidden">
+    <div class="absolute top-0 left-0 h-[21px] w-full overflow-hidden">
+    <Border variant={2} tint="#ffa500" class="h-[27px] w-full">
+        <button
+            type="button"
+            class="relative block h-[21px] w-full cursor-pointer border-0 bg-transparent p-0 text-left text-[12px] font-bold text-white"
+            title={i18n.t('navigator.tooltip.left.show.hide', 'Hide')}
+            onclick={() => navigator.setLeftPaneHidden(true)}
+        >
+            <img src="/assets/images/layouts/newnavigator_button_quicklink_add.png" class="pixel-art absolute top-[3px] left-[3px]" alt="" />
+            <span class="absolute top-0.5 right-0 left-5 h-[17px] truncate leading-[17px]">{i18n.t('navigator.quick.links.title', 'Quick links')}</span>
+        </button>
+    </Border>
     </div>
-</aside>
+    <ScrollArea variant={100} class="absolute top-[25px] right-0 bottom-1 left-[5px]">
+        <div class="flex flex-col gap-0.5">
+            {#each navigator.savedSearches as quickLink (quickLink.id)}
+                <div class="group relative h-[17px] shrink-0">
+                    <button
+                        type="button"
+                        class="block h-full w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left text-[12px] leading-[17px] text-black group-hover:pr-6 group-focus-within:pr-6"
+                        title={captionOf(quickLink)}
+                        onclick={() => navigator.search(quickLink.searchCode, quickLink.filter)}
+                    >{captionOf(quickLink)}</button>
+                    <button
+                        type="button"
+                        class="absolute top-px right-[5px] grid size-4 cursor-pointer place-items-center rounded-[3px] border border-black bg-white p-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                        aria-label={i18n.t('navigator.tooltip.remove.saved.search', 'Remove')}
+                        onclick={event => remove(event, quickLink.id)}
+                    >
+                        <img src="/assets/images/layouts/newnavigator_icon_ql_remove.png" class="pixel-art size-2.5" alt="" />
+                    </button>
+                </div>
+            {/each}
+        </div>
+    </ScrollArea>
+</Border>
 
-<style>
-    .quick-links {
-        display: flex;
-        width: 118px;
-        flex: 0 0 auto;
-        flex-direction: column;
-        border-right: 1px solid rgb(0 0 0 / 0.35);
-    }
-
-    .header {
-        display: flex;
-        flex: 0 0 auto;
-        align-items: center;
-        gap: 4px;
-        padding: 3px 4px;
-        border: 0;
-        border-bottom: 1px solid rgb(0 0 0 / 0.35);
-        background: #fba800;
-        color: #000000;
-        cursor: pointer;
-        font-size: 10px;
-        font-weight: 700;
-        text-align: left;
-    }
-
-    .title {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .list {
-        min-height: 0;
-        flex: 1 1 auto;
-        overflow-y: auto;
-    }
-
-    .link {
-        display: flex;
-        align-items: center;
-        gap: 2px;
-        padding: 0 2px;
-    }
-
-    .link:hover {
-        background: rgb(255 255 255 / 0.12);
-    }
-
-    .open {
-        min-width: 0;
-        flex: 1 1 auto;
-        padding: 3px 2px;
-        border: 0;
-        background: transparent;
-        color: rgb(255 255 255 / 0.85);
-        cursor: pointer;
-        font-size: 11px;
-        overflow: hidden;
-        text-align: left;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .remove {
-        display: flex;
-        flex: 0 0 auto;
-        align-items: center;
-        padding: 0 2px;
-        border: 0;
-        background: transparent;
-        cursor: pointer;
-        opacity: 0.5;
-    }
-
-    .remove:hover {
-        opacity: 1;
-    }
-</style>

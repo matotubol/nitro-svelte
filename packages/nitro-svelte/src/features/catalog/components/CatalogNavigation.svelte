@@ -1,5 +1,9 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
+    import Border from '#base/ui/Border.svelte';
+    import ScrollArea from '#base/ui/ScrollArea.svelte';
+    import { regionStyle } from '#base/theme/layouts/layout';
+    import { catalogShell } from '../layouts/catalogShell';
 
     import { catalog } from '../catalog.state.svelte';
     import CatalogNavigationItem from './CatalogNavigationItem.svelte';
@@ -13,33 +17,18 @@
     );
 </script>
 
-<div class="navigation">
-    {#if nodes.length}
-        {#each nodes as node (node.key)}
-            <CatalogNavigationItem {node} />
-        {/each}
-    {:else if !catalog.tree}
-        <span class="placeholder">{i18n.t('generic.loading', 'Loading...')}</span>
-    {/if}
-</div>
-
-<style>
-    .navigation {
-        display: flex;
-        min-height: 0;
-        flex: 1 1 auto;
-        flex-direction: column;
-        padding: 3px 2px;
-        border: 1px solid rgb(0 0 0 / 0.35);
-        border-radius: 3px;
-        background: rgb(0 0 0 / 0.2);
-        overflow-x: hidden;
-        overflow-y: auto;
-    }
-
-    .placeholder {
-        padding: 4px;
-        color: rgb(255 255 255 / 0.45);
-        font-size: 11px;
-    }
-</style>
+<Border variant={6} blend={0.5} class="relative h-full overflow-hidden">
+    <ScrollArea style={regionStyle(catalogShell.regions.navigation, catalogShell.navigationList)}>
+        <div class="flex min-w-0 flex-col">
+            {#if nodes.length}
+                {#each nodes as node (node.key)}
+                    <CatalogNavigationItem {node} />
+                {/each}
+            {:else if !catalog.tree}
+                <span class="p-1 text-[11px] text-[#666]"
+                    >{i18n.t('generic.loading', 'Loading...')}</span
+                >
+            {/if}
+        </div>
+    </ScrollArea>
+</Border>

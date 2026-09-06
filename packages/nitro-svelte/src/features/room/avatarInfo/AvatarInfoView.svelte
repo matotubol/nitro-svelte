@@ -1,0 +1,78 @@
+<script lang="ts">
+    import { RoomObjectCategoryEnum } from '@nitrodevco/nitro-api';
+    import { on } from 'svelte/events';
+    import { config } from '#base/core/config.state.svelte';
+    import { room } from '#base/core/room/room.state.svelte';
+    import { roomSelection } from '#base/core/room/roomSelection.state.svelte';
+    import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
+    import { user } from '#base/core/user/user.state.svelte';
+    import { onRoomEvent } from '#base/core/stage/stageEvents.svelte';
+    import { avatarMenu } from './avatarMenu.state.svelte';
+    import { avatarModeration } from './avatarModeration.state.svelte';
+    import type { AvatarModerationAction } from './avatarModerationPermissions';
+    import { toggleAvatarMenu, validAvatarMenuTarget } from './avatarMenuSelection';
+    import RoomObjectMenuAnchor from '#base/ui/RoomObjectMenuAnchor.svelte';
+    import type { AvatarMenuAction } from './avatarMenuPermissions';
+    import AvatarMenu from './components/AvatarMenu.svelte';
+    import RoomNameBubbleView from './RoomNameBubbleView.svelte';
+
+    // Menu disclosure is local UI state, never a second room selection.
+    let opened = $state<number | undefined>(undefined);
+    const selected = $derived(roomSelection.selected);
+    const unit = $derived(
+        selected?.category === RoomObjectCategoryEnum.Unit
+            ? roomUnits.unit(selected.objectId)
+            : undefined,
+    );
+    const target = $derived(validAvatarMenuTarget(opened, selected, unit));
+    const permissions = $derived(avatarMenu.permissions());
+    onRoomEvent(
+        () => room.stage,
+        'object-selected',
+        () => {
+            opened = toggleAvatarMenu(opened, roomSelection.selected);
+            avatarMenu.reset();
+            const next = avatarMenu.permissions();
+            if (next.dance_1.visible && next.dance_stop.enabled)
+                avatarMenu.setPage('dance');
+        },
+    );
+    onRoomEvent(
+        () => room.stage,
+        'object-deselected',
+        () => {
+            opened = undefined;
+        },
+    );
+    $effect(() => {
+        if (target === undefined) return;
+        return on(document, 'keydown', event => {
+            if (event.key === 'Escape') opened = undefined;
+        });
+    });
+</script>
+
+<RoomNameBubbleView menuOpen={target !== undefined} />
+{#if target !== undefined && unit}
+    {#key target}
+        <RoomObjectMenuAnchor objectId={target}>
+            <AvatarMenu
+                name={unit.name}
+                own={unit.webId === user.userId}
+                {permissions}
+                moderation={avatarModeration.permissions()}
+                onmoderation={(action: AvatarModerationAction) => {
+                    if (avatarModeration.act(action, target)) opened = undefined;
+                }}
+                page={avatarMenu.page}
+                expressionsEnabled={config.values['avatar.expressions_menu.enabled'] ===
+                    true}
+                onpage={(page: 'main' | 'expressions' | 'dance' | 'signs') =>
+                    avatarMenu.setPage(page)}
+                onaction={(action: AvatarMenuAction) => {
+                    if (avatarMenu.act(action, target)) opened = undefined;
+                }}
+            />
+        </RoomObjectMenuAnchor>
+    {/key}
+{/if}

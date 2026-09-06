@@ -130,9 +130,15 @@ describe('room users handler', () => {
     });
 
     it('passes an effect through with its delay', () => {
+        packetBus.deliver(UsersMessage, usersFrame({ webId: OWN_WEB_ID, objectId: OWN_OBJECT_ID }));
         packetBus.deliver(AvatarEffectMessage, effectFrame(OWN_OBJECT_ID, 12, 250));
 
         expect(engineCalls).toContainEqual({ kind: 'updateUserEffect', args: [OWN_OBJECT_ID, 12, 250] });
+        expect(roomUnits.unit(OWN_OBJECT_ID)?.effectId).toBe(12);
+        packetBus.deliver(AvatarEffectMessage, effectFrame(OWN_OBJECT_ID, 0, 250));
+        expect(roomUnits.unit(OWN_OBJECT_ID)?.effectId).toBe(0);
+        roomScope.reset();
+        expect(roomUnits.unit(OWN_OBJECT_ID)).toBeUndefined();
     });
 
     it('marks the own avatar as playing, since the packet names no object', () => {

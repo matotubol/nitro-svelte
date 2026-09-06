@@ -1,7 +1,6 @@
 import {
     ACTIVITY_POINT_TYPE_DIAMONDS,
     ACTIVITY_POINT_TYPE_DUCKETS,
-    wallet,
 } from '#base/core/user/wallet.state.svelte';
 
 import type { CatalogOffer } from './catalogOffer';
@@ -75,13 +74,4 @@ export const catalogCurrencyIcon = (
         return `icon-diamond-${size}`;
 
     return `icon-loyalty-${size}`;
-};
-
-/** The pre-flight check: the server refuses too, but not before the confirmation opens. */
-export const catalogCurrencyBalance = (currency: CatalogCurrency): number => {
-    if (currency.kind === 'credits') return wallet.credits;
-
-    if (currency.kind === 'silver') return wallet.silver;
-
-    return wallet.activityPointsOf(currency.activityPointType);
 };
