@@ -1,5 +1,5 @@
 <script lang="ts">
-    import ScrollArea from '#base/ui/ScrollArea.svelte';
+    import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
 
     import { catalog } from '../catalog.state.svelte';
     import CatalogOfferTile from './CatalogOfferTile.svelte';

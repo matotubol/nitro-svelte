@@ -4,8 +4,8 @@
         NavigatorViewModeType,
     } from '@nitrodevco/nitro-api';
 
-    import { NAVIGATOR_SKIN } from '#base/theme/skins/navigator';
-    import RegionButton from '#base/ui/RegionButton.svelte';
+    import { NAVIGATOR_SKIN } from '../navigatorSkin';
+    import RegionButton from '#base/ui/controls/RegionButton.svelte';
 
     import { i18n } from '#base/core/i18n.state.svelte';
 

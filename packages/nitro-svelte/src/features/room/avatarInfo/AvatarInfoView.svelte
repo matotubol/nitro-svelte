@@ -12,7 +12,7 @@
     import { avatarModeration } from './avatarModeration.state.svelte';
     import type { AvatarModerationAction } from './avatarModerationPermissions';
     import { toggleAvatarMenu, validAvatarMenuTarget } from './avatarMenuSelection';
-    import RoomObjectMenuAnchor from '#base/ui/RoomObjectMenuAnchor.svelte';
+    import RoomObjectMenuAnchor from '#base/ui/room/RoomObjectMenuAnchor.svelte';
     import type { AvatarMenuAction } from './avatarMenuPermissions';
     import AvatarMenu from './components/AvatarMenu.svelte';
     import RoomNameBubbleView from './RoomNameBubbleView.svelte';

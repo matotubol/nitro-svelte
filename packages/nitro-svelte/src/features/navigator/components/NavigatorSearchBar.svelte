@@ -2,8 +2,8 @@
     import { NavigatorSearchFilterType } from '@nitrodevco/nitro-api';
 
     import { i18n } from '#base/core/i18n.state.svelte';
-    import Button from '#base/ui/Button.svelte';
-    import SearchInput from '#base/ui/SearchInput.svelte';
+    import Button from '#base/ui/controls/Button.svelte';
+    import SearchInput from '#base/ui/controls/SearchInput.svelte';
 
     import { navigator } from '../navigator.state.svelte';
 

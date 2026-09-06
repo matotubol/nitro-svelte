@@ -2,7 +2,7 @@
     import { RoomDoorModeEnum, RoomTradeModeEnum } from '@nitrodevco/nitro-api';
 
     import { i18n } from '#base/core/i18n.state.svelte';
-    import ModalDialog from '#base/ui/ModalDialog.svelte';
+    import ModalDialog from '#base/ui/windows/ModalDialog.svelte';
 
     import { navigator } from '../navigator.state.svelte';
     import { navigatorCategoryLabel } from '../navigatorCategory';

@@ -1,8 +1,8 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
 
-    import Border from '#base/ui/Border.svelte';
-    import Layout from '#base/ui/Layout.svelte';
+    import Border from '#base/ui/surfaces/Border.svelte';
+    import Layout from '#base/ui/layout/Layout.svelte';
 
     import { catalogDefaultLayout } from './catalogDefaultLayout';
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Button from '#base/ui/Button.svelte';
+    import Button from '#base/ui/controls/Button.svelte';
     import type {
         AvatarMenuAction,
         avatarMenuPermissions,

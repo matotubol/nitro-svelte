@@ -21,10 +21,10 @@ src/
               (packet bridges for closed windows).
   core/       game/session domains: boot, net, stage, room, user, diagnostics as folders;
               single-file domains (config, i18n, furniData, windows) flat at the root.
-  ui/         THE shared-component home: chrome more than one owner renders
-              (FloatingPanel, AvatarImage). Flat — ui/ IS the components folder.
-              A component's plain-ts backing lives beside it (avatarImagery.ts,
-              the figure-keyed cache behind AvatarImage) — never a second home.
+  ui/         shared components grouped by responsibility: controls/, surfaces/,
+              windows/, overlays/, avatar/, room/, layout/. Theme.svelte scopes
+              styling at the root. Backing helpers and __tests__/ live beside
+              their components; no generic components/, misc/ or barrel files.
   theme/      styling vocabulary only: typed skin metadata, css tokens, fonts, utilities. No components.
   lib/        game-agnostic infrastructure. May import nitro-api utils; nothing else
               from this repo.
@@ -46,7 +46,7 @@ importing across.
 First "yes" decides it.
 
 1. **Could it ship unchanged in a non-game Svelte app?** → `lib/`.
-2. **Is it pure styling vocabulary (skin metadata, css tokens, fonts, utility classes)?** → `theme/`.
+2. **Is it shared styling vocabulary (skin metadata, css tokens, fonts, utility classes)?** → `theme/`. A single feature's styling stays with that feature; shell-only styling stays in `app/`.
 3. **Is it a component more than one owner renders?** → `ui/`.
 4. **Do only one feature's views and its handler touch it?** → `features/<name>/`.
 5. **Does core code (a policy, another domain) or more than one feature need it?**
@@ -62,6 +62,79 @@ then it becomes a folder. This is why `config.state.svelte.ts` sits flat while `
 is a tree, why `user.handler.svelte.ts` sits beside its state while room's six handlers
 live under `room/handlers/`, and why `room/chat/` has a `components/` folder while a
 single-view feature does not. Never pre-create structure.
+
+## Shared UI ownership and usage
+
+Features own actions and screen composition. UI owns reusable interaction and
+rendering. Theme owns shared visual data. Navigator-only row styling belongs in
+`features/navigator/navigatorSkin.ts`; friend-bar styling belongs beside the toolbar.
+Promote styling only when a second owner actually needs it.
+
+| Home | Responsibility |
+| --- | --- |
+| `ui/controls/` | Buttons, input/select, tabs and native scroll viewport |
+| `ui/surfaces/` | Decorative borders, bubbles, nine-slice and skin rendering |
+| `ui/windows/` | Floating panels and modal lifecycle/chrome |
+| `ui/overlays/` | Shared menus and tooltips |
+| `ui/avatar/`, `ui/room/` | Game-aware imagery and stage-attached overlays |
+| `ui/layout/` | Region geometry and snippet composition, independent of skins |
+| `theme/skins/` | Typed control/surface/scrollbar metadata and scrollbar CSS |
+| `theme/selection.ts` | Typed subtree defaults and CSS variable serialization |
+| `theme/styles/` | Tokens, artwork URLs, fonts, base styles and utilities |
+| `theme/theme.css` | One stylesheet entry, imported by `src/index.css` |
+
+Import the owning file directly. `variant` chooses the artwork's original skin ID;
+`class`, native attributes and snippets control size, layout, content and behavior.
+Do not add a second Button for a feature or feature-specific switches to Button.
+
+```svelte
+<script lang="ts">
+    import Theme from '#base/ui/Theme.svelte';
+    import Button from '#base/ui/controls/Button.svelte';
+    import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
+</script>
+
+<Theme skins={{ button: 2, buttonThick: 3, scrollbar: 0 }}>
+    <div class="flex items-center gap-2">
+        <Button>Inherited button skin 2</Button>
+        <Button variant={1} class="flex items-center gap-1">Local skin 1</Button>
+        <Button family="buttonThick" tint="#91bf3c">Thick skin 3</Button>
+    </div>
+    <ScrollArea class="h-48">Inherited classic scrollbar</ScrollArea>
+    <ScrollArea variant={100} class="h-48">Local narrow scrollbar</ScrollArea>
+    <Theme skins={{ button: 0 }}>
+        <Button>Classic button; scrollbar default still inherited</Button>
+    </Theme>
+</Theme>
+```
+
+`Theme`, `FloatingPanel` and `ModalDialog` accept `skins`. Precedence is a local
+control `variant`, then the nearest scope selecting that family, then the standalone
+default. Frame3 panels also provide their existing button0/tab3 defaults. Nested
+scopes change only named families. Buttons and tabs default to 0; scrollbars to 3.
+Numeric zero is a real choice, not an absent override.
+
+Supported artwork: button 0/1/2/3/5, buttonThick 0/3, tabButton 0/1/2/3,
+scrollbar 0/1/3/100. Scrollbar100 is the 9px vertical skin without vertical arrow
+buttons; horizontal overflow uses skin3 artwork. Native scrolling remains browser-owned.
+Add artwork/metrics to the appropriate registry, with state and inheritance tests.
+Feature geometry belongs in the caller's layout, never in shared skin metadata.
+
+For XML ports, keep parsing in `scripts/layouts/` and the emitted screen definition
+with its feature or shell owner. Compose it with `ui/layout/Layout.svelte` or
+`regionStyle`; do not copy generated screens into shared UI or theme. Update the
+generator and its output together; `layouts:check` detects drift.
+
+`nitro/ownership` runs in normal lint, with RuleTester coverage in `lint:rules`.
+It resolves relative imports and `#base/` aliases for imports, re-exports, dynamic
+imports and type imports. It rejects shared-to-feature/shell dependencies, runtime
+imports in theme/basic primitives, presentation imports in headless layers, runtime
+imports of script/XML inputs, misplaced shared root files, shared barrels, and
+generated layouts or game-state modules in shared folders. Tests are exempt so they
+can construct cross-layer fixtures. Controls, surfaces and layout may depend on each
+other and theme/lib, but not windows, overlays, avatar, room or core. Windows and
+game-aware UI may read core. Naming quality and whether a component is truly shared
+still require review.
 
 ## File roles (the suffix contract)
 
@@ -138,7 +211,7 @@ editing `eslint.config.js` and this row together.
 | capability                          | confined to                                                                                                                            | everyone else uses                                                                            |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `GetNitroStage()` / `GetRenderer()` | boot, diagnostics, stage primitives, `RoomStageHost`, `room.state` + `roomBuild.state`, policies                                       | `room.stage` handle                                                                           |
-| `GetAvatarRenderManager()`          | `ui/avatarImagery.ts` — the figure-keyed LRU (bounded, single-flight) behind `<AvatarImage>`; one compose + readback per unique figure | `<AvatarImage>`                                                                               |
+| `GetAvatarRenderManager()`          | `ui/avatar/avatarImagery.ts` — the figure-keyed LRU (bounded, single-flight) behind `<AvatarImage>`; one compose + readback per unique figure | `<AvatarImage>`                                                                               |
 | `@pixi/*` imports                   | `core/diagnostics/pixiDevtools.ts` — dev-only devtools wiring (engine chrome, not engine use); this package still holds no pixi values | nothing — pixels live in nitro-renderer                                                       |
 | composer construction               | `*.state.svelte.ts`, `socket.svelte.ts`                                                                                                | state action methods                                                                          |
 | `listen()`                          | `*.handler.svelte.ts`, `features/background.svelte.ts`                                                                                 | state written by handlers                                                                     |
@@ -360,20 +433,20 @@ Pre-existing user edits in socket reconnect-token code/tests and catalog state,
 price and state tests must remain untouched by visual refactoring. Repository-wide
 verify has existing renderer lint failures; report client checks separately.
 
-`theme/skins/skin.ts` holds typed Flash skin IDs, state fallback and nine-slice
-metadata. `theme/theme.css` holds image URLs and uses `@theme static` because skin
-selection happens at runtime. `ui/SkinBackground.svelte` renders the decorative
+`theme/skins/controls.ts` holds typed Flash skin IDs, state fallback and nine-slice
+metadata. `theme/styles/assets.css` holds image URLs and uses `@theme static` because skin
+selection happens at runtime. `ui/surfaces/SkinBackground.svelte` renders the decorative
 layer; native controls own interaction and accessibility. No font styles are ported.
 
 `<Theme skins={{ button: 2, tabButton: 1 }}>` supplies subtree defaults through
 family-specific CSS variables. Nested scopes override only named families;
 `<Button variant={1}>` overrides its inherited button skin. Standalone controls
-fall back to skin 0. Each control binds variables locally so nested scopes do not
+fall back to skin 0 (scrollbars use 3). Each control binds variables locally so nested scopes do not
 retain an ancestor's resolved values. This requires no context, subscriptions or
 shared mutable state. Theme uses `display: contents` to preserve the owner's layout.
 
-`FloatingPanel` accepts the same `skins` defaults. Catalog and navigator use frame3
-and tabs3. The registry supports button 0–2, buttonThick 0/3 and tabButton 0–3.
+`FloatingPanel` and `ModalDialog` accept the same `skins` defaults. Catalog and navigator use frame3
+and tabs3. The registry supports button 0/1/2/3/5, buttonThick 0/3, tabButton 0–3 and scrollbar 0/1/3/100.
 The catalog purchase button uses buttonThick3 with the reference green tint.
 Add skin metadata in the registry,
 not conditionals in each feature. Components remain in `ui/`; theme metadata is
@@ -399,8 +472,8 @@ nine-slice layer's state precedence. XML coordinates are dynamic data, so the la
 primitive emits their inline positioning styles; it does not create bespoke CSS
 for each feature.
 
-`theme/layouts/layout.ts` describes design dimensions and named regions. The shared
-`ui/Layout.svelte` fills those regions with typed Svelte snippets. Each axis can pin
+`ui/layout/layout.ts` describes design dimensions and named regions. The shared
+`ui/layout/Layout.svelte` fills those regions with typed Svelte snippets. Each axis can pin
 to its start/end edge or stretch between both edges; native CSS preserves those
 gaps when the parent grows. Design dimensions form the minimum size. Smaller hosts
 scroll instead of shrinking fixed artwork or overlapping controls. Layout does not
@@ -626,10 +699,10 @@ are ported. Add those siblings when implemented, not empty folders now.
 selected-user action menu, following the decompiled AvatarInfoWidget ownership.
 `RoomNameBubbleView` and its private `components/RoomObjectNameBubble` remain name
 labels; `AvatarInfoView` coordinates menu disclosure against core selection, while
-`components/AvatarMenu` chooses avatar actions. `ui/ObjectMenu.svelte` owns reusable
+`components/AvatarMenu` chooses avatar actions. `ui/overlays/ObjectMenu.svelte` owns reusable
 object-menu chrome and accepts named, permission-checked items. Future pet/bot owners
-reuse that shell, with their own action models. `ui/RoomObjectMenuAnchor.svelte` owns
-menu placement; `ui/RoomObjectAnchor.svelte` remains the simple name-label anchor.
+reuse that shell, with their own action models. `ui/room/RoomObjectMenuAnchor.svelte` owns
+menu placement; `ui/room/RoomObjectAnchor.svelte` remains the simple name-label anchor.
 Renderer handles still compute screen bounds and object screen locations.
 `entry/` owns password/doorbell prompts; `chat/` owns chat input, bubble flow and its
 packet bridge. `app/RoomMoverIcon.svelte` sits beside its sole consumer RoomStageHost,

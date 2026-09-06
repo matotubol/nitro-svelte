@@ -1,11 +1,11 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
     import { windows } from '#base/core/windows.state.svelte';
-    import Button from '#base/ui/Button.svelte';
-    import TabStrip from '#base/ui/TabStrip.svelte';
-    import { regionStyle } from '#base/theme/layouts/layout';
+    import Button from '#base/ui/controls/Button.svelte';
+    import TabStrip from '#base/ui/controls/TabStrip.svelte';
+    import { regionStyle } from '#base/ui/layout/layout';
     import { inventoryLayout as layout } from './layouts/inventoryLayout';
-    import FloatingPanel from '#base/ui/FloatingPanel.svelte';
+    import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
 
     import { inventory } from './inventory.state.svelte';
     import InventoryFurniFilters from './components/InventoryFurniFilters.svelte';

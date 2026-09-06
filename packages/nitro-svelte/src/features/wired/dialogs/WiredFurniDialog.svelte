@@ -4,7 +4,7 @@
 
     import { i18n } from '#base/core/i18n.state.svelte';
     import { roomSelection } from '#base/core/room/roomSelection.state.svelte';
-    import FloatingPanel from '#base/ui/FloatingPanel.svelte';
+    import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
 
     import { furniLabel } from '../model/wiredFurniLabel';
     import type { WiredDialog, WiredVariableRow } from '../wired.state.svelte';

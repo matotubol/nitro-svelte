@@ -121,7 +121,7 @@ export function generateCatalogLayout(xml: string): string {
     };
     const lines = (name: string, rect: Rectangle, vertical: string): string =>
         `        ${name}: {\n            x: ${rect.x},\n            y: ${rect.y},\n            width: ${rect.width},\n            height: ${rect.height},\n            horizontal: 'stretch',\n            vertical: '${vertical}',\n        },`;
-    return `// Generated from catalogDefault.xml (layout ${layoutName}).\n// Run bun run layouts:import to regenerate; do not edit by hand.\nimport type { LayoutDefinition } from '#base/theme/layouts/layout';\n\nexport const catalogDefaultLayout = {\n    width: ${width},\n    height: ${height},\n    regions: {\n${lines('preview', preview, 'start')}\n${lines('offers', offers, 'stretch')}\n${lines('purchase', purchase, 'end')}\n    },\n} satisfies LayoutDefinition<'preview' | 'offers' | 'purchase'>;\n`;
+    return `// Generated from catalogDefault.xml (layout ${layoutName}).\n// Run bun run layouts:import to regenerate; do not edit by hand.\nimport type { LayoutDefinition } from '#base/ui/layout/layout';\n\nexport const catalogDefaultLayout = {\n    width: ${width},\n    height: ${height},\n    regions: {\n${lines('preview', preview, 'start')}\n${lines('offers', offers, 'stretch')}\n${lines('purchase', purchase, 'end')}\n    },\n} satisfies LayoutDefinition<'preview' | 'offers' | 'purchase'>;\n`;
 }
 
 export async function findExportLayout(sourceDirectory: string): Promise<string> {

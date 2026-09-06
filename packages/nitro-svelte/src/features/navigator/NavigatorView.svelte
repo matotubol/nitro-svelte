@@ -1,11 +1,11 @@
 <script lang="ts">
-    import { NAVIGATOR_SKIN } from '#base/theme/skins/navigator';
+    import { NAVIGATOR_SKIN } from './navigatorSkin';
     import { i18n } from '#base/core/i18n.state.svelte';
     import { windows } from '#base/core/windows.state.svelte';
-    import FloatingPanel from '#base/ui/FloatingPanel.svelte';
-    import { regionStyle } from '#base/theme/layouts/layout';
+    import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
+    import { regionStyle } from '#base/ui/layout/layout';
     import { navigatorLayout } from './layouts/navigatorLayout';
-    import TabStrip from '#base/ui/TabStrip.svelte';
+    import TabStrip from '#base/ui/controls/TabStrip.svelte';
 
     import NavigatorAction from './components/NavigatorAction.svelte';
     import NavigatorQuickLinks from './components/NavigatorQuickLinks.svelte';

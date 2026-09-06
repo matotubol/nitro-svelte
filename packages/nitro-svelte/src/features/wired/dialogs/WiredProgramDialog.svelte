@@ -1,6 +1,6 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
-    import FloatingPanel from '#base/ui/FloatingPanel.svelte';
+    import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
 
     import type { WiredDialog } from '../wired.state.svelte';
     import { wired } from '../wired.state.svelte';

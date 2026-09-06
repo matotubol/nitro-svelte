@@ -1,6 +1,6 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
-    import ScrollArea from '#base/ui/ScrollArea.svelte';
+    import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
     import { inventory } from '../inventory.state.svelte';
     import InventoryFurniTile from './InventoryFurniTile.svelte';
 </script>

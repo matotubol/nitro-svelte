@@ -29,7 +29,9 @@ export type AvatarImageryRequest = {
     crop: AvatarCrop;
 };
 
-type ComposeAvatarImagery = (request: AvatarImageryRequest) => Promise<ExtractedImage | undefined>;
+type ComposeAvatarImagery = (
+    request: AvatarImageryRequest,
+) => Promise<ExtractedImage | undefined>;
 
 /*
  * createAvatarImageAsync resolves only once the figure's libraries have downloaded,
@@ -79,7 +81,10 @@ export class AvatarImagery {
     // compose clears its slot and caches nothing, so the next request retries.
     private readonly _inflight = new Map<string, Promise<ExtractedImage | undefined>>();
 
-    constructor(compose: ComposeAvatarImagery = composeAvatarImagery, budget: number = CACHE_BUDGET) {
+    constructor(
+        compose: ComposeAvatarImagery = composeAvatarImagery,
+        budget: number = CACHE_BUDGET,
+    ) {
         this._compose = compose;
         this._cache = new LruCache(budget);
     }

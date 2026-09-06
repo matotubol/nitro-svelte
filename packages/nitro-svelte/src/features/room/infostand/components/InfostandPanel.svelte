@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import Border from '#base/ui/Border.svelte';
+    import Border from '#base/ui/surfaces/Border.svelte';
     import { i18n } from '#base/core/i18n.state.svelte';
     const {
         title,

@@ -3,8 +3,8 @@
     import { user } from '#base/core/user/user.state.svelte';
     import { config } from '#base/core/config.state.svelte';
     import { i18n } from '#base/core/i18n.state.svelte';
-    import AvatarImage from '#base/ui/AvatarImage.svelte';
-    import Border from '#base/ui/Border.svelte';
+    import AvatarImage from '#base/ui/avatar/AvatarImage.svelte';
+    import Border from '#base/ui/surfaces/Border.svelte';
     import InfostandPanel from './InfostandPanel.svelte';
     import { infostand } from '../infostand.state.svelte';
     const { unit, onclose }: { unit: RoomUnit; onclose: () => void } = $props();

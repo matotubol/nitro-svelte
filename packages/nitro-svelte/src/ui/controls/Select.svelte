@@ -1,6 +1,6 @@
 <script lang="ts" generics="Value extends string | number">
     import { tick } from 'svelte';
-    import NineSlice from './NineSlice.svelte';
+    import NineSlice from '../surfaces/NineSlice.svelte';
     import ScrollArea from './ScrollArea.svelte';
 
     type Props = {

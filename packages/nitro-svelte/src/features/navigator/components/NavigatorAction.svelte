@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Border from '#base/ui/Border.svelte';
+    import Border from '#base/ui/surfaces/Border.svelte';
 
     type Props = {
         variant: 4 | 5;

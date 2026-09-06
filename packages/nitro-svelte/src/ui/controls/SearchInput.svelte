@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Border from './Border.svelte';
+    import Border from '../surfaces/Border.svelte';
     /*
      * A filter box with the flash client's trailing affordance: a pen while empty, a
      * cross once there is something to clear. Shared by the navigator's room filter and

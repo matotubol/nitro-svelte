@@ -1,7 +1,7 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
     import { TimerBag } from '#base/lib/TimerBag';
-    import ScrollArea from '#base/ui/ScrollArea.svelte';
+    import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
 
     import { navigator } from '../navigator.state.svelte';
     import NavigatorResultBlock from './NavigatorResultBlock.svelte';

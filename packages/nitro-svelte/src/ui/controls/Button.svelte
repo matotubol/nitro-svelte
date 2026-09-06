@@ -6,9 +6,9 @@
         skinBindings,
         type SkinVariant,
         skinVariables,
-    } from '#base/theme/skins/skin';
+    } from '#base/theme/skins/controls';
 
-    import SkinBackground from './SkinBackground.svelte';
+    import SkinBackground from '../surfaces/SkinBackground.svelte';
 
     type Props = Omit<HTMLButtonAttributes, 'children'> & {
         children: Snippet;

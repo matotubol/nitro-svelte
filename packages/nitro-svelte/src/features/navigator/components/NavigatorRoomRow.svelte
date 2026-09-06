@@ -1,8 +1,8 @@
 <script lang="ts">
     import { roomEntry } from '#base/core/room/roomEntry.state.svelte';
-    import { NAVIGATOR_SKIN } from '#base/theme/skins/navigator';
-    import Border from '#base/ui/Border.svelte';
-    import RegionButton from '#base/ui/RegionButton.svelte';
+    import { NAVIGATOR_SKIN } from '../navigatorSkin';
+    import Border from '#base/ui/surfaces/Border.svelte';
+    import RegionButton from '#base/ui/controls/RegionButton.svelte';
     import { navigator } from '../navigator.state.svelte';
     import { navigatorInfoAnchor } from '../navigatorInfoAnchor';
     import type { NavigatorRoom } from '../navigatorRoom';

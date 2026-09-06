@@ -1,8 +1,8 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
-    import Border from '#base/ui/Border.svelte';
-    import ScrollArea from '#base/ui/ScrollArea.svelte';
-    import { regionStyle } from '#base/theme/layouts/layout';
+    import Border from '#base/ui/surfaces/Border.svelte';
+    import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
+    import { regionStyle } from '#base/ui/layout/layout';
     import { catalogShell } from '../layouts/catalogShell';
 
     import { catalog } from '../catalog.state.svelte';

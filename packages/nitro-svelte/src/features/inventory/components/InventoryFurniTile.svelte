@@ -1,8 +1,8 @@
 <script lang="ts">
     import { furniData } from '#base/core/furniData.state.svelte';
     import { furnitureIconUrl } from '#base/core/stage/furnitureIcon';
-    import Border from '#base/ui/Border.svelte';
-    import Tooltip from '#base/ui/Tooltip.svelte';
+    import Border from '#base/ui/surfaces/Border.svelte';
+    import Tooltip from '#base/ui/overlays/Tooltip.svelte';
 
     import { inventory } from '../inventory.state.svelte';
     import type { InventoryGroup } from '../inventoryGroup';

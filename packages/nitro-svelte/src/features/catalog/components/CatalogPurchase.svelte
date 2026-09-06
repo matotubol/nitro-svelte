@@ -1,7 +1,7 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
-    import Border from '#base/ui/Border.svelte';
-    import Button from '#base/ui/Button.svelte';
+    import Border from '#base/ui/surfaces/Border.svelte';
+    import Button from '#base/ui/controls/Button.svelte';
     import { user } from '#base/core/user/user.state.svelte';
 
     import { catalog } from '../catalog.state.svelte';

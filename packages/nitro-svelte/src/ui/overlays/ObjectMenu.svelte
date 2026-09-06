@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import Button from './Button.svelte';
-    import NineSlice from './NineSlice.svelte';
+    import Button from '../controls/Button.svelte';
+    import NineSlice from '../surfaces/NineSlice.svelte';
     import type { ObjectMenuItem, ObjectMenuLayout } from './objectMenu';
     const {
         title,

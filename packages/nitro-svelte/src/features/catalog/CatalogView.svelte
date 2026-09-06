@@ -1,11 +1,11 @@
 <script lang="ts">
     import { furniData } from '#base/core/furniData.state.svelte';
     import { i18n } from '#base/core/i18n.state.svelte';
-    import { regionStyle } from '#base/theme/layouts/layout';
+    import { regionStyle } from '#base/ui/layout/layout';
     import { catalogShell } from './layouts/catalogShell';
-    import FloatingPanel from '#base/ui/FloatingPanel.svelte';
-    import SearchInput from '#base/ui/SearchInput.svelte';
-    import TabStrip from '#base/ui/TabStrip.svelte';
+    import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
+    import SearchInput from '#base/ui/controls/SearchInput.svelte';
+    import TabStrip from '#base/ui/controls/TabStrip.svelte';
 
     import { catalog } from './catalog.state.svelte';
     import { catalogBrowseHandler } from './catalogBrowse.handler.svelte';

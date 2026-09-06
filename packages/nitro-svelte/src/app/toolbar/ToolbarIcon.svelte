@@ -3,10 +3,10 @@
 
     import { TOOLBAR_ICON_LAYOUT } from './toolbarIconLayout';
 
-    import Tooltip from '#base/ui/Tooltip.svelte';
+    import Tooltip from '#base/ui/overlays/Tooltip.svelte';
 
     type Props = {
-        /** sprite class from theme/icons.css — supplies background-image, width, height */
+        /** sprite class from theme/styles/icons.css — supplies background-image, width, height */
         icon: string;
         /** accessible name; required for interactive icons, ignored for decorative ones */
         label?: string;

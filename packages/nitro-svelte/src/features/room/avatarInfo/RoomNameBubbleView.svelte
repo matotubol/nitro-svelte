@@ -6,7 +6,7 @@
     import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
     import { onRoomEvent } from '#base/core/stage/stageEvents.svelte';
 
-    import RoomObjectAnchor from '#base/ui/RoomObjectAnchor.svelte';
+    import RoomObjectAnchor from '#base/ui/room/RoomObjectAnchor.svelte';
     import RoomObjectNameBubble from './components/RoomObjectNameBubble.svelte';
 
     const { menuOpen = false }: { menuOpen?: boolean } = $props();

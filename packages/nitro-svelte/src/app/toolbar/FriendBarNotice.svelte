@@ -1,8 +1,8 @@
 <script lang="ts">
     import { friends } from '#base/core/friends/friends.state.svelte';
     import { i18n } from '#base/core/i18n.state.svelte';
-    import ModalDialog from '#base/ui/ModalDialog.svelte';
-    import Button from '#base/ui/Button.svelte';
+    import ModalDialog from '#base/ui/windows/ModalDialog.svelte';
+    import Button from '#base/ui/controls/Button.svelte';
 </script>
 
 {#if friends.findResult !== null || friends.followError}

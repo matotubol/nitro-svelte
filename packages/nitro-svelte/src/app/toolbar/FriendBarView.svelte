@@ -1,9 +1,9 @@
 <script lang="ts">
     import { friends } from '#base/core/friends/friends.state.svelte';
     import { i18n } from '#base/core/i18n.state.svelte';
-    import NineSlice from '#base/ui/NineSlice.svelte';
-    import RegionButton from '#base/ui/RegionButton.svelte';
-    import { FRIEND_BAR_SKIN } from '#base/theme/skins/friendBar';
+    import NineSlice from '#base/ui/surfaces/NineSlice.svelte';
+    import RegionButton from '#base/ui/controls/RegionButton.svelte';
+    import { FRIEND_BAR_SKIN } from './friendBarSkin';
     import { friendBarLayout } from './friendBarLayout.generated';
     import FriendBarTab from './FriendBarTab.svelte';
     import { friendBar } from './friendBar.state.svelte';

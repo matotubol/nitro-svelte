@@ -2,7 +2,7 @@
     import { NitroLogger, SecurityLevelEnum } from '@nitrodevco/nitro-api';
     import { i18n } from '#base/core/i18n.state.svelte';
     import { user } from '#base/core/user/user.state.svelte';
-    import Button from '#base/ui/Button.svelte';
+    import Button from '#base/ui/controls/Button.svelte';
     import InfostandPanel from './InfostandPanel.svelte';
     import type { RoomFurniInfo } from '../infostandFurnitureInfo';
     import type { infostandFurniturePermissions } from '../infostandPermissions';

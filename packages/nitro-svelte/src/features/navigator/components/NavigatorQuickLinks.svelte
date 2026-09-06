@@ -2,8 +2,8 @@
     import type { INavigatorQuickLink } from '@nitrodevco/nitro-api';
 
     import { i18n } from '#base/core/i18n.state.svelte';
-    import Border from '#base/ui/Border.svelte';
-    import ScrollArea from '#base/ui/ScrollArea.svelte';
+    import Border from '#base/ui/surfaces/Border.svelte';
+    import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
 
     import { navigator } from '../navigator.state.svelte';
     import { NAVIGATOR_CATEGORY_PREFIX } from '../navigatorSearchCode';

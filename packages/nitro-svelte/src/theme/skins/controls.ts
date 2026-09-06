@@ -154,7 +154,6 @@ export const SKINS = {
 
 export type SkinFamily = keyof typeof SKINS;
 export type SkinVariant<F extends SkinFamily> = keyof (typeof SKINS)[F];
-export type SkinSelection = { [F in SkinFamily]?: SkinVariant<F> };
 
 /** The skin's available artwork determines fallback, including selected while disabled. */
 export const resolveSkinState = <T>(
@@ -214,17 +213,4 @@ export const skinBindings = (family: SkinFamily): string =>
             ([name, fallback]) =>
                 `--skin-${name}:var(--skin-${familyPrefix[family]}-${name},${fallback})`,
         )
-        .join(';');
-
-export const themeVariables = (selection: SkinSelection): string =>
-    [
-        selection.buttonThick !== undefined
-            ? skinVariables('buttonThick', selection.buttonThick)
-            : '',
-        selection.button !== undefined ? skinVariables('button', selection.button) : '',
-        selection.tabButton !== undefined
-            ? skinVariables('tabButton', selection.tabButton)
-            : '',
-    ]
-        .filter(Boolean)
         .join(';');

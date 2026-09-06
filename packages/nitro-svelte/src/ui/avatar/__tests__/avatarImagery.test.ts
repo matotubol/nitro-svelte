@@ -11,7 +11,10 @@ import { AvatarImagery } from '../avatarImagery';
  * results stick until evicted, failures never poison a key.
  */
 
-const request = (figure: string, overrides: Partial<AvatarImageryRequest> = {}): AvatarImageryRequest => ({
+const request = (
+    figure: string,
+    overrides: Partial<AvatarImageryRequest> = {},
+): AvatarImageryRequest => ({
     figure,
     gender: AvatarGenderType.Male,
     headOnly: true,
@@ -21,16 +24,21 @@ const request = (figure: string, overrides: Partial<AvatarImageryRequest> = {}):
     ...overrides,
 });
 
-const image = (figure: string): ExtractedImage => ({ url: `data:${figure}`, width: 50, height: 50 });
+const image = (figure: string): ExtractedImage => ({
+    url: `data:${figure}`,
+    width: 50,
+    height: 50,
+});
 
 describe('AvatarImagery', () => {
     it('coalesces concurrent same-key loads into one compose', async () => {
         let release: (value: ExtractedImage) => void = () => undefined;
 
         const compose = vi.fn(
-            () => new Promise<ExtractedImage>(resolve => {
-                release = resolve;
-            }),
+            () =>
+                new Promise<ExtractedImage>(resolve => {
+                    release = resolve;
+                }),
         );
         const imagery = new AvatarImagery(compose);
 
@@ -45,7 +53,9 @@ describe('AvatarImagery', () => {
     });
 
     it('serves repeat loads from the cache without recomposing', async () => {
-        const compose = vi.fn((req: AvatarImageryRequest) => Promise.resolve(image(req.figure)));
+        const compose = vi.fn((req: AvatarImageryRequest) =>
+            Promise.resolve(image(req.figure)),
+        );
         const imagery = new AvatarImagery(compose);
 
         await imagery.load(request('fig-a'));
@@ -67,14 +77,18 @@ describe('AvatarImagery', () => {
             .mockResolvedValue(image('fig-a'));
         const imagery = new AvatarImagery(compose);
 
-        await expect(imagery.load(request('fig-a'))).rejects.toThrow('renderer unavailable');
+        await expect(imagery.load(request('fig-a'))).rejects.toThrow(
+            'renderer unavailable',
+        );
         expect(await imagery.load(request('fig-a'))).toBeUndefined();
         expect(await imagery.load(request('fig-a'))).toEqual(image('fig-a'));
         expect(compose).toHaveBeenCalledTimes(3);
     });
 
     it('evicts least-recently-used entries at the budget and recomposes them on return', async () => {
-        const compose = vi.fn((req: AvatarImageryRequest) => Promise.resolve(image(req.figure)));
+        const compose = vi.fn((req: AvatarImageryRequest) =>
+            Promise.resolve(image(req.figure)),
+        );
         const imagery = new AvatarImagery(compose, 2);
 
         await imagery.load(request('fig-a'));

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
-    import FloatingPanel from '#base/ui/FloatingPanel.svelte';
+    import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
 
     import type { WiredFamily } from '../model/wiredFamily';
     import { categoryKey, FAMILIES, FAMILY_STYLES, familyOfKind } from '../model/wiredFamily';

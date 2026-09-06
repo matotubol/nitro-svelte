@@ -1,6 +1,6 @@
 <script lang="ts">
-    import Border from '#base/ui/Border.svelte';
-    import { NAVIGATOR_SKIN } from '#base/theme/skins/navigator';
+    import Border from '#base/ui/surfaces/Border.svelte';
+    import { NAVIGATOR_SKIN } from '../navigatorSkin';
     import { navigatorUserCountColor } from '../navigatorRoom';
 
     /*

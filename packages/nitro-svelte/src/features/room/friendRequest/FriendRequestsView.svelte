@@ -3,7 +3,7 @@
     import { friends } from '#base/core/friends/friends.state.svelte';
     import { user } from '#base/core/user/user.state.svelte';
     import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
-    import RoomObjectMenuAnchor from '#base/ui/RoomObjectMenuAnchor.svelte';
+    import RoomObjectMenuAnchor from '#base/ui/room/RoomObjectMenuAnchor.svelte';
     import FriendRequestBubble from './components/FriendRequestBubble.svelte';
     let dismissed: readonly number[] = $state.raw([]);
     const visible = $derived(

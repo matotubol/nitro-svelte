@@ -1,7 +1,7 @@
 <script lang="ts">
     import { furnitureIconUrl } from '#base/core/stage/furnitureIcon';
-    import Border from '#base/ui/Border.svelte';
-    import Tooltip from '#base/ui/Tooltip.svelte';
+    import Border from '#base/ui/surfaces/Border.svelte';
+    import Tooltip from '#base/ui/overlays/Tooltip.svelte';
 
     import { catalog } from '../catalog.state.svelte';
     import type { CatalogOffer } from '../catalogOffer';

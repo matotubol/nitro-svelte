@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Button from '#base/ui/Button.svelte';
+    import Button from '#base/ui/controls/Button.svelte';
     import { furniData } from '#base/core/furniData.state.svelte';
     import { i18n } from '#base/core/i18n.state.svelte';
     import { furnitureIconUrl } from '#base/core/stage/furnitureIcon';

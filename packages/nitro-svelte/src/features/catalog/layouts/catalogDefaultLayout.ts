@@ -1,6 +1,6 @@
 // Generated from catalogDefault.xml (layout layout_default_ubuntu).
 // Run bun run layouts:import to regenerate; do not edit by hand.
-import type { LayoutDefinition } from '#base/theme/layouts/layout';
+import type { LayoutDefinition } from '#base/ui/layout/layout';
 
 export const catalogDefaultLayout = {
     width: 360,

@@ -5,7 +5,7 @@
         type LayoutDefinition,
         layoutRegionNames,
         regionStyle,
-    } from '#base/theme/layouts/layout';
+    } from '#base/ui/layout/layout';
 
     type Props = {
         definition: LayoutDefinition<Name>;

@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-    resolveSkinState,
-    SKINS,
-    skinBindings,
-    skinVariables,
-    themeVariables,
-} from '../skin';
+import { resolveSkinState, SKINS, skinBindings, skinVariables } from '../controls';
+import { themeVariables } from '../../selection';
 
 describe('skin interaction resolution', () => {
     const states = {

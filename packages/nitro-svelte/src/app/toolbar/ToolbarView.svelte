@@ -1,13 +1,13 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import Border from '#base/ui/Border.svelte';
+    import Border from '#base/ui/surfaces/Border.svelte';
     import { chatDock, TOOLBAR_LAYOUT } from './toolbarLayout';
 
     import { i18n } from '#base/core/i18n.state.svelte';
     import { user } from '#base/core/user/user.state.svelte';
     import { windows } from '#base/core/windows.state.svelte';
     import { onDismiss } from '#base/lib/onDismiss.svelte';
-    import AvatarImage from '#base/ui/AvatarImage.svelte';
+    import AvatarImage from '#base/ui/avatar/AvatarImage.svelte';
 
     import FriendBarNotice from './FriendBarNotice.svelte';
     import FriendBarView from './FriendBarView.svelte';

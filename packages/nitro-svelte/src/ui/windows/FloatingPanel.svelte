@@ -5,9 +5,9 @@
 
     import type { WindowName } from '#base/core/windows.state.svelte';
     import { windows } from '#base/core/windows.state.svelte';
-    import { type SkinSelection, themeVariables } from '#base/theme/skins/skin';
+    import { type SkinSelection, themeVariables } from '#base/theme/selection';
     import { FRAME_SKINS } from '#base/theme/skins/surface';
-    import NineSlice from './NineSlice.svelte';
+    import NineSlice from '../surfaces/NineSlice.svelte';
 
     /*
      * The one window chrome: a draggable header, a close button, the stack order from the

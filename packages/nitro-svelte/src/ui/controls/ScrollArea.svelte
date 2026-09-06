@@ -1,16 +1,22 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import type { HTMLAttributes } from 'svelte/elements';
+    import {
+        scrollbarBindings,
+        scrollbarVariables,
+        type ScrollbarVariant,
+    } from '#base/theme/skins/scrollbar';
 
     type Props = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
         children: Snippet;
-        variant?: 0 | 1 | 3 | 100;
+        variant?: ScrollbarVariant;
     };
 
     const {
         children,
-        variant = 3,
+        variant,
         class: className = '',
+        style = '',
         ...attributes
     }: Props = $props();
 </script>
@@ -21,6 +27,9 @@
     tabindex="0"
     {...attributes}
     data-scrollbar-skin={variant}
+    style="{variant === undefined
+        ? ''
+        : scrollbarVariables(variant)};{scrollbarBindings()};{style ?? ''}"
     class={[
         'skin-scroll-area min-h-0 min-w-0 overflow-auto overscroll-contain focus-visible:outline-offset-[-2px]',
         className,

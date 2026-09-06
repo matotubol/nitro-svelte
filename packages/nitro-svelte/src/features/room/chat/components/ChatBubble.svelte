@@ -2,7 +2,7 @@
     import { RoomObjectUserType } from '@nitrodevco/nitro-api';
     import { untrack } from 'svelte';
 
-    import AvatarImage from '#base/ui/AvatarImage.svelte';
+    import AvatarImage from '#base/ui/avatar/AvatarImage.svelte';
 
     import type { BubbleElements } from '../ChatBubbleFlow';
     import type { ChatEntry } from '../chat.state.svelte';

@@ -32,6 +32,8 @@
 
 <style>
     @layer components {
-        .region-button { position: relative; }
+        .region-button {
+            position: relative;
+        }
     }
 </style>

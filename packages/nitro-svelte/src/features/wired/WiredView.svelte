@@ -2,7 +2,7 @@
     import { i18n } from '#base/core/i18n.state.svelte';
     import { room } from '#base/core/room/room.state.svelte';
     import { roomPick } from '#base/core/room/roomPick.state.svelte';
-    import FloatingPanel from '#base/ui/FloatingPanel.svelte';
+    import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
 
     import WiredChooser from './chooser/WiredChooser.svelte';
     import WiredFurniDialog from './dialogs/WiredFurniDialog.svelte';

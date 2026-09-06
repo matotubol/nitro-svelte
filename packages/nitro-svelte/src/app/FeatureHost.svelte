@@ -6,7 +6,7 @@
     import { isFeatureName, loadFeature } from '#base/features/registry';
     import { i18n } from '#base/core/i18n.state.svelte';
     import { windows } from '#base/core/windows.state.svelte';
-    import FloatingPanel from '#base/ui/FloatingPanel.svelte';
+    import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
 
     // Windows open/close drives feature mount/unmount: subscriptions and DOM
     // die with the window (listen() cleanup), while each feature's state

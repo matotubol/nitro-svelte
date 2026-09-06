@@ -4,10 +4,10 @@
     import { i18n } from '#base/core/i18n.state.svelte';
     import { user } from '#base/core/user/user.state.svelte';
     import { windows } from '#base/core/windows.state.svelte';
-    import Bubble from '#base/ui/Bubble.svelte';
-    import Border from '#base/ui/Border.svelte';
-    import RegionButton from '#base/ui/RegionButton.svelte';
-    import { NAVIGATOR_SKIN } from '#base/theme/skins/navigator';
+    import Bubble from '#base/ui/surfaces/Bubble.svelte';
+    import Border from '#base/ui/surfaces/Border.svelte';
+    import RegionButton from '#base/ui/controls/RegionButton.svelte';
+    import { NAVIGATOR_SKIN } from '../navigatorSkin';
 
     import { TimerBag } from '#base/lib/TimerBag';
 

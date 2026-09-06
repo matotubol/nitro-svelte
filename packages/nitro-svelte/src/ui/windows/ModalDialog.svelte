@@ -4,8 +4,9 @@
     import { windows } from '#base/core/windows.state.svelte';
     import { startPanelDrag } from '#base/lib/panelDrag';
     import { onDismiss } from '#base/lib/onDismiss.svelte';
-    import NineSlice from './NineSlice.svelte';
+    import NineSlice from '../surfaces/NineSlice.svelte';
     import { FRAME_SKINS } from '#base/theme/skins/surface';
+    import { type SkinSelection, themeVariables } from '#base/theme/selection';
 
     /*
      * A centred prompt over a dim layer: door prompts, purchase confirmations, the room
@@ -25,6 +26,7 @@
         width?: number;
         height?: number;
         variant?: 3;
+        skins?: SkinSelection;
         draggable?: boolean;
         /** an in-flight request holds the dialog open until the server answers */
         busy?: boolean;
@@ -40,6 +42,7 @@
         width = 260,
         height,
         variant,
+        skins = {},
         draggable = false,
         busy = false,
         accent,
@@ -69,6 +72,7 @@
 <div class="modal-layer" style:z-index={windows.modalZIndex}>
     <div
         bind:this={dialog}
+        style={themeVariables(skins)}
         class={variant === 3 ? 'relative isolate text-black drop-shadow-lg' : 'modal'}
         style:width="{width}px"
         style:height={height === undefined ? undefined : `${height}px`}

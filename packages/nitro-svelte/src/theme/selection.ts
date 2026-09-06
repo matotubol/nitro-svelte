@@ -1,0 +1,22 @@
+import { type SkinFamily, type SkinVariant, skinVariables } from './skins/controls';
+import { type ScrollbarVariant, scrollbarVariables } from './skins/scrollbar';
+
+export type SkinSelection = { [F in SkinFamily]?: SkinVariant<F> } & {
+    scrollbar?: ScrollbarVariant;
+};
+
+export const themeVariables = (selection: SkinSelection): string =>
+    [
+        selection.buttonThick !== undefined
+            ? skinVariables('buttonThick', selection.buttonThick)
+            : '',
+        selection.button !== undefined ? skinVariables('button', selection.button) : '',
+        selection.tabButton !== undefined
+            ? skinVariables('tabButton', selection.tabButton)
+            : '',
+        selection.scrollbar !== undefined
+            ? scrollbarVariables(selection.scrollbar)
+            : '',
+    ]
+        .filter(Boolean)
+        .join(';');

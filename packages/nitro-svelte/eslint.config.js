@@ -52,7 +52,7 @@ const S = {
     avatarManager: {
         selector: "CallExpression[callee.name='GetAvatarRenderManager']",
         message:
-            'Avatar rendering is confined to ui/avatarImagery.ts, the figure-keyed cache every UI avatar goes through (one compose + GPU readback per unique figure, ever). Render through <AvatarImage>.',
+            'Avatar rendering is confined to ui/avatar/avatarImagery.ts, the figure-keyed cache every UI avatar goes through (one compose + GPU readback per unique figure, ever). Render through <AvatarImage>.',
     },
     legacyReactive: {
         selector: "LabeledStatement[label.name='$']",
@@ -186,6 +186,18 @@ const I = {
     theme: {
         group: ['#base/theme/**', '**/theme/**', '#base/ui/**', '**/ui/**'],
         message: 'core/ is headless: it renders nothing and imports no chrome.',
+    },
+    themeRuntime: {
+        group: [
+            '#base/core/**',
+            '**/core/**',
+            '#base/ui/**',
+            '**/ui/**',
+            '@nitrodevco/nitro-renderer',
+            '@nitrodevco/nitro-packets',
+        ],
+        message:
+            'theme/ owns styling data only. Components, layout primitives and game state belong to their own layers.',
     },
     game: {
         group: [
@@ -329,6 +341,7 @@ export default defineConfig([
 
             'nitro/effect-must-release': 'error',
             'nitro/svelte-ts-owns-runes': 'error',
+            'nitro/ownership': 'error',
             'nitro/require-release-pair': [
                 'error',
                 [
@@ -377,8 +390,16 @@ export default defineConfig([
     },
     // Skin metadata and shared controls stay independent of feature modules and app/.
     {
-        files: ['src/theme/**', 'src/ui/**'],
+        files: ['src/ui/**'],
         rules: { 'no-restricted-imports': imports({ groups: [I.features, I.app] }) },
+    },
+    {
+        files: ['src/theme/**'],
+        rules: {
+            'no-restricted-imports': imports({
+                groups: [I.features, I.app, I.themeRuntime],
+            }),
+        },
     },
     {
         files: ['src/core/**'],
@@ -514,7 +535,7 @@ export default defineConfig([
     },
 
     {
-        files: ['src/ui/avatarImagery.ts'],
+        files: ['src/ui/avatar/avatarImagery.ts'],
         rules: { 'no-restricted-syntax': syntax({ allow: ['avatarManager'] }) },
     },
     {

@@ -1,7 +1,7 @@
 <script lang="ts">
     import { i18n } from '#base/core/i18n.state.svelte';
     import { roomEntry } from '#base/core/room/roomEntry.state.svelte';
-    import ModalDialog from '#base/ui/ModalDialog.svelte';
+    import ModalDialog from '#base/ui/windows/ModalDialog.svelte';
 
     /*
      * `GuestRoomDoorbell` and `GuestRoomPasswordInput` folded into one prompt: both gate

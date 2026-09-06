@@ -4,6 +4,8 @@
  * the `nitro` plugin in eslint.config.js.
  */
 
+import ownership from './scripts/eslint/ownership.js';
+
 const ACQUIRE_CALLS = new Set([
     'addEventListener',
     'observe',
@@ -273,6 +275,7 @@ const svelteTsOwnsRunes = {
 export default {
     meta: { name: 'eslint-plugin-nitro', version: '1.0.0' },
     rules: {
+        ownership,
         'effect-must-release': effectMustRelease,
         'require-release-pair': requireReleasePair,
         'svelte-ts-owns-runes': svelteTsOwnsRunes,

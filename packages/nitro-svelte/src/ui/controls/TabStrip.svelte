@@ -3,9 +3,9 @@
         skinBindings,
         type SkinVariant,
         skinVariables,
-    } from '#base/theme/skins/skin';
+    } from '#base/theme/skins/controls';
 
-    import SkinBackground from './SkinBackground.svelte';
+    import SkinBackground from '../surfaces/SkinBackground.svelte';
 
     /*
      * The tab row across the top of a window. Shared: the navigator draws its top-level
@@ -30,7 +30,16 @@
         itemWidth?: number;
     };
 
-    const { tabs, selected, onselect, label, variant, inset = 4, gap = 2, itemWidth }: Props = $props();
+    const {
+        tabs,
+        selected,
+        onselect,
+        label,
+        variant,
+        inset = 4,
+        gap = 2,
+        itemWidth,
+    }: Props = $props();
 
     const skinStyle = $derived(
         [

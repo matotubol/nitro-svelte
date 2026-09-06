@@ -5,12 +5,12 @@
     } from '#base/core/friends/friends.state.svelte';
     import { i18n } from '#base/core/i18n.state.svelte';
     import { onDismiss } from '#base/lib/onDismiss.svelte';
-    import { FRIEND_BAR_SKIN } from '#base/theme/skins/friendBar';
-    import AvatarImage from '#base/ui/AvatarImage.svelte';
-    import Border from '#base/ui/Border.svelte';
-    import Button from '#base/ui/Button.svelte';
-    import Layout from '#base/ui/Layout.svelte';
-    import RegionButton from '#base/ui/RegionButton.svelte';
+    import { FRIEND_BAR_SKIN } from './friendBarSkin';
+    import AvatarImage from '#base/ui/avatar/AvatarImage.svelte';
+    import Border from '#base/ui/surfaces/Border.svelte';
+    import Button from '#base/ui/controls/Button.svelte';
+    import Layout from '#base/ui/layout/Layout.svelte';
+    import RegionButton from '#base/ui/controls/RegionButton.svelte';
     import Theme from '#base/ui/Theme.svelte';
     import { friendBar } from './friendBar.state.svelte';
     import { friendBarLayout as layout } from './friendBarLayout.generated';
