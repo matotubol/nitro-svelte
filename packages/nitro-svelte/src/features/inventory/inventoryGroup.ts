@@ -61,8 +61,15 @@ const canGroupWith = (group: InventoryGroup, item: InventoryItem): boolean => {
 
     if (!group.isGroupable) return false;
 
-    // a poster stacks per poster number, guild furni per its whole stuff data
-    if (item.category === FurnitureSpecialType.Poster) {
+    // Posters and surfaces stack per variant; guild furni uses its whole stuff data.
+    if (
+        [
+            FurnitureSpecialType.Poster,
+            FurnitureSpecialType.Floor,
+            FurnitureSpecialType.WallPaper,
+            FurnitureSpecialType.Landscape,
+        ].includes(item.category)
+    ) {
         return group.stuffData.getLegacyString() === item.stuffData.getLegacyString();
     }
 

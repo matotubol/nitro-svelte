@@ -943,6 +943,7 @@ export * from './outgoing/Room/Engine/MoveWallItemComposer';
 export * from './outgoing/Room/Engine/PickupObjectComposer';
 export * from './outgoing/Room/Engine/PlaceBotComposer';
 export * from './outgoing/Room/Engine/PlaceObjectComposer';
+export * from './outgoing/Room/Engine/ApplyRoomDecorationComposer';
 export * from './outgoing/Room/Engine/PlacePetComposer';
 export * from './outgoing/Room/Engine/RemoveBotFromFlatComposer';
 export * from './outgoing/Room/Engine/RemoveItemComposer';

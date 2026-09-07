@@ -173,7 +173,7 @@ export const placementHint = (error: FurniturePlacementError): string => {
         case FurniturePlacementError.UnsupportedType:
             return i18n.t(
                 'inventory.furni.place.unsupported',
-                'Floors, wallpapers and landscapes are applied from the room settings',
+                'This item cannot be placed in the room',
             );
         default:
             return '';

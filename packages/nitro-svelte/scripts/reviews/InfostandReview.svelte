@@ -11,11 +11,13 @@
     import { furniData } from '../../src/core/furniData.state.svelte';
     import { config } from '../../src/core/config.state.svelte';
     import ToolbarView from '../../src/app/toolbar/ToolbarView.svelte';
-    const item =
-        Object.values(furniData.floorItems).find(
-            item => item.className === 'soft_sofachair_norja',
-        ) ?? Object.values(furniData.floorItems)[0];
-    const info = {
+    const furniture = Object.values(furniData.floorItems);
+    const samples = ['soft_sofachair_norja', 'firework', 'dragon', 'wildwest_bgtrain']
+        .map(name => furniture.find(item => item.className.includes(name)))
+        .filter(item => item !== undefined);
+    let selected = $state(samples[0]?.id ?? furniture[0].id);
+    const item = $derived(furniData.floorItems[selected]);
+    const info = $derived({
         name: item.localizedName,
         description: item.description,
         ownerId: 1,
@@ -28,7 +30,7 @@
         direction: 90,
         state: 0,
         color: 0,
-    };
+    });
     const unit = {
         objectId: 1,
         webId: 99,
@@ -66,6 +68,11 @@
 
 <div class="fixed inset-0 overflow-hidden bg-black text-white">
     <div class="flex flex-wrap gap-4 p-3">
+        <select aria-label="Furniture sample" bind:value={selected} class="bg-[#333]">
+            {#each samples as sample}<option value={sample.id}
+                    >{sample.localizedName} ({sample.className})</option
+                >{/each}
+        </select>
         <button
             onclick={() => {
                 mode = 'furniture';

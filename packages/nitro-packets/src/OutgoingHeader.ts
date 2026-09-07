@@ -223,6 +223,7 @@ export class OutgoingHeader {
     public static PickupObjectComposer = 443;
     public static PlaceBotComposer = 1555;
     public static PlaceObjectComposer = 3258;
+    public static ApplyRoomDecorationComposer = 1268;
     public static PlacePetComposer = 314;
     public static RemoveBotFromFlatComposer = 2894;
     public static RemoveItemComposer = 2880;

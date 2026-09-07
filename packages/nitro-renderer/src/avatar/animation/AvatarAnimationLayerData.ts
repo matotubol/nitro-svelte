@@ -8,7 +8,7 @@ export class AvatarAnimationLayerData implements IAnimationLayerData {
     public static FX: string = 'fx';
 
     private _id: AvatarBodyPartType | string;
-    private _action: IActiveActionData;
+    private _action: IActiveActionData | undefined;
     private _animationFrame: number;
     private _dx: number;
     private _dy: number;
@@ -75,7 +75,7 @@ export class AvatarAnimationLayerData implements IAnimationLayerData {
         return this._base;
     }
 
-    public get action(): IActiveActionData {
+    public get action(): IActiveActionData | undefined {
         return this._action;
     }
 

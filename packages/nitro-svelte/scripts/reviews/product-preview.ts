@@ -7,7 +7,6 @@ import {
     loadAvatarAssets,
 } from '../../src/core/boot/loaders';
 import { boot } from '../../src/core/boot/boot.svelte';
-import Review from './ProductPreviewReview.svelte';
 
 const target = document.getElementById('root')!;
 try {
@@ -21,6 +20,11 @@ try {
     ]);
     boot.phase = 'connecting';
     target.textContent = '';
+    const { default: Review } = await (location.pathname.includes('catalog-spaces')
+        ? import('./CatalogSpacesReview.svelte')
+        : location.pathname.includes('inventory-preview')
+          ? import('./InventoryPreviewReview.svelte')
+          : import('./ProductPreviewReview.svelte'));
     mount(Review, { target });
 } catch (error) {
     target.textContent = String(error);

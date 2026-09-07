@@ -138,6 +138,14 @@ export class AlphaHitmapCache {
         // slots one branch earlier; this is the barrier for every other caller)
         if (isAtlasSlotTexture(texture)) return null;
 
+        // Transparent trim padding is outside the rendered quad, even while the
+        // source mask is pending. Never let it sample neighboring atlas frames.
+        const bounds = texture.trim ?? texture.orig;
+        const frameX = localX - (texture.trim?.x ?? 0);
+        const frameY = localY - (texture.trim?.y ?? 0);
+        if (frameX < 0 || frameY < 0 || frameX >= bounds.width || frameY >= bounds.height)
+            return false;
+
         let state = STATES.get(source);
 
         if (!state || state.version !== contentVersion) {
@@ -156,17 +164,14 @@ export class AlphaHitmapCache {
         if (state.status === 'failed') return false;
         if (state.status !== 'ready' || !state.mask) return null;
 
-        // legacy frame/trim/resolution handling; stride uses the mask's physical width
-        let dx = localX + texture.frame.x;
-        let dy = localY + texture.frame.y;
-
-        if (texture.trim) {
-            dx -= texture.trim.x;
-            dy -= texture.trim.y;
-        }
-
-        dx = (dx * source.resolution + 0.5) | 0;
-        dy = (dy * source.resolution + 0.5) | 0;
+        // Sample texel centers through the rendered quad's UVs. This handles
+        // packed rotations and trims without treating atlas neighbors as furniture.
+        const resolution = source.resolution;
+        const u = (Math.floor(frameX * resolution) + 0.5) / (bounds.width * resolution);
+        const v = (Math.floor(frameY * resolution) + 0.5) / (bounds.height * resolution);
+        const uv = texture.uvs;
+        const dx = Math.floor((uv.x0 + u * (uv.x1 - uv.x0) + v * (uv.x3 - uv.x0)) * state.width);
+        const dy = Math.floor((uv.y0 + u * (uv.y1 - uv.y0) + v * (uv.y3 - uv.y0)) * state.height);
 
         if (dx < 0 || dy < 0 || dx >= state.width || dy >= state.height) return false;
 

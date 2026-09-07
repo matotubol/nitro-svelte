@@ -6,6 +6,8 @@ export enum AvatarBodyPartType {
     LeftItem = 'leftitem',
     RightItem = 'rightitem',
     LeftArm = 'leftarm',
+    PetLeft = 'petl',
+    PetRight = 'petr',
     RightArm = 'rightarm',
     Head = 'head'
 }

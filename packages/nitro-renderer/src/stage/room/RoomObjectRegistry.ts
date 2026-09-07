@@ -1,4 +1,4 @@
-import type { IRoomObjectController, RoomObjectCategoryEnum } from '@nitrodevco/nitro-api';
+import type { IRoomObject, IRoomObjectController, RoomObjectCategoryEnum } from '@nitrodevco/nitro-api';
 
 import type { DynamicAssetCollection } from '../adapters/DynamicTextureRegistry';
 import type { ObjectNode } from '../scene/ObjectNode';
@@ -16,6 +16,8 @@ export type RoomObjectEntry = {
 // Per-category id maps + one insertion-ordered map (instanceId) that fixes the
 // visuals iteration order — the depth tie-break order counter depends on it.
 export class RoomObjectRegistry {
+    // Weak keys retain category for final hover-out events without retaining objects.
+    private _objectCategories = new WeakMap<IRoomObject, RoomObjectCategoryEnum>();
     private _byInstance = new Map<number, RoomObjectEntry>();
     private _byCategory = new Map<RoomObjectCategoryEnum, Map<number, RoomObjectEntry>>();
 
@@ -24,12 +26,17 @@ export class RoomObjectRegistry {
     }
 
     public add(entry: RoomObjectEntry): void {
+        this._objectCategories.set(entry.object, entry.category);
         this._byInstance.set(entry.object.instanceId, entry);
         this.categoryMap(entry.category).set(entry.object.id, entry);
     }
 
     public get(category: RoomObjectCategoryEnum, objectId: number): RoomObjectEntry | undefined {
         return this._byCategory.get(category)?.get(objectId);
+    }
+
+    public categoryForObject(object: IRoomObject): RoomObjectCategoryEnum | undefined {
+        return this._objectCategories.get(object);
     }
 
     public getByInstanceId(instanceId: number): RoomObjectEntry | undefined {

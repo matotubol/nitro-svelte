@@ -2,16 +2,22 @@
     import { RoomDoorModeEnum, RoomTradeModeEnum } from '@nitrodevco/nitro-api';
 
     import { i18n } from '#base/core/i18n.state.svelte';
-    import ModalDialog from '#base/ui/windows/ModalDialog.svelte';
+    import RadioButton from '#base/ui/controls/RadioButton.svelte';
+    import Checkbox from '#base/ui/controls/Checkbox.svelte';
+    import Button from '#base/ui/controls/Button.svelte';
+    import Select from '#base/ui/controls/Select.svelte';
+    import TabStrip from '#base/ui/controls/TabStrip.svelte';
+    import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
+    import { roomSettings } from '#base/core/room/roomSettings.state.svelte';
 
     import { navigator } from '../navigator.state.svelte';
     import { navigatorCategoryLabel } from '../navigatorCategory';
-    import type { NavigatorRoomSettings } from '../navigatorRoomSettings';
-    import { navigatorRoomSettingsErrorText } from '../navigatorRoomSettings';
+    import type { RoomSettings } from '#base/core/room/roomSettings';
+    import { roomSettingsErrorText } from '#base/core/room/roomSettings';
 
     /** `RoomSettings` — the owner's door, category, tags and behaviour in one form. */
     type Props = {
-        settings: NavigatorRoomSettings;
+        settings: RoomSettings;
     };
 
     const { settings }: Props = $props();
@@ -22,24 +28,44 @@
 
     const DOOR_OPTIONS: [RoomDoorModeEnum, string, string][] = [
         [RoomDoorModeEnum.Open, 'navigator.roomsettings.doormode.open', 'Open'],
-        [RoomDoorModeEnum.Locked, 'navigator.roomsettings.doormode.doorbell', 'Doorbell'],
-        [RoomDoorModeEnum.Password, 'navigator.roomsettings.doormode.password', 'Password'],
-        [RoomDoorModeEnum.Invisible, 'navigator.roomsettings.doormode.invisible', 'Invisible'],
+        [
+            RoomDoorModeEnum.Locked,
+            'navigator.roomsettings.doormode.doorbell',
+            'Doorbell',
+        ],
+        [
+            RoomDoorModeEnum.Password,
+            'navigator.roomsettings.doormode.password',
+            'Password',
+        ],
+        [
+            RoomDoorModeEnum.Invisible,
+            'navigator.roomsettings.doormode.invisible',
+            'Invisible',
+        ],
     ];
 
     const TRADE_OPTIONS: [RoomTradeModeEnum, string, string][] = [
-        [RoomTradeModeEnum.Disabled, 'navigator.roomsettings.trade_not_allowed', 'Not allowed'],
+        [
+            RoomTradeModeEnum.Disabled,
+            'navigator.roomsettings.trade_not_allowed',
+            'Not allowed',
+        ],
         [
             RoomTradeModeEnum.RoomOwnerAndRights,
             'navigator.roomsettings.trade_not_with_Controller',
             'Owner and rights',
         ],
-        [RoomTradeModeEnum.Everyone, 'navigator.roomsettings.trade_allowed', 'Everyone'],
+        [
+            RoomTradeModeEnum.Everyone,
+            'navigator.roomsettings.trade_allowed',
+            'Everyone',
+        ],
     ];
 
     /*
      * Seeded from the loaded record. The owner re-keys this component per room (`{#key}`
-     * in NavigatorView), so a form for another room never inherits half-edited state.
+     * in RoomSettingsView), so a form for another room never inherits half-edited state.
      */
     // svelte-ignore state_referenced_locally
     let name = $state(settings.name);
@@ -47,6 +73,10 @@
     let description = $state(settings.description);
     // svelte-ignore state_referenced_locally
     let doorMode: RoomDoorModeEnum = $state(settings.doorMode);
+    let passwordConfirm = $state('');
+    let tab = $state(1);
+    // svelte-ignore state_referenced_locally
+    const advanced = $state({ ...settings.advanced });
     let password = $state('');
     // svelte-ignore state_referenced_locally
     let maxVisitors = $state(settings.maxVisitors);
@@ -68,22 +98,30 @@
     let confirmingDelete = $state(false);
 
     const needsPassword = $derived(doorMode === RoomDoorModeEnum.Password);
-    const canSubmit = $derived(name.trim().length > 0 && (!needsPassword || password.length > 0));
+    const canSubmit = $derived(
+        name.trim().length > 0 &&
+            Number.isInteger(advanced.chatFullHearRange) &&
+            advanced.chatFullHearRange >= 0 &&
+            advanced.chatFullHearRange <= 100 &&
+            (!needsPassword || (password.length > 0 && password === passwordConfirm)),
+    );
 
     const visitorOptions = $derived(
-        MAX_USER_OPTIONS.filter(option => option <= (settings.maxVisitorsLimit || 100)),
+        [...new Set([...MAX_USER_OPTIONS, settings.maxVisitors])]
+            .filter(option => option <= (settings.maxVisitorsLimit || 100))
+            .sort((a, b) => a - b),
     );
 
     const errorText = $derived(
-        navigator.roomSettingsErrorCode === undefined
+        roomSettings.roomSettingsErrorCode === undefined
             ? undefined
-            : navigatorRoomSettingsErrorText(navigator.roomSettingsErrorCode),
+            : roomSettingsErrorText(roomSettings.roomSettingsErrorCode),
     );
 
     const submit = () => {
         if (!canSubmit) return;
 
-        navigator.saveRoomSettings({
+        roomSettings.saveRoomSettings({
             name: name.trim(),
             description: description.trim(),
             doorMode,
@@ -96,6 +134,7 @@
             allowFoodConsume,
             allowWalkThrough,
             hideWalls,
+            advanced: { ...advanced },
         });
     };
 
@@ -107,193 +146,543 @@
             return;
         }
 
-        navigator.deleteRoom();
+        roomSettings.deleteRoom();
     };
+
+    let bannedUserId = $state<number>();
+    type ModerationField = 'whoCanMute' | 'whoCanKick' | 'whoCanBan';
+    const tabs = $derived([
+        { id: 1, label: i18n.t('navigator.roomsettings.tab.1', 'Basic') },
+        { id: 2, label: i18n.t('navigator.roomsettings.tab.2', 'Access') },
+        { id: 4, label: i18n.t('navigator.roomsettings.tab.4', 'Advanced') },
+        { id: 5, label: i18n.t('navigator.roomsettings.tab.5', 'Moderation') },
+    ]);
+    const thicknessOptions = $derived(
+        [-2, -1, 0, 1].map((value, index) => ({
+            value,
+            label: i18n.t(
+                `navigator.roomsettings.thickness.${value}`,
+                ['Thinnest', 'Thin', 'Normal', 'Thick'][index],
+            ),
+        })),
+    );
+    const moderationOptions = $derived(
+        [0, 1, 2, 4, 5].map((value, index) => ({
+            value,
+            label: i18n.t(
+                `navigator.roomsettings.moderation.${['none', 'rights', 'all', 'group', 'rights_or_group'][index]}`,
+                [
+                    'Owner only',
+                    'Users with rights',
+                    'Everyone',
+                    'Group administrators',
+                    'Rights or group administrators',
+                ][index],
+            ),
+        })),
+    );
 </script>
 
-<ModalDialog
-    title={i18n.t('navigator.roomsettings', 'Room settings')}
-    width={420}
-    onclose={() => navigator.closeRoomSettings()}
->
-    <div class="form">
-        <label class="row">
-            <span class="nitro-label">{i18n.t('navigator.roomname', 'Room name')}</span>
-            <input class="nitro-field" type="text" maxlength="60" bind:value={name} />
-        </label>
-
-        <label class="row">
-            <span class="nitro-label">
-                {i18n.t('navigator.roomsettings.desc', 'Description')}
-            </span>
-            <textarea class="nitro-field" rows="2" maxlength="255" bind:value={description}></textarea>
-        </label>
-
-        <div class="columns">
-            <label class="row grow">
-                <span class="nitro-label">
-                    {i18n.t('navigator.roomsettings.doormode', 'Door mode')}
-                </span>
-                <select class="nitro-field" bind:value={doorMode}>
-                    {#each DOOR_OPTIONS as [value, key, fallback] (value)}
-                        <option {value}>{i18n.t(key, fallback)}</option>
-                    {/each}
-                </select>
-            </label>
-
-            <label class="row narrow">
-                <span class="nitro-label">{i18n.t('navigator.maxvisitors', 'Max users')}</span>
-                <select class="nitro-field" bind:value={maxVisitors}>
-                    {#each visitorOptions as option (option)}
-                        <option value={option}>{option}</option>
-                    {/each}
-                </select>
-            </label>
-        </div>
-
-        {#if needsPassword}
-            <label class="row">
-                <span class="nitro-label">
-                    {i18n.t('navigator.roomsettings.password', 'Password')}
-                </span>
-                <input
-                    class="nitro-field"
-                    type="password"
-                    maxlength="64"
-                    placeholder={i18n.t('navigator.roomsettings.password.new', 'Set a new password')}
-                    bind:value={password}
-                />
-            </label>
-        {/if}
-
-        <div class="columns">
-            <label class="row grow">
-                <span class="nitro-label">{i18n.t('navigator.category', 'Category')}</span>
-                <select class="nitro-field" bind:value={categoryId}>
-                    <option value={-1}>{i18n.t('navigator.category.none', 'No category')}</option>
-                    {#each navigator.flatCategories as category (category.id)}
-                        <option value={category.id}>{navigatorCategoryLabel(category)}</option>
-                    {/each}
-                </select>
-            </label>
-
-            <label class="row narrow">
-                <span class="nitro-label">{i18n.t('navigator.tradesettings', 'Trading')}</span>
-                <select class="nitro-field" bind:value={tradeMode}>
-                    {#each TRADE_OPTIONS as [value, key, fallback] (value)}
-                        <option {value}>{i18n.t(key, fallback)}</option>
-                    {/each}
-                </select>
-            </label>
-        </div>
-
-        <div class="row">
-            <span class="nitro-label">{i18n.t('navigator.roomsettings.tags', 'Tags')}</span>
-            <div class="columns">
-                {#each TAG_SLOTS as index (index)}
-                    <input
-                        class="nitro-field"
-                        type="text"
-                        maxlength="24"
-                        aria-label="{i18n.t('navigator.roomsettings.tags', 'Tags')} {index + 1}"
-                        bind:value={tags[index]}
-                    />
-                {/each}
-            </div>
-        </div>
-
-        <div class="checks">
-            <label class="check">
-                <input type="checkbox" bind:checked={allowPets} />
-                {i18n.t('navigator.roomsettings.allowpets', 'Allow pets')}
-            </label>
-            <label class="check">
-                <input type="checkbox" bind:checked={allowFoodConsume} />
-                {i18n.t('navigator.roomsettings.allowfoodconsume', 'Pets can eat your food')}
-            </label>
-            <label class="check">
-                <input type="checkbox" bind:checked={allowWalkThrough} />
-                {i18n.t('navigator.roomsettings.allow_walk_through', 'Walk through other users')}
-            </label>
-            <label class="check">
-                <input type="checkbox" bind:checked={hideWalls} />
-                {i18n.t('navigator.roomsettings.hide_walls', 'Hide the walls')}
-            </label>
-        </div>
-
-        {#if errorText}
-            <p class="error">{i18n.t(errorText[0], errorText[1])}</p>
-        {/if}
+<div class="flex h-full min-h-0 flex-col text-[12px] leading-[15px] text-[#000]">
+    <div class="shrink-0">
+        <TabStrip
+            {tabs}
+            selected={tab}
+            onselect={id => {
+                tab = id;
+                if (id === 5) roomSettings.loadBannedUsers();
+            }}
+            label={i18n.t('navigator.roomsettings', 'Room settings')}
+            gap={0}
+            inset={5}
+            variant={3}
+        />
     </div>
-
-    {#snippet actions()}
-        <button type="button" class="nitro-button danger" onclick={deleteRoom}>
-            {confirmingDelete
-                ? i18n.t('navigator.roomsettings.deleteroom.confirm', 'Really delete?')
-                : i18n.t('navigator.roomsettings.deleteroom', 'Delete room')}
-        </button>
-        <button
-            type="button"
-            class="nitro-button nitro-button-primary"
-            disabled={!canSubmit}
-            onclick={submit}
-        >
-            {i18n.t('navigator.roomsettings.save', 'Save')}
-        </button>
-    {/snippet}
-</ModalDialog>
+    <ScrollArea class="min-h-0 flex-1" variant={3}>
+        <div class="flex flex-col gap-2 px-[16px] pt-2 pb-3">
+            {#if tab === 1}
+                <label class="flex flex-col gap-0.5 font-bold"
+                    >{i18n.t('navigator.roomname', 'Room name')}
+                    <input
+                        class="settings-input"
+                        maxlength="60"
+                        onblur={submit}
+                        bind:value={name}
+                    />
+                </label>
+                <label class="flex flex-col gap-0.5 font-bold"
+                    >{i18n.t('navigator.roomsettings.desc', 'Description')}
+                    <textarea
+                        class="settings-input h-[52px] resize-none"
+                        maxlength="255"
+                        onblur={submit}
+                        bind:value={description}
+                    ></textarea>
+                </label>
+                <div class="flex flex-col gap-0.5">
+                    <span class="font-bold"
+                        >{i18n.t('navigator.category', 'Category')}</span
+                    >
+                    <div class="h-[22px] shrink-0">
+                        <Select
+                            value={categoryId}
+                            label={i18n.t('navigator.category', 'Category')}
+                            options={[
+                                {
+                                    value: -1,
+                                    label: i18n.t(
+                                        'navigator.category.none',
+                                        'No category',
+                                    ),
+                                },
+                                ...navigator.flatCategories.map(category => ({
+                                    value: category.id,
+                                    label: navigatorCategoryLabel(category),
+                                })),
+                            ]}
+                            onchange={value => {
+                                categoryId = value;
+                                submit();
+                            }}
+                        />
+                    </div>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                    <span class="font-bold"
+                        >{i18n.t('navigator.maxvisitors', 'Maximum visitors')}</span
+                    >
+                    <div class="h-[22px] shrink-0">
+                        <Select
+                            value={maxVisitors}
+                            label={i18n.t('navigator.maxvisitors', 'Maximum visitors')}
+                            options={visitorOptions.map(value => ({
+                                value,
+                                label: String(value),
+                            }))}
+                            onchange={value => {
+                                maxVisitors = value;
+                                submit();
+                            }}
+                        />
+                    </div>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                    <span class="font-bold"
+                        >{i18n.t('navigator.tradesettings', 'Trading')}</span
+                    >
+                    <div class="h-[22px] shrink-0">
+                        <Select
+                            value={tradeMode}
+                            label={i18n.t('navigator.tradesettings', 'Trading')}
+                            options={TRADE_OPTIONS.map(([value, key, fallback]) => ({
+                                value,
+                                label: i18n.t(key, fallback),
+                            }))}
+                            onchange={value => {
+                                tradeMode = value;
+                                submit();
+                            }}
+                        />
+                    </div>
+                </div>
+                <div>
+                    <span class="font-bold">{i18n.t('navigator.tags', 'Tags')}</span>
+                    <div class="flex gap-2">
+                        {#each TAG_SLOTS as index (index)}<input
+                                class="settings-input min-w-0 flex-1"
+                                maxlength="24"
+                                aria-label="{i18n.t('navigator.tags', 'Tags')} {index +
+                                    1}"
+                                onblur={submit}
+                                bind:value={tags[index]}
+                            />{/each}
+                    </div>
+                </div>
+                <Checkbox
+                    bind:checked={allowWalkThrough}
+                    onchange={value => {
+                        allowWalkThrough = value;
+                        submit();
+                    }}
+                    label={i18n.t(
+                        'navigator.roomsettings.allow_walk_through',
+                        'Walk through other users',
+                    )}
+                />
+                <button
+                    type="button"
+                    class="cursor-pointer self-start underline"
+                    onclick={deleteRoom}
+                    >{confirmingDelete
+                        ? i18n.t(
+                              'navigator.roomsettings.deleteroom.confirm',
+                              'Really delete this room?',
+                          )
+                        : i18n.t(
+                              'navigator.roomsettings.delete',
+                              'Delete this room',
+                          )}</button
+                >
+                {#if confirmingDelete}<button
+                        type="button"
+                        class="cursor-pointer self-start underline"
+                        onclick={() => (confirmingDelete = false)}
+                        >{i18n.t('generic.cancel', 'Cancel')}</button
+                    >{/if}
+            {:else if tab === 2}
+                <p class="font-bold">
+                    {i18n.t(
+                        'navigator.roomsettings.roomaccess.caption',
+                        'Who can enter this room?',
+                    )}
+                </p>
+                <fieldset class="flex flex-col gap-2">
+                    <legend class="mb-2 font-bold"
+                        >{i18n.t(
+                            'navigator.roomsettings.doormode',
+                            'Room access',
+                        )}</legend
+                    >
+                    {#each DOOR_OPTIONS as [value, key, fallback] (value)}<RadioButton
+                            name="room-door-mode"
+                            {value}
+                            selected={doorMode}
+                            onchange={value => {
+                                doorMode = value;
+                                submit();
+                            }}
+                            label={i18n.t(key, fallback)}
+                        />{/each}
+                </fieldset>
+                {#if needsPassword}
+                    <label class="flex flex-col gap-0.5"
+                        >{i18n.t('navigator.roomsettings.password', 'Password')}<input
+                            class="settings-input"
+                            type="password"
+                            maxlength="64"
+                            autocomplete="new-password"
+                            onblur={submit}
+                            bind:value={password}
+                        /></label
+                    >
+                    <label class="flex flex-col gap-0.5"
+                        >{i18n.t(
+                            'navigator.roomsettings.passwordconfirm',
+                            'Confirm password',
+                        )}<input
+                            class="settings-input"
+                            type="password"
+                            maxlength="64"
+                            autocomplete="new-password"
+                            onblur={submit}
+                            bind:value={passwordConfirm}
+                        /></label
+                    >
+                {/if}
+                <p class="mt-4 font-bold">
+                    {i18n.t('navigator.roomsettings.pets', 'Pets')}
+                </p>
+                <Checkbox
+                    bind:checked={allowPets}
+                    onchange={value => {
+                        allowPets = value;
+                        submit();
+                    }}
+                    label={i18n.t('navigator.roomsettings.allowpets', 'Allow pets')}
+                />
+                <Checkbox
+                    bind:checked={allowFoodConsume}
+                    onchange={value => {
+                        allowFoodConsume = value;
+                        submit();
+                    }}
+                    label={i18n.t(
+                        'navigator.roomsettings.allowfoodconsume',
+                        'Pets can eat your food',
+                    )}
+                />
+            {:else if tab === 4}
+                <p class="font-bold">
+                    {i18n.t('navigator.roomsettings.vip_settings', 'Room appearance')}
+                </p>
+                <Checkbox
+                    bind:checked={hideWalls}
+                    onchange={value => {
+                        hideWalls = value;
+                        submit();
+                    }}
+                    label={i18n.t(
+                        'navigator.roomsettings.hide_walls',
+                        'Hide the walls',
+                    )}
+                />
+                <span
+                    >{i18n.t(
+                        'navigator.roomsettings.wall_thickness',
+                        'Wall thickness',
+                    )}</span
+                >
+                <div class="h-[22px] shrink-0">
+                    <Select
+                        value={advanced.wallThickness}
+                        label={i18n.t(
+                            'navigator.roomsettings.wall_thickness',
+                            'Wall thickness',
+                        )}
+                        options={thicknessOptions}
+                        onchange={value => {
+                            advanced.wallThickness = value;
+                            submit();
+                        }}
+                    />
+                </div>
+                <span
+                    >{i18n.t(
+                        'navigator.roomsettings.floor_thickness',
+                        'Floor thickness',
+                    )}</span
+                >
+                <div class="h-[22px] shrink-0">
+                    <Select
+                        value={advanced.floorThickness}
+                        label={i18n.t(
+                            'navigator.roomsettings.floor_thickness',
+                            'Floor thickness',
+                        )}
+                        options={thicknessOptions}
+                        onchange={value => {
+                            advanced.floorThickness = value;
+                            submit();
+                        }}
+                    />
+                </div>
+                <p class="mt-2 font-bold">
+                    {i18n.t('navigator.roomsettings.chat_settings', 'Chat settings')}
+                </p>
+                <div class="h-[22px] shrink-0">
+                    <Select
+                        value={advanced.chatMode}
+                        label={i18n.t('navigator.roomsettings.chat.mode', 'Chat mode')}
+                        options={[
+                            {
+                                value: 0,
+                                label: i18n.t(
+                                    'navigator.roomsettings.chat.mode.freeflow',
+                                    'Free flow',
+                                ),
+                            },
+                            {
+                                value: 1,
+                                label: i18n.t(
+                                    'navigator.roomsettings.chat.mode.old',
+                                    'Line by line',
+                                ),
+                            },
+                        ]}
+                        onchange={value => {
+                            advanced.chatMode = value;
+                            submit();
+                        }}
+                    />
+                </div>
+                <div class="h-[22px] shrink-0">
+                    <Select
+                        value={advanced.chatBubbleSize}
+                        label={i18n.t(
+                            'navigator.roomsettings.chat.bubble',
+                            'Bubble width',
+                        )}
+                        options={['Wide', 'Normal', 'Thin'].map((label, value) => ({
+                            value,
+                            label: i18n.t(
+                                `navigator.roomsettings.chat.bubble.${value}`,
+                                label,
+                            ),
+                        }))}
+                        onchange={value => {
+                            advanced.chatBubbleSize = value;
+                            submit();
+                        }}
+                    />
+                </div>
+                <div class="h-[22px] shrink-0">
+                    <Select
+                        value={advanced.chatScrollUpFrequency}
+                        label={i18n.t(
+                            'navigator.roomsettings.chat.speed',
+                            'Chat speed',
+                        )}
+                        options={['Fast', 'Normal', 'Slow'].map((label, value) => ({
+                            value,
+                            label: i18n.t(
+                                `navigator.roomsettings.chat.speed.${value}`,
+                                label,
+                            ),
+                        }))}
+                        onchange={value => {
+                            advanced.chatScrollUpFrequency = value;
+                            submit();
+                        }}
+                    />
+                </div>
+                <div class="h-[22px] shrink-0">
+                    <Select
+                        value={advanced.chatFloodSensitivity}
+                        label={i18n.t(
+                            'navigator.roomsettings.chat.flood_sensitivity',
+                            'Flood protection',
+                        )}
+                        options={[
+                            'Strict flood protection',
+                            'Normal flood protection',
+                            'Minimal flood protection',
+                        ].map((label, value) => ({
+                            value,
+                            label: i18n.t(
+                                `navigator.roomsettings.chat.flood.${value}`,
+                                label,
+                            ),
+                        }))}
+                        onchange={value => {
+                            advanced.chatFloodSensitivity = value;
+                            submit();
+                        }}
+                    />
+                </div>
+                <label class="flex items-center justify-between gap-2"
+                    >{i18n.t(
+                        'navigator.roomsettings.chat.hear_range',
+                        'Hearing range',
+                    )}<input
+                        class="settings-input w-16"
+                        type="number"
+                        min="0"
+                        max="100"
+                        onblur={submit}
+                        bind:value={advanced.chatFullHearRange}
+                    /></label
+                >
+            {:else}
+                <p>
+                    {i18n.t(
+                        'navigator.roomsettings.moderation.header',
+                        'Choose who can moderate visitors in your room.',
+                    )}
+                </p>
+                {#each ['whoCanMute', 'whoCanKick', 'whoCanBan'] as field, index (field)}
+                    <div class="mt-1">
+                        <p class="mb-0.5 font-bold">
+                            {i18n.t(
+                                `navigator.roomsettings.moderation.${['mute', 'kick', 'ban'][index]}.header`,
+                                ['Who can mute?', 'Who can kick?', 'Who can ban?'][
+                                    index
+                                ],
+                            )}
+                        </p>
+                        <div class="h-[24px] w-[276px] max-w-full">
+                            <Select
+                                value={advanced[field as ModerationField]}
+                                label={i18n.t(
+                                    `navigator.roomsettings.moderation.${['mute', 'kick', 'ban'][index]}.header`,
+                                    ['Who can mute?', 'Who can kick?', 'Who can ban?'][
+                                        index
+                                    ],
+                                )}
+                                options={moderationOptions.filter(
+                                    option =>
+                                        option.value === 0 ||
+                                        option.value === 1 ||
+                                        (field === 'whoCanKick' &&
+                                            option.value === 2) ||
+                                        option.value ===
+                                            advanced[field as ModerationField],
+                                )}
+                                onchange={value => {
+                                    advanced[field as ModerationField] = value;
+                                    submit();
+                                }}
+                            />
+                        </div>
+                    </div>
+                {/each}
+                <div class="mt-2 flex gap-[14px]">
+                    <div
+                        class="h-[156px] w-[171px] shrink-0 rounded-[7px] border border-[#777] bg-white p-[3px]"
+                    >
+                        <ScrollArea
+                            variant={3}
+                            class="h-full"
+                            style="overflow-y: scroll;"
+                        >
+                            <div
+                                role="listbox"
+                                aria-label={i18n.t(
+                                    'navigator.roomsettings.moderation.banned.users',
+                                    'Banned users',
+                                )}
+                            >
+                                {#each roomSettings.bannedUsers as banned (banned.userId)}
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        aria-selected={bannedUserId === banned.userId}
+                                        class="block w-full cursor-pointer px-1 py-0.5 text-left"
+                                        class:bg-[#d6eeff]={bannedUserId ===
+                                            banned.userId}
+                                        onclick={() => (bannedUserId = banned.userId)}
+                                        >{banned.userName}</button
+                                    >
+                                {/each}
+                            </div>
+                        </ScrollArea>
+                    </div>
+                    <div
+                        class="flex min-w-0 flex-1 flex-col items-start gap-2 pt-[36px]"
+                    >
+                        <span
+                            >{i18n.t(
+                                'navigator.roomsettings.moderation.banned.users',
+                                'Banned users',
+                            )}</span
+                        >
+                        <Button
+                            variant={0}
+                            class="h-[32px]"
+                            disabled={!roomSettings.bannedUsers.some(
+                                banned => banned.userId === bannedUserId,
+                            )}
+                            onclick={() => {
+                                if (bannedUserId !== undefined)
+                                    roomSettings.unban(bannedUserId);
+                            }}
+                            >{i18n.t(
+                                'navigator.roomsettings.moderation.unban',
+                                'Unban',
+                            )}</Button
+                        >
+                    </div>
+                </div>
+            {/if}
+        </div>
+    </ScrollArea>
+    {#if errorText}<p role="alert" class="px-4 py-1 text-[#b00000]">
+            {i18n.t(errorText[0], errorText[1])}
+        </p>{/if}
+</div>
 
 <style>
-    .form {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
+    .settings-input {
+        border: 1px solid #959595;
+        border-radius: 3px;
+        background: #fbfbf9;
+        color: #000;
+        padding: 2px 4px;
+        font: inherit;
+        font-weight: normal;
+        min-height: 20px;
     }
-
-    .row {
-        display: block;
-    }
-
-    .columns {
-        display: flex;
-        gap: 6px;
-    }
-
-    .columns > :global(.nitro-field) {
-        min-width: 0;
-        flex: 1 1 0;
-    }
-
-    .grow {
-        min-width: 0;
-        flex: 1 1 auto;
-    }
-
-    .narrow {
-        width: 110px;
-        flex: 0 0 auto;
-    }
-
-    .checks {
-        display: grid;
-        gap: 3px;
-        grid-template-columns: 1fr 1fr;
-    }
-
-    .check {
-        display: flex;
-        align-items: center;
-        gap: 5px;
-        font-size: 11px;
-    }
-
-    .error {
-        margin: 0;
-        color: #ff8a80;
-        font-size: 11px;
-    }
-
-    .danger:hover {
-        background: rgb(194 51 44 / 0.65);
+    .settings-input:focus-visible {
+        outline: 2px solid #418db0;
+        outline-offset: 1px;
     }
 </style>

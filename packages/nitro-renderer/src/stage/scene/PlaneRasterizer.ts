@@ -1,11 +1,12 @@
 import type { IMaskEntry } from '@nitrodevco/nitro-api';
-import { Container, Matrix, Sprite, Texture, TilingSprite } from 'pixi.js';
+import { Container, Graphics, Matrix, Sprite, Texture, TilingSprite } from 'pixi.js';
 
 import { SubmitTally } from '../../utils/SubmitTally';
 import { IsoProjection, type IsoVec3 } from '../coords/IsoProjection';
 import type { RasterQueue } from '../frame/RasterQueue';
 import type { GpuService } from '../gpu/GpuService';
 import type { TextureLease } from '../gpu/TextureLease';
+import { landscapeItemPosition } from './LandscapeAnimation';
 import type { PlaneMaterialAdapter } from './PlaneMaterialAdapter';
 import { PLANE_TYPE, type PlaneNode } from './PlaneNode';
 
@@ -106,7 +107,11 @@ export class GpuPlaneRasterBackend implements PlaneRasterBackend {
     private _p2: IsoVec3 = { x: 0, y: 0, z: 0 };
     private _p3: IsoVec3 = { x: 0, y: 0, z: 0 };
 
-    constructor(gpu: GpuService, adapter: PlaneMaterialAdapter) {
+    constructor(
+        gpu: GpuService,
+        adapter: PlaneMaterialAdapter,
+        private _animationTime: () => number = () => 0,
+    ) {
         this._gpu = gpu;
         this._adapter = adapter;
     }
@@ -183,24 +188,104 @@ export class GpuPlaneRasterBackend implements PlaneRasterBackend {
 
         // built first: a throw inside leaves nothing else to clean up (self-releasing)
         const maskLease = this.buildMergedMask(node, scale, width, height);
-
-        const planeSprite = new TilingSprite({
-            texture,
-            width,
-            height,
-            tilePosition: { x: tileX, y: tileY },
-            tint: color,
-        });
-
         const container = new Container();
-
-        container.addChild(planeSprite);
-
-        // a throw mid-raster must still release both leases (RasterQueue catches upstream)
         let lease: TextureLease | null = null;
         let installed = false;
-
         try {
+            const planeSprite = new TilingSprite({
+                texture,
+                width,
+                height,
+                tilePosition: { x: tileX, y: tileY },
+                tint: color,
+            });
+
+            container.addChild(planeSprite);
+            if (node.type === PLANE_TYPE.LANDSCAPE) {
+                const clip = new Graphics().rect(0, 0, width, height).fill(0xffffff);
+                container.addChild(clip);
+                container.mask = clip;
+                const layers = this._adapter.getLandscapeLayers(
+                    node.id,
+                    scale,
+                    node.maskNormal.x,
+                );
+                const time = this._animationTime();
+                for (const layer of layers) {
+                    const panoramaWidth = Math.max(
+                        width,
+                        (node.textureMaxX * scale) / 2,
+                    );
+                    const panoramaHeight = Math.max(height, node.textureMaxY * scale);
+                    for (const item of layer.items ?? []) {
+                        const x =
+                            landscapeItemPosition(
+                                item.x,
+                                item.speedX,
+                                node.textureMaxX,
+                                panoramaWidth,
+                                time,
+                            ) + tileX;
+                        const y =
+                            landscapeItemPosition(
+                                item.y,
+                                item.speedY,
+                                node.textureMaxY,
+                                panoramaHeight,
+                                time,
+                            ) + tileY;
+                        for (const wrapX of [0, -panoramaWidth, panoramaWidth]) {
+                            for (const wrapY of [0, -panoramaHeight, panoramaHeight]) {
+                                if (
+                                    x + wrapX >= width ||
+                                    x + wrapX + item.texture.width <= 0 ||
+                                    y + wrapY >= height ||
+                                    y + wrapY + item.texture.height <= 0
+                                )
+                                    continue;
+                                container.addChild(
+                                    new Sprite({
+                                        texture: item.texture,
+                                        x: Math.round(x + wrapX),
+                                        y: Math.round(y + wrapY),
+                                    }),
+                                );
+                            }
+                        }
+                    }
+                    const period = layer.columns.reduce(
+                        (sum, column) =>
+                            sum + Math.max(...column.map(frame => frame.width)),
+                        0,
+                    );
+                    if (period <= 0) continue;
+                    let x = (((tileX % period) + period) % period) - period;
+                    while (x < width) {
+                        for (const column of layer.columns) {
+                            const columnWidth = Math.max(
+                                ...column.map(frame => frame.width),
+                            );
+                            const columnHeight = column.reduce(
+                                (sum, frame) => sum + frame.height,
+                                0,
+                            );
+                            let y = layer.bottom ? height - columnHeight : 0;
+                            for (const frame of column) {
+                                const sprite = new Sprite({
+                                    texture: frame,
+                                    x,
+                                    y,
+                                    tint: layer.color,
+                                });
+                                container.addChild(sprite);
+                                y += frame.height;
+                            }
+                            x += columnWidth;
+                        }
+                    }
+                }
+            }
+
             if (maskLease) {
                 const maskSprite = new Sprite(maskLease.texture);
 

@@ -10,15 +10,18 @@
 
     type Props = {
         entry: ChatEntry;
+        history?: boolean;
         /** Hands the element to the flow, which owns its position from here on. */
-        onattach: (entry: ChatEntry, elements: BubbleElements) => void;
-        ondetach: (entry: ChatEntry) => void;
+        onattach?: (entry: ChatEntry, elements: BubbleElements) => void;
+        ondetach?: (entry: ChatEntry) => void;
     };
 
-    const { entry, onattach, ondetach }: Props = $props();
+    const { entry, history = false, onattach, ondetach }: Props = $props();
 
     const style = $derived(chatStyleFor(entry.styleId));
-    const showHead = $derived(!!entry.figure && entry.userType !== RoomObjectUserType.Pet && style.hasFace);
+    const showHead = $derived(
+        !!entry.figure && entry.userType !== RoomObjectUserType.Pet && style.hasFace,
+    );
 
     let root = $state<HTMLDivElement>();
     let tail = $state<HTMLDivElement>();
@@ -32,24 +35,36 @@
     $effect(() => {
         const element = root;
 
-        if (!element) return;
+        if (!element || history) return;
 
         const elements: BubbleElements = { root: element, tail };
 
-        untrack(() => onattach(entry, elements));
+        untrack(() => onattach?.(entry, elements));
 
-        return () => untrack(() => ondetach(entry));
+        return () => untrack(() => ondetach?.(entry));
     });
 </script>
 
-<div bind:this={root} class="chat-bubble-container bubble-{entry.styleId}" class:system-style={style.system}>
+<div
+    bind:this={root}
+    class="chat-bubble-container bubble-{entry.styleId}"
+    class:system-style={style.system}
+    class:history
+>
     <div class="chat-bubble">
         <div class="chat-bubble-skin"></div>
         <div class="chat-bubble-head">
             {#if showHead}
                 <!-- the fixed 50x50 face viewport, halved by CSS: 'avatar' would resize
                      per figure and break the style's faceXY -->
-                <AvatarImage figure={entry.figure} gender={entry.gender} headOnly direction={2} offsetY={0} crop="face" />
+                <AvatarImage
+                    figure={entry.figure}
+                    gender={entry.gender}
+                    headOnly
+                    direction={2}
+                    offsetY={0}
+                    crop="face"
+                />
             {/if}
         </div>
         <div
@@ -58,15 +73,28 @@
             class:whisper={entry.kind === 'whisper'}
         >
             <!-- eslint-disable-next-line svelte/no-useless-mustaches -- an expression, not literal text: Svelte trims the trailing space inside <b> and the name runs into the line -->
-            {#if entry.name && !style.anonymous}<b>{entry.name}:{' '}</b>{/if}{entry.text}
+            {#if entry.name && !style.anonymous}<b>{entry.name}:{' '}</b
+                >{/if}{entry.text}
         </div>
     </div>
-    {#if !style.anonymous}
+    {#if !style.anonymous && !history}
         <div bind:this={tail} class="chat-bubble-pointer"></div>
     {/if}
 </div>
 
 <style>
+    .chat-bubble-container.history {
+        position: relative;
+        visibility: visible;
+        width: fit-content;
+        max-width: 100%;
+        will-change: auto;
+    }
+
+    .history .chat-bubble-text {
+        max-height: none;
+    }
+
     /* Position is written by ChatBubbleFlow as a transform, so top/left stay at 0. */
     .chat-bubble-container {
         position: absolute;
@@ -85,8 +113,7 @@
         min-height: calc(var(--chat-bubble-min-h, 23) * 1px);
         max-width: var(--chat-bubble-width, 350px);
         /* `textFieldMargins` = left, top, right, bottom */
-        padding:
-            calc(var(--chat-bubble-pad-t, 4) * 1px)
+        padding: calc(var(--chat-bubble-pad-t, 4) * 1px)
             calc(var(--chat-bubble-pad-r, 12) * 1px)
             calc(var(--chat-bubble-pad-b, 5) * 1px)
             calc(var(--chat-bubble-pad-l, 32) * 1px);
@@ -99,20 +126,14 @@
         inset: 0;
         pointer-events: none;
         border-style: solid;
-        border-width:
-            calc(var(--chat-bubble-slice-t, 6) * 1px)
+        border-width: calc(var(--chat-bubble-slice-t, 6) * 1px)
             calc(var(--chat-bubble-slice-r, 10) * 1px)
             calc(var(--chat-bubble-slice-b, 6) * 1px)
             calc(var(--chat-bubble-slice-l, 28) * 1px);
         border-image-source: var(--chat-bubble-src);
-        border-image-slice:
-            var(--chat-bubble-slice-t, 6)
-            var(--chat-bubble-slice-r, 10)
-            var(--chat-bubble-slice-b, 6)
-            var(--chat-bubble-slice-l, 28)
-            fill;
-        border-image-width:
-            calc(var(--chat-bubble-slice-t, 6) * 1px)
+        border-image-slice: var(--chat-bubble-slice-t, 6) var(--chat-bubble-slice-r, 10)
+            var(--chat-bubble-slice-b, 6) var(--chat-bubble-slice-l, 28) fill;
+        border-image-width: calc(var(--chat-bubble-slice-t, 6) * 1px)
             calc(var(--chat-bubble-slice-r, 10) * 1px)
             calc(var(--chat-bubble-slice-b, 6) * 1px)
             calc(var(--chat-bubble-slice-l, 28) * 1px);
@@ -129,7 +150,13 @@
     .chat-bubble-head {
         position: absolute;
         overflow: hidden;
-        top: max(1px, calc((var(--chat-bubble-face-y, 12) * 1px) - (var(--chat-bubble-face-size, 25) * 0.5px)));
+        top: max(
+            1px,
+            calc(
+                (var(--chat-bubble-face-y, 12) * 1px) -
+                    (var(--chat-bubble-face-size, 25) * 0.5px)
+            )
+        );
         left: calc(var(--chat-bubble-face-x, 13) * 1px);
         width: calc(var(--chat-bubble-face-size, 25) * 1px);
         height: calc(var(--chat-bubble-face-size, 25) * 1px);
@@ -155,13 +182,14 @@
         overflow-wrap: break-word;
         font-family: Ubuntu;
         color: var(--chat-bubble-text-color, #000000);
-        font-size: calc(var(--chat-bubble-font-size, 12) * var(--chat-font-scale, 1) * 1px);
+        font-size: calc(
+            var(--chat-bubble-font-size, 12) * var(--chat-font-scale, 1) * 1px
+        );
         line-height: 1.25;
         /* past 108px of text flash masks the overflow rather than growing the bubble */
         max-height: calc(
-            var(--chat-bubble-max-h, 108px)
-            - (var(--chat-bubble-pad-t, 4) * 1px)
-            - (var(--chat-bubble-pad-b, 5) * 1px)
+            var(--chat-bubble-max-h, 108px) - (var(--chat-bubble-pad-t, 4) * 1px) -
+                (var(--chat-bubble-pad-b, 5) * 1px)
         );
         overflow: hidden;
     }

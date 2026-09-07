@@ -4,6 +4,7 @@
     import InfostandView from './infostand/InfostandView.svelte';
     import AvatarInfoView from './avatarInfo/AvatarInfoView.svelte';
     import FriendRequestsView from './friendRequest/FriendRequestsView.svelte';
+    import RoomToolsView from './tools/components/RoomToolsView.svelte';
 
     /*
      * Room-anchored DOM overlays, positioned per frame by RoomObjectAnchor. No packet
@@ -17,6 +18,7 @@
          single packet handler, so the stage is the identity that changes. -->
     {#key room.stage}
         {#if room.isInRoom}
+            <RoomToolsView />
             <AvatarInfoView />
             <InfostandView />
             <FriendRequestsView />

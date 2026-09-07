@@ -39,7 +39,10 @@ const handleChat = (body: ChatBody, kind: ChatKind): void => {
     const stage = room.stage;
     const unit = roomUnits.unit(body.objectId);
 
-    if (unit?.userType === RoomObjectUserType.User && user.ignoredUserIds.includes(unit.webId))
+    if (
+        unit?.userType === RoomObjectUserType.User &&
+        user.ignoredUserIds.includes(unit.webId)
+    )
         return;
 
     if (stage) {
@@ -75,9 +78,12 @@ const handleChat = (body: ChatBody, kind: ChatKind): void => {
  * it concerns rather than the room.
  */
 export const chatHandler = (): void => {
-    listen(GetGuestRoomResultMessage, data =>
-        chat.setRoomSettings(data.roomInfo.roomId, data.chat),
-    );
+    listen(GetGuestRoomResultMessage, data => {
+        chat.setRoomSettings(data.roomInfo.roomId, data.chat);
+        // The live room metadata refresh uses enterRoom:false after entry.
+        if (data.enterRoom || data.roomInfo.roomId === room.id)
+            chat.enterHistoryRoom(data.roomInfo.roomId, data.roomInfo.name);
+    });
 
     listen(ChatMessage, data => handleChat(data, 'talk'));
 

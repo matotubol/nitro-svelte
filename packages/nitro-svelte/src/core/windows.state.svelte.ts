@@ -2,7 +2,13 @@ const BASE_FRAME_Z_INDEX = 100;
 
 /** Windows FeatureHost mounts from the registry — features/registry.ts must cover exactly these. */
 export type FeatureWindowName =
-    'clothing' | 'avatarEditor' | 'catalog' | 'inventory' | 'navigator' | 'wired';
+    | 'roomSettings'
+    | 'clothing'
+    | 'avatarEditor'
+    | 'catalog'
+    | 'inventory'
+    | 'navigator'
+    | 'wired';
 
 /** Panels that mount themselves and only borrow open/close + stacking. Owner in the comment. */
 export type PanelWindowName = 'roomInfostand'; // features/room/infostand

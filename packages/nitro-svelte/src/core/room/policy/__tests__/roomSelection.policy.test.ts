@@ -91,8 +91,8 @@ const makeHarness = () => {
                         object.messages.push(describeMessage(message)),
                 };
             },
-            categoryForType: (type: string) =>
-                categories.get(type) ?? RoomObjectCategoryEnum.Minimum,
+            categoryForObject: (object: IRoomObject) =>
+                categories.get(object.type) ?? RoomObjectCategoryEnum.Minimum,
         },
     };
 
@@ -410,4 +410,20 @@ describe('roomSelectionPolicy', () => {
         expect(roomSelection.selected).toBeUndefined();
         expect(harness.emitted.length).toBe(0);
     });
+});
+
+it('opens the wall infostand using the clicked instance even with a shared floor name', () => {
+    roomSelection.reset();
+    const harness = makeHarness();
+    harness.add(RoomObjectCategoryEnum.Floor, 7, 'chair');
+    harness.add(RoomObjectCategoryEnum.Wall, 7, 'chair');
+    const wall = {id: 7, type: 'chair'} as IRoomObject;
+    const original = harness.stage.objects.categoryForObject;
+    harness.stage.objects.categoryForObject = object => object === wall ? RoomObjectCategoryEnum.Wall : original(object);
+    roomSelectionPolicy(harness.ctx);
+    harness.emit('object-mouse', new RoomObjectMouseEvent(RoomObjectMouseEvent.CLICK, wall, 99));
+    expect(roomSelection.selected?.category).toBe(RoomObjectCategoryEnum.Wall);
+    expect(harness.messagesOf(RoomObjectCategoryEnum.Wall, 7)).toContain('selected:true');
+    expect(harness.messagesOf(RoomObjectCategoryEnum.Floor, 7)).not.toContain('selected:true');
+    harness.dispose(); roomSelection.reset();
 });

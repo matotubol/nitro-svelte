@@ -12,10 +12,8 @@
     import NavigatorResults from './components/NavigatorResults.svelte';
     import NavigatorRoomCreator from './components/NavigatorRoomCreator.svelte';
     import NavigatorRoomInfo from './components/NavigatorRoomInfo.svelte';
-    import NavigatorRoomSettings from './components/NavigatorRoomSettings.svelte';
     import NavigatorSearchBar from './components/NavigatorSearchBar.svelte';
     import { navigator } from './navigator.state.svelte';
-    import { navigatorRoomSettingsHandler } from './navigatorRoomSettings.handler.svelte';
     import { navigatorSearchHandler } from './navigatorSearch.handler.svelte';
     import {
         NAVIGATOR_FALLBACK_SEARCH_CODES,
@@ -25,7 +23,6 @@
 
     // Window-lifetime bridges; the session-lifetime ones are in background.svelte.ts.
     navigatorSearchHandler();
-    navigatorRoomSettingsHandler();
 
     const searchCodes = $derived(
         navigator.topLevelContexts.length
@@ -126,12 +123,4 @@
 {#if navigator.isCreatorOpen}
     <NavigatorRoomCreator />
 {/if}
-
-{#if navigator.roomSettings}
-    <!-- re-keyed per room so a form for another room never inherits half-edited state -->
-    {#key navigator.roomSettings.roomId}
-        <NavigatorRoomSettings settings={navigator.roomSettings} />
-    {/key}
-{/if}
-
 

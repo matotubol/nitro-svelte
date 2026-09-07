@@ -313,3 +313,58 @@ on explicit selection/rotation/resize. There is no additional renderer, ticker,
 readback pipeline or asset cache. dispose() invalidates pending work and releases the
 hook and handle together. ProductPreview tests cover delayed selections, disposal,
 visible room planes, stable avatar framing, actions and bounded furniture fitting.
+
+Surface changes retain the window object and camera. The catalog sample uses the
+AS3 mask location (2.5, 0.5, 2), direction 180, and RoomPreviewCatalogWidget's window
+left/bottom offsets, measured once when ready and on viewport resize. Inventory
+retains its separate framing policy. PlaneMaterialAdapter resolves landscape
+material matrices and directional column textures; GpuPlaneRasterBackend composes
+borrowed background/foreground frames and deterministically seeded moving clouds inside
+the existing plane raster job. A plane-sized clip prevents scenery spilling above
+the wall. The temporary scene and leases use the existing finally/reclaim path.
+AnimationItem speeds use world units/second and wrap across both panorama axes.
+The shared FrameDriver clock invalidates moving landscape rasters every 500 ms;
+static landscapes retain their rasters, and paused preview handles freeze the
+landscape clock. No extra ticker or UI remount is involved. Randomized per-cell
+decorative extras are not implemented by this raster path.
+
+### Avatar MISC/PET figure layers
+
+MISC (`mc`, `mcl`, `mcr`) and wearable PET (`pt`, `ptl`, `ptr`) use the
+shared avatar figure pipeline and typed API enums. HabboAvatarPartSets,
+HabboAvatarGeometry and HabboAvatarAnimations include the records from the
+supplied AS3 XML assets 188, 195 and 213. PET side layers occupy `petl`/`petr`
+body parts; the source global before/after rules apply after depth sorting at
+every direction, including sitting and horizontal geometry. MISC wave/drink
+parts retain the source authored mirrored assets. No second renderer or asset
+cache is introduced. AvatarMiscPet tests compare source-extracted records and
+exercise full figure resolution at all eight directions; AvatarResolution's
+frozen corpus includes the new empty pet body slots for ordinary avatars.
+
+The baseline part sets, geometry, animation tracks and default canvas offsets
+are checked in full against source XML 188, 195, 213, 159 and 166 by
+AvatarBaselineMetadata. This includes walking accessory activation, swim arms,
+horizontal arm depth and action-specific fallback tracks. AvatarActionCompositing
+checks the optimized camera-depth calculation against the AS3 matrix operations
+and shirtless walk/wave sprite selection across eight directions. Animation
+layers without an action retain their offsets and aligned body membership;
+the optional action only replaces the current pose when present. Downloaded
+action definitions and visual parity for every live figure remain separate
+from these baseline metadata checks.
+
+
+## Furniture alpha picking
+
+AlphaHitmapCache rejects the transparent margins outside Texture.trim before consulting
+or scheduling the source mask. Local texel centers map through Texture.uvs, matching
+rendered atlas rotation and source resolution. Source-keyed masks remain shared across
+frames; a sprite state change uses the current frame's trim and UVs, never a neighboring
+atlas image. Tests cover large-to-small state changes and rotated wall-item click dispatch.
+
+
+Room-object interaction resolves category through RoomStage.objects.categoryForObject,
+using the actual registered object identity. Furniture names can exist in both floor
+and wall catalogues and cannot identify an instance's category. RoomObjectRegistry
+keeps the category in a WeakMap so final hover-out events remain classifiable after
+removal without retaining disposed objects. Selection, pickup, use, cursor and pick
+policies share this lookup; unknown objects resolve to Minimum, never a guessed type.

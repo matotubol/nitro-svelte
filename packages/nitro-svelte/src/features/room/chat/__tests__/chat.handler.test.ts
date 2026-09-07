@@ -226,13 +226,25 @@ describe('chat handler', () => {
     it.each([ChatMessage, ShoutMessage, WhisperMessage])(
         'filters ignored account ids before adding chat or animating and resumes after unignore (%s)',
         packet => {
-            deliver(UsersMessage, usersFrame({
-                webId: 7, name: 'Frank', figure: 'hd-180-1', objectId: 42, gender: 'm',
-            }));
+            deliver(
+                UsersMessage,
+                usersFrame({
+                    webId: 7,
+                    name: 'Frank',
+                    figure: 'hd-180-1',
+                    objectId: 42,
+                    gender: 'm',
+                }),
+            );
             engineCalls.length = 0;
-            const frame = () => chatFrame({
-                objectId: 42, text: 'hello', gesture: 3, styleId: 0, trackingId: 0,
-            });
+            const frame = () =>
+                chatFrame({
+                    objectId: 42,
+                    text: 'hello',
+                    gesture: 3,
+                    styleId: 0,
+                    trackingId: 0,
+                });
 
             user.setIgnoredUsers([7]);
             deliver(packet, frame());
@@ -243,7 +255,9 @@ describe('chat handler', () => {
             user.setIgnoredUsers([42]);
             deliver(packet, frame());
             expect(chat.entries).toHaveLength(1);
-            expect(engineCalls.some(call => call.kind === 'updateUserAction')).toBe(true);
+            expect(engineCalls.some(call => call.kind === 'updateUserAction')).toBe(
+                true,
+            );
         },
     );
 
@@ -266,6 +280,33 @@ describe('chat handler', () => {
         chat.resetPreferences();
         expect(chat.roomSettings).toEqual({});
     });
+
+    it.each([true, false])(
+        'records active-room metadata with enterRoom:%s without recording other previews',
+        enterRoom => {
+            chat.resetPreferences();
+            room.id = 101;
+            for (const handler of bus.handlers.get(GetGuestRoomResultMessage) ?? []) {
+                handler({
+                    enterRoom: false,
+                    roomInfo: { roomId: 202, name: 'Preview' },
+                    chat: {},
+                });
+                handler({
+                    enterRoom,
+                    roomInfo: { roomId: 101, name: 'Lounge' },
+                    chat: {},
+                });
+            }
+            expect(chat.historyEntries).toHaveLength(1);
+            expect(chat.historyEntries[0]).toMatchObject({
+                type: 'room',
+                roomId: 101,
+                name: 'Lounge',
+            });
+            chat.resetPreferences();
+        },
+    );
 
     it('turns an incoming chat packet into an entry and animates the speaker', () => {
         deliver(

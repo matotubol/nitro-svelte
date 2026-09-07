@@ -4,13 +4,8 @@ import type {
     SaveRoomSettingsComposerType,
 } from '@nitrodevco/nitro-packets';
 
-/*
- * Settings the form does not edit but must hand back verbatim: the save composer
- * replaces the whole record, so dropping them would silently reset the room's moderation
- * and chat rules. Typed off the composer so a new field there is a compile error here,
- * not a setting that quietly stops round-tripping.
- */
-type UntouchedRoomSettings = Pick<
+/** Appearance, chat and moderation values sent alongside the basic room details. */
+type AdvancedRoomSettings = Pick<
     SaveRoomSettingsComposerType,
     | 'wallThickness'
     | 'floorThickness'
@@ -26,7 +21,7 @@ type UntouchedRoomSettings = Pick<
 >;
 
 /** The owner's settings form, as the state holds it. */
-export type NavigatorRoomSettings = {
+export type RoomSettings = {
     roomId: number;
     name: string;
     description: string;
@@ -40,13 +35,13 @@ export type NavigatorRoomSettings = {
     allowFoodConsume: boolean;
     allowWalkThrough: boolean;
     hideWalls: boolean;
-    untouched: UntouchedRoomSettings;
+    advanced: AdvancedRoomSettings;
 };
 
 /** The seam: called by the handler, never by a view. */
-export const toNavigatorRoomSettings = (
+export const toRoomSettings = (
     data: RoomSettingsDataEventMessageType,
-): NavigatorRoomSettings => ({
+): RoomSettings => ({
     roomId: data.roomId,
     name: data.name,
     description: data.description,
@@ -60,7 +55,7 @@ export const toNavigatorRoomSettings = (
     allowFoodConsume: data.allowFoodConsume,
     allowWalkThrough: data.allowWalkThrough,
     hideWalls: data.hideWalls,
-    untouched: {
+    advanced: {
         wallThickness: data.wallThickness,
         floorThickness: data.floorThickness,
         whoCanMute: data.moderationSettings.whoCanMute,
@@ -77,7 +72,10 @@ export const toNavigatorRoomSettings = (
 
 /** Server-side RoomSettingsErrorType codes worth a specific sentence. */
 const ERROR_TEXTS: Record<number, [string, string]> = {
-    2: ['navigator.roomsettings.error.owner', 'Only the room owner can change these settings'],
+    2: [
+        'navigator.roomsettings.error.owner',
+        'Only the room owner can change these settings',
+    ],
     4: ['navigator.roomsettings.error.visitors', 'That visitor limit is not allowed'],
     5: ['navigator.roomsettings.error.password', 'A password room needs a password'],
     6: ['navigator.roomsettings.error.category', 'That category cannot be used'],
@@ -87,7 +85,7 @@ const ERROR_TEXTS: Record<number, [string, string]> = {
     13: ['navigator.roomsettings.error.tags.length', 'A tag is too long'],
 };
 
-export const navigatorRoomSettingsErrorText = (code: number): [string, string] =>
+export const roomSettingsErrorText = (code: number): [string, string] =>
     ERROR_TEXTS[code] ?? [
         'navigator.roomsettings.error.generic',
         'The settings could not be saved',

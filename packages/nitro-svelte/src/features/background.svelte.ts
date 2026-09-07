@@ -1,3 +1,4 @@
+import { roomSettingsHandler } from '#base/core/room/roomSettings.handler.svelte';
 import { catalogBrowseHandler } from './catalog/catalogBrowse.handler.svelte';
 import { catalogPurchaseHandler } from './catalog/catalogPurchase.handler.svelte';
 import { clothingHandler } from '#base/core/clothing/clothing.handler.svelte';
@@ -13,6 +14,7 @@ import { avatarEditorInventoryHandler } from './avatarEditor/avatarEditorInvento
  * chunk: packets + state modules only, NEVER view components.
  */
 export const registerBackgroundHandlers = (): void => {
+    roomSettingsHandler();
     catalogBrowseHandler();
     catalogPurchaseHandler();
     clothingHandler();

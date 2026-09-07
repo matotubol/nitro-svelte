@@ -48,17 +48,25 @@ export class InfostandFurniturePreview {
         const key = JSON.stringify(request);
         const cached = this.images.get(key);
         if (cached) return cached;
-        const pending = this.render(request).then(
-            result => {
-                if (!result && this.images.get(key) === pending)
-                    this.images.delete(key);
-                return result;
-            },
-            error => {
-                if (this.images.get(key) === pending) this.images.delete(key);
-                throw error;
-            },
-        );
+        // InfoStandWidgetHandler requests the icon visualization for large furni;
+        // scaling a room-sized bitmap in CSS loses the authored icon artwork.
+        const pending = this.render(request)
+            .then(result =>
+                !result || result.width > 140 || result.height > 200
+                    ? this.render({ ...request, scale: 1 })
+                    : result,
+            )
+            .then(
+                result => {
+                    if (!result && this.images.get(key) === pending)
+                        this.images.delete(key);
+                    return result;
+                },
+                error => {
+                    if (this.images.get(key) === pending) this.images.delete(key);
+                    throw error;
+                },
+            );
         this.images.set(key, pending);
         return pending;
     }

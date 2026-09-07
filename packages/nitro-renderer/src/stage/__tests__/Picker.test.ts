@@ -27,10 +27,10 @@ import { AlphaHitmapCache } from '../gpu/AlphaHitmapCache';
 import { AvatarHitmaskRegistry } from '../interaction/AvatarHitmask';
 import { CoordResolver } from '../interaction/CoordResolver';
 import { Picker } from '../interaction/Picker';
-import { setHitRef } from '../scene/HitRef';
-import type { ObjectNode } from '../scene/ObjectNode';
 import type { RoomCamera } from '../room/RoomCamera';
 import { RoomEventBus } from '../room/RoomEventBus';
+import { setHitRef } from '../scene/HitRef';
+import type { ObjectNode } from '../scene/ObjectNode';
 import type { SceneRoot } from '../scene/SceneRoot';
 
 const NO_MODS = { alt: false, ctrl: false, shift: false };
@@ -80,13 +80,15 @@ const makeSprite = (
             height,
             source,
             frame: { x: 0, y: 0 },
+            orig: { x: 0, y: 0, width, height },
+            uvs: { x0: 0, y0: 0, x1: 1, y1: 0, x3: 0, y3: 1 },
             trim: null,
         },
     } as unknown as Sprite;
 
-    setHitRef(sprite as unknown as Container, { kind: 'object', node, slot });
+    setHitRef(sprite, { kind: 'object', node, slot });
 
-    return sprite as unknown as Container;
+    return sprite;
 };
 
 const makeHarness = (
@@ -275,7 +277,7 @@ describe('Picker', () => {
         const node = makeNode(object, 10, 10, 0, [makeRecord({ alphaTolerance: 128 })]);
         const sprite = makeSprite(node, 0, 2, 1, source);
 
-        (sprite as unknown as Sprite).scale = { x: -1, y: 1 } as Sprite['scale'];
+        (sprite as unknown as Sprite).scale = { x: -1, y: 1 };
 
         const { picker, canvasCalls } = makeHarness([sprite]);
         const downs = () =>
@@ -809,6 +811,7 @@ describe('Picker composed-avatar tripwire', () => {
         const texture = {
             width: 40,
             height: 40,
+            orig: { x: 0, y: 0, width: 40, height: 40 },
             source: {},
             frame: { x: 0, y: 0 },
             trim: null,
@@ -850,6 +853,7 @@ describe('Picker composed-avatar tripwire', () => {
         const texture = {
             width: 40,
             height: 40,
+            orig: { x: 0, y: 0, width: 40, height: 40 },
             source: {},
             frame: { x: 0, y: 0 },
             trim: null,
@@ -929,5 +933,51 @@ describe('Picker composed-avatar tripwire', () => {
 
         generic.mockRestore();
         warn.mockRestore();
+    });
+});
+
+
+describe('furniture atlas state changes', () => {
+    it('stops picking the expanded area when a floor item shrinks again', async () => {
+        const source = new BufferImageSource({resource: new Uint8Array(12 * 6 * 4).fill(255), width: 12, height: 6});
+        const small = new PixiTexture({source, frame: new Rectangle(3, 2, 2, 2), orig: new Rectangle(0, 0, 6, 6), trim: new Rectangle(2, 2, 2, 2)});
+        const large = new PixiTexture({source, frame: new Rectangle(6, 0, 6, 6)});
+        const object = makeObject(1, 101);
+        const record = makeRecord({alphaTolerance: 128});
+        const node = makeNode(object, RoomObjectCategoryEnum.Floor, 0, 0, [record]);
+        const sprite = makeSprite(node, 0, 6, 6, source, small) as Sprite;
+        const {picker, canvasCalls} = makeHarness([sprite]);
+        const click = (x: number, y: number) => {
+            canvasCalls.length = 0;
+            picker.dispatch(MouseEventType.MOUSE_CLICK, x, y, false, false, false, false);
+            return canvasCalls.filter(call => call.event.type === MouseEventType.MOUSE_CLICK).length;
+        };
+        expect(click(0, 0)).toBe(0); // rejected even before an alpha mask exists
+        click(2, 2); await new Promise(resolve => setTimeout(resolve, 30));
+        expect(click(2, 2)).toBe(1);
+        sprite.texture = large;
+        expect(click(0, 0)).toBe(1);
+        sprite.texture = small;
+        expect(click(0, 0)).toBe(0);
+        expect(click(2, 2)).toBe(1);
+        picker.detach(); small.destroy(false); large.destroy(true);
+    });
+    it('dispatches clicks on a rotated wall sprite after its alpha mask is cached', async () => {
+        const bytes = new Uint8Array(6 * 4 * 4);
+        bytes[(4 + 1 * 6) * 4 + 3] = 255;
+        const source = new BufferImageSource({resource: bytes, width: 6, height: 4});
+        const texture = new PixiTexture({source, frame: new Rectangle(2, 1, 3, 2), orig: new Rectangle(0, 0, 2, 3), rotate: 2});
+        const object = makeObject(2, 202, 'poster');
+        const node = makeNode(object, RoomObjectCategoryEnum.Wall, 0, 0, [makeRecord({alphaTolerance: 128})]);
+        const {picker, canvasCalls} = makeHarness([makeSprite(node, 0, 2, 3, source, texture)]);
+        picker.dispatch(MouseEventType.MOUSE_CLICK, 0, 0, false, false, false, false);
+        await new Promise(resolve => setTimeout(resolve, 30));
+        canvasCalls.length = 0;
+        picker.dispatch(MouseEventType.MOUSE_CLICK, 0, 0, false, false, false, false);
+        expect(canvasCalls.some(call => call.event.type === MouseEventType.MOUSE_CLICK && call.object === object)).toBe(true);
+        canvasCalls.length = 0;
+        picker.dispatch(MouseEventType.MOUSE_CLICK, 1, 0, false, false, false, false);
+        expect(canvasCalls.some(call => call.event.type === MouseEventType.MOUSE_CLICK)).toBe(false);
+        picker.detach(); texture.destroy(true);
     });
 });

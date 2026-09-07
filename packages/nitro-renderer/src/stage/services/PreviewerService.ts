@@ -198,6 +198,7 @@ export class PreviewRoomHandle {
 
     public setPaused(paused: boolean): void {
         this._paused = paused;
+        this.room.setLandscapeAnimationPaused(paused);
 
         if (!paused) this._dirty = true;
     }

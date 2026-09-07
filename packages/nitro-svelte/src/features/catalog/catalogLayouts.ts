@@ -14,6 +14,7 @@ const defaultLayout: CatalogLayoutLoader = () =>
 const layouts: ReadonlyMap<string, CatalogLayoutLoader> = new Map([
     ['default_3x3', defaultLayout],
     ['clothing', defaultLayout],
+    ['spaces_new', () => import('./components/CatalogSpacesPage.svelte')],
 ]);
 
 export const catalogLayoutLoader = (

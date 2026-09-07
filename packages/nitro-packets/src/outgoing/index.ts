@@ -425,6 +425,7 @@ export * from './Room/Engine/MoveWallItemComposer';
 export * from './Room/Engine/PickupObjectComposer';
 export * from './Room/Engine/PlaceBotComposer';
 export * from './Room/Engine/PlaceObjectComposer';
+export * from './Room/Engine/ApplyRoomDecorationComposer';
 export * from './Room/Engine/PlacePetComposer';
 export * from './Room/Engine/RemoveBotFromFlatComposer';
 export * from './Room/Engine/RemoveItemComposer';

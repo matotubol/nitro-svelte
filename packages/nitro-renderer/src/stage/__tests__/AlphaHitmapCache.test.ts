@@ -1,5 +1,5 @@
 import type { TextureSource } from 'pixi.js';
-import { BufferImageSource, RenderLayer, Texture } from 'pixi.js';
+import { BufferImageSource, Rectangle, RenderLayer, Texture } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 
 import { RoomObjectSprite } from '../../room/object/visualization/RoomObjectSprite';
@@ -34,8 +34,12 @@ const makeSource = (
 };
 
 const makeTexture = (source: TextureSource, frameX = 0, frameY = 0): Texture => {
+    const width = source.pixelWidth / source.resolution;
+    const height = source.pixelHeight / source.resolution;
     return {
         source,
+        orig: { x: 0, y: 0, width: width - frameX, height: height - frameY },
+        uvs: { x0: frameX / width, y0: frameY / height, x1: 1, y1: frameY / height, x3: frameX / width, y3: 1 },
         frame: { x: frameX, y: frameY },
         trim: null,
     } as unknown as Texture;
@@ -64,10 +68,10 @@ describe('AlphaHitmapCache', () => {
         cache.test(texture, 0, 0, 128);
         await flushIdle();
 
-        // logical (1.4, 0.1) -> physical dx=(1.4*2+.5)|0=3, dy=(0.1*2+.5)|0=0 -> index 3
-        expect(cache.test(texture, 1.4, 0.1, 128)).toBe(true);
-        // logical (0, 0.4) -> physical dx=0, dy=1 -> index 4 (255): only correct with stride 4
-        expect(cache.test(texture, 0, 0.4, 128)).toBe(true);
+        // logical (1.6, 0.1) -> physical dx=(1.6*2)|0=3, dy=(0.1*2)|0=0 -> index 3
+        expect(cache.test(texture, 1.6, 0.1, 128)).toBe(true);
+        // logical (0, 0.6) -> physical dx=0, dy=1 -> index 4 (255): only correct with stride 4
+        expect(cache.test(texture, 0, 0.6, 128)).toBe(true);
         // logical (0.6, 0.1) -> physical dx=1, dy=0 -> index 1 (0)
         expect(cache.test(texture, 0.6, 0.1, 128)).toBe(false);
     });
@@ -237,5 +241,36 @@ describe('warmHitmask', () => {
 
         expect(cache.test(slot, 0, 0, 128)).toBeNull();
         expect(peekHitmask(slot.source)).toBeNull();
+    });
+});
+
+
+describe('atlas furniture hit regions', () => {
+    it('rejects trimmed padding instead of reading an adjacent larger state', async () => {
+        const source = new BufferImageSource({resource: new Uint8Array(12 * 6 * 4).fill(255), width: 12, height: 6});
+        const small = new Texture({source, frame: new Rectangle(3, 2, 2, 2), orig: new Rectangle(0, 0, 6, 6), trim: new Rectangle(2, 2, 2, 2)});
+        const large = new Texture({source, frame: new Rectangle(6, 0, 6, 6)});
+        const cache = new AlphaHitmapCache(() => null);
+        warmHitmask(large); await flushIdle();
+        expect(cache.test(large, 0, 0, 128)).toBe(true);
+        expect(cache.test(small, 0, 0, 128)).toBe(false);
+        expect(cache.test(small, 2, 2, 128)).toBe(true);
+        expect(cache.test(small, 4, 2, 128)).toBe(false);
+        expect(cache.test(large, 0, 0, 128)).toBe(true);
+        expect(cache.test(small, 0, 0, 128)).toBe(false);
+        small.destroy(false); large.destroy(true);
+    });
+    it('maps a rotated wall-item frame to the same texels as rendering', async () => {
+        const bytes = new Uint8Array(6 * 4 * 4);
+        // Clockwise packed 3x2 frame at (2,1): its top-right texel renders top-left.
+        bytes[(4 + 1 * 6) * 4 + 3] = 255;
+        const source = new BufferImageSource({resource: bytes, width: 6, height: 4});
+        const texture = new Texture({source, frame: new Rectangle(2, 1, 3, 2), orig: new Rectangle(0, 0, 2, 3), rotate: 2});
+        const cache = new AlphaHitmapCache(() => null);
+        warmHitmask(texture); await flushIdle();
+        expect(cache.test(texture, 0, 0, 128)).toBe(true);
+        expect(cache.test(texture, 1, 0, 128)).toBe(false);
+        expect(cache.test(texture, 0, 2, 128)).toBe(false);
+        texture.destroy(true);
     });
 });

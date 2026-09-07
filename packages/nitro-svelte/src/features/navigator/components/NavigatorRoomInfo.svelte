@@ -11,6 +11,7 @@
 
     import { TimerBag } from '#base/lib/TimerBag';
 
+    import { roomSettings } from '#base/core/room/roomSettings.state.svelte';
     import { navigator } from '../navigator.state.svelte';
     import { navigatorLayout } from '../layouts/navigatorLayout';
     import {
@@ -107,7 +108,7 @@
         if (!room) return;
 
         navigator.closeInfoRoom();
-        navigator.requestRoomSettings(room.roomId);
+        roomSettings.requestRoomSettings(room.roomId);
     };
 </script>
 

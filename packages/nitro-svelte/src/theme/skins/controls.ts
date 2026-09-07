@@ -61,6 +61,24 @@ const whiteTabStates = {
 
 /** Flash style IDs and slice metrics from the React Button/TabButton skin tables. */
 export const SKINS = {
+    groupButton: Object.fromEntries(
+        ['left', 'center', 'right'].map((position, index) => [
+            index,
+            {
+                ...classicButton,
+                slice: position === 'left' ? '3 fill' : '3 3 3 1 fill',
+                width: position === 'left' ? '3px' : '3px 3px 3px 1px',
+                padding: '0px 8px',
+                minHeight: '21px',
+                states: {
+                    default: `url('/assets/images/buttongroup${position}/0-default.png')`,
+                    hovering: `url('/assets/images/buttongroup${position}/0-hovering.png')`,
+                    selected: `url('/assets/images/buttongroup${position}/0-selected.png')`,
+                    disabled: `url('/assets/images/buttongroup${position}/0-disabled.png')`,
+                },
+            },
+        ]),
+    ),
     buttonThick: {
         // habbo_element_description: style 6 reuses shiny-thick artwork and
         // the white-text layout, with the caller's 0x00aa00 tint.
@@ -201,6 +219,7 @@ export const resolveSkinState = <T>(
 };
 
 const familyPrefix: Record<SkinFamily, string> = {
+    groupButton: 'group-button',
     containerButton: 'container-button',
     buttonThick: 'button-thick',
     button: 'button',

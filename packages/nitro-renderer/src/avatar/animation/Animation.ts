@@ -211,9 +211,8 @@ export class Animation implements IAnimation {
 
         if (parts && parts.length) {
             for (const part of parts) {
-                if (!part.action) continue;
-
-                const definition = structure.getActionDefinition(part.action);
+                // Offset-only layers still participate in animation and body selection.
+                const definition = part.action ? structure.getActionDefinition(part.action) : undefined;
                 const layer = new AvatarAnimationLayerData(part, type, definition);
 
                 layers.push(layer);

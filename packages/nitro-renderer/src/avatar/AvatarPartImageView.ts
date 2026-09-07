@@ -22,45 +22,41 @@ type PartAsset = {
 export class AvatarPartImageView {
     private static readonly THUMB_DIRECTIONS = [2, 6, 0, 4, 3, 1];
 
-    private static readonly DRAW_ORDER = [
-        'li',
-        'lh',
-        'ls',
-        'lc',
-        'mcl',
-        'ptl',
-        'bd',
-        'sh',
-        'lg',
-        'ch',
-        'ca',
-        'cc',
-        'cp',
-        'mc',
-        'pt',
-        'wa',
-        'rh',
-        'rs',
-        'rc',
-        'mcr',
-        'ptr',
-        'hd',
-        'fc',
-        'ey',
-        'hr',
-        'hrb',
-        'fa',
-        'ea',
-        'ha',
-        'he',
-        'ri',
+    private static readonly DRAW_ORDER: readonly AvatarFigurePartType[] = [
+        AvatarFigurePartType.LeftHandItem,
+        AvatarFigurePartType.LeftHand,
+        AvatarFigurePartType.LeftSleeve,
+        AvatarFigurePartType.LeftCoatSleeve,
+        AvatarFigurePartType.MiscLeft,
+        AvatarFigurePartType.PetLeft,
+        AvatarFigurePartType.Body,
+        AvatarFigurePartType.Shoes,
+        AvatarFigurePartType.Legs,
+        AvatarFigurePartType.Chest,
+        AvatarFigurePartType.ChestAccessory,
+        AvatarFigurePartType.CoatChest,
+        AvatarFigurePartType.ChestPrint,
+        AvatarFigurePartType.Misc,
+        AvatarFigurePartType.Pet,
+        AvatarFigurePartType.WaistAccessory,
+        AvatarFigurePartType.RightHand,
+        AvatarFigurePartType.RightSleeve,
+        AvatarFigurePartType.RightCoatSleeve,
+        AvatarFigurePartType.MiscRight,
+        AvatarFigurePartType.PetRight,
+        AvatarFigurePartType.Head,
+        AvatarFigurePartType.Face,
+        AvatarFigurePartType.Eyes,
+        AvatarFigurePartType.Hair,
+        AvatarFigurePartType.HairBig,
+        AvatarFigurePartType.FaceAccessory,
+        AvatarFigurePartType.EyeAccessory,
+        AvatarFigurePartType.HeadAccessory,
+        AvatarFigurePartType.HeadAccessoryExtra,
+        AvatarFigurePartType.RightHandItem,
     ];
 
-    /**
-     * Figure-part thumbnails. The only caller in the tree today is the reference
-     * implementation being ported (`packages/nitro-react` AvatarPartImage), so this is
-     * live port surface, not dead API — nitro-svelte's wardrobe UI consumes it next.
-     */
+    /** Renders an editor thumbnail using the AS3 figure-part layer order. */
     public static async renderImage(
         partSet: IFigurePartSet,
         colorIds: readonly number[],

@@ -106,7 +106,7 @@ export class FakeBuildStage {
 
             return this.handles.get(`${category}:${objectId}`) as unknown as RoomObjectHandle | undefined;
         },
-        categoryForType: (): RoomObjectCategoryEnum => RoomObjectCategoryEnum.Minimum,
+        categoryForObject: (): RoomObjectCategoryEnum => RoomObjectCategoryEnum.Minimum,
     };
 
     readonly wallProtocol = {

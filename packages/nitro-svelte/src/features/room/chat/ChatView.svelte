@@ -4,6 +4,7 @@
     import './chatBubbleStyles.css';
     import { chatHandler } from './chat.handler.svelte';
     import ChatBubbleLayer from './components/ChatBubbleLayer.svelte';
+    import ChatHistoryView from './components/ChatHistoryView.svelte';
 
     // Called here, not in a background module, so the packet bridge has exactly the
     // feature's lifetime.
@@ -15,5 +16,6 @@
 {#key room.stage}
     {#if room.isInRoom}
         <ChatBubbleLayer />
+        <ChatHistoryView />
     {/if}
 {/key}

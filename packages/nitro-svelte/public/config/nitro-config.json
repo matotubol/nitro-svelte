@@ -18,6 +18,7 @@
     "asset.urls.avatar": "http://localhost:5555/converted/figures/%libname%/manifest.json",
     "asset.urls.effect": "http://localhost:5555/converted/effects/%libname%/manifest.json",
     "asset.urls.catalog": "http://localhost:5555/c_images/catalogue/%name%.gif",
+    "asset.urls.catalog.thumbnails": "http://localhost:5555/c_images/catalogue/%name%.png",
     "catalog.icons.url": "http://localhost:5555/c_images/catalogue/icon_%name%.png",
     "fps.limit": 0,
     "renderer.debug.hud": false,

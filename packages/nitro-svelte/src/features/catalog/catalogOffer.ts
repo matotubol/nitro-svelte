@@ -105,6 +105,9 @@ const toProduct = (
         name:
             localizedName ||
             furnitureData?.localizedName ||
+            (furnitureData
+                ? `${furnitureData.className} ${product.extraParam}`.trim()
+                : '') ||
             `Effect ${product.spriteId}`,
         furnitureData,
         isUnique: product.isUnique,

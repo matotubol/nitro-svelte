@@ -9,13 +9,13 @@
 
 @supports not selector(::-webkit-scrollbar) {
     .skin-scroll-area {
-        scrollbar-color: #b3b3b3 #ececec;
+        scrollbar-color: var(--scroll-fallback-color);
     }
 }
 
 .skin-scroll-area::-webkit-scrollbar {
     width: var(--scroll-size);
-    height: 17px;
+    height: var(--scroll-horizontal-size);
 }
 
 .skin-scroll-area::-webkit-scrollbar-track:vertical {
@@ -96,14 +96,14 @@
 }
 
 .skin-scroll-area::-webkit-scrollbar-button:horizontal:decrement:start {
-    display: block;
+    display: var(--scroll-horizontal-buttons);
     width: var(--scroll-arrow-left-width);
     background-image: var(--scrollbarsliderbuttonleft-src);
     background-position: var(--scroll-arrow-left-default) 0;
 }
 
 .skin-scroll-area::-webkit-scrollbar-button:horizontal:increment:end {
-    display: block;
+    display: var(--scroll-horizontal-buttons);
     width: 16px;
     background-image: var(--scrollbarsliderbuttonright-src);
     background-position: var(--scroll-arrow-horizontal-default) 0;

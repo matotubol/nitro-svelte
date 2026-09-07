@@ -25,7 +25,7 @@ export const roomUsePolicy: RoomPolicyModule = ctx => {
         if (roomPick.isPicking) return;
         if (roomBuild.operationType !== RoomObjectOperationType.OBJECT_UNDEFINED) return;
 
-        const category = stage.objects.categoryForType(event.objectType);
+        const category = stage.objects.categoryForObject(event.object);
 
         if (
             category !== RoomObjectCategoryEnum.Floor &&

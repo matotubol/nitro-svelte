@@ -13,7 +13,7 @@ export const roomCursorPolicy: RoomPolicyModule = ctx => {
 
     /* A hit on walkable furni highlights the surface tile, not the floor below. */
     const overFurni = (event: RoomObjectMouseEvent): ObjectTileCursorUpdateMessage | undefined => {
-        if (stage.objects.categoryForType(event.objectType) !== RoomObjectCategoryEnum.Floor) return undefined;
+        if (stage.objects.categoryForObject(event.object) !== RoomObjectCategoryEnum.Floor) return undefined;
 
         const handle = stage.objects.get(RoomObjectCategoryEnum.Floor, event.objectId);
 

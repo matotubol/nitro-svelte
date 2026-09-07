@@ -34,7 +34,9 @@
         />
     </button>
     <div
-        class="mb-[5px] min-h-[12px] w-[153px] pr-2 font-bold break-words"
+        class="mb-[5px] min-h-[12px] font-bold break-words {player
+            ? 'w-[153px] pr-2'
+            : 'w-[159px]'}"
         class:pl-[18px]={player}
     >
         {title}

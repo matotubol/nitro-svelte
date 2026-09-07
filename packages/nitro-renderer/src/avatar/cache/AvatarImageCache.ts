@@ -338,11 +338,13 @@ export class AvatarImageCache {
                     (assetPartDefinition === 'wav' &&
                         (partType === AvatarFigurePartType.LeftHand ||
                             partType === AvatarFigurePartType.LeftSleeve ||
-                            partType === AvatarFigurePartType.LeftCoatSleeve)) ||
+                            partType === AvatarFigurePartType.LeftCoatSleeve ||
+                            partType === AvatarFigurePartType.MiscLeft)) ||
                     (assetPartDefinition === 'drk' &&
                         (partType === AvatarFigurePartType.RightHand ||
                             partType === AvatarFigurePartType.RightSleeve ||
-                            partType === AvatarFigurePartType.RightCoatSleeve)) ||
+                            partType === AvatarFigurePartType.RightCoatSleeve ||
+                            partType === AvatarFigurePartType.MiscRight)) ||
                     (assetPartDefinition === 'blw' &&
                         partType === AvatarFigurePartType.RightHand) ||
                     (assetPartDefinition === 'sig' &&

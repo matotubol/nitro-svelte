@@ -25,6 +25,7 @@
         "pixi.js": "catalog:"
     },
     "devDependencies": {
+        "@typescript/native": "catalog:",
         "@eslint/js": "catalog:",
         "@stylistic/eslint-plugin": "catalog:",
         "eslint": "catalog:",

@@ -12,9 +12,7 @@ import type { InventoryItem } from './inventoryItem';
 /*
  * `requestSelectedFurniPlacement` diverts these three straight to an apply-decoration
  * packet instead of handing them to the room mover — they repaint a plane and are never
- * dragged onto a tile. Neither that composer nor its handler exists on either side of
- * this client yet, so the action stays closed rather than arming a ghost that can never
- * land.
+ * dragged onto a tile. The server consumes one owned copy after saving the room paint.
  */
 const DECORATION_TYPES: readonly FurnitureSpecialType[] = [
     FurnitureSpecialType.WallPaper,
@@ -62,8 +60,6 @@ export const placementError = (
     if (!context.isInRoom) return FurniturePlacementError.NotInRoom;
 
     if (!canPlaceItem(item)) return FurniturePlacementError.RentedInRoom;
-
-    if (isDecorationItem(item)) return FurniturePlacementError.UnsupportedType;
 
     if (!context.hasRoomRights) return FurniturePlacementError.NoPermission;
 

@@ -3,7 +3,9 @@ import {
     FurnitureSpecialType,
     InventoryMainFilterEnum,
 } from '@nitrodevco/nitro-api';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApplyRoomDecorationComposer } from '@nitrodevco/nitro-packets';
+import { socket } from '#base/core/net/socket.svelte';
 
 import { room } from '#base/core/room/room.state.svelte';
 import type {
@@ -80,6 +82,7 @@ const lastPlaced = (session: RecordingBuildSession): number =>
     session.inserts[session.inserts.length - 1].objectId;
 
 afterEach(() => {
+    vi.restoreAllMocks();
     // the real session is released by the room policy's disposer; this stands in for it
     if (attached) roomBuild.detach(attached);
 
@@ -279,14 +282,30 @@ describe('placing', () => {
         expect(windows.isVisible('inventory')).toBe(true);
     });
 
-    it('keeps the run out of a stack the guard ladder refuses', () => {
-        enterOwnedRoom();
+    it('applies decoration by item id without a ghost or repeated placement run', () => {
+        const session = enterOwnedRoom();
+        const send = vi.spyOn(socket, 'send').mockImplementation(() => {});
+        windows.show('inventory');
 
         inventory.loadStrip([item(1, { category: FurnitureSpecialType.WallPaper })]);
 
-        expect(inventory.placementError).toBe(FurniturePlacementError.UnsupportedType);
-        expect(inventory.place()).toBe(FurniturePlacementError.UnsupportedType);
+        expect(inventory.placementError).toBe(FurniturePlacementError.None);
+        expect(inventory.place()).toBe(FurniturePlacementError.None);
+        expect(send).toHaveBeenCalledWith(expect.any(ApplyRoomDecorationComposer));
+        expect(
+            (send.mock.calls[0][0] as ApplyRoomDecorationComposer).compose(),
+        ).toEqual([1]);
+        expect(session.inserts).toEqual([]);
+        expect(windows.isVisible('inventory')).toBe(true);
+        expect(inventory.strip.groups[0].items).toHaveLength(1);
         expect(inventory.placementRun).toBeUndefined();
+    });
+
+    it('requires room ownership to consume a decoration even with furniture rights', () => {
+        enterOwnedRoom();
+        room.setOwner(false);
+        inventory.loadStrip([item(1, { category: FurnitureSpecialType.WallPaper })]);
+        expect(inventory.place()).toBe(FurniturePlacementError.NoPermission);
     });
 });
 

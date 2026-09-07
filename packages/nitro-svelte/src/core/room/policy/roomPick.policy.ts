@@ -22,7 +22,7 @@ export const roomPickPolicy: RoomPolicyModule = ctx => {
         if (!roomPick.isPicking) return;
         if (event.type !== RoomObjectMouseEvent.CLICK) return;
 
-        const category = stage.objects.categoryForType(event.objectType);
+        const category = stage.objects.categoryForObject(event.object);
 
         switch (category) {
             case RoomObjectCategoryEnum.Floor:

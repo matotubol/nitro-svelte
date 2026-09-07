@@ -2,7 +2,6 @@ import type {
     INavigatorQuickLink,
     INavigatorTopLevelContext,
     NavigatorViewModeType,
-    RoomDoorModeEnum,
     RoomTradeModeEnum,
 } from '@nitrodevco/nitro-api';
 import { NavigatorSearchFilterType } from '@nitrodevco/nitro-api';
@@ -10,9 +9,7 @@ import {
     AddFavouriteRoomComposer,
     CreateFlatComposer,
     DeleteFavouriteRoomComposer,
-    DeleteRoomComposer,
     ForwardToARandomPromotedRoomComposer,
-    GetRoomSettingsComposer,
     GetUserFlatCatsComposer,
     NavigatorAddCollapsedCategoryComposer,
     NavigatorAddSavedSearchComposer,
@@ -21,7 +18,6 @@ import {
     NavigatorSetSearchCodeViewModeComposer,
     NewNavigatorInitComposer,
     NewNavigatorSearchComposer,
-    SaveRoomSettingsComposer,
     ToggleStaffPickComposer,
     UpdateHomeRoomComposer,
 } from '@nitrodevco/nitro-packets';
@@ -32,7 +28,6 @@ import { connectionScope } from '#base/lib/Scope';
 import type { NavigatorCategory } from './navigatorCategory';
 import { joinNavigatorFilter, splitNavigatorFilter } from './navigatorFilter';
 import type { NavigatorResultBlock, NavigatorRoom } from './navigatorRoom';
-import type { NavigatorRoomSettings } from './navigatorRoomSettings';
 import { NAVIGATOR_DEFAULT_SEARCH_CODE } from './navigatorSearchCode';
 
 /** Where the room-info bubble was told to hang, in screen space. */
@@ -46,22 +41,6 @@ export type NavigatorRoomDraft = {
     categoryId: number;
     maxPlayers: number;
     tradeMode: RoomTradeModeEnum;
-};
-
-/** The settings form's editable half; `untouched` rides along from the loaded record. */
-export type NavigatorRoomSettingsDraft = {
-    name: string;
-    description: string;
-    doorMode: RoomDoorModeEnum;
-    password: string;
-    categoryId: number;
-    maxVisitors: number;
-    tags: string[];
-    tradeMode: RoomTradeModeEnum;
-    allowPets: boolean;
-    allowFoodConsume: boolean;
-    allowWalkThrough: boolean;
-    hideWalls: boolean;
 };
 
 /*
@@ -107,11 +86,6 @@ export class NavigatorState {
     canCreateRoom = $state(true);
     createdRoomLimit = $state(0);
     isCreatorOpen = $state(false);
-
-    /** the form the server handed us; the settings dialog is open while this is set */
-    roomSettings: NavigatorRoomSettings | undefined = $state.raw(undefined);
-    /** a failed save, kept until the next attempt or close */
-    roomSettingsErrorCode: number | undefined = $state(undefined);
 
     /*
      * The init handshake is one-shot per connection, but the packet that triggers it
@@ -177,7 +151,10 @@ export class NavigatorState {
         this.filterType = filterType;
         this.filterText = filterText;
 
-        this.search(this.searchCode, joinNavigatorFilter(filterType, filterText.trim()));
+        this.search(
+            this.searchCode,
+            joinNavigatorFilter(filterType, filterText.trim()),
+        );
     }
 
     /** Switching tabs drops the filter, matching the flash client. */
@@ -212,8 +189,12 @@ export class NavigatorState {
 
         socket.send(
             collapsed
-                ? new NavigatorRemoveCollapsedCategoryComposer({ categoryName: searchCode })
-                : new NavigatorAddCollapsedCategoryComposer({ categoryName: searchCode }),
+                ? new NavigatorRemoveCollapsedCategoryComposer({
+                      categoryName: searchCode,
+                  })
+                : new NavigatorAddCollapsedCategoryComposer({
+                      categoryName: searchCode,
+                  }),
         );
     }
 
@@ -261,7 +242,9 @@ export class NavigatorState {
     /** Clicking the home marker on the room that already holds it clears it. */
     toggleHomeRoom(roomId: number): void {
         socket.send(
-            new UpdateHomeRoomComposer({ roomId: this.homeRoomId === roomId ? 0 : roomId }),
+            new UpdateHomeRoomComposer({
+                roomId: this.homeRoomId === roomId ? 0 : roomId,
+            }),
         );
     }
 
@@ -321,50 +304,6 @@ export class NavigatorState {
                 tradeSetting: draft.tradeMode,
             }),
         );
-    }
-
-    requestRoomSettings(roomId: number): void {
-        socket.send(new GetRoomSettingsComposer({ roomId }));
-    }
-
-    saveRoomSettings(draft: NavigatorRoomSettingsDraft): void {
-        const settings = this.roomSettings;
-
-        if (!settings) return;
-
-        socket.send(
-            new SaveRoomSettingsComposer({
-                roomId: settings.roomId,
-                roomName: draft.name,
-                roomDescription: draft.description,
-                doorMode: draft.doorMode,
-                password: draft.password,
-                maxVisitors: draft.maxVisitors,
-                categoryId: draft.categoryId,
-                tags: draft.tags,
-                tradeMode: draft.tradeMode,
-                allowPets: draft.allowPets,
-                allowFoodConsume: draft.allowFoodConsume,
-                allowWalkThrough: draft.allowWalkThrough,
-                hideWalls: draft.hideWalls,
-                ...settings.untouched,
-            }),
-        );
-    }
-
-    deleteRoom(): void {
-        const settings = this.roomSettings;
-
-        if (!settings) return;
-
-        socket.send(new DeleteRoomComposer({ roomId: settings.roomId }));
-
-        this.closeRoomSettings();
-    }
-
-    closeRoomSettings(): void {
-        this.roomSettings = undefined;
-        this.roomSettingsErrorCode = undefined;
     }
 
     // ---- setters (the handlers' surface) ----
@@ -445,16 +384,6 @@ export class NavigatorState {
         this.createdRoomLimit = createdRoomLimit;
     }
 
-    /** Opening a fresh form always drops the previous attempt's error with it. */
-    setRoomSettings(roomSettings: NavigatorRoomSettings): void {
-        this.roomSettings = roomSettings;
-        this.roomSettingsErrorCode = undefined;
-    }
-
-    setRoomSettingsError(code: number): void {
-        this.roomSettingsErrorCode = code;
-    }
-
     reset(): void {
         this.hasInitialized = false;
         this.topLevelContexts = [];
@@ -477,7 +406,6 @@ export class NavigatorState {
         this.canCreateRoom = true;
         this.createdRoomLimit = 0;
         this.isCreatorOpen = false;
-        this.closeRoomSettings();
     }
 }
 

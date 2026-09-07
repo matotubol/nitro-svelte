@@ -1,0 +1,1670 @@
+{
+    "partSet": [
+        {
+            "setType": "mcr",
+            "flippedSetType": "mcl"
+        },
+        {
+            "setType": "ptr",
+            "flippedSetType": "ptl"
+        },
+        {
+            "setType": "pt"
+        },
+        {
+            "setType": "mc"
+        },
+        {
+            "setType": "mcl",
+            "flippedSetType": "mcr"
+        },
+        {
+            "setType": "ptl",
+            "flippedSetType": "ptr"
+        }
+    ],
+    "activePartSets": [
+        {
+            "id": "figure",
+            "parts": [
+                "mcr",
+                "ptr",
+                "pt",
+                "mc",
+                "mcl",
+                "ptl"
+            ]
+        },
+        {
+            "id": "handRight",
+            "parts": [
+                "mcr"
+            ]
+        },
+        {
+            "id": "handRightAndHead",
+            "parts": [
+                "mcr"
+            ]
+        },
+        {
+            "id": "handLeft",
+            "parts": [
+                "mcl"
+            ]
+        },
+        {
+            "id": "pet",
+            "parts": [
+                "pt",
+                "ptr",
+                "ptl"
+            ]
+        },
+        {
+            "id": "misc",
+            "parts": [
+                "mc",
+                "mcr",
+                "mcl"
+            ]
+        },
+        {
+            "id": "walk",
+            "parts": [
+                "mcl",
+                "ptl",
+                "mcr",
+                "ptr",
+                "pt",
+                "mc"
+            ]
+        },
+        {
+            "id": "sit",
+            "parts": [
+                "pt",
+                "ptr",
+                "ptl",
+                "mc"
+            ]
+        }
+    ],
+    "geometry": [
+        {
+            "id": "vertical",
+            "bodyParts": [
+                {
+                    "id": "torso",
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "radius": 0.4,
+                    "items": [
+                        {
+                            "id": "mc",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.061,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        },
+                        {
+                            "id": "pt",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.062,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "leftarm",
+                    "x": -1.0,
+                    "y": 0.0,
+                    "z": -0.51,
+                    "radius": 0.5,
+                    "items": [
+                        {
+                            "id": "mcl",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.026,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "petl",
+                    "x": -1.0,
+                    "y": 0.0,
+                    "z": -0.51,
+                    "radius": 0.5,
+                    "orderBefore": "leftarm",
+                    "items": [
+                        {
+                            "id": "ptl",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.027,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "rightarm",
+                    "x": 1.0,
+                    "y": 0.0,
+                    "z": -0.51,
+                    "radius": 0.5,
+                    "items": [
+                        {
+                            "id": "mcr",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.026,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "petr",
+                    "x": 1.0,
+                    "y": 0.0,
+                    "z": -0.51,
+                    "radius": 0.5,
+                    "orderBefore": "rightarm",
+                    "items": [
+                        {
+                            "id": "ptr",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.027,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "sitting",
+            "bodyParts": [
+                {
+                    "id": "torso",
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "radius": 0.4,
+                    "items": [
+                        {
+                            "id": "mc",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.061,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        },
+                        {
+                            "id": "pt",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.062,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "leftarm",
+                    "x": -1.0,
+                    "y": 0.0,
+                    "z": -0.51,
+                    "radius": 0.5,
+                    "items": [
+                        {
+                            "id": "mcl",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.026,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "petl",
+                    "x": -1.0,
+                    "y": 0.0,
+                    "z": -0.51,
+                    "radius": 0.5,
+                    "orderBefore": "leftarm",
+                    "items": [
+                        {
+                            "id": "ptl",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.027,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "rightarm",
+                    "x": 1.0,
+                    "y": 0.0,
+                    "z": -0.51,
+                    "radius": 0.5,
+                    "items": [
+                        {
+                            "id": "mcr",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.026,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "petr",
+                    "x": 1.0,
+                    "y": 0.0,
+                    "z": -0.51,
+                    "radius": 0.5,
+                    "orderBefore": "rightarm",
+                    "items": [
+                        {
+                            "id": "ptr",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.027,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "horizontal",
+            "bodyParts": [
+                {
+                    "id": "torso",
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "radius": 0.4,
+                    "items": [
+                        {
+                            "id": "mc",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.061,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        },
+                        {
+                            "id": "pt",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.062,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "leftarm",
+                    "x": -1.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "radius": 0.6,
+                    "items": [
+                        {
+                            "id": "mcl",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.026,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "petl",
+                    "x": -1.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "radius": 0.6,
+                    "orderBefore": "leftarm",
+                    "items": [
+                        {
+                            "id": "ptl",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.027,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "rightarm",
+                    "x": 1.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "radius": 0.6,
+                    "items": [
+                        {
+                            "id": "mcr",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.026,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "petr",
+                    "x": 1.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "radius": 0.6,
+                    "orderBefore": "rightarm",
+                    "items": [
+                        {
+                            "id": "ptr",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.027,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "swhorizontal",
+            "bodyParts": [
+                {
+                    "id": "torso",
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "radius": 0.4,
+                    "items": [
+                        {
+                            "id": "mc",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.061,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        },
+                        {
+                            "id": "pt",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.062,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "leftarm",
+                    "x": -1.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "radius": 0.6,
+                    "items": [
+                        {
+                            "id": "mcl",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.026,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "petl",
+                    "x": -1.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "radius": 0.6,
+                    "orderBefore": "leftarm",
+                    "items": [
+                        {
+                            "id": "ptl",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.027,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "rightarm",
+                    "x": 1.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "radius": 0.6,
+                    "items": [
+                        {
+                            "id": "mcr",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.026,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                },
+                {
+                    "id": "petr",
+                    "x": 1.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "radius": 0.6,
+                    "orderBefore": "rightarm",
+                    "items": [
+                        {
+                            "id": "ptr",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0,
+                            "radius": 0.027,
+                            "nx": 0.0,
+                            "ny": 0.0,
+                            "nz": -1.0,
+                            "double": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "swim",
+            "bodyParts": []
+        }
+    ],
+    "animations": [
+        {
+            "id": "Move",
+            "parts": [
+                {
+                    "setType": "mcl",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "wlk"
+                        }
+                    ]
+                },
+                {
+                    "setType": "mcr",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "wlk"
+                        }
+                    ]
+                },
+                {
+                    "setType": "pt",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "wlk"
+                        }
+                    ]
+                },
+                {
+                    "setType": "ptr",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "wlk"
+                        }
+                    ]
+                },
+                {
+                    "setType": "ptl",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "wlk"
+                        }
+                    ]
+                },
+                {
+                    "setType": "mc",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "wlk"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "wlk"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "Wave",
+            "parts": [
+                {
+                    "setType": "mcl",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "wav"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "wav"
+                        }
+                    ]
+                },
+                {
+                    "setType": "pt",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "wav"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "wav"
+                        }
+                    ]
+                },
+                {
+                    "setType": "ptr",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "wav"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "wav"
+                        }
+                    ]
+                },
+                {
+                    "setType": "ptl",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "wav"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "wav"
+                        }
+                    ]
+                },
+                {
+                    "setType": "mc",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "wav"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "wav"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "Sign",
+            "parts": [
+                {
+                    "setType": "mcl",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "wav"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "Respect",
+            "parts": [
+                {
+                    "setType": "mcl",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "wav",
+                            "repeats": 15
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "wav",
+                            "repeats": 15
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "Blow",
+            "parts": [
+                {
+                    "setType": "mcr",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "drk"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "Laugh",
+            "parts": [
+                {
+                    "setType": "mcr",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "drk"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "Default",
+            "parts": [
+                {
+                    "setType": "mc",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "std"
+                        }
+                    ]
+                },
+                {
+                    "setType": "mcl",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "std"
+                        }
+                    ]
+                },
+                {
+                    "setType": "mcr",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "std"
+                        }
+                    ]
+                },
+                {
+                    "setType": "pt",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "std"
+                        }
+                    ]
+                },
+                {
+                    "setType": "ptl",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "std"
+                        }
+                    ]
+                },
+                {
+                    "setType": "ptr",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "std"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "Lay",
+            "parts": [
+                {
+                    "setType": "mc",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "lay"
+                        }
+                    ]
+                },
+                {
+                    "setType": "mcl",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "lay"
+                        }
+                    ]
+                },
+                {
+                    "setType": "mcr",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "lay"
+                        }
+                    ]
+                },
+                {
+                    "setType": "pt",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "lay"
+                        }
+                    ]
+                },
+                {
+                    "setType": "ptr",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "lay"
+                        }
+                    ]
+                },
+                {
+                    "setType": "ptl",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "lay"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "lay"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "Sleep",
+            "parts": [
+                {
+                    "setType": "mc",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "std"
+                        }
+                    ]
+                },
+                {
+                    "setType": "mcl",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "std"
+                        }
+                    ]
+                },
+                {
+                    "setType": "mcr",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "std"
+                        }
+                    ]
+                },
+                {
+                    "setType": "pt",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "std"
+                        }
+                    ]
+                },
+                {
+                    "setType": "ptr",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "std"
+                        }
+                    ]
+                },
+                {
+                    "setType": "ptl",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "std"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "std"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "Sit",
+            "parts": [
+                {
+                    "setType": "mc",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "sit"
+                        }
+                    ]
+                },
+                {
+                    "setType": "pt",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "sit"
+                        }
+                    ]
+                },
+                {
+                    "setType": "ptr",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "sit"
+                        }
+                    ]
+                },
+                {
+                    "setType": "ptl",
+                    "frames": [
+                        {
+                            "number": 0,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 1,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 2,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 3,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 4,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 5,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 6,
+                            "assetPartDefinition": "sit"
+                        },
+                        {
+                            "number": 7,
+                            "assetPartDefinition": "sit"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

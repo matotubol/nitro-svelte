@@ -50,14 +50,14 @@ describe('the placement guard ladder', () => {
         );
     });
 
-    it('refuses the three room surfaces, which are applied and not placed', () => {
+    it('allows room surfaces through the direct apply action', () => {
         for (const category of [
             FurnitureSpecialType.WallPaper,
             FurnitureSpecialType.Floor,
             FurnitureSpecialType.Landscape,
         ]) {
             expect(placementError(item(1, { category }), inRoom)).toBe(
-                FurniturePlacementError.UnsupportedType,
+                FurniturePlacementError.None,
             );
         }
     });

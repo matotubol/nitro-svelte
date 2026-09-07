@@ -1,5 +1,7 @@
 export enum AvatarPartSetType {
     Figure = 'figure',
+    Pet = 'pet',
+    Misc = 'misc',
     Head = 'head',
     Speak = 'speak',
     Gesture = 'gesture',

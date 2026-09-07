@@ -128,7 +128,7 @@ export class FakeRoomStage {
             return this.handles.get(`${category}:${objectId}`)?.asHandle();
         },
         all: (): RoomObjectHandle[] => [...this.handles.values()].map(handle => handle.asHandle()),
-        categoryForType: (type: string): RoomObjectCategoryEnum => this.categories.get(type) ?? RoomObjectCategoryEnum.Minimum,
+        categoryForObject: (object: IRoomObject): RoomObjectCategoryEnum => this.categories.get(object.type) ?? RoomObjectCategoryEnum.Minimum,
     };
 
     constructor() {

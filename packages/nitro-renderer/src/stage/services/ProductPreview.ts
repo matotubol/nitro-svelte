@@ -1,3 +1,4 @@
+import type { IObjectData } from '@nitrodevco/nitro-api';
 import {
     FurnitureUsagePolicyEnum,
     LegacyDataType,
@@ -11,10 +12,31 @@ import { GetAvatarRenderManager } from '../../avatar/GetAvatarRenderManager';
 import { GetRoomContentLoader } from '../../room/GetRoomContentLoader';
 import type { PreviewRoomHandle } from './PreviewerService';
 
-export type ProductPreviewContent =
-    | { kind: 'floor' | 'wall'; classId: number; extraParam: string }
+export type ProductPreviewContent = (
+    | {
+          kind: 'floor' | 'wall';
+          classId: number;
+          extraParam: string;
+          objectData?: IObjectData;
+          extra?: number;
+      }
     | { kind: 'avatar'; figure: string; gender: string; effectId: number }
-    | { kind: 'surface'; floor?: string; wall?: string; landscape?: string };
+    | {
+          kind: 'surface';
+          floor?: string;
+          wall?: string;
+          landscape?: string;
+          windowClassId?: number;
+      }
+) & {
+    roomStyle?: {
+        floor: string;
+        wall: string;
+        landscape: string;
+        wallsVisible: boolean;
+    };
+    automaticStateChange?: boolean;
+};
 export type PreviewAvatarAction = 'std' | 'mv' | 'sit' | 'lay';
 
 /** RoomPreviewer/ProductViewCatalogWidget policy. Coordinates stay inside the engine. */
@@ -55,6 +77,14 @@ export class ProductPreview {
                     ? avatars.downloadAvatarEffectAsync(content.effectId)
                     : Promise.resolve(),
             ]);
+        } else if (content.kind === 'surface' && content.windowClassId !== undefined) {
+            const loader = GetRoomContentLoader();
+            if (
+                !(await loader.downloadAssetAsync(
+                    loader.getFurnitureWallNameForTypeId(content.windowClassId, ''),
+                ))
+            )
+                return;
         }
         if (this.disposed || version !== this.selectionVersion) return;
         this.show(content);
@@ -68,6 +98,21 @@ export class ProductPreview {
     public show(content: ProductPreviewContent): void {
         const { update } = this.handle;
         const previous = this.content;
+        // Surface browsing changes only the planes; retain the sample window and camera.
+        if (
+            previous?.kind === 'surface' &&
+            content.kind === 'surface' &&
+            previous.windowClassId === content.windowClassId
+        ) {
+            this.content = content;
+            update.setPlaneTypes(
+                content.floor ?? '101',
+                content.wall ?? '101',
+                content.landscape ?? '1.1',
+            );
+            this.handle.markDirty();
+            return;
+        }
         // Outfit/effect browsing retains the live avatar, animation and camera.
         if (previous?.kind === 'avatar' && content.kind === 'avatar') {
             this.content = content;
@@ -90,6 +135,14 @@ export class ProductPreview {
         this.handle.setZoom(1);
         this.handle.setCanvasOffset(0, 0);
         if (previous?.kind === 'surface') update.setPlaneTypes('110', '99999', '1');
+        if (content.roomStyle) {
+            update.setPlaneTypes(
+                content.roomStyle.floor,
+                content.roomStyle.wall,
+                content.roomStyle.landscape,
+            );
+            update.setPlaneVisibility(content.roomStyle.wallsVisible, true);
+        }
         if (content.kind === 'avatar') {
             this.category = RoomObjectCategoryEnum.Unit;
             update.addUser(
@@ -113,15 +166,22 @@ export class ProductPreview {
                 undefined,
                 new Vector3d(2, 2, 0),
                 new Vector3d(90),
-                0,
-                data,
-                0,
+                content.objectData?.state ?? 0,
+                content.objectData ?? data,
+                content.extra ?? 0,
                 -1,
                 FurnitureUsagePolicyEnum.Nobody,
                 0,
                 '',
                 0,
             );
+            if (content.extra !== undefined)
+                this.handle.objects
+                    .get(RoomObjectCategoryEnum.Floor, 1)
+                    ?.setModelValue(
+                        RoomObjectVariableEnum.FurnitureExtras,
+                        String(content.extra),
+                    );
         } else if (content.kind === 'wall') {
             this.category = RoomObjectCategoryEnum.Wall;
             this.handle.room.addFurnitureWallByVector(
@@ -139,6 +199,15 @@ export class ProductPreview {
                 content.wall ?? '101',
                 content.landscape ?? '1.1',
             );
+            if (content.windowClassId !== undefined)
+                this.handle.room.addFurnitureWallByVector(
+                    1,
+                    content.windowClassId,
+                    new Vector3d(2.5, 0.5, 2),
+                    new Vector3d(180),
+                    0,
+                    '',
+                );
         }
         this.handle.markDirty();
     }
@@ -218,7 +287,32 @@ export class ProductPreview {
     }
 
     private frame(time: number): void {
-        if (!this.content || this.content.kind === 'surface') return;
+        if (!this.content) return;
+        if (this.content.kind === 'surface') {
+            if (this.content.windowClassId === undefined || this.content.roomStyle)
+                return;
+            if (
+                this.framed &&
+                this.framedWidth === this.handle.width &&
+                this.framedHeight === this.handle.height
+            )
+                return;
+            const window = this.handle.objects.get(RoomObjectCategoryEnum.Wall, 1);
+            if (!window?.isReady) return;
+            const bounds = this.handle.getObjectBounds(1, RoomObjectCategoryEnum.Wall);
+            if (!bounds || bounds.width < 1 || bounds.height < 1) return;
+            // RoomPreviewCatalogWidget.setRoomImage: window left = center -45 +1,
+            // bottom = center +20 +44. Move the camera once; the mask and frame agree.
+            const offset = this.handle.getCanvasOffset();
+            this.handle.setCanvasOffset(
+                offset.x + this.handle.width / 2 - 44 - bounds.x,
+                offset.y + this.handle.height / 2 + 64 - bounds.y - bounds.height,
+            );
+            this.framed = true;
+            this.framedWidth = this.handle.width;
+            this.framedHeight = this.handle.height;
+            return;
+        }
         if (this.content.kind === 'avatar') {
             // The feet stay anchored to the room. Hats, effects and walk frames must
             // never steer the camera or repeatedly measure/recenter the scene.
@@ -230,7 +324,10 @@ export class ProductPreview {
         if (!object?.isReady) return;
         if (this.category !== RoomObjectCategoryEnum.Unit)
             object.setModelValue(RoomObjectVariableEnum.FurnitureInvisibleLayer, 1);
-        if (this.content.kind === 'floor') {
+        if (
+            this.content.kind === 'floor' &&
+            this.content.automaticStateChange !== false
+        ) {
             if (!this.lastStateChange) this.lastStateChange = time;
             else if (time - this.lastStateChange >= 2500) {
                 this.handle.update.toggleFloorItemState(1);

@@ -9,6 +9,7 @@ import {
 } from '@nitrodevco/nitro-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { roomBuild } from '../../roomBuild.state.svelte';
 import { room } from '../../room.state.svelte';
 import { RoomPolicy } from '../RoomPolicy';
 import { roomPointerPolicy } from '../roomPointer.policy';
@@ -155,4 +156,20 @@ describe('roomPointerPolicy', () => {
 
         expect(walkTo).not.toHaveBeenCalled();
     });
+});
+
+it('uses the actual wall category for clicking and Ctrl pickup when a floor type shares its name', () => {
+    const stage = new FakeRoomStage();
+    stage.setCategory('window_basic', RoomObjectCategoryEnum.Floor);
+    const wall = fakeRoomObject(7, 'window_basic');
+    const original = stage.objects.categoryForObject;
+    vi.spyOn(stage.objects, 'categoryForObject').mockImplementation(object => object === wall ? RoomObjectCategoryEnum.Wall : original(object));
+    const click = vi.spyOn(room, 'clickFurni').mockImplementation(() => undefined);
+    const pickup = vi.spyOn(roomBuild, 'requestPickup').mockImplementation(() => undefined);
+    const policy = makePolicy(stage);
+    stage.fire('object-mouse', new RoomObjectMouseEvent(RoomObjectMouseEvent.CLICK, wall, 11));
+    expect(click).toHaveBeenCalledWith(7, RoomObjectCategoryEnum.Wall);
+    stage.fire('object-mouse', new RoomObjectMouseEvent(RoomObjectMouseEvent.CLICK, wall, 12, false, true));
+    expect(pickup).toHaveBeenCalledWith(7, RoomObjectCategoryEnum.Wall);
+    policy.dispose(); vi.restoreAllMocks();
 });

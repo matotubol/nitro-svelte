@@ -22,21 +22,32 @@
         previewImage?: string;
     } = $props();
     let image = $state<string>();
+    let imageHeight = $state(45);
+    let loading = $state(false);
     $effect(() => {
         const current = info;
         if (previewImage) {
             image = previewImage;
+            loading = false;
             return;
         }
         let cancelled = false;
+        loading = true;
         infostand
             .furnitureImage(current)
             .then(result => {
-                if (!cancelled) image = result?.url;
+                if (cancelled) return;
+                image = result?.url;
+                imageHeight = Math.max(45, Math.min(result?.height ?? 40, 200));
+                loading = false;
             })
-            .catch(error =>
-                NitroLogger.warn('Infostand furniture image failed', error),
-            );
+            .catch(error => {
+                if (!cancelled) {
+                    image = undefined;
+                    loading = false;
+                }
+                NitroLogger.warn('Infostand furniture image failed', error);
+            });
         return () => {
             cancelled = true;
         };
@@ -47,24 +58,40 @@
     <InfostandPanel title={info.name} {onclose}>
         <div class="flex flex-col gap-[5px]">
             <div class="h-px bg-[#333333]"></div>
-            <div
-                class="flex h-[130px] w-[170px] items-center justify-center overflow-hidden"
-            >
-                {#if image}<img
-                        src={image}
-                        alt={info.name}
-                        class="pixel-art max-h-[200px] max-w-none shrink-0"
-                    />{/if}
+            <div class="w-[170px] py-[5px]" aria-busy={loading}>
+                <div
+                    class="ml-[5px] flex w-[140px] items-center justify-center overflow-hidden"
+                    style:height="{imageHeight}px"
+                >
+                    {#if image && !loading}<img
+                            src={image}
+                            alt={info.name}
+                            class="pixel-art max-h-none max-w-none shrink-0"
+                            onload={event => {
+                                if (
+                                    previewImage &&
+                                    event.currentTarget instanceof HTMLImageElement
+                                )
+                                    imageHeight = Math.max(
+                                        45,
+                                        Math.min(
+                                            event.currentTarget.naturalHeight,
+                                            200,
+                                        ),
+                                    );
+                            }}
+                        />{/if}
+                </div>
             </div>
             {#if info.ownerName}
                 <div class="h-px bg-[#333333]"></div>
-                <div class="flex min-h-[17px] items-start gap-1">
+                <div class="flex min-h-[17px] items-start">
                     <img
                         src="/assets/flash/friends/icon-profile-sm.png"
-                        class="mt-[2px] h-[15px] w-[20px] object-contain"
+                        class="mt-[2px] h-[15px] w-[20px] shrink-0 object-contain"
                         alt=""
                     />
-                    <span class="min-w-0 break-words">{info.ownerName}</span>
+                    <span class="w-[150px] min-w-0 break-words">{info.ownerName}</span>
                 </div>
             {/if}
             {#if user.securityLevel >= SecurityLevelEnum.Moderator}

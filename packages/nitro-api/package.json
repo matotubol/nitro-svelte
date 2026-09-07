@@ -28,6 +28,7 @@
         "typecheck": "tsc --noEmit -p tsconfig.json"
     },
     "devDependencies": {
+        "@typescript/native": "catalog:",
         "pixi.js": "catalog:",
         "typescript": "catalog:"
     }

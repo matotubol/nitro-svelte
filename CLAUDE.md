@@ -47,6 +47,15 @@ aliases are package.json `imports` fields, resolved by Node semantics, never
 tsconfig `paths`), but `nitro-renderer` still carries pre-existing lint debt. Never
 add to that debt; shrinking it is always in scope.
 
+## TypeScript tooling
+
+`tsc` runs TypeScript 7 through the `@typescript/native` npm alias. Packages
+that invoke `tsc` declare that dependency from the root catalog. The `typescript`
+catalog entry aliases `@typescript/typescript6` for Svelte checking and ESLint,
+which still require the JavaScript compiler API. Keep both aliases: TypeScript 7
+does not expose that API. `bunx --no-install tsc --version` checks the native
+compiler version; `bun run typecheck` checks every package, including Svelte.
+
 ## How to work
 
 - **Improvements over patches.** A wrong shape gets changed, with every caller

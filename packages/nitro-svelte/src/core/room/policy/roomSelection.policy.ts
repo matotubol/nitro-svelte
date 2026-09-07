@@ -18,7 +18,7 @@ export const roomSelectionPolicy: RoomPolicyModule = ctx => {
         // clicking the thing (D-W18)
         if (roomPick.isPicking) return;
 
-        const category = stage.objects.categoryForType(event.objectType);
+        const category = stage.objects.categoryForObject(event.object);
 
         switch (event.type) {
             case RoomObjectMouseEvent.CLICK:

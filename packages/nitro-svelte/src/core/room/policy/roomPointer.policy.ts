@@ -90,7 +90,7 @@ export const roomPointerPolicy: RoomPolicyModule = ctx => {
 
     /* Clicking a chair or a bed walks onto the seat you clicked, not past it. */
     const walkOntoFurni = (event: RoomObjectMouseEvent): boolean => {
-        if (stage.objects.categoryForType(event.objectType) !== RoomObjectCategoryEnum.Floor) return false;
+        if (stage.objects.categoryForObject(event.object) !== RoomObjectCategoryEnum.Floor) return false;
 
         // handles die with their object; look one up per event, never hold it
         const handle = stage.objects.get(RoomObjectCategoryEnum.Floor, event.objectId);
@@ -186,7 +186,7 @@ export const roomPointerPolicy: RoomPolicyModule = ctx => {
     };
 
     const onClick = (event: RoomObjectMouseEvent): void => {
-        const category = stage.objects.categoryForType(event.objectType);
+        const category = stage.objects.categoryForObject(event.object);
         const operation = roomBuild.operationType;
         const idle = operation === RoomObjectOperationType.OBJECT_UNDEFINED;
         const didWalk = idle && walkOntoFurni(event);
@@ -225,7 +225,7 @@ export const roomPointerPolicy: RoomPolicyModule = ctx => {
     ctx.on('canvas-mouse', ({ event, object }) => {
         if (!object) return;
 
-        const type = stage.objects.categoryForType(object.type);
+        const type = stage.objects.categoryForObject(object);
         const category = type === RoomObjectCategoryEnum.Room ? type : RoomObjectCategoryEnum.Minimum;
         const index = slot(category, event.type);
 
@@ -249,7 +249,7 @@ export const roomPointerPolicy: RoomPolicyModule = ctx => {
             case RoomObjectMouseEvent.MOUSE_MOVE:
                 // only the room reports where a drag currently is: an item being moved is
                 // under the cursor, so it can never report its own drop
-                if (stage.objects.categoryForType(event.objectType) !== RoomObjectCategoryEnum.Room) return;
+                if (stage.objects.categoryForObject(event.object) !== RoomObjectCategoryEnum.Room) return;
 
                 if (roomBuild.operationType === RoomObjectOperationType.OBJECT_MOVE) roomBuild.dragTo(event);
                 else if (roomBuild.operationType === RoomObjectOperationType.OBJECT_PLACE) roomBuild.previewPlace(event);
@@ -258,7 +258,7 @@ export const roomPointerPolicy: RoomPolicyModule = ctx => {
             case RoomObjectMouseEvent.MOUSE_DOWN: {
                 if (roomBuild.operationType !== RoomObjectOperationType.OBJECT_UNDEFINED) return;
 
-                const category = stage.objects.categoryForType(event.objectType);
+                const category = stage.objects.categoryForObject(event.object);
                 const grabbable = category === RoomObjectCategoryEnum.Floor
                     || category === RoomObjectCategoryEnum.Wall
                     || event.objectType === RoomObjectUserTypeName.MonsterPlant;
@@ -283,7 +283,7 @@ export const roomPointerPolicy: RoomPolicyModule = ctx => {
     /* Furniture logic asks for the cursor when the pointer is over something it will
        react to — but furniture only reacts for someone with rights in the room. */
     ctx.on('object-furniture-action', event => {
-        const category = stage.objects.categoryForType(event.objectType);
+        const category = stage.objects.categoryForObject(event.object);
 
         switch (event.type) {
             case RoomObjectFurnitureActionEvent.MOUSE_BUTTON: {

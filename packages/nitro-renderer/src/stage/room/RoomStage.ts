@@ -85,6 +85,7 @@ import type { PlacementOrigin, SurfacePointer } from '../interaction/SurfaceReso
 import { snapToTile, SurfaceResolver } from '../interaction/SurfaceResolver';
 import { objectDepthKey } from '../scene/DepthKey';
 import { setHitRef } from '../scene/HitRef';
+import { landscapeAnimationTime } from '../scene/LandscapeAnimation';
 import { ObjectNode } from '../scene/ObjectNode';
 import { PlaneMaterialAdapter } from '../scene/PlaneMaterialAdapter';
 import { PLANE_TYPE, PlaneNode, type PlaneType } from '../scene/PlaneNode';
@@ -227,7 +228,7 @@ export type RoomObjectApi = {
         objectId: number,
     ): RoomObjectHandle | undefined;
     all(): RoomObjectHandle[];
-    categoryForType(type: string): RoomObjectCategoryEnum;
+    categoryForObject(object: IRoomObject): RoomObjectCategoryEnum;
 };
 
 // Per-room stage handle (M2 scope): floor plan -> planes, furniture objects with
@@ -242,6 +243,7 @@ export class RoomStage {
 
     private _deps: RoomStageDeps;
     private _adapter = new PlaneMaterialAdapter();
+    private _pausedLandscapeTime: number | null = null;
     private _rasterizer: PlaneRasterizer;
     private _planeParser = new RoomPlaneParser();
     private _planes: PlaneNode[] = [];
@@ -322,7 +324,11 @@ export class RoomStage {
         this._deps = deps;
         this._rasterizer = new PlaneRasterizer(
             deps.driver.raster,
-            new GpuPlaneRasterBackend(deps.gpu, this._adapter),
+            new GpuPlaneRasterBackend(
+                deps.gpu,
+                this._adapter,
+                () => this.landscapeTime,
+            ),
             (node, scale) => this.planeExternals(node, scale),
         );
         this._dynamicTextures = new DynamicTextureRegistry(deps.gpu);
@@ -369,7 +375,7 @@ export class RoomStage {
         this.objects = {
             get: (category, objectId) => this._registry.get(category, objectId)?.handle,
             all: () => [...this._registry.all()].map(entry => entry.handle),
-            categoryForType: type => GetRoomContentLoader().getCategoryForType(type),
+            categoryForObject: object => this._registry.categoryForObject(object) ?? RoomObjectCategoryEnum.Minimum,
         };
 
         // content-ready swaps buffer through the room's own dispatcher
@@ -817,6 +823,14 @@ export class RoomStage {
 
     public setEntryTile(x: number, y: number, dir: number): void {
         this._entryTile = { x, y, dir };
+    }
+
+    public get planeTypes(): { floor: string; wall: string; landscape: string } {
+        return {
+            floor: this._floorType,
+            wall: this._wallType,
+            landscape: this._landscapeType,
+        };
     }
 
     public setPlaneTypes(
@@ -2246,8 +2260,24 @@ export class RoomStage {
     // the 'room' assets land) and the gpu raster generation
     private planeExternals(node: PlaneNode, scale: number): string {
         const material = this._adapter.getMaterial(node.id, node.type, scale);
+        const animation =
+            node.type === PLANE_TYPE.LANDSCAPE &&
+            this._adapter.isLandscapeAnimated(node.id, scale)
+                ? this.landscapeTime
+                : 0;
 
-        return `${this._rasterGeneration}|${material.texture.uid}|${material.color}`;
+        return `${this._rasterGeneration}|${material.texture.uid}|${material.color}|${animation}`;
+    }
+
+    public setLandscapeAnimationPaused(paused: boolean): void {
+        this._pausedLandscapeTime = paused ? this.landscapeTime : null;
+    }
+
+    private get landscapeTime(): number {
+        return (
+            this._pausedLandscapeTime ??
+            landscapeAnimationTime(this._deps.driver.clock.time)
+        );
     }
 
     private sceneProjection(scale: number): IsoProjection {

@@ -3,6 +3,15 @@ import { themeVariables } from '../../selection';
 import { SCROLLBAR_SKINS, scrollbarBindings, scrollbarVariables } from '../scrollbar';
 
 describe('scrollbar theme inheritance', () => {
+    it('uses the Illumina dark art with 9px tracks and no arrow buttons', () => {
+        const variables = scrollbarVariables('illuminaDark');
+        expect(variables).toContain('scrollbar-illumina-dark/vertical-thumb.png');
+        expect(variables).toContain('scrollbar-illumina-dark/vertical-track.png');
+        expect(variables).toContain('--skin-scrollbar-size:9px');
+        expect(variables).toContain('--skin-scrollbar-horizontal-size:9px');
+        expect(variables).toContain('--skin-scrollbar-horizontal-buttons:none');
+        expect(variables).toContain('--skin-scrollbar-vertical-buttons:none');
+    });
     it('supports a scoped scrollbar, numeric zero and unrelated nested family overrides', () => {
         expect(themeVariables({ scrollbar: 0 })).toBe(scrollbarVariables(0));
         expect(themeVariables({ button: 2 })).not.toContain('--skin-scrollbar-');
@@ -16,7 +25,7 @@ describe('scrollbar theme inheritance', () => {
 
     it('resets every property when switching out of the narrow, arrowless skin', () => {
         const keys = Object.keys(SCROLLBAR_SKINS[3]).sort();
-        for (const variant of [0, 1, 3, 100] as const) {
+        for (const variant of [0, 1, 3, 100, 'illuminaDark'] as const) {
             expect(Object.keys(SCROLLBAR_SKINS[variant]).sort()).toEqual(keys);
             // Ancestors cannot resolve viewport-local variables during CSS inheritance.
             expect(scrollbarVariables(variant)).not.toContain('var(--scroll-');

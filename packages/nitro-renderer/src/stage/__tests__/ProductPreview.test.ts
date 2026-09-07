@@ -75,6 +75,60 @@ const avatar = {
 };
 
 describe('product room preview', () => {
+    it('anchors the surface window using the AS3 image placement once per viewport', () => {
+        const { preview, frame, handle } = harness();
+        preview.show({ kind: 'surface', windowClassId: 42 });
+        frame();
+        expect(handle.setCanvasOffset).toHaveBeenLastCalledWith(136, 94);
+        vi.clearAllMocks();
+        preview.show({ kind: 'surface', wall: '301', windowClassId: 42 });
+        frame();
+        expect(handle.setCanvasOffset).not.toHaveBeenCalled();
+    });
+    it('changes surfaces without rebuilding the window or moving the camera', () => {
+        const { preview, handle, update } = harness();
+        preview.show({ kind: 'surface', floor: '101', windowClassId: 42 });
+        vi.clearAllMocks();
+        preview.show({
+            kind: 'surface',
+            floor: '301',
+            wall: '201',
+            landscape: '7.12',
+            windowClassId: 42,
+        });
+        expect(update.setPlaneTypes).toHaveBeenCalledWith('301', '201', '7.12');
+        expect(update.removeWallItem).not.toHaveBeenCalled();
+        expect(handle.room.addFurnitureWallByVector).not.toHaveBeenCalled();
+        expect(handle.setCanvasOffset).not.toHaveBeenCalled();
+        expect(handle.setZoom).not.toHaveBeenCalled();
+    });
+    it('replays owned furniture state and extras without cycling the saved state', () => {
+        const { preview, update, frame, handle } = harness();
+        const data = { state: 2 } as import('@nitrodevco/nitro-api').IObjectData;
+        preview.show({
+            kind: 'floor',
+            classId: 3,
+            extraParam: '',
+            objectData: data,
+            extra: 7,
+            automaticStateChange: false,
+            roomStyle: {
+                floor: '101',
+                wall: '201',
+                landscape: '1.1',
+                wallsVisible: false,
+            },
+        });
+        expect(update.addFloorItem.mock.lastCall?.slice(5, 8)).toEqual([2, data, 7]);
+        expect(handle.objects.get().setModelValue).toHaveBeenCalledWith(
+            'furniture_extras',
+            '7',
+        );
+        expect(update.setPlaneVisibility).toHaveBeenLastCalledWith(false, true);
+        frame(100);
+        frame(5000);
+        expect(update.toggleFloorItemState).not.toHaveBeenCalled();
+    });
     it('keeps the current subject until assets are ready and ignores stale downloads', async () => {
         const { preview, update } = harness();
         preview.show(avatar);

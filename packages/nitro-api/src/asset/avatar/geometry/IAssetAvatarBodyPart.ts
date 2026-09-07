@@ -7,5 +7,7 @@ export interface IAssetAvatarBodyPart {
     y?: number;
     z?: number;
     radius?: number;
+    orderBefore?: AvatarBodyPartType;
+    orderAfter?: AvatarBodyPartType;
     items?: IAssetAvatarBodyPartItem[];
 }

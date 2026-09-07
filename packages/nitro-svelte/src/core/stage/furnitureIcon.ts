@@ -45,9 +45,9 @@ export const furnitureIconUrl = (
             const iconName = furnitureData
                 ? themedSurfaceIconName(furnitureData.className, extraParam)
                 : undefined;
-            const assetUrl = config.getString('catalog.asset.url');
+            const assetUrl = config.getString('asset.urls.catalog.thumbnails');
 
-            if (iconName && assetUrl) return `${assetUrl}/${iconName}.png`;
+            if (iconName && assetUrl) return assetUrl.replace('%name%', iconName);
 
             return GetNitroStage().snapshots.getFurnitureWallIconUrl(
                 classId,

@@ -17,6 +17,8 @@ export class AvatarModelGeometry {
 
     // body part depth order depends only on static locations: cache per set/angle/geometry
     private readonly _bodyPartOrder: Map<string, AvatarBodyPartType[]> = new Map();
+    private readonly _orderBefore = new Map<AvatarBodyPartType, AvatarBodyPartType>();
+    private readonly _orderAfter = new Map<AvatarBodyPartType, AvatarBodyPartType>();
 
     constructor(config: IAssetAvatarGeometryConfig) {
         this._cameraZ = config.camera ? config.camera.z : 10;
@@ -42,6 +44,8 @@ export class AvatarModelGeometry {
                 if (!bodyPart) continue;
 
                 const geometryBodyPart = new GeometryBodyPart(bodyPart);
+                if (bodyPart.orderBefore) this._orderBefore.set(bodyPart.id, bodyPart.orderBefore);
+                if (bodyPart.orderAfter) this._orderAfter.set(bodyPart.id, bodyPart.orderAfter);
 
                 bodyParts.set(geometryBodyPart.id, geometryBodyPart);
 
@@ -112,6 +116,16 @@ export class AvatarModelGeometry {
             }
 
             order = entries.sort(byDepth).map(entry => entry[1].id);
+            // AS3 applies explicit ordering after the camera-depth sort, at every angle.
+            for (const [rules, offset] of [[this._orderBefore, 0], [this._orderAfter, 1]] as const) {
+                for (const [id, relativeTo] of rules) {
+                    const index = order.indexOf(id);
+                    if (index === -1) continue;
+                    order.splice(index, 1);
+                    const relativeIndex = order.indexOf(relativeTo);
+                    if (relativeIndex !== -1) order.splice(relativeIndex + offset, 0, id);
+                }
+            }
 
             this._bodyPartOrder.set(key, order);
         }

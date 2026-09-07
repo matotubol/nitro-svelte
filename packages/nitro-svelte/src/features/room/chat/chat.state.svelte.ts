@@ -44,13 +44,17 @@ export type ChatEntry = {
 
 /** Enough to outlive everything on screen without a busy room growing the array. */
 const MAX_ENTRIES = 64;
+/** ChatHistoryBuffer caps the transcript independently of live bubbles. */
+const MAX_HISTORY_ENTRIES = 1000;
+export type ChatHistoryEntry =
+    | { id: number; timestamp: number; type: 'message'; entry: ChatEntry }
+    | { id: number; timestamp: number; type: 'room'; roomId: number; name: string };
 
 let nextEntryId = 0;
 
 /*
- * Two lifetimes, both registered explicitly: the transcript is room-scoped (a line
- * points at a tile that stops existing next door), the bubble style and text size are
- * connection-scoped because they are the player's preference, not the room's.
+ * Live bubbles and history visibility are room-scoped. The bounded transcript and
+ * preferences are connection-scoped; history renders snapshots without room handles.
  */
 export class ChatState {
     whisperRequest: { name: string } | undefined = $state.raw(undefined);
@@ -61,6 +65,46 @@ export class ChatState {
 
     /** Raw + replaced wholesale: the bubble layer diffs it by id, never by identity. */
     entries: readonly ChatEntry[] = $state.raw([]);
+    historyEntries: readonly ChatHistoryEntry[] = $state.raw([]);
+    historyOpen = $state(false);
+    private historyRoomId: number | undefined;
+    private historyVisitStartId = 0;
+
+    enterHistoryRoom(roomId: number, name: string): void {
+        if (this.historyRoomId === roomId) return;
+        this.historyRoomId = roomId;
+        const firstMessage = this.historyEntries.findIndex(
+            item => item.id >= this.historyVisitStartId,
+        );
+        const insertion = firstMessage < 0 ? this.historyEntries.length : firstMessage;
+        const heading: ChatHistoryEntry = {
+            id: ++nextEntryId,
+            timestamp: this.historyEntries[insertion]?.timestamp ?? Date.now(),
+            type: 'room',
+            roomId,
+            name,
+        };
+        this.historyEntries = [
+            ...this.historyEntries.slice(0, insertion),
+            heading,
+            ...this.historyEntries.slice(insertion),
+        ].slice(-MAX_HISTORY_ENTRIES);
+    }
+
+    private appendHistory(entry: ChatHistoryEntry): void {
+        this.historyEntries = [
+            ...this.historyEntries.slice(-(MAX_HISTORY_ENTRIES - 1)),
+            entry,
+        ];
+    }
+
+    toggleHistory(): void {
+        this.historyOpen = !this.historyOpen;
+    }
+
+    closeHistory(): void {
+        this.historyOpen = false;
+    }
 
     roomSettings: Readonly<Record<number, IRoomChatSettings>> = $state.raw({});
 
@@ -116,17 +160,31 @@ export class ChatState {
     // ---- writes from the packet bridge ----
 
     addEntry(entry: Omit<ChatEntry, 'id'>): void {
-        const next = [...this.entries, { ...entry, id: ++nextEntryId }];
+        const received = { ...entry, id: ++nextEntryId };
+        const next = [...this.entries, received];
+        this.appendHistory({
+            id: received.id,
+            timestamp: Date.now(),
+            type: 'message',
+            entry: received,
+        });
 
         this.entries = next.length > MAX_ENTRIES ? next.slice(-MAX_ENTRIES) : next;
     }
 
     resetRoom(): void {
+        this.historyVisitStartId = nextEntryId + 1;
         this.whisperRequest = undefined;
         this.entries = [];
+        this.historyRoomId = undefined;
+        this.historyOpen = false;
     }
 
     resetPreferences(): void {
+        this.historyVisitStartId = nextEntryId + 1;
+        this.historyEntries = [];
+        this.historyRoomId = undefined;
+        this.historyOpen = false;
         this.roomSettings = {};
         this.styleId = DEFAULT_CHAT_STYLE.id;
         this.fontScale = 1;

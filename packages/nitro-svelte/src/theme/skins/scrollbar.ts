@@ -1,6 +1,9 @@
 /** Native scrollbar artwork and metrics. Skin 100 is vertical; its horizontal fallback is 3. */
 const defaultScrollbar = {
     size: '17px',
+    'horizontal-size': '17px',
+    'horizontal-buttons': 'block',
+    'fallback-color': '#b3b3b3 #ececec',
     'vertical-min-height': '20px',
     'vertical-buttons': 'block',
     'vertical-track-background': 'var(--scroll-vertical-track) center / 100% 100%',
@@ -156,6 +159,39 @@ export const SCROLLBAR_SKINS = {
         'vertical-hovering': 'var(--scrollbarsliderbarvertical-100-default-src)',
         'vertical-pressed': 'var(--scrollbarsliderbarvertical-100-default-src)',
         cap: '4',
+    },
+    // illumina_dark_skin_scrollbar_xml: 9px art, 4px thumb caps, no arrows.
+    illuminaDark: {
+        ...defaultScrollbar,
+        size: '9px',
+        'horizontal-size': '9px',
+        'horizontal-buttons': 'none',
+        'fallback-color': '#686868 #252525',
+        'vertical-min-height': '9px',
+        'vertical-buttons': 'none',
+        'vertical-track-background': 'none',
+        'vertical-track-border':
+            "url('/assets/images/scrollbar-illumina-dark/vertical-track.png') 3 0 fill / 3px 0 stretch",
+        'vertical-slice': '4 0 fill',
+        'horizontal-slice': '0 4 fill',
+        'vertical-repeat': 'stretch',
+        'horizontal-repeat': 'stretch',
+        'vertical-default':
+            "url('/assets/images/scrollbar-illumina-dark/vertical-thumb.png')",
+        'vertical-hovering':
+            "url('/assets/images/scrollbar-illumina-dark/vertical-thumb.png')",
+        'vertical-pressed':
+            "url('/assets/images/scrollbar-illumina-dark/vertical-thumb.png')",
+        'horizontal-default':
+            "url('/assets/images/scrollbar-illumina-dark/horizontal-thumb.png')",
+        'horizontal-hovering':
+            "url('/assets/images/scrollbar-illumina-dark/horizontal-thumb.png')",
+        'horizontal-pressed':
+            "url('/assets/images/scrollbar-illumina-dark/horizontal-thumb.png')",
+        'horizontal-track':
+            "url('/assets/images/scrollbar-illumina-dark/horizontal-track.png')",
+        cap: '4',
+        'horizontal-cap': '4',
     },
 } as const;
 

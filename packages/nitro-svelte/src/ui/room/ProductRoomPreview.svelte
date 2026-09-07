@@ -13,8 +13,15 @@
     import { regionStyle } from '#base/ui/layout/layout';
     import { productPreviewLayout as layout } from './productPreviewLayout.generated';
 
-    const { content, label }: { content?: ProductPreviewContent; label: string } =
-        $props();
+    const {
+        content,
+        label,
+        controls = true,
+    }: {
+        content?: ProductPreviewContent;
+        label: string;
+        controls?: boolean;
+    } = $props();
     let canvas: HTMLCanvasElement | undefined = $state();
     let host: HTMLDivElement | undefined = $state();
     let preview = $state.raw<ProductPreview>();
@@ -79,7 +86,7 @@
         class="h-full w-full [image-rendering:pixelated]"
         aria-label={label}
     ></canvas>
-    {#if content && content.kind !== 'surface'}
+    {#if controls && content && content.kind !== 'surface'}
         <Button
             family="containerButton"
             variant={5}

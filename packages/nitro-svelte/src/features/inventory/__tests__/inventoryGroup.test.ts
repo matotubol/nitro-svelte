@@ -19,6 +19,19 @@ const loaded = (...items: ReturnType<typeof item>[]): InventoryStrip =>
 const counts = (strip: InventoryStrip): number[] =>
     strip.groups.map(group => group.items.length);
 
+it.each([
+    FurnitureSpecialType.Floor,
+    FurnitureSpecialType.WallPaper,
+    FurnitureSpecialType.Landscape,
+])('stacks surface category %s only with the same material variant', category => {
+    const strip = loaded(
+        item(1, { category, stuffData: stuff({ legacy: '1.1' }) }),
+        item(2, { category, stuffData: stuff({ legacy: '1.3' }) }),
+        item(3, { category, stuffData: stuff({ legacy: '1.1' }) }),
+    );
+    expect(counts(strip)).toEqual([2, 1]);
+});
+
 describe('insertItems', () => {
     it('folds identical groupable furniture into one stack', () => {
         const strip = loaded(item(1), item(2), item(3));

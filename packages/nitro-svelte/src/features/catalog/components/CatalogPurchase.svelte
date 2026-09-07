@@ -11,6 +11,7 @@
         catalogOfferPrices,
     } from '../catalogPrice';
     import CatalogQuantitySpinner from './CatalogQuantitySpinner.svelte';
+    const { compact = false }: { compact?: boolean } = $props();
 
     /*
      * The bar under the grid: what the selection costs and the two ways to buy it. The
@@ -28,7 +29,11 @@
 </script>
 
 {#if offer}
-    <div class="flex h-full w-full flex-col gap-1 px-1.5 text-[#333]">
+    <div
+        class="flex h-full w-full gap-1 px-1.5 text-[#333]"
+        class:flex-col={!compact}
+        class:items-center={compact}
+    >
         <div class="flex min-w-0 items-center justify-between gap-2">
             {#if offer.bundlePurchaseAllowed}
                 <CatalogQuantitySpinner />
@@ -60,8 +65,11 @@
                 family="buttonThick"
                 variant={3}
                 tint="#00aa00"
-                class="h-6 w-1/2 text-xs font-bold text-white"
-                disabled={offer.isSoldOut || user.info.accountSafetyLocked}
+                class={`h-6 text-xs font-bold text-white ${compact ? 'w-full' : 'w-1/2'}`}
+                disabled={catalog.isBusy ||
+                    catalog.isPurchasePending ||
+                    offer.isSoldOut ||
+                    user.info.accountSafetyLocked}
                 onclick={() => catalog.openPurchase()}
             >
                 {offer.isSoldOut
@@ -77,7 +85,12 @@
             blend={0.5}
             class="flex h-[30px] w-full items-center justify-center px-1.5 text-[11px] text-[#666]"
         >
-            <span>{i18n.t('catalog.purchase.select.info', 'Select an item to buy it')}</span>
+            <span
+                >{i18n.t(
+                    'catalog.purchase.select.info',
+                    'Select an item to buy it',
+                )}</span
+            >
         </Border>
     </div>
 {/if}

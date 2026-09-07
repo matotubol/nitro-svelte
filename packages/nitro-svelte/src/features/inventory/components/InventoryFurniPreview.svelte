@@ -2,7 +2,10 @@
     import Button from '#base/ui/controls/Button.svelte';
     import { furniData } from '#base/core/furniData.state.svelte';
     import { i18n } from '#base/core/i18n.state.svelte';
-    import { furnitureIconUrl } from '#base/core/stage/furnitureIcon';
+    import { room } from '#base/core/room/room.state.svelte';
+    import ProductRoomPreview from '#base/ui/room/ProductRoomPreview.svelte';
+    import { inventoryPreviewContent } from '../inventoryPreview';
+    import { inventoryLayout } from '../layouts/inventoryLayout';
 
     import { inventory } from '../inventory.state.svelte';
     import {
@@ -13,37 +16,18 @@
         rarityLabel,
     } from '../inventoryLabels';
 
-    /*
-     * `preview_container`: the selected stack, its name, its description and the button
-     * that hands it to the room mover.
-     *
-     * The flash client draws this pane as a live 7x7 preview room (`room_previewer` at
-     * `preview_container/furni_preview_widget`). nitro-renderer's PreviewerService is the
-     * port of that machinery and is not wired to a view yet — the catalog's product pane
-     * stands on the same footing. When it lands it replaces the artwork block below and
-     * nothing else here changes.
-     */
     const group = $derived(inventory.selectedGroup);
     const item = $derived(inventory.previewItem);
 
-    const furniture = $derived(
-        group
-            ? group.isWallItem
-                ? furniData.getWallItem(group.spriteId)
-                : furniData.getFloorItem(group.spriteId)
-            : undefined,
+    const landscapeWindow = $derived(
+        Object.values(furniData.wallItems).find(
+            entry => entry.className === 'ads_twi_windw',
+        ),
     );
-
-    const iconUrl = $derived(
-        group && item
-            ? furnitureIconUrl(
-                  item.type,
-                  group.spriteId,
-                  item.stuffData.getLegacyString(),
-                  furniture,
-              )
-            : undefined,
+    const content = $derived(
+        inventoryPreviewContent(item, room.stage?.planeTypes, landscapeWindow?.id),
     );
+    const previewRegion = inventoryLayout.regions.furni_preview_widget;
 
     // a photo shows the caption it was taken with; every other item its furni line's
     const description = $derived(
@@ -64,16 +48,18 @@
 </script>
 
 <div class="relative h-full w-full text-[12px] text-black">
+    <div
+        class="absolute overflow-hidden"
+        class:invisible={!content}
+        aria-hidden={!content}
+        style:left="{previewRegion.x}px"
+        style:top="{previewRegion.y}px"
+        style:width="{previewRegion.width}px"
+        style:height="{previewRegion.height}px"
+    >
+        <ProductRoomPreview {content} label={groupName(group)} controls={false} />
+    </div>
     {#if group}
-        <div
-            class="absolute top-0 left-[5px] grid h-[130px] w-[170px] place-items-center overflow-hidden"
-        >
-            {#if iconUrl}<img
-                    src={iconUrl}
-                    alt=""
-                    class="max-h-none max-w-none [image-rendering:pixelated]"
-                />{/if}
-        </div>
         <!-- The AS3 list removes unavailable actions and keeps its bottom edge at y235. -->
         <div class="absolute bottom-[2px] left-0 flex w-[180px] flex-col gap-px">
             <strong class="min-h-[17px] leading-[17px]">{groupName(group)}</strong>

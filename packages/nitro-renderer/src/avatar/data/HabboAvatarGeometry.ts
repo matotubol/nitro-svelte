@@ -1,12 +1,9 @@
-import { AvatarBodyPartType, AvatarFigurePartType, AvatarGeometryType, AvatarScaleType, AvatarSetType, type IAssetAvatarGeometryConfig } from "@nitrodevco/nitro-api";
+import { AvatarBodyPartType, AvatarFigurePartType, AvatarGeometryType, AvatarScaleType, AvatarSetType, type IAssetAvatarGeometryConfig } from '@nitrodevco/nitro-api';
 
+// Normalized from the supplied AS3 195_HabboAvatarGeometry XML.
 export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
     direction: 0,
-    camera: {
-        x: 0,
-        y: 0,
-        z: 10
-    },
+    camera: { x: 0, y: 0, z: 10 },
     canvases: [
         {
             scale: AvatarScaleType.Large,
@@ -15,70 +12,46 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                     id: AvatarGeometryType.Vertical,
                     width: 90,
                     height: 130,
-                    dx: 0,
-                    dy: 0
+                    dy: 0,
+                    dx: 0
                 },
-                {
-                    id: AvatarGeometryType.Sitting,
-                    width: 90,
-                    height: 130,
-                    dx: 0,
-                    dy: 0
-                },
+                { id: AvatarGeometryType.Sitting, width: 90, height: 130, dy: 0, dx: 0 },
                 {
                     id: AvatarGeometryType.Horizontal,
                     width: 128,
                     height: 80,
-                    dx: 30,
-                    dy: 0
+                    dy: 0,
+                    dx: 30
                 },
                 {
                     id: AvatarGeometryType.SnowwarsHorizontal,
                     width: 192,
                     height: 120,
-                    dx: 0,
-                    dy: -40
+                    dy: -40,
+                    dx: 0
                 }
             ]
         },
         {
             scale: AvatarScaleType.Small,
             geometries: [
-                {
-                    id: AvatarGeometryType.Vertical,
-                    width: 45,
-                    height: 72,
-                    dx: 0,
-                    dy: 0
-                },
-                {
-                    id: AvatarGeometryType.Sitting,
-                    width: 45,
-                    height: 72,
-                    dx: 0,
-                    dy: 0
-                },
+                { id: AvatarGeometryType.Vertical, width: 45, height: 72, dy: 0, dx: 0 },
+                { id: AvatarGeometryType.Sitting, width: 45, height: 72, dy: 0, dx: 0 },
                 {
                     id: AvatarGeometryType.Horizontal,
                     width: 64,
                     height: 50,
-                    dx: 15,
-                    dy: -10
+                    dy: -10,
+                    dx: 15
                 },
                 {
                     id: AvatarGeometryType.SnowwarsHorizontal,
                     width: 96,
                     height: 70,
-                    dx: 0,
-                    dy: -20
+                    dy: -20,
+                    dx: 0
                 },
-                {
-                    id: AvatarGeometryType.Swim,
-                    width: 64,
-                    height: 70,
-                    dx: 25,
-                    dy: 10
-                }
+                { id: AvatarGeometryType.Swim, width: 64, height: 70, dy: 10, dx: 25 }
             ]
         }
     ],
@@ -90,38 +63,22 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                     id: AvatarSetType.Body,
                     main: true,
                     bodyParts: [
-                        {
-                            id: AvatarBodyPartType.Top
-                        },
-                        {
-                            id: AvatarBodyPartType.Bottom
-                        },
-                        {
-                            id: AvatarBodyPartType.Behind
-                        },
-                        {
-                            id: AvatarBodyPartType.Torso
-                        },
-                        {
-                            id: AvatarBodyPartType.LeftItem
-                        },
-                        {
-                            id: AvatarBodyPartType.RightItem
-                        },
-                        {
-                            id: AvatarBodyPartType.LeftArm
-                        },
-                        {
-                            id: AvatarBodyPartType.RightArm
-                        }
+                        { id: AvatarBodyPartType.Top },
+                        { id: AvatarBodyPartType.Bottom },
+                        { id: AvatarBodyPartType.Behind },
+                        { id: AvatarBodyPartType.Torso },
+                        { id: AvatarBodyPartType.LeftItem },
+                        { id: AvatarBodyPartType.RightItem },
+                        { id: AvatarBodyPartType.LeftArm },
+                        { id: AvatarBodyPartType.PetLeft },
+                        { id: AvatarBodyPartType.RightArm },
+                        { id: AvatarBodyPartType.PetRight }
                     ]
                 },
                 {
                     id: AvatarSetType.Head,
                     bodyParts: [
-                        {
-                            id: AvatarBodyPartType.Head
-                        }
+                        { id: AvatarBodyPartType.Head }
                     ]
                 }
             ]
@@ -131,32 +88,14 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
         {
             id: AvatarGeometryType.Vertical,
             bodyParts: [
-                {
-                    id: AvatarBodyPartType.Top,
-                    x: 0,
-                    y: 0,
-                    z: 0.0,
-                    radius: 2.0
-                },
-                {
-                    id: AvatarBodyPartType.Bottom,
-                    x: 0,
-                    y: 0,
-                    z: 0.0,
-                    radius: 0.001
-                },
-                {
-                    id: AvatarBodyPartType.Behind,
-                    x: 0,
-                    y: 0,
-                    z: 0.2,
-                    radius: 0.3
-                },
+                { id: AvatarBodyPartType.Top, x: 0, y: 0, z: 0, radius: 2 },
+                { id: AvatarBodyPartType.Bottom, x: 0, y: 0, z: 0, radius: 0.001 },
+                { id: AvatarBodyPartType.Behind, x: 0, y: 0, z: 0.2, radius: 0.3 },
                 {
                     id: AvatarBodyPartType.Torso,
                     x: 0,
                     y: 0,
-                    z: 0.0,
+                    z: 0,
                     radius: 0.4,
                     items: [
                         {
@@ -253,6 +192,28 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                             y: 0,
                             z: 0,
                             radius: 0.06,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        },
+                        {
+                            id: AvatarFigurePartType.Misc,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.061,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        },
+                        {
+                            id: AvatarFigurePartType.Pet,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.062,
                             nx: 0,
                             ny: 0,
                             nz: -1,
@@ -361,6 +322,38 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                             ny: 0,
                             nz: -1,
                             double: false
+                        },
+                        {
+                            id: AvatarFigurePartType.MiscLeft,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.026,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        }
+                    ]
+                },
+                {
+                    id: AvatarBodyPartType.PetLeft,
+                    x: -1,
+                    y: 0,
+                    z: -0.51,
+                    radius: 0.5,
+                    orderBefore: AvatarBodyPartType.LeftArm,
+                    items: [
+                        {
+                            id: AvatarFigurePartType.PetLeft,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.027,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
                         }
                     ]
                 },
@@ -410,6 +403,38 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                             y: 0,
                             z: 0,
                             radius: 0.025,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        },
+                        {
+                            id: AvatarFigurePartType.MiscRight,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.026,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        }
+                    ]
+                },
+                {
+                    id: AvatarBodyPartType.PetRight,
+                    x: 1,
+                    y: 0,
+                    z: -0.51,
+                    radius: 0.5,
+                    orderBefore: AvatarBodyPartType.RightArm,
+                    items: [
+                        {
+                            id: AvatarFigurePartType.PetRight,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.027,
                             nx: 0,
                             ny: 0,
                             nz: -1,
@@ -530,32 +555,14 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
         {
             id: AvatarGeometryType.Sitting,
             bodyParts: [
-                {
-                    id: AvatarBodyPartType.Top,
-                    x: 0,
-                    y: 0,
-                    z: 0.0,
-                    radius: 2.0
-                },
-                {
-                    id: AvatarBodyPartType.Bottom,
-                    x: 0,
-                    y: 0,
-                    z: 0.0,
-                    radius: 0.001
-                },
-                {
-                    id: AvatarBodyPartType.Behind,
-                    x: 0,
-                    y: 0,
-                    z: 0.2,
-                    radius: 0.3
-                },
+                { id: AvatarBodyPartType.Top, x: 0, y: 0, z: 0, radius: 2 },
+                { id: AvatarBodyPartType.Bottom, x: 0, y: 0, z: 0, radius: 0.001 },
+                { id: AvatarBodyPartType.Behind, x: 0, y: 0, z: 0.2, radius: 0.3 },
                 {
                     id: AvatarBodyPartType.Torso,
                     x: 0,
                     y: 0,
-                    z: 0.0,
+                    z: 0,
                     radius: 0.4,
                     items: [
                         {
@@ -652,6 +659,28 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                             y: 0,
                             z: 0,
                             radius: 0.06,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        },
+                        {
+                            id: AvatarFigurePartType.Misc,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.061,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        },
+                        {
+                            id: AvatarFigurePartType.Pet,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.062,
                             nx: 0,
                             ny: 0,
                             nz: -1,
@@ -760,6 +789,38 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                             ny: 0,
                             nz: -1,
                             double: false
+                        },
+                        {
+                            id: AvatarFigurePartType.MiscLeft,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.026,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        }
+                    ]
+                },
+                {
+                    id: AvatarBodyPartType.PetLeft,
+                    x: -1,
+                    y: 0,
+                    z: -0.51,
+                    radius: 0.5,
+                    orderBefore: AvatarBodyPartType.LeftArm,
+                    items: [
+                        {
+                            id: AvatarFigurePartType.PetLeft,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.027,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
                         }
                     ]
                 },
@@ -809,6 +870,38 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                             y: 0,
                             z: 0,
                             radius: 0.025,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        },
+                        {
+                            id: AvatarFigurePartType.MiscRight,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.026,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        }
+                    ]
+                },
+                {
+                    id: AvatarBodyPartType.PetRight,
+                    x: 1,
+                    y: 0,
+                    z: -0.51,
+                    radius: 0.5,
+                    orderBefore: AvatarBodyPartType.RightArm,
+                    items: [
+                        {
+                            id: AvatarFigurePartType.PetRight,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.027,
                             nx: 0,
                             ny: 0,
                             nz: -1,
@@ -933,7 +1026,7 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                     id: AvatarBodyPartType.Torso,
                     x: 0,
                     y: 0,
-                    z: 0.0,
+                    z: 0,
                     radius: 0.4,
                     items: [
                         {
@@ -1036,6 +1129,28 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                             double: false
                         },
                         {
+                            id: AvatarFigurePartType.Misc,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.061,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        },
+                        {
+                            id: AvatarFigurePartType.Pet,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.062,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        },
+                        {
                             id: AvatarFigurePartType.ChestAccessory,
                             x: 0,
                             y: 0,
@@ -1092,7 +1207,7 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                     id: AvatarBodyPartType.LeftArm,
                     x: -1,
                     y: 0,
-                    z: -0.51,
+                    z: 0,
                     radius: 0.6,
                     items: [
                         {
@@ -1138,6 +1253,38 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                             ny: 0,
                             nz: -1,
                             double: false
+                        },
+                        {
+                            id: AvatarFigurePartType.MiscLeft,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.026,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        }
+                    ]
+                },
+                {
+                    id: AvatarBodyPartType.PetLeft,
+                    x: -1,
+                    y: 0,
+                    z: 0,
+                    radius: 0.6,
+                    orderBefore: AvatarBodyPartType.LeftArm,
+                    items: [
+                        {
+                            id: AvatarFigurePartType.PetLeft,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.027,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
                         }
                     ]
                 },
@@ -1145,7 +1292,7 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                     id: AvatarBodyPartType.RightArm,
                     x: 1,
                     y: 0,
-                    z: -0.51,
+                    z: 0,
                     radius: 0.6,
                     items: [
                         {
@@ -1187,6 +1334,38 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                             y: 0,
                             z: 0,
                             radius: 0.025,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        },
+                        {
+                            id: AvatarFigurePartType.MiscRight,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.026,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        }
+                    ]
+                },
+                {
+                    id: AvatarBodyPartType.PetRight,
+                    x: 1,
+                    y: 0,
+                    z: 0,
+                    radius: 0.6,
+                    orderBefore: AvatarBodyPartType.RightArm,
+                    items: [
+                        {
+                            id: AvatarFigurePartType.PetRight,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.027,
                             nx: 0,
                             ny: 0,
                             nz: -1,
@@ -1311,7 +1490,7 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                     id: AvatarBodyPartType.Torso,
                     x: 0,
                     y: 0,
-                    z: 0.0,
+                    z: 0,
                     radius: 0.4,
                     items: [
                         {
@@ -1414,6 +1593,28 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                             double: false
                         },
                         {
+                            id: AvatarFigurePartType.Misc,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.061,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        },
+                        {
+                            id: AvatarFigurePartType.Pet,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.062,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        },
+                        {
                             id: AvatarFigurePartType.ChestAccessory,
                             x: 0,
                             y: 0,
@@ -1470,7 +1671,7 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                     id: AvatarBodyPartType.LeftArm,
                     x: -1,
                     y: 0,
-                    z: -0.51,
+                    z: 0,
                     radius: 0.6,
                     items: [
                         {
@@ -1516,6 +1717,38 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                             ny: 0,
                             nz: -1,
                             double: false
+                        },
+                        {
+                            id: AvatarFigurePartType.MiscLeft,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.026,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        }
+                    ]
+                },
+                {
+                    id: AvatarBodyPartType.PetLeft,
+                    x: -1,
+                    y: 0,
+                    z: 0,
+                    radius: 0.6,
+                    orderBefore: AvatarBodyPartType.LeftArm,
+                    items: [
+                        {
+                            id: AvatarFigurePartType.PetLeft,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.027,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
                         }
                     ]
                 },
@@ -1523,7 +1756,7 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                     id: AvatarBodyPartType.RightArm,
                     x: 1,
                     y: 0,
-                    z: -0.51,
+                    z: 0,
                     radius: 0.6,
                     items: [
                         {
@@ -1565,6 +1798,38 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                             y: 0,
                             z: 0,
                             radius: 0.025,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        },
+                        {
+                            id: AvatarFigurePartType.MiscRight,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.026,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        }
+                    ]
+                },
+                {
+                    id: AvatarBodyPartType.PetRight,
+                    x: 1,
+                    y: 0,
+                    z: 0,
+                    radius: 0.6,
+                    orderBefore: AvatarBodyPartType.RightArm,
+                    items: [
+                        {
+                            id: AvatarFigurePartType.PetRight,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.027,
                             nx: 0,
                             ny: 0,
                             nz: -1,
@@ -1689,7 +1954,7 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                     id: AvatarBodyPartType.Torso,
                     x: 0,
                     y: 0,
-                    z: 0.0,
+                    z: 0,
                     radius: 0.4,
                     items: [
                         {
@@ -1709,6 +1974,46 @@ export const HabboAvatarGeometry: IAssetAvatarGeometryConfig = {
                             y: 0,
                             z: 0,
                             radius: 0.03,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        }
+                    ]
+                },
+                {
+                    id: AvatarBodyPartType.LeftArm,
+                    x: -1,
+                    y: 0,
+                    z: 0,
+                    radius: 0.6,
+                    items: [
+                        {
+                            id: AvatarFigurePartType.LeftHandSwim,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.01,
+                            nx: 0,
+                            ny: 0,
+                            nz: -1,
+                            double: false
+                        }
+                    ]
+                },
+                {
+                    id: AvatarBodyPartType.RightArm,
+                    x: 1,
+                    y: 0,
+                    z: 0,
+                    radius: 0.6,
+                    items: [
+                        {
+                            id: AvatarFigurePartType.RightHandSwim,
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            radius: 0.01,
                             nx: 0,
                             ny: 0,
                             nz: -1,

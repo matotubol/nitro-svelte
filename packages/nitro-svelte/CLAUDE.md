@@ -841,14 +841,14 @@ places the infostand 5px from the right and 10px from the bottom; the AS3 deskto
 layout applies another 47px toolbar offset, giving bottom 57px. Kept source XML:
 `scripts/layouts/sources/infostandFurniture.xml` and `infostandPlayer.xml`.
 
-Furniture contents use 5px list spacing, a 170x130 image region, owner row and a
+Furniture contents use 5px list spacing, a 170px-wide image region, owner row and a
 moderator ID row; actions sit underneath with 10px spacing and button skin 1.
 The exported furniture XML has no description_text node, so the AS3 description
 setter is a no-op; do not invent a description row. `infostandPermissions.ts`
 ports ordinary move/rotate/pickup/eject/use visibility. State actions re-read the
 selection and permissions; existing roomBuild operations do the actual move,
-rotation and pickup. Snapshot requests preserve color, state, direction, extras
-and object data, go through core/stage, and ignore stale async results.
+rotation and pickup. Snapshot requests preserve color, extras and custom object
+data, go through core/stage, and ignore stale async results.
 
 Player content uses 3px spacing, the 67x130 portrait, a 2x3 badge grid and measured
 motto height clamped to 23–50px. Own motto submission uses Enter and a 2-second
@@ -867,7 +867,13 @@ and switches furniture ownership permissions. Its action buttons record fixture
 actions; connected-room actions are exercised through InfostandState instead.
 
 Infostand furniture previews use a room-reset, bounded 64-entry promise cache.
-State 0 and direction 180 reuse room-loaded asset collections through SnapshotService;
+State 0 and direction 180 reuse room-loaded asset collections through SnapshotService.
+InfoStandWidgetHandler first requests scale64, then scale1 (authored icon artwork)
+when the image is unavailable or exceeds140x200. Both requests share one cached
+result; CSS never scales a large bitmap to fit. InfoStandFurniView clamps the image
+slot height to45–200; XML reflect_vertical_resize_to_parent makes the170px outer
+region10px taller. The140px slot is inset5px, centers native pixels and clips overflow.
+Owner text begins at20px without an extra flex gap; furniture title width is159px.
 repeat selection does not recompose or read pixels back. Legacy/map animation state
 is normalized on copied stuff data, preserving custom appearance and the live model.
 
@@ -1055,3 +1061,111 @@ extractProductPreviewAssets.ps1; the action icon reuses the avatar-editor bitmap
 Actions cycle stand/walk/sit/lie, with eight-way rotation except valid sit/lay facings.
 Catalog grid and preview controls have no hover tooltips. Bundles retain their contents
 grid. This does not add purchase/bind/equip packets to preview actions.
+
+`spaces_new` uses catalogSpaces.xml regions and SpacesNewCatalogWidget grouping:
+wallpaper, floor, landscape. CatalogSpaces retains one offer per category; only the
+active category is purchased, with its original extra parameter. The page and room
+stay mounted across category/variant changes; loading pauses/hides the room behind
+CatalogPageInfo. Partial pages use neutral defaults for absent surfaces. GroupTabs
+reuses the existing grouped-button bitmaps: left slices 3/3/3/3, center and right
+3/3/3/1 in CSS order. Surface thumbnails use asset.urls.catalog.thumbnails, distinct
+from GIF catalog page artwork. catalog-spaces-review.html loads real renderer/assets
+and records purchase confirmation without sending a purchase.
+
+InventoryFurniPreview shares ProductRoomPreview without catalog controls, using the
+existing 170x130 XML region. inventoryPreviewContent selects the owned instance's
+stuff data and extras (including individual photos), preserves its saved state,
+and treats clothing as furniture. RoomStage.planeTypes supplies the current room
+surfaces, with FurniView defaults outside a room. Floor items hide walls; wall items
+show them. Wallpaper, flooring and landscapes replace the corresponding surface;
+landscapes reuse the existing sample window asset when available. The canvas stays
+mounted across item selections; empty content pauses it. Existing inventory placement,
+labels and photo stepping retain their owners. inventory-preview-review.html boots
+the real renderer for floor, wall and surface review without a server connection.
+
+Inventory surface stacks compare the legacy material variant, just like poster
+numbers: distinct wallpapers never collapse into one tile. In an owned room,
+Place in room sends ApplyRoomDecorationComposer (1268, one item ID) directly;
+surfaces do not create a ghost, close inventory or start repeated placement.
+RoomPropertyMessage and inventory removal project the server's saved result.
+The client never removes a surface optimistically or chooses its material on the wire.
+
+### Room tools appearance port
+
+`features/room/tools/components/RoomToolsView.svelte` mounts in the room-stage-keyed
+`RoomOverlaysView`, above the bottom toolbar at 55px. Its panel starts expanded on
+room entry and releases its wheel subscription with the visit. Zoom calls the
+existing camera facade; mouse-wheel changes also refresh the zoom caption.
+`RoomToolsPanel` uses Border2, the original native-size icons and the compact
+zoom/settings/chat history/share/history arrangement. Room sharing and visit history remain disabled until their owning flows are ported.
+Settings opens the independent roomSettings window for the current room owner.
+The panel accepts callbacks for those actions; it does not send packets.
+
+`scripts/layouts/importRoomTools.ts` extracts geometry from the checked-in
+`roomTools.xml` (`room_tools_toolbar`), and is included in layouts:import/check.
+The 18px zoom-in icon comes from the room-tools export (1872), not the unrelated
+43px camera icon (2675) that the React asset export had assigned that filename.
+`room-tools-review.html` mounts the real panel with Dutch reference captions for
+browser verification of artwork, collapsed state and zoom-label interaction.
+
+Collapse retains the DOM and slides over 140ms with cubic ease-out, matching
+RoomToolsToolbarCtrl; the main toolbar separately uses a 180ms grid collapse.
+Collapsed content is inert and clipped. Reduced motion disables the transition.
+Back and forward buttons use their distinct source backgrounds and arrow bitmaps.
+
+Chat history opens from RoomTools into the room-scoped ChatHistoryView. Its 413px
+tray and edge/handle art follow ChatHistoryTray; small viewports clamp its width.
+ChatState keeps a separate 1,000-entry connection-scoped transcript while live
+bubbles stay capped at 64 per room. Arrival timestamps use HH:mm:ss in the original
+62px gutter. GetGuestRoomResult packets for entry or the active room create
+room-name/icon dividers, including the enterRoom:false metadata refresh. Other
+navigator previews do not. Late metadata inserts the heading before this visit's
+messages. Room resets close the tray and clear live bubbles while
+preserving history. Disconnect clears the transcript and its copied identities.
+History reuses ChatBubble in normal flow without stage registration, tails or text
+truncation. It follows incoming messages at the bottom, preserves a scrolled-back
+position across closing, and closes with the edge handle or focused Escape.
+The resize observer and pending tick callbacks release on unmount. Browser checks
+use received-message fixtures; no server-driven room session was needed for review.
+
+The shared `illuminaDark` scrollbar variant uses the original Illumina dark XML's
+9px vertical/horizontal artwork, 4px thumb caps and arrowless tracks. The PNGs are
+extracted from the source atlas at x0 (thumb) and x10 (track), each 9x9. Chat history
+selects this variant explicitly; other scrollbar scopes retain their existing skin.
+
+
+### Room settings window port
+
+Navigator's room-info action and RoomTools both request core/room/roomSettings.
+The independent lazy RoomSettingsView stays Navigator-owned and reuses its category
+state without opening the Navigator window. The background packet bridge is active
+before either entry point requests data. A new room-settings request or connection
+reset clears the loaded form, errors and ban list; unrelated or post-close room-data
+replies are ignored. The original ros_room_settings XML supplies the 341x477 frame
+through importRoomSettings. The form uses frame3, tab3, the existing shared Select
+with explicit 22/24px parent heights, and shared native-input RadioButton/Checkbox
+with original bitmap frames. Browser grouping, labels and keyboard focus stay native.
+
+RoomSettingsCtrl.onUnfocus saves text on blur and choices immediately. There is no
+Save/Cancel footer. Exact duplicate submissions are suppressed; subsequent changes
+send even while a previous acknowledgement is pending. Save acknowledgements leave
+the window and edited values intact. Errors retain the form and permit retries.
+The wire has room IDs but no revision IDs, so same-room reply ordering cannot be
+correlated to an individual change. Password changes require matching nonempty fields;
+Turbo currently also requires a password when editing an existing password room.
+The save preserves all appearance, moderation, chat and dynamic-category fields.
+
+The moderation pane follows the supplied three-dropdown layout and 171x156 ban list.
+Client codecs implement roomId/count/(userId,name) bans, userId/roomId unban requests,
+and roomId/userId acknowledgements. Only confirmed unbans remove rows. Turbo's ban
+list/unban handlers and outgoing serializers are still empty; live bans require that
+server work. The rights-management tab is not exposed while its packet codecs remain
+stubs. The review page uses isolated fixture sends, not a connected server.
+
+
+Room-object interaction resolves category through RoomStage.objects.categoryForObject,
+using the actual registered object identity. Furniture names can exist in both floor
+and wall catalogues and cannot identify an instance's category. RoomObjectRegistry
+keeps the category in a WeakMap so final hover-out events remain classifiable after
+removal without retaining disposed objects. Selection, pickup, use, cursor and pick
+policies share this lookup; unknown objects resolve to Minimum, never a guessed type.

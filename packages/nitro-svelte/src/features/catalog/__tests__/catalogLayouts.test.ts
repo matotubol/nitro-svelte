@@ -2,9 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { catalogLayoutLoader } from '../catalogLayouts';
 
 describe('catalog layout dispatch', () => {
+    it('loads the surface layout', async () => {
+        expect((await catalogLayoutLoader('spaces_new')!()).default).toBeTypeOf(
+            'function',
+        );
+    }, 15000);
     it('supports the clothing product widget layout', async () => {
-        expect(catalogLayoutLoader('clothing')).toBe(catalogLayoutLoader('default_3x3'));
-        expect((await catalogLayoutLoader('clothing')!()).default).toBeTypeOf('function');
+        expect(catalogLayoutLoader('clothing')).toBe(
+            catalogLayoutLoader('default_3x3'),
+        );
+        expect((await catalogLayoutLoader('clothing')!()).default).toBeTypeOf(
+            'function',
+        );
     }, 15000);
     it('loads the supported layout on demand', async () => {
         const load = catalogLayoutLoader('default_3x3');

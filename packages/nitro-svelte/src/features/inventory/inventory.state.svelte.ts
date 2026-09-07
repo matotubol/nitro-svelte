@@ -4,6 +4,7 @@ import {
     InventoryTypeFilterEnum,
 } from '@nitrodevco/nitro-api';
 import {
+    ApplyRoomDecorationComposer,
     RequestFurniInventoryComposer,
     RequestFurniInventoryWhenNotInRoomComposer,
 } from '@nitrodevco/nitro-packets';
@@ -34,6 +35,7 @@ import { groupDescription, groupName } from './inventoryLabels';
 import type { PlacementRun } from './inventoryPlacement';
 import {
     buildInsertFor,
+    isDecorationItem,
     nextPlaceableItem,
     placementError,
 } from './inventoryPlacement';
@@ -128,7 +130,10 @@ export class InventoryState {
     readonly placementError: FurniturePlacementError = $derived(
         placementError(this.nextPlaceable, {
             isInRoom: room.isInRoom,
-            hasRoomRights: roomBuild.canDecorate,
+            hasRoomRights:
+                this.nextPlaceable && isDecorationItem(this.nextPlaceable)
+                    ? room.isOwner
+                    : roomBuild.canDecorate,
         }),
     );
 
@@ -245,14 +250,19 @@ export class InventoryState {
 
     /*
      * `requestSelectedFurniPlacement`: hands the stack's next copy to the room mover.
-     * No packet goes out here — the placement is only sent once the ghost is dropped on
-     * a tile, from the build policy's commit path.
+     * Surface items apply directly by item id. Furniture placement is sent once the
+     * ghost is dropped on a tile, from the build policy's commit path.
      */
     place(): FurniturePlacementError {
         const item = this.nextPlaceable;
         const error = this.placementError;
 
         if (!item || error !== FurniturePlacementError.None) return error;
+
+        if (isDecorationItem(item)) {
+            socket.send(new ApplyRoomDecorationComposer({ itemId: item.itemId }));
+            return FurniturePlacementError.None;
+        }
 
         const isExternalImage = !!furniData.getWallItem(item.spriteId)?.isExternalImage;
 

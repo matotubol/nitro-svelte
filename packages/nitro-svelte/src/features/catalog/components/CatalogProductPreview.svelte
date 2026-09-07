@@ -7,16 +7,9 @@
     import { figureData } from '#base/core/figureData.state.svelte';
     import ProductRoomPreview from '#base/ui/room/ProductRoomPreview.svelte';
     import { catalogPreviewContent } from '../catalogPreview';
-    import { config } from '#base/core/config.state.svelte';
+    import CatalogPageInfo from './CatalogPageInfo.svelte';
 
     // PageLocalization maps image[1] to teaser art and text[1] to page description.
-    const teaser = $derived(catalog.activePage?.imageDatas[1]);
-    const teaserUrl = $derived(
-        teaser
-            ? config.getString('asset.urls.catalog')?.replace('%name%', teaser)
-            : undefined,
-    );
-    const description = $derived(catalog.activePage?.textDatas[1] ?? '');
     const offer = $derived(catalog.activeOffer);
     const content = $derived(
         offer && offer.products.length === 1
@@ -90,20 +83,6 @@
             {/if}
         </div>
     {:else}
-        <div class="relative h-full overflow-hidden text-[11px] text-black">
-            {#if teaserUrl}<img
-                    class="absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 [image-rendering:pixelated]"
-                    src={teaserUrl}
-                    alt=""
-                />{/if}
-            {#if description}<p
-                    class="relative mx-[10px] mt-[29px] max-w-[280px] whitespace-pre-line italic"
-                >
-                    {description}
-                </p>{/if}
-            {#if catalog.isBusy}<span role="status" class="sr-only"
-                    >{i18n.t('generic.loading', 'Loading...')}</span
-                >{/if}
-        </div>
+        <CatalogPageInfo />
     {/if}
 </div>

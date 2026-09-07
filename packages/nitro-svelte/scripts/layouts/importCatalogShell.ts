@@ -47,3 +47,21 @@ const previewDestination = new URL('../../src/ui/room/productPreviewLayout.gener
 if (process.argv.includes('--check')) {
     if ((await readFile(previewDestination, 'utf8')).replace(/\r\n/g, '\n') !== previewText) throw new Error('Product preview XML output is stale');
 } else await writeFile(previewDestination, previewText);
+
+const spaces = await read('catalogSpaces');
+const spaceChildren = spaces.window.container.children.container;
+const groups = named(spaceChildren, 'spacesNewWidget');
+const spacesOutput = {
+    width: spaces.width, height: spaces.height,
+    regions: {
+        preview: rect(named(spaceChildren, 'roomPreviewWidget')),
+        tabs: { ...rect(groups.children.selector), y: groups.y },
+        offers: { ...rect(groups.children.border), y: groups.y + groups.children.border.y },
+        purchase: rect(named(spaceChildren, 'purchaseWidget')),
+    },
+};
+const spacesText = '// Generated from catalogSpaces.xml by importCatalogShell.ts.\nexport const catalogSpacesLayout = ' + JSON.stringify(spacesOutput, null, 4) + ' as const;\n';
+const spacesDestination = new URL('../../src/features/catalog/layouts/catalogSpacesLayout.ts', import.meta.url);
+if (process.argv.includes('--check')) {
+    if ((await readFile(spacesDestination, 'utf8')).replace(/\r\n/g, '\n') !== spacesText) throw new Error('Catalog spaces XML output is stale');
+} else await writeFile(spacesDestination, spacesText);
