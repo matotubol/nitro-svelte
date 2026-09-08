@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { socket } from '#base/core/net/socket.svelte';
-import { connectionScope } from '#base/lib/Scope';
+import { socket } from '#base/runtime/net/socket.svelte';
+import { connectionScope } from '#base/runtime/session/scopes';
 import { navigator } from '../navigator.state.svelte';
 import { NAVIGATOR_DEFAULT_SEARCH_CODE } from '../navigatorSearchCode';
 import { openNavigator } from './navigatorSearchHarness.svelte';
@@ -47,7 +47,10 @@ it('refreshes again after closing before a response and waits for reconnect read
 
     socket.phase = 'ready';
     flushSync();
-    expect(send.mock.calls[0][0].compose()).toEqual([NAVIGATOR_DEFAULT_SEARCH_CODE, '']);
+    expect(send.mock.calls[0][0].compose()).toEqual([
+        NAVIGATOR_DEFAULT_SEARCH_CODE,
+        '',
+    ]);
 
     close();
     expect(navigator.isSearching).toBe(false);

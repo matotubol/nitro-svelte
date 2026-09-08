@@ -4,7 +4,7 @@ import type {
     RoomPickField,
     RoomPickForm,
     RoomTilePick,
-} from '#base/core/room/roomPick.state.svelte';
+} from '#base/features/room/api';
 
 import { readSubject, writeSubject } from './wiredSubject';
 import type { WiredField } from './wiredVocabulary';
@@ -23,9 +23,11 @@ type StoredFurni = { readonly furniId: number } & Record<string, unknown>;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isStoredFurni = (value: unknown): value is StoredFurni => isRecord(value) && typeof value.furniId === 'number';
+const isStoredFurni = (value: unknown): value is StoredFurni =>
+    isRecord(value) && typeof value.furniId === 'number';
 
-const isTile = (value: unknown): value is RoomTilePick => isRecord(value) && typeof value.x === 'number' && typeof value.y === 'number';
+const isTile = (value: unknown): value is RoomTilePick =>
+    isRecord(value) && typeof value.x === 'number' && typeof value.y === 'number';
 
 /** The snapshot the document keeps for a picked piece: what the editor names it by and what a reset puts back (D-E36). */
 export const snapshotOf = (pick: RoomFurniPick): StoredFurni => ({
@@ -65,25 +67,43 @@ export const pickFormsOf = (field: WiredField): RoomPickForm[] => {
 };
 
 /** Whether the field holds one thing, so the next click replaces rather than collects. */
-export const holdsOne = (field: WiredField): boolean => field.kind === 'Furni' || field.kind === 'FurniDefinition';
+export const holdsOne = (field: WiredField): boolean =>
+    field.kind === 'Furni' || field.kind === 'FurniDefinition';
 
-const sameTile = (left: RoomTilePick, right: RoomTilePick): boolean => left.x === right.x && left.y === right.y;
+const sameTile = (left: RoomTilePick, right: RoomTilePick): boolean =>
+    left.x === right.x && left.y === right.y;
 
 const toggleFurni = (members: readonly unknown[], pick: RoomFurniPick): unknown[] =>
     members.some(member => isStoredFurni(member) && member.furniId === pick.furniId)
-        ? members.filter(member => !(isStoredFurni(member) && member.furniId === pick.furniId))
+        ? members.filter(
+              member => !(isStoredFurni(member) && member.furniId === pick.furniId),
+          )
         : [...members, snapshotOf(pick)];
 
-const toggleTile = (tiles: readonly RoomTilePick[], tile: RoomTilePick): RoomTilePick[] =>
-    tiles.some(candidate => sameTile(candidate, tile)) ? tiles.filter(candidate => !sameTile(candidate, tile)) : [...tiles, tile];
+const toggleTile = (
+    tiles: readonly RoomTilePick[],
+    tile: RoomTilePick,
+): RoomTilePick[] =>
+    tiles.some(candidate => sameTile(candidate, tile))
+        ? tiles.filter(candidate => !sameTile(candidate, tile))
+        : [...tiles, tile];
 
 /** The field as the room lights it: its id, the forms a click may take, and what it holds now. */
-export const pickFieldOf = (field: WiredField, value: unknown): RoomPickField | undefined => {
+export const pickFieldOf = (
+    field: WiredField,
+    value: unknown,
+): RoomPickField | undefined => {
     const forms = pickFormsOf(field);
 
     if (forms.length === 0) return undefined;
 
-    const base: RoomPickField = { id: field.name, forms, furni: [], tiles: [], definition: undefined };
+    const base: RoomPickField = {
+        id: field.name,
+        forms,
+        furni: [],
+        tiles: [],
+        definition: undefined,
+    };
 
     switch (field.kind) {
         case 'Subject': {
@@ -91,7 +111,12 @@ export const pickFieldOf = (field: WiredField, value: unknown): RoomPickField | 
 
             switch (subject?.form) {
                 case 'furni':
-                    return { ...base, furni: subject.members.filter(isStoredFurni).map(member => ({ furniId: member.furniId })) };
+                    return {
+                        ...base,
+                        furni: subject.members
+                            .filter(isStoredFurni)
+                            .map(member => ({ furniId: member.furniId })),
+                    };
                 case 'tiles':
                     return { ...base, tiles: subject.tiles };
                 case 'definition':
@@ -101,13 +126,24 @@ export const pickFieldOf = (field: WiredField, value: unknown): RoomPickField | 
             }
         }
         case 'Furni':
-            return typeof value === 'number' ? { ...base, furni: [{ furniId: value }] } : base;
+            return typeof value === 'number'
+                ? { ...base, furni: [{ furniId: value }] }
+                : base;
         case 'FurniPicks':
-            return Array.isArray(value) ? { ...base, furni: value.filter(isStoredFurni).map(member => ({ furniId: member.furniId })) } : base;
+            return Array.isArray(value)
+                ? {
+                      ...base,
+                      furni: value
+                          .filter(isStoredFurni)
+                          .map(member => ({ furniId: member.furniId })),
+                  }
+                : base;
         case 'FurniDefinition':
             return typeof value === 'number' ? { ...base, definition: value } : base;
         case 'TileSet':
-            return Array.isArray(value) ? { ...base, tiles: value.filter(isTile) } : base;
+            return Array.isArray(value)
+                ? { ...base, tiles: value.filter(isTile) }
+                : base;
         default:
             return undefined;
     }
@@ -118,7 +154,11 @@ export const pickFieldOf = (field: WiredField, value: unknown): RoomPickField | 
  * collects, replaced where it holds one, and the form switched when the click is of
  * another form than the value holds — the click decides the form (D-E37).
  */
-export const valueAfterClick = (field: WiredField, value: unknown, click: RoomPickClick): unknown => {
+export const valueAfterClick = (
+    field: WiredField,
+    value: unknown,
+    click: RoomPickClick,
+): unknown => {
     if (!pickFormsOf(field).includes(click.form)) return value;
 
     switch (field.kind) {
@@ -129,29 +169,54 @@ export const valueAfterClick = (field: WiredField, value: unknown, click: RoomPi
                 case 'furni': {
                     const members = subject?.form === 'furni' ? subject.members : [];
 
-                    return writeSubject({ form: 'furni', members: toggleFurni(members, click.pick) });
+                    return writeSubject({
+                        form: 'furni',
+                        members: toggleFurni(members, click.pick),
+                    });
                 }
                 case 'tile': {
                     const tiles = subject?.form === 'tiles' ? subject.tiles : [];
 
-                    return writeSubject({ form: 'tiles', tiles: toggleTile(tiles, click.tile) });
+                    return writeSubject({
+                        form: 'tiles',
+                        tiles: toggleTile(tiles, click.tile),
+                    });
                 }
                 case 'definition':
-                    return subject?.form === 'definition' && subject.definition === click.pick.definitionId
+                    return subject?.form === 'definition' &&
+                        subject.definition === click.pick.definitionId
                         ? undefined
-                        : writeSubject({ form: 'definition', definition: click.pick.definitionId });
+                        : writeSubject({
+                              form: 'definition',
+                              definition: click.pick.definitionId,
+                          });
             }
 
             return value;
         }
         case 'Furni':
-            return click.form === 'furni' ? (value === click.pick.furniId ? undefined : click.pick.furniId) : value;
+            return click.form === 'furni'
+                ? value === click.pick.furniId
+                    ? undefined
+                    : click.pick.furniId
+                : value;
         case 'FurniPicks':
-            return click.form === 'furni' ? toggleFurni(Array.isArray(value) ? value : [], click.pick) : value;
+            return click.form === 'furni'
+                ? toggleFurni(Array.isArray(value) ? value : [], click.pick)
+                : value;
         case 'FurniDefinition':
-            return click.form === 'definition' ? (value === click.pick.definitionId ? undefined : click.pick.definitionId) : value;
+            return click.form === 'definition'
+                ? value === click.pick.definitionId
+                    ? undefined
+                    : click.pick.definitionId
+                : value;
         case 'TileSet':
-            return click.form === 'tile' ? toggleTile(Array.isArray(value) ? value.filter(isTile) : [], click.tile) : value;
+            return click.form === 'tile'
+                ? toggleTile(
+                      Array.isArray(value) ? value.filter(isTile) : [],
+                      click.tile,
+                  )
+                : value;
         default:
             return value;
     }
@@ -165,10 +230,16 @@ export const asEveryOfKind = (value: unknown, every: boolean): unknown => {
     const subject = readSubject(value);
 
     if (every) {
-        const first = subject?.form === 'furni' ? subject.members.find(isStoredFurni) : undefined;
-        const definition = first && typeof first.definitionId === 'number' ? first.definitionId : undefined;
+        const first =
+            subject?.form === 'furni' ? subject.members.find(isStoredFurni) : undefined;
+        const definition =
+            first && typeof first.definitionId === 'number'
+                ? first.definitionId
+                : undefined;
 
-        return definition === undefined ? value : writeSubject({ form: 'definition', definition });
+        return definition === undefined
+            ? value
+            : writeSubject({ form: 'definition', definition });
     }
 
     return subject?.form === 'definition' ? undefined : value;

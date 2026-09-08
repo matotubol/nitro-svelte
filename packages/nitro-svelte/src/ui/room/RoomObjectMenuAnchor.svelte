@@ -2,8 +2,8 @@
     import { RoomObjectCategoryEnum } from '@nitrodevco/nitro-api';
     import type { RoomStage } from '@nitrodevco/nitro-renderer';
     import type { Snippet } from 'svelte';
-    import { room } from '#base/core/room/room.state.svelte';
-    import { onStageEvent } from '#base/core/stage/stageEvents.svelte';
+    import { room } from '#base/features/room/api';
+    import { onStageEvent } from '#base/runtime/stage/stageEvents.svelte';
     import { RoomObjectMenuPosition } from './roomObjectMenuPosition';
 
     const {

@@ -22,7 +22,9 @@ const CHOICE_WORDS: Readonly<Record<string, string>> = {
     LessThanOrEqual: '≤',
 };
 
-const CHOICE_WORDS_BY_SYMBOL: Readonly<Record<string, true>> = Object.fromEntries(Object.values(CHOICE_WORDS).map(symbol => [symbol, true]));
+const CHOICE_WORDS_BY_SYMBOL: Readonly<Record<string, true>> = Object.fromEntries(
+    Object.values(CHOICE_WORDS).map(symbol => [symbol, true]),
+);
 
 /** A choice value for a person: the symbol when it has one, else the name spaced and lowered. */
 export const choiceWord = (value: string): string =>
@@ -32,14 +34,19 @@ export const choiceWord = (value: string): string =>
         .replace(/_/g, ' ')
         .toLowerCase();
 
-export const seconds = (ms: number): string => `${(ms / 1000).toFixed(ms % 1000 === 0 ? 0 : 1)} s`;
+export const seconds = (ms: number): string =>
+    `${(ms / 1000).toFixed(ms % 1000 === 0 ? 0 : 1)} s`;
 
-const count = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;
+const count = (n: number, one: string, many: string): string =>
+    `${String(n)} ${n === 1 ? one : many}`;
 
 /** How a `$name` is said; undefined leaves the name as it is. */
 export type WiredBindingLabeller = (name: string) => string;
 
-const subjectPiece = (value: unknown, labelOf: WiredBindingLabeller): string | undefined => {
+const subjectPiece = (
+    value: unknown,
+    labelOf: WiredBindingLabeller,
+): string | undefined => {
     const subject = readSubject(value);
 
     if (!subject) return undefined;
@@ -48,7 +55,9 @@ const subjectPiece = (value: unknown, labelOf: WiredBindingLabeller): string | u
         case 'binding':
             return labelOf(subject.name);
         case 'furni':
-            return subject.members.length > 0 ? count(subject.members.length, 'piece', 'pieces') : undefined;
+            return subject.members.length > 0
+                ? count(subject.members.length, 'piece', 'pieces')
+                : undefined;
         case 'tiles':
             return subject.tiles.length === 1
                 ? `${String(subject.tiles[0].x)}, ${String(subject.tiles[0].y)}`
@@ -58,11 +67,17 @@ const subjectPiece = (value: unknown, labelOf: WiredBindingLabeller): string | u
         case 'definition':
             return 'every piece of one kind';
         case 'players':
-            return subject.players.length > 0 ? count(subject.players.length, 'player', 'players') : undefined;
+            return subject.players.length > 0
+                ? count(subject.players.length, 'player', 'players')
+                : undefined;
     }
 };
 
-const pieceOf = (field: WiredField, value: unknown, labelOf: WiredBindingLabeller): string | undefined => {
+const pieceOf = (
+    field: WiredField,
+    value: unknown,
+    labelOf: WiredBindingLabeller,
+): string | undefined => {
     if (value === undefined || value === null || value === '') return undefined;
 
     switch (field.kind) {
@@ -78,17 +93,25 @@ const pieceOf = (field: WiredField, value: unknown, labelOf: WiredBindingLabelle
         case 'Duration':
             return typeof value === 'number' && value > 0 ? seconds(value) : undefined;
         case 'Binding':
-            return typeof value === 'string' ? (field.produces ? value : labelOf(value)) : undefined;
+            return typeof value === 'string'
+                ? field.produces
+                    ? value
+                    : labelOf(value)
+                : undefined;
         case 'Subject':
             return subjectPiece(value, labelOf);
         case 'Variable':
             return typeof value === 'string' ? value : undefined;
         case 'TileSet':
-            return Array.isArray(value) && value.length > 0 ? count(value.length, 'tile', 'tiles') : undefined;
+            return Array.isArray(value) && value.length > 0
+                ? count(value.length, 'tile', 'tiles')
+                : undefined;
         case 'Furni':
             return typeof value === 'number' ? '1 piece' : undefined;
         case 'FurniPicks':
-            return Array.isArray(value) && value.length > 0 ? count(value.length, 'piece', 'pieces') : undefined;
+            return Array.isArray(value) && value.length > 0
+                ? count(value.length, 'piece', 'pieces')
+                : undefined;
         case 'FurniDefinition':
             return typeof value === 'number' ? 'one kind' : undefined;
         case 'NodeList':
@@ -140,10 +163,14 @@ export const delayOf = (node: WiredNode): number =>
     typeof node.config.delayMs === 'number' ? node.config.delayMs : 0;
 
 /** The signal a node sends or listens for, or undefined when it is not that kind of node. */
-export const signalOf = (node: WiredNode, nodeType: WiredNodeType | undefined): string | undefined => {
+export const signalOf = (
+    node: WiredNode,
+    nodeType: WiredNodeType | undefined,
+): string | undefined => {
     if (!nodeType) return undefined;
 
-    const isSignal = nodeType.type === 'effect.emit_signal' || nodeType.type === 'trigger.signal';
+    const isSignal =
+        nodeType.type === 'effect.emit_signal' || nodeType.type === 'trigger.signal';
 
     if (!isSignal) return undefined;
 

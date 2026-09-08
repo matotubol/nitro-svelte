@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { furnitureIconUrl } from '#base/core/stage/furnitureIcon';
+    import { furnitureIconUrl } from '#base/runtime/stage/furnitureIcon';
     import Border from '#base/ui/surfaces/Border.svelte';
 
     import { catalog } from '../catalog.state.svelte';

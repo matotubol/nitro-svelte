@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { user } from '#base/core/user/user.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { user } from '#base/features/user/api';
 
     import { chat } from '../chat.state.svelte';
     import { CHAT_FONT_SCALES, selectableChatStyles } from '../chatStyles';
@@ -30,7 +30,9 @@
     </div>
 
     <div class="chat-styles-footer">
-        <span class="chat-styles-footer-title">{i18n.t('widgets.chatinput.text_size', 'Text size')}</span>
+        <span class="chat-styles-footer-title"
+            >{i18n.t('widgets.chatinput.text_size', 'Text size')}</span
+        >
         <div class="chat-font-sizes">
             {#each CHAT_FONT_SCALES as size (size.label)}
                 <button

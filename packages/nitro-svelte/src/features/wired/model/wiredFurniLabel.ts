@@ -1,7 +1,7 @@
 import { FurnitureTypeEnum, RoomObjectCategoryEnum } from '@nitrodevco/nitro-api';
 
-import { furniData } from '#base/core/furniData.state.svelte';
-import { furnitureIconUrl } from '#base/core/stage/furnitureIcon';
+import { furniData } from '#base/runtime/assets/furniData.state.svelte';
+import { furnitureIconUrl } from '#base/runtime/stage/furnitureIcon';
 
 import type { WiredSubject } from './wiredSubject';
 
@@ -26,17 +26,27 @@ export type WiredFurniLabel = {
  * What one picked member is called in a chip: a furniture snapshot by its type, a type by
  * its name, a tile by its coordinates, a player by their id.
  */
-export const pickedMemberLabel = (form: WiredSubject['form'], member: unknown): WiredFurniLabel => {
+export const pickedMemberLabel = (
+    form: WiredSubject['form'],
+    member: unknown,
+): WiredFurniLabel => {
     if (form === 'definition' && typeof member === 'number') {
         return furniLabel(member, RoomObjectCategoryEnum.Floor);
     }
 
-    if (typeof member === 'number') return { name: `#${String(member)}`, iconUrl: undefined };
+    if (typeof member === 'number')
+        return { name: `#${String(member)}`, iconUrl: undefined };
 
-    const record = typeof member === 'object' && member !== null ? (member as Record<string, unknown>) : undefined;
+    const record =
+        typeof member === 'object' && member !== null
+            ? (member as Record<string, unknown>)
+            : undefined;
 
     if (record && typeof record.furniId === 'number') {
-        return furniLabel(typeof record.definitionId === 'number' ? record.definitionId : 0, RoomObjectCategoryEnum.Floor);
+        return furniLabel(
+            typeof record.definitionId === 'number' ? record.definitionId : 0,
+            RoomObjectCategoryEnum.Floor,
+        );
     }
 
     if (record && typeof record.x === 'number' && typeof record.y === 'number') {

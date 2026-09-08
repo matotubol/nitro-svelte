@@ -5,8 +5,8 @@ import {
     initEngine,
     loadAvatarAssets,
     loadFurnitureData,
-} from '../../src/core/boot/loaders';
-import { boot } from '../../src/core/boot/boot.svelte';
+} from '../../src/runtime/boot/loaders';
+import { boot } from '../../src/runtime/boot/boot.svelte';
 import Review from './InfostandReview.svelte';
 const target = document.getElementById('root')!;
 try {

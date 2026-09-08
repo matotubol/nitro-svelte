@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
     import { bindingsAt } from '../model/wiredBindings';
     import type { WiredField, WiredNodeType } from '../model/wiredVocabulary';
@@ -30,13 +30,18 @@
         instance: string;
         config: Readonly<Record<string, unknown>>;
         override: boolean;
-        onchange: (config: Readonly<Record<string, unknown>>, override: boolean) => void;
+        onchange: (
+            config: Readonly<Record<string, unknown>>,
+            override: boolean,
+        ) => void;
     };
 
     const { nodeType, nodeKey, instance, config, override, onchange }: Props = $props();
 
     const program = $derived(wired.open?.program);
-    const offered = $derived(program ? bindingsAt(program, nodeKey, wired.vocabulary) : []);
+    const offered = $derived(
+        program ? bindingsAt(program, nodeKey, wired.vocabulary) : [],
+    );
     const fields = $derived(nodeType.fields.filter(field => field.kind !== 'NodeList'));
     const plain = $derived(fields.filter(field => !field.advanced));
     const advanced = $derived(fields.filter(field => field.advanced));
@@ -44,7 +49,9 @@
 
     // opened once, on what the block held when its dialog opened; the author owns it after
     // svelte-ignore state_referenced_locally
-    let advancedOpen = $state(advanced.some(field => !isDefaultValue(field, config[field.name])));
+    let advancedOpen = $state(
+        advanced.some(field => !isDefaultValue(field, config[field.name])),
+    );
 
     const set = (name: string, value: unknown) => {
         const next: Record<string, unknown> = { ...config };
@@ -63,21 +70,56 @@
         {#if field.kind === 'Bool'}
             <WiredFieldBool {label} {value} onchange={next => set(field.name, next)} />
         {:else if field.kind === 'Choice'}
-            <WiredFieldChoice {value} choices={field.choices} onchange={next => set(field.name, next)} />
+            <WiredFieldChoice
+                {value}
+                choices={field.choices}
+                onchange={next => set(field.name, next)}
+            />
         {:else if field.kind === 'Text'}
-            <WiredFieldText {value} max={field.max} onchange={next => set(field.name, next)} />
+            <WiredFieldText
+                {value}
+                max={field.max}
+                onchange={next => set(field.name, next)}
+            />
         {:else if field.kind === 'Duration'}
-            <WiredFieldDuration {value} min={field.min} max={field.max} onchange={next => set(field.name, next)} />
+            <WiredFieldDuration
+                {value}
+                min={field.min}
+                max={field.max}
+                onchange={next => set(field.name, next)}
+            />
         {:else if field.kind === 'Int' || field.kind === 'Decimal'}
-            <WiredFieldNumber {value} kind={field.kind} min={field.min} max={field.max} onchange={next => set(field.name, next)} />
+            <WiredFieldNumber
+                {value}
+                kind={field.kind}
+                min={field.min}
+                max={field.max}
+                onchange={next => set(field.name, next)}
+            />
         {:else if field.kind === 'Binding'}
-            <WiredFieldBinding {value} {field} {offered} onchange={next => set(field.name, next)} />
+            <WiredFieldBinding
+                {value}
+                {field}
+                {offered}
+                onchange={next => set(field.name, next)}
+            />
         {:else if field.kind === 'Subject'}
-            <WiredFieldSubject {instance} {value} {field} {offered} onchange={next => set(field.name, next)} />
+            <WiredFieldSubject
+                {instance}
+                {value}
+                {field}
+                {offered}
+                onchange={next => set(field.name, next)}
+            />
         {:else if field.kind === 'Variable'}
             <WiredFieldVariable {value} onchange={next => set(field.name, next)} />
         {:else}
-            <WiredFieldPicks {instance} {value} {field} onchange={next => set(field.name, next)} />
+            <WiredFieldPicks
+                {instance}
+                {value}
+                {field}
+                onchange={next => set(field.name, next)}
+            />
         {/if}
         {#if field.help}
             <span class="help">{i18n.t(field.helpKey ?? '', field.help)}</span>
@@ -91,9 +133,15 @@
     {/each}
 
     {#if nodeType.kind === 'Trigger'}
-        <WiredField_ label={i18n.t('wired.field.override', 'Take over')} divider={firstCommon === undefined}>
+        <WiredField_
+            label={i18n.t('wired.field.override', 'Take over')}
+            divider={firstCommon === undefined}
+        >
             <WiredFieldBool
-                label={i18n.t('wired.field.override.help', 'Other programs stand down for this event')}
+                label={i18n.t(
+                    'wired.field.override.help',
+                    'Other programs stand down for this event',
+                )}
                 value={override}
                 onchange={(next: boolean) => onchange(config, next)}
             />

@@ -8,18 +8,17 @@ import {
     AvatarExpressionComposer,
     DanceComposer,
     SignComposer,
-    OpenTradingComposer,
 } from '@nitrodevco/nitro-packets';
-import { config } from '#base/core/config.state.svelte';
-import { user } from '#base/core/user/user.state.svelte';
+import { config } from '#base/runtime/config/config.state.svelte';
+import { user } from '#base/features/user/user.state.svelte';
 import { AVATAR_MENU_SIGN_IDS } from '../avatarMenuPermissions';
 import { avatarMenu } from '../avatarMenu.state.svelte';
-import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
-import { roomScope } from '#base/lib/Scope';
+import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
+import { roomScope } from '#base/runtime/session/scopes';
 import { chat } from '../../chat/chat.state.svelte';
-import { roomModeration } from '#base/core/room/roomModeration.state.svelte';
-import { friends } from '#base/core/friends/friends.state.svelte';
-import { outgoingHeaderOf } from '#base/core/net/packetRegistry';
+import { roomModeration } from '#base/features/room/roomModeration.state.svelte';
+import { friends } from '#base/features/friends/friends.state.svelte';
+import { trading } from '../../trading/trading.state.svelte';
 
 const session = vi.hoisted(() => ({
     selected: undefined as { objectId: number; category: number } | undefined,
@@ -27,7 +26,7 @@ const session = vi.hoisted(() => ({
     isSpectator: false,
     send: vi.fn(),
 }));
-vi.mock('#base/core/room/room.state.svelte', () => ({
+vi.mock('#base/features/room/room.state.svelte', () => ({
     room: {
         id: 10,
         controllerLevel: 0,
@@ -41,10 +40,10 @@ vi.mock('#base/core/room/room.state.svelte', () => ({
         stage: { objects: { get: () => ({ getModelValue: () => 0 }) } },
     },
 }));
-vi.mock('#base/core/room/roomSelection.state.svelte', () => ({
+vi.mock('#base/features/room/roomSelection.state.svelte', () => ({
     roomSelection: session,
 }));
-vi.mock('#base/core/user/user.state.svelte', () => ({
+vi.mock('#base/features/user/user.state.svelte', () => ({
     user: {
         userId: 100,
         clubLevel: 0,
@@ -54,9 +53,10 @@ vi.mock('#base/core/user/user.state.svelte', () => ({
         unignoreUser: vi.fn(),
     },
 }));
-vi.mock('#base/core/net/socket.svelte', () => ({ socket: { send: session.send } }));
+vi.mock('#base/runtime/net/socket.svelte', () => ({ socket: { send: session.send } }));
 
 beforeEach(() => {
+    vi.spyOn(trading, 'requestOpen').mockReturnValue(true);
     user.ignoredUserIds = [];
     user.clubLevel = 0;
     user.info.accountSafetyLocked = false;
@@ -95,9 +95,7 @@ describe('avatar menu actions', () => {
         roomModeration.setRoomMetadata(10, { ...facts, tradeType: 2 });
         expect(avatarMenu.act('trade', 1)).toBe(false);
         expect(avatarMenu.act('trade', 2)).toBe(true);
-        expect(session.send.mock.lastCall?.[0]).toBeInstanceOf(OpenTradingComposer);
-        expect(session.send.mock.lastCall?.[0].compose()).toEqual([2]);
-        expect(outgoingHeaderOf(OpenTradingComposer)).toBe(3123);
+        expect(trading.requestOpen).toHaveBeenLastCalledWith(2);
         user.info.accountSafetyLocked = true;
         expect(avatarMenu.act('trade', 2)).toBe(false);
         user.info.accountSafetyLocked = false;

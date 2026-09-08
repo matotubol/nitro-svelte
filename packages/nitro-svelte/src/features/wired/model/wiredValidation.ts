@@ -64,7 +64,10 @@ const emptyPickWord = (form: WiredSubject['form']): string | undefined => {
     }
 };
 
-export const problemsOf = (program: WiredProgram, vocabulary: WiredVocabulary | undefined): WiredProblem[] => {
+export const problemsOf = (
+    program: WiredProgram,
+    vocabulary: WiredVocabulary | undefined,
+): WiredProblem[] => {
     const problems: WiredProblem[] = [];
     const named = new Map<string, string>();
 
@@ -73,10 +76,15 @@ export const problemsOf = (program: WiredProgram, vocabulary: WiredVocabulary | 
     }
 
     for (const node of program.nodes) {
-        const nodeType = vocabulary?.nodes.find(candidate => candidate.type === node.type);
+        const nodeType = vocabulary?.nodes.find(
+            candidate => candidate.type === node.type,
+        );
 
         if (!nodeType) {
-            problems.push({ nodeKey: node.key, message: `Unknown component ${node.type}` });
+            problems.push({
+                nodeKey: node.key,
+                message: `Unknown component ${node.type}`,
+            });
 
             continue;
         }
@@ -88,29 +96,52 @@ export const problemsOf = (program: WiredProgram, vocabulary: WiredVocabulary | 
 
             if (field.kind === 'NodeList') {
                 if ((itemOf(program, node.key)?.members.length ?? 0) === 0) {
-                    problems.push({ nodeKey: node.key, message: `${field.label}: nothing inside yet` });
+                    problems.push({
+                        nodeKey: node.key,
+                        message: `${field.label}: nothing inside yet`,
+                    });
                 }
 
                 continue;
             }
 
             if (isEmpty(field, value)) {
-                const subject = field.kind === 'Subject' ? readSubject(value) : undefined;
+                const subject =
+                    field.kind === 'Subject' ? readSubject(value) : undefined;
                 const emptyPick = subject ? emptyPickWord(subject.form) : undefined;
 
-                if (emptyPick) problems.push({ nodeKey: node.key, message: `${field.label} ${emptyPick}` });
-                else if (field.required) problems.push({ nodeKey: node.key, message: `${field.label}: needed` });
+                if (emptyPick)
+                    problems.push({
+                        nodeKey: node.key,
+                        message: `${field.label} ${emptyPick}`,
+                    });
+                else if (field.required)
+                    problems.push({
+                        nodeKey: node.key,
+                        message: `${field.label}: needed`,
+                    });
 
                 continue;
             }
 
-            if ((field.kind === 'Int' || field.kind === 'Decimal' || field.kind === 'Duration') && typeof value === 'number') {
+            if (
+                (field.kind === 'Int' ||
+                    field.kind === 'Decimal' ||
+                    field.kind === 'Duration') &&
+                typeof value === 'number'
+            ) {
                 if (field.min !== undefined && value < field.min) {
-                    problems.push({ nodeKey: node.key, message: `${field.label}: at least ${String(field.min)}` });
+                    problems.push({
+                        nodeKey: node.key,
+                        message: `${field.label}: at least ${String(field.min)}`,
+                    });
                 }
 
                 if (field.max !== undefined && value > field.max) {
-                    problems.push({ nodeKey: node.key, message: `${field.label}: at most ${String(field.max)}` });
+                    problems.push({
+                        nodeKey: node.key,
+                        message: `${field.label}: at most ${String(field.max)}`,
+                    });
                 }
             }
 
@@ -119,29 +150,54 @@ export const problemsOf = (program: WiredProgram, vocabulary: WiredVocabulary | 
                     const other = named.get(value);
 
                     if (other !== undefined && other !== node.key) {
-                        problems.push({ nodeKey: node.key, message: `${value} is already named by another selection` });
+                        problems.push({
+                            nodeKey: node.key,
+                            message: `${value} is already named by another selection`,
+                        });
                     }
 
                     named.set(value, node.key);
-                } else if (!bindingsFor(offered, field.bindingKinds).some(option => option.name === value)) {
-                    problems.push({ nodeKey: node.key, message: `${field.label}: nothing before this produces ${value}` });
+                } else if (
+                    !bindingsFor(offered, field.bindingKinds).some(
+                        option => option.name === value,
+                    )
+                ) {
+                    problems.push({
+                        nodeKey: node.key,
+                        message: `${field.label}: nothing before this produces ${value}`,
+                    });
                 }
             }
 
             if (field.kind === 'Subject') {
                 const subject = readSubject(value);
                 // a form nothing publishes any more (D-E37) is refused whatever the field says
-                const allowed = subject && subject.form !== 'players' && (field.subjectForms.length === 0 || field.subjectForms.includes(subject.form));
+                const allowed =
+                    subject &&
+                    subject.form !== 'players' &&
+                    (field.subjectForms.length === 0 ||
+                        field.subjectForms.includes(subject.form));
 
                 if (!subject) {
-                    problems.push({ nodeKey: node.key, message: `${field.label}: not something this editor can read` });
+                    problems.push({
+                        nodeKey: node.key,
+                        message: `${field.label}: not something this editor can read`,
+                    });
                 } else if (!allowed) {
                     problems.push({
                         nodeKey: node.key,
                         message: `${field.label} cannot be ${formWord(subject.form)}; it takes ${field.subjectForms.map(formWord).join(', ')}`,
                     });
-                } else if (subject.form === 'binding' && !bindingsFor(offered, field.bindingKinds).some(option => option.name === subject.name)) {
-                    problems.push({ nodeKey: node.key, message: `${field.label}: nothing before this produces ${subject.name}` });
+                } else if (
+                    subject.form === 'binding' &&
+                    !bindingsFor(offered, field.bindingKinds).some(
+                        option => option.name === subject.name,
+                    )
+                ) {
+                    problems.push({
+                        nodeKey: node.key,
+                        message: `${field.label}: nothing before this produces ${subject.name}`,
+                    });
                 }
             }
         }

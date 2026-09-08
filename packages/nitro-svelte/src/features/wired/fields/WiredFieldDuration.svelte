@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
     /* Seconds with a half-second step, the way Habbo says it; the config holds milliseconds (C4). */
     type Props = {
@@ -25,8 +25,23 @@
 </script>
 
 <div class="duration">
-    <input type="range" min={lowest} max={highest} step="0.5" value={current} oninput={event => read(event.currentTarget.value)} />
-    <input type="number" class="nitro-field box" min={lowest} max={highest} step="0.5" value={current} oninput={event => read(event.currentTarget.value)} />
+    <input
+        type="range"
+        min={lowest}
+        max={highest}
+        step="0.5"
+        value={current}
+        oninput={event => read(event.currentTarget.value)}
+    />
+    <input
+        type="number"
+        class="nitro-field box"
+        min={lowest}
+        max={highest}
+        step="0.5"
+        value={current}
+        oninput={event => read(event.currentTarget.value)}
+    />
     <span class="unit">{i18n.t('wired.seconds', 'seconds')}</span>
 </div>
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { roomEntry } from '#base/core/room/roomEntry.state.svelte';
+    import { roomEntry } from '#base/features/room/api';
     import { NAVIGATOR_SKIN } from '../navigatorSkin';
     import Border from '#base/ui/surfaces/Border.svelte';
     import RegionButton from '#base/ui/controls/RegionButton.svelte';

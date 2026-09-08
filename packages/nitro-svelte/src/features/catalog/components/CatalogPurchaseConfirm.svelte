@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { furnitureIconUrl } from '#base/core/stage/furnitureIcon';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { furnitureIconUrl } from '#base/runtime/stage/furnitureIcon';
     import ModalDialog from '#base/ui/windows/ModalDialog.svelte';
 
     import type { CatalogPurchase } from '../catalog.state.svelte';

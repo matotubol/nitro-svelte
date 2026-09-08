@@ -6,7 +6,7 @@ import type {
 } from '@nitrodevco/nitro-api';
 import { FurnitureTypeEnum } from '@nitrodevco/nitro-api';
 
-import { furniData } from '#base/core/furniData.state.svelte';
+import { furniData } from '#base/runtime/assets/furniData.state.svelte';
 
 /*
  * What the catalog actually sells, resolved against furnidata once at the wire seam.

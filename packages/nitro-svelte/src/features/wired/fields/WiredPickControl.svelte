@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import type { RoomPickForm, RoomPickHover } from '#base/core/room/roomPick.state.svelte';
-    import { roomPick } from '#base/core/room/roomPick.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import type { RoomPickForm, RoomPickHover } from '#base/features/room/api';
+    import { roomPick } from '#base/features/room/api';
 
     import { wired } from '../wired.state.svelte';
 
@@ -40,16 +40,32 @@
     const hint = $derived.by((): string | undefined => {
         if (!armed) return undefined;
 
-        if (refused === 'furni') return i18n.t('wired.pick.hint.nottiles', 'Click a tile, not furniture');
+        if (refused === 'furni')
+            return i18n.t('wired.pick.hint.nottiles', 'Click a tile, not furniture');
         if (refused === 'tile') {
             return takesKind
-                ? i18n.t('wired.pick.hint.notkind', 'Click a piece of furniture to take its kind, not a tile')
-                : i18n.t('wired.pick.hint.notfurni', 'Click a piece of furniture, not a tile');
+                ? i18n.t(
+                      'wired.pick.hint.notkind',
+                      'Click a piece of furniture to take its kind, not a tile',
+                  )
+                : i18n.t(
+                      'wired.pick.hint.notfurni',
+                      'Click a piece of furniture, not a tile',
+                  );
         }
 
-        if (takesKind) return i18n.t('wired.pick.hint.kind', 'Click a piece of furniture to take its kind');
-        if (takesFurni && takesTiles) return i18n.t('wired.pick.hint.both', 'Click furniture or tiles in the room');
-        if (takesTiles) return i18n.t('wired.pick.hint.tiles', 'Click tiles in the room');
+        if (takesKind)
+            return i18n.t(
+                'wired.pick.hint.kind',
+                'Click a piece of furniture to take its kind',
+            );
+        if (takesFurni && takesTiles)
+            return i18n.t(
+                'wired.pick.hint.both',
+                'Click furniture or tiles in the room',
+            );
+        if (takesTiles)
+            return i18n.t('wired.pick.hint.tiles', 'Click tiles in the room');
 
         return i18n.t('wired.pick.hint.furni', 'Click furniture in the room');
     });
@@ -69,7 +85,12 @@
                         <img src={member.iconUrl} alt="" />
                     {/if}
                     <span class="name">{member.name}</span>
-                    <button type="button" class="remove" aria-label={i18n.t('generic.remove', 'Remove')} onclick={() => onremove(index)}>×</button>
+                    <button
+                        type="button"
+                        class="remove"
+                        aria-label={i18n.t('generic.remove', 'Remove')}
+                        onclick={() => onremove(index)}>×</button
+                    >
                 </span>
             {/each}
         </div>
@@ -77,9 +98,17 @@
 
     {#if forms.length > 0}
         <div class="row">
-            <button type="button" class="nitro-button pick" class:armed aria-pressed={armed} onclick={() => wired.arm(instance, fieldName)}>
+            <button
+                type="button"
+                class="nitro-button pick"
+                class:armed
+                aria-pressed={armed}
+                onclick={() => wired.arm(instance, fieldName)}
+            >
                 <span class="dot"></span>
-                {armed ? i18n.t('wired.pick.picking', 'Picking in room') : i18n.t('wired.pick.room', 'Pick in room')}
+                {armed
+                    ? i18n.t('wired.pick.picking', 'Picking in room')
+                    : i18n.t('wired.pick.room', 'Pick in room')}
             </button>
             {#if hint}
                 <span class="hint" class:refused={refused !== undefined}>{hint}</span>

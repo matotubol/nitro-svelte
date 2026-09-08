@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import ModalDialog from '#base/ui/windows/ModalDialog.svelte';
 
     import { catalog } from '../catalog.state.svelte';

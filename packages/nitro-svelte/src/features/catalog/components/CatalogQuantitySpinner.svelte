@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
     import { CATALOG_MAX_PURCHASE_QUANTITY, catalog } from '../catalog.state.svelte';
 

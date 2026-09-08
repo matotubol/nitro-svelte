@@ -1,6 +1,6 @@
 <script lang="ts">
     import { FurnitureTypeEnum } from '@nitrodevco/nitro-api';
-    import { furniData } from '../../src/core/furniData.state.svelte';
+    import { furniData } from '../../src/runtime/assets/furniData.state.svelte';
     import { catalog } from '../../src/features/catalog/catalog.state.svelte';
     import {
         toCatalogOffer,

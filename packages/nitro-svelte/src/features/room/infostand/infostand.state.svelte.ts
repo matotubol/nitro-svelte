@@ -4,16 +4,16 @@ import {
     GetRelationshipStatusInfoComposer,
 } from '@nitrodevco/nitro-packets';
 import { InfostandFurniturePreview } from './infostandFurniturePreview';
-import { renderFurnitureSnapshot } from '#base/core/stage/furnitureSnapshot';
+import { renderFurnitureSnapshot } from '#base/runtime/stage/furnitureSnapshot';
 import type { SnapshotImage } from '@nitrodevco/nitro-renderer';
 import type { RoomFurniInfo } from './infostandFurnitureInfo';
-import { config } from '#base/core/config.state.svelte';
-import { socket } from '#base/core/net/socket.svelte';
-import { room } from '#base/core/room/room.state.svelte';
-import { roomBuild } from '#base/core/room/roomBuild.state.svelte';
-import { roomSelection } from '#base/core/room/roomSelection.state.svelte';
-import { user } from '#base/core/user/user.state.svelte';
-import { roomScope } from '#base/lib/Scope';
+import { config } from '#base/runtime/config/config.state.svelte';
+import { socket } from '#base/runtime/net/socket.svelte';
+import { room } from '#base/features/room/room.state.svelte';
+import { roomBuild } from '#base/features/room/roomBuild.state.svelte';
+import { roomSelection } from '#base/features/room/roomSelection.state.svelte';
+import { user } from '#base/features/user/api';
+import { roomScope } from '#base/runtime/session/scopes';
 import { readFurniInfo } from './infostandFurnitureInfo';
 import { infostandFurniturePermissions } from './infostandPermissions';
 

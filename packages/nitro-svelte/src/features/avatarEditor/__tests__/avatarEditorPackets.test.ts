@@ -7,7 +7,7 @@ import {
     UserNftWardrobeSelectionMessage,
 } from '@nitrodevco/nitro-packets';
 import { describe, expect, it } from 'vitest';
-import { incomingHeaderOf } from '#base/core/net/packetRegistry';
+import { incomingHeaderOf } from '#base/runtime/net/packetRegistry';
 const wrapper = (values: (number | string | boolean)[]) => {
     const writer = new BinaryWriter();
     for (const value of values) {

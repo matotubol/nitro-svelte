@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { socket } from '#base/core/net/socket.svelte';
+    import { socket } from '#base/runtime/net/socket.svelte';
 
     // Covers the (still-mounted) game UI while the socket is between
     // sessions — the world stays visible underneath, state resets only when

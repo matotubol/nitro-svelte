@@ -4,8 +4,8 @@ import {
     RoomObjectCategoryEnum,
     RoomObjectUserType,
 } from '@nitrodevco/nitro-api';
-import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
-import { roomScope } from '#base/lib/Scope';
+import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
+import { roomScope } from '#base/runtime/session/scopes';
 import { avatarModeration } from '../avatarModeration.state.svelte';
 import type { AvatarModerationAction } from '../avatarModerationPermissions';
 
@@ -18,13 +18,13 @@ const session = vi.hoisted(() => ({
     controllerLevel: 4,
     send: vi.fn(),
 }));
-vi.mock('#base/core/room/room.state.svelte', () => ({ room: session }));
-vi.mock('#base/core/room/roomSelection.state.svelte', () => ({
+vi.mock('#base/features/room/room.state.svelte', () => ({ room: session }));
+vi.mock('#base/features/room/roomSelection.state.svelte', () => ({
     roomSelection: session,
 }));
-vi.mock('#base/core/user/user.state.svelte', () => ({ user: { userId: 100 } }));
-vi.mock('#base/core/net/socket.svelte', () => ({ socket: { send: session.send } }));
-vi.mock('#base/core/room/roomModeration.state.svelte', () => ({
+vi.mock('#base/features/user/user.state.svelte', () => ({ user: { userId: 100 } }));
+vi.mock('#base/runtime/net/socket.svelte', () => ({ socket: { send: session.send } }));
+vi.mock('#base/features/room/roomModeration.state.svelte', () => ({
     roomModeration: {
         current: {
             ownerId: 100,

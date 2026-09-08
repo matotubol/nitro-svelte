@@ -29,7 +29,11 @@
         {/each}
     </div>
 {:else}
-    <select class="nitro-field" value={current} onchange={event => onchange(event.currentTarget.value)}>
+    <select
+        class="nitro-field"
+        value={current}
+        onchange={event => onchange(event.currentTarget.value)}
+    >
         {#each choices as choice (choice)}
             <option value={choice}>{choiceWord(choice)}</option>
         {/each}

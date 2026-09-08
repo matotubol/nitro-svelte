@@ -391,7 +391,7 @@ export * from './Inventory/Pets/PetReceivedMessage';
 export * from './Inventory/Pets/PetRemovedFromInventoryEventMessage';
 export * from './Inventory/Purse/CreditBalanceEventMessage';
 export * from './Inventory/Trading/class_1547Message';
-export * from './Inventory/Trading/TradeOpenFailedEventPaserMessage';
+export * from './Inventory/Trading/TradingOpenFailedEventMessage';
 export * from './Inventory/Trading/TradeSilverFeeMessage';
 export * from './Inventory/Trading/TradeSilverSetMessage';
 export * from './Inventory/Trading/TradingAcceptEventMessage';

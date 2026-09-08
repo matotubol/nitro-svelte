@@ -1,5 +1,5 @@
 /*
- * Local ESLint rules for nitro-svelte. These encode invariants from CLAUDE.md
+ * Local ESLint rules for nitro-svelte. These encode invariants from CONTRIBUTION.md
  * "The leak & race contract" that no published plugin expresses. Registered as
  * the `nitro` plugin in eslint.config.js.
  */
@@ -80,7 +80,7 @@ const effectMustRelease = {
         schema: [],
         messages: {
             missing:
-                "This $effect acquires a resource ('{{name}}') but returns no teardown function. CLAUDE.md rules 1-4: every subscription, URL and timer is released. Return a cleanup closure, or move the resource onto a Disposer/TimerBag owned by a scope.",
+                "This $effect acquires a resource ('{{name}}') but returns no teardown function. CONTRIBUTION.md (Lifetime and ownership): every subscription, URL and timer is released. Return a cleanup closure, or move the resource onto a Disposer/TimerBag owned by a scope.",
         },
     },
     create(context) {
@@ -244,7 +244,7 @@ const svelteTsOwnsRunes = {
         },
         schema: [],
         messages: {
-            demote: "This .svelte.ts file declares no rune and imports no .svelte module. The extension is the reactivity marker (CLAUDE.md 'File roles'): rename it to .ts, or it claims ownership it does not have.",
+            demote: "This .svelte.ts file declares no rune and imports no .svelte module. The extension is the reactivity marker (CONTRIBUTION.md 'How Svelte and packets fit together'): rename it to .ts, or it claims ownership it does not have.",
         },
     },
     create(context) {

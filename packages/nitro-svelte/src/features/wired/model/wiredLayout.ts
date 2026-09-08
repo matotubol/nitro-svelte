@@ -37,7 +37,12 @@ export type WiredProgram = {
 
 export type WiredReading =
     | { readonly ok: true; readonly program: WiredProgram }
-    | { readonly ok: false; readonly reason: string; readonly name: string; readonly nodes: readonly WiredNode[] };
+    | {
+          readonly ok: false;
+          readonly reason: string;
+          readonly name: string;
+          readonly nodes: readonly WiredNode[];
+      };
 
 /** What the reader needs to know about a type: the vocabulary's word, or the type id's own. */
 export type WiredTypeInfo = (type: string) => {
@@ -83,14 +88,21 @@ const refuse: (reason: string) => never = reason => {
  * The document as a program, or why it is not one the script can draw. Every refusal names
  * the node it is about, because "this program is not a chain" tells an author nothing.
  */
-export const readProgram = (document: WiredDocument, info: WiredTypeInfo): WiredReading => {
+export const readProgram = (
+    document: WiredDocument,
+    info: WiredTypeInfo,
+): WiredReading => {
     const nodes = (document.nodes ?? []).map(nodeOf);
     const name = document.name ?? '';
 
     try {
-        return { ok: true, program: { name, nodes, shape: readShape(nodes, document, info) } };
+        return {
+            ok: true,
+            program: { name, nodes, shape: readShape(nodes, document, info) },
+        };
     } catch (error) {
-        if (error instanceof Refusal) return { ok: false, reason: error.message, name, nodes };
+        if (error instanceof Refusal)
+            return { ok: false, reason: error.message, name, nodes };
 
         throw error;
     }
@@ -121,14 +133,21 @@ const readShape = (
     const unused = new Set<string>();
 
     for (const edge of document.edges ?? []) {
-        if (!byKey.has(edge.from)) refuse('an edge leaves the unknown ' + quoted(edge.from));
-        if (!byKey.has(edge.to)) refuse('an edge arrives at the unknown ' + quoted(edge.to));
+        if (!byKey.has(edge.from))
+            refuse('an edge leaves the unknown ' + quoted(edge.from));
+        if (!byKey.has(edge.to))
+            refuse('an edge arrives at the unknown ' + quoted(edge.to));
 
         const port = edge.fromPort ?? DEFAULT_PORT;
         const ports = edges.get(edge.from) ?? new Map<string, string>();
 
         if (ports.has(port)) {
-            refuse(quoted(edge.from) + ' forks: its ' + quoted(port) + ' port has two edges');
+            refuse(
+                quoted(edge.from) +
+                    ' forks: its ' +
+                    quoted(port) +
+                    ' port has two edges',
+            );
         }
 
         ports.set(port, edge.to);
@@ -152,11 +171,18 @@ const readShape = (
         if (kindOf(node.key) !== 'Condition') continue;
 
         for (const member of memberKeysOf(node)) {
-            if (member === node.key) refuse(quoted(node.key) + ' names itself as a member');
-            if (!byKey.has(member)) refuse(quoted(node.key) + ' names the unknown member ' + quoted(member));
-            if (kindOf(member) !== 'Condition') refuse(quoted(member) + ' is not a check, so it cannot be a member');
-            if (groupOf.has(member)) refuse(quoted(member) + ' is a member of two groups');
-            if (edges.has(member) || incoming.has(member)) refuse(quoted(member) + ' is a member and on the chain at once');
+            if (member === node.key)
+                refuse(quoted(node.key) + ' names itself as a member');
+            if (!byKey.has(member))
+                refuse(
+                    quoted(node.key) + ' names the unknown member ' + quoted(member),
+                );
+            if (kindOf(member) !== 'Condition')
+                refuse(quoted(member) + ' is not a check, so it cannot be a member');
+            if (groupOf.has(member))
+                refuse(quoted(member) + ' is a member of two groups');
+            if (edges.has(member) || incoming.has(member))
+                refuse(quoted(member) + ' is a member and on the chain at once');
 
             groupOf.set(member, node.key);
         }
@@ -175,7 +201,11 @@ const readShape = (
 
             visited.add(member);
 
-            return { key: member, members: membersOf(member, depth + 1), otherwise: [] };
+            return {
+                key: member,
+                members: membersOf(member, depth + 1),
+                otherwise: [],
+            };
         });
     };
 
@@ -194,10 +224,12 @@ const readShape = (
 
             const { kind, ports } = info(node.type);
 
-            if (kind === 'Trigger') refuse(quoted(key) + ' is a trigger in the middle of a chain');
+            if (kind === 'Trigger')
+                refuse(quoted(key) + ' is a trigger in the middle of a chain');
 
             const branch = branchPort(ports);
-            const otherwiseStart = branch === undefined ? undefined : edgeFrom(key, branch);
+            const otherwiseStart =
+                branch === undefined ? undefined : edgeFrom(key, branch);
 
             items.push({
                 key,
@@ -211,7 +243,9 @@ const readShape = (
         return items;
     };
 
-    const triggers = nodes.filter(node => kindOf(node.key) === 'Trigger').map(node => node.key);
+    const triggers = nodes
+        .filter(node => kindOf(node.key) === 'Trigger')
+        .map(node => node.key);
     const heads = new Set<string>();
 
     for (const trigger of triggers) {
@@ -228,9 +262,17 @@ const readShape = (
         // no trigger points anywhere: a chain may still exist, and it must have one start
         const starts = nodes
             .map(node => node.key)
-            .filter(key => kindOf(key) !== 'Trigger' && !groupOf.has(key) && !incoming.has(key));
+            .filter(
+                key =>
+                    kindOf(key) !== 'Trigger' &&
+                    !groupOf.has(key) &&
+                    !incoming.has(key),
+            );
 
-        if (starts.length > 1) refuse(quoted(starts[0]) + ' and ' + quoted(starts[1]) + ' both start a chain');
+        if (starts.length > 1)
+            refuse(
+                quoted(starts[0]) + ' and ' + quoted(starts[1]) + ' both start a chain',
+            );
 
         head = starts[0];
     }
@@ -248,14 +290,22 @@ const readShape = (
     if (stray !== undefined) {
         const [from, port] = stray.split('|');
 
-        refuse(quoted(from) + ' has an edge on its ' + quoted(port) + ' port that leads nowhere the script can show');
+        refuse(
+            quoted(from) +
+                ' has an edge on its ' +
+                quoted(port) +
+                ' port that leads nowhere the script can show',
+        );
     }
 
     return { triggers, chain };
 };
 
 /** The program as the document the server stores: every edge written from the shape. */
-export const writeDocument = (program: WiredProgram, info: WiredTypeInfo): WiredDocument => {
+export const writeDocument = (
+    program: WiredProgram,
+    info: WiredTypeInfo,
+): WiredDocument => {
     const membersByKey = new Map<string, readonly string[]>();
     const edges: WiredDocument['edges'] = [];
 
@@ -265,27 +315,42 @@ export const writeDocument = (program: WiredProgram, info: WiredTypeInfo): Wired
             const branch = branchPort(ports);
 
             if (item.members.length > 0 || hasMemberList(program, item.key)) {
-                membersByKey.set(item.key, item.members.map(member => member.key));
+                membersByKey.set(
+                    item.key,
+                    item.members.map(member => member.key),
+                );
 
                 collectMembers(item.members);
             }
 
             if (branch !== undefined && item.otherwise.length > 0) {
-                edges.push({ from: item.key, fromPort: branch, to: item.otherwise[0].key });
+                edges.push({
+                    from: item.key,
+                    fromPort: branch,
+                    to: item.otherwise[0].key,
+                });
 
                 emit(item.otherwise);
             }
 
             const next = index + 1 < items.length ? items[index + 1] : undefined;
 
-            if (next) edges.push({ from: item.key, fromPort: onwardPort(ports), to: next.key });
+            if (next)
+                edges.push({
+                    from: item.key,
+                    fromPort: onwardPort(ports),
+                    to: next.key,
+                });
         });
     };
 
     const collectMembers = (members: readonly WiredShapeItem[]): void => {
         for (const member of members) {
             if (member.members.length > 0 || hasMemberList(program, member.key)) {
-                membersByKey.set(member.key, member.members.map(inner => inner.key));
+                membersByKey.set(
+                    member.key,
+                    member.members.map(inner => inner.key),
+                );
 
                 collectMembers(member.members);
             }
@@ -304,7 +369,9 @@ export const writeDocument = (program: WiredProgram, info: WiredTypeInfo): Wired
 
     const nodes: WiredNodeDocument[] = program.nodes.map(node => {
         const members = membersByKey.get(node.key);
-        const config = members ? { ...node.config, conditions: [...members] } : node.config;
+        const config = members
+            ? { ...node.config, conditions: [...members] }
+            : node.config;
         const document: WiredNodeDocument = { key: node.key, type: node.type };
 
         if (node.override) document.override = true;

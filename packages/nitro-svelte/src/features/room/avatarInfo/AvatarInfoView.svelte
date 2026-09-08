@@ -1,13 +1,13 @@
 <script lang="ts">
     import { RoomObjectCategoryEnum } from '@nitrodevco/nitro-api';
     import { on } from 'svelte/events';
-    import { config } from '#base/core/config.state.svelte';
-    import { room } from '#base/core/room/room.state.svelte';
-    import { roomSelection } from '#base/core/room/roomSelection.state.svelte';
-    import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
-    import { user } from '#base/core/user/user.state.svelte';
-    import { friends } from '#base/core/friends/friends.state.svelte';
-    import { onRoomEvent } from '#base/core/stage/stageEvents.svelte';
+    import { config } from '#base/runtime/config/config.state.svelte';
+    import { room } from '#base/features/room/room.state.svelte';
+    import { roomSelection } from '#base/features/room/roomSelection.state.svelte';
+    import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
+    import { user } from '#base/features/user/api';
+    import { friends } from '#base/features/friends/api';
+    import { onRoomEvent } from '#base/runtime/stage/stageEvents.svelte';
     import { avatarMenu } from './avatarMenu.state.svelte';
     import { avatarModeration } from './avatarModeration.state.svelte';
     import type { AvatarModerationAction } from './avatarModerationPermissions';

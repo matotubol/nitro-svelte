@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { TimerBag } from '#base/lib/TimerBag';
     import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
 
@@ -43,4 +43,3 @@
         <div class="absolute inset-0 cursor-progress bg-[#eceae0]/75"></div>
     {/if}
 </div>
-

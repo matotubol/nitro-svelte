@@ -1,47 +1,47 @@
 {
-  "src/core/boot/loaders.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
+    "src/runtime/boot/loaders.ts": {
+        "@typescript-eslint/no-unnecessary-condition": {
+            "count": 1
+        }
+    },
+    "src/runtime/assets/furniData.state.svelte.ts": {
+        "@typescript-eslint/no-unnecessary-condition": {
+            "count": 4
+        }
+    },
+    "src/runtime/localization/i18n.state.svelte.ts": {
+        "@typescript-eslint/no-unnecessary-condition": {
+            "count": 2
+        }
+    },
+    "src/features/room/policy/roomBuildIcon.ts": {
+        "@typescript-eslint/no-unnecessary-condition": {
+            "count": 1
+        }
+    },
+    "src/features/room/policy/roomCursor.policy.ts": {
+        "@typescript-eslint/no-unnecessary-condition": {
+            "count": 1
+        }
+    },
+    "src/features/room/policy/roomPointer.policy.ts": {
+        "@typescript-eslint/no-unnecessary-condition": {
+            "count": 2
+        }
+    },
+    "src/features/room/roomSelection.state.svelte.ts": {
+        "@typescript-eslint/no-unnecessary-condition": {
+            "count": 1
+        }
+    },
+    "src/features/room/chat/components/ChatBubbleLayer.svelte": {
+        "@typescript-eslint/no-unnecessary-condition": {
+            "count": 4
+        }
+    },
+    "src/lib/getPixelRatio.ts": {
+        "@typescript-eslint/no-unnecessary-condition": {
+            "count": 1
+        }
     }
-  },
-  "src/core/furniData.state.svelte.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 4
-    }
-  },
-  "src/core/i18n.state.svelte.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
-  "src/core/room/policy/roomBuildIcon.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "src/core/room/policy/roomCursor.policy.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "src/core/room/policy/roomPointer.policy.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
-  "src/core/room/roomSelection.state.svelte.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "src/features/room/chat/components/ChatBubbleLayer.svelte": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 4
-    }
-  },
-  "src/lib/getPixelRatio.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  }
 }

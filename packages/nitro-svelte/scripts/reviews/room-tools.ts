@@ -1,6 +1,6 @@
 import '../../src/index.css';
 import { mount } from 'svelte';
-import { i18n } from '../../src/core/i18n.state.svelte';
+import { i18n } from '../../src/runtime/localization/i18n.state.svelte';
 import Review from './RoomToolsReview.svelte';
 
 i18n.merge({

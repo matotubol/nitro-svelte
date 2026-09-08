@@ -9,16 +9,16 @@ import nitro from './eslint-local-rules.js';
 import svelteConfig from './svelte.config.js';
 
 /*
- * Rules here enforce CLAUDE.md and PACKAGE-CONTRACT.md. Structural checks
+ * Rules here enforce CONTRIBUTION.md and PACKAGE-CONTRACT.md. Structural checks
  * eslint cannot express (barrels, cross-package imports) live in scripts/contract.mjs.
- * The exemption overrides at the bottom mirror CLAUDE.md "Who may do what" — extend
+ * The exemption overrides at the bottom mirror CONTRIBUTION.md "Runtime integration" — extend
  * both together or neither.
  */
 
 // a bare `name:` entry only matches that exact specifier, so a relative import walks past it
 const LISTEN_PATTERNS = [
-    '#base/core/net/listen.svelte',
-    '**/core/net/listen.svelte',
+    '#base/runtime/net/listen.svelte',
+    '**/runtime/net/listen.svelte',
     '**/net/listen.svelte',
     '**/listen.svelte',
 ];
@@ -72,7 +72,8 @@ const S = {
     rawTimer: {
         selector:
             'CallExpression[callee.name=/^(setTimeout|setInterval|clearTimeout|clearInterval)$/]',
-        message: 'Use TimerBag (CLAUDE.md rule 4) or an $effect teardown.',
+        message:
+            'Use TimerBag (CONTRIBUTION.md, Lifetime and ownership) or an $effect teardown.',
     },
     rawListener: {
         selector: 'CallExpression[callee.property.name=/^(add|remove)EventListener$/]',
@@ -91,13 +92,13 @@ const S = {
         selector:
             'NewExpression[callee.name=/^(WebSocket|Worker|EventSource|BroadcastChannel)$/]',
         message:
-            'Connections live behind the transport seam (core/net/transport.ts), so the client can run headless against a fixture.',
+            'Connections live behind the transport seam (runtime/net/transport.ts), so the client can run headless against a fixture.',
     },
     objectUrl: {
         selector:
             "MemberExpression[object.name='URL'][property.name=/^(createObjectURL|revokeObjectURL)$/]",
         message:
-            'Object URLs leak unless owned (CLAUDE.md rule 2): an LruCache with onEvict revoking, or an $effect teardown.',
+            'Object URLs leak unless owned (CONTRIBUTION.md, Lifetime and ownership): an LruCache with onEvict revoking, or an $effect teardown.',
     },
     ctorNameKey: {
         selector:
@@ -114,7 +115,7 @@ const S = {
     rawFetch: {
         selector: "CallExpression[callee.name='fetch']",
         message:
-            'HTTP lives in core/boot/loaders.ts, behind a timed, abortable load function.',
+            'HTTP lives in runtime/boot/loaders.ts, behind a timed, abortable load function.',
     },
     storage: [
         {
@@ -172,12 +173,7 @@ const I = {
     features: {
         group: ['**/features/**', '#base/features/*'],
         message:
-            'core/, lib/ and theme/ must not import features/ — it collapses every lazy chunk into the main bundle.',
-    },
-    crossFeature: {
-        group: ['**/features/*/*', '**/features/*/**'],
-        message:
-            "Cross-feature imports go through the feature's index.ts (CLAUDE.md, Feature modules).",
+            'runtime/, lib/ and theme/ must not import features/ — it collapses every lazy chunk into the main bundle.',
     },
     app: {
         group: ['#base/app/**', '**/app/**'],
@@ -185,12 +181,12 @@ const I = {
     },
     theme: {
         group: ['#base/theme/**', '**/theme/**', '#base/ui/**', '**/ui/**'],
-        message: 'core/ is headless: it renders nothing and imports no chrome.',
+        message: 'runtime/ is headless: it renders nothing and imports no chrome.',
     },
     themeRuntime: {
         group: [
-            '#base/core/**',
-            '**/core/**',
+            '#base/runtime/**',
+            '**/runtime/**',
             '#base/ui/**',
             '**/ui/**',
             '@nitrodevco/nitro-renderer',
@@ -203,16 +199,17 @@ const I = {
         group: [
             '@nitrodevco/nitro-packets',
             '@nitrodevco/nitro-renderer',
-            '#base/core/**',
+            '#base/runtime/**',
             '#base/theme/**',
             '#base/ui/**',
         ],
-        message: 'lib/ is game-agnostic infrastructure (CLAUDE.md, Layout).',
+        message:
+            'lib/ is game-agnostic infrastructure (CONTRIBUTION.md, Architecture).',
     },
     renderer: {
         group: ['@nitrodevco/nitro-renderer'],
         message:
-            'core/net must run headless: importing the renderer drags pixi into every socket test. Use performance.now() for timings.',
+            'runtime/net must run headless: importing the renderer drags pixi into every socket test. Use performance.now() for timings.',
     },
     listen: {
         group: LISTEN_PATTERNS,
@@ -351,7 +348,7 @@ export default defineConfig([
                         release: '^destroy$',
                         kind: 'new',
                         message:
-                            'CLAUDE.md rule 5: whoever creates a pixi object destroys it, intermediate containers included.',
+                            'CONTRIBUTION.md, Lifetime and ownership: whoever creates a pixi object destroys it, intermediate containers included.',
                     },
                     {
                         acquire: '^createObjectURL$',
@@ -391,7 +388,7 @@ export default defineConfig([
     // Skin metadata and shared controls stay independent of feature modules and app/.
     {
         files: ['src/ui/**'],
-        rules: { 'no-restricted-imports': imports({ groups: [I.features, I.app] }) },
+        rules: { 'no-restricted-imports': imports({ groups: [I.app] }) },
     },
     {
         files: ['src/theme/**'],
@@ -402,13 +399,13 @@ export default defineConfig([
         },
     },
     {
-        files: ['src/core/**'],
+        files: ['src/runtime/**'],
         rules: {
             'no-restricted-imports': imports({ groups: [I.features, I.app, I.theme] }),
         },
     },
     {
-        files: ['src/core/net/**'],
+        files: ['src/runtime/net/**'],
         rules: {
             'no-restricted-imports': imports({
                 groups: [I.features, I.app, I.theme, I.renderer],
@@ -416,9 +413,9 @@ export default defineConfig([
         },
     },
     // the ONE sanctioned pixi import in this package: the dev-only devtools
-    // extension wiring — engine chrome, not engine use (CLAUDE.md, Who may do what)
+    // extension wiring — engine chrome, not engine use (CONTRIBUTION.md, Runtime integration)
     {
-        files: ['src/core/diagnostics/pixiDevtools.ts'],
+        files: ['src/runtime/diagnostics/pixiDevtools.ts'],
         rules: {
             'no-restricted-imports': imports({
                 allowPixi: true,
@@ -429,14 +426,14 @@ export default defineConfig([
     {
         files: ['src/features/**'],
         rules: {
-            'no-restricted-imports': imports({ groups: [I.crossFeature, I.app] }),
+            'no-restricted-imports': imports({ groups: [I.app] }),
         },
     },
 
-    // the shell reaches features through their index.ts, exactly like a sibling feature would
+    // App composes feature views and handlers; ownership checks govern sibling feature APIs.
     {
         files: ['src/app/**'],
-        rules: { 'no-restricted-imports': imports({ groups: [I.crossFeature] }) },
+        rules: { 'no-restricted-imports': imports({ groups: [] }) },
     },
 
     // the one-shot boot call; everything else uses $effect
@@ -447,17 +444,17 @@ export default defineConfig([
 
     // the wire seam itself
     {
-        files: ['src/core/net/listen.svelte.ts'],
+        files: ['src/runtime/net/listen.svelte.ts'],
         rules: { 'no-restricted-syntax': syntax({ allow: ['socketSubscribe'] }) },
     },
 
     // the wire edge: listen() lands here, and the per-epoch / per-readiness $effects that gate it
     {
-        files: ['**/*.handler.svelte.ts', '**/features/background.svelte.ts'],
+        files: ['**/*.handler.svelte.ts'],
         rules: {
             'no-restricted-imports': imports({
                 allowListen: true,
-                groups: [I.crossFeature, I.app],
+                groups: [I.app],
             }),
         },
     },
@@ -473,7 +470,7 @@ export default defineConfig([
         },
     },
     {
-        files: ['src/core/net/socket.svelte.ts'],
+        files: ['src/runtime/net/socket.svelte.ts'],
         rules: {
             'no-restricted-syntax': syntax({
                 allow: ['composerImport'],
@@ -483,11 +480,11 @@ export default defineConfig([
     },
 
     {
-        files: ['**/*.policy.ts', 'src/core/room/policy/**'],
+        files: ['**/*.policy.ts', 'src/features/room/policy/**'],
         rules: { 'no-restricted-syntax': syntax({ allow: ['stageSingleton'] }) },
     },
     {
-        files: ['src/core/room/policy/RoomPolicy.ts'],
+        files: ['src/features/room/policy/RoomPolicy.ts'],
         rules: {
             'no-restricted-syntax': syntax({
                 allow: ['stageSingleton', 'busSubscribe'],
@@ -498,9 +495,10 @@ export default defineConfig([
     // singleton owners: boot, the diagnostics tools, the stage primitives, the stage host
     {
         files: [
-            'src/core/boot/**',
-            'src/core/diagnostics/**',
-            'src/core/stage/**',
+            'src/runtime/boot/**',
+            'src/runtime/diagnostics/**',
+            'src/app/diagnostics/**',
+            'src/runtime/stage/**',
             'src/app/RoomStageHost.svelte',
         ],
         rules: {
@@ -512,7 +510,7 @@ export default defineConfig([
 
     // the HTTP edge; a boot file, so it keeps the singleton allowances above
     {
-        files: ['src/core/boot/loaders.ts'],
+        files: ['src/runtime/boot/loaders.ts'],
         rules: {
             'no-restricted-syntax': syntax({
                 allow: ['rawFetch', 'stageSingleton', 'avatarManager', 'busSubscribe'],
@@ -523,8 +521,8 @@ export default defineConfig([
     // room state owns the stage handle AND sends room composers
     {
         files: [
-            'src/core/room/room.state.svelte.ts',
-            'src/core/room/roomBuild.state.svelte.ts',
+            'src/features/room/room.state.svelte.ts',
+            'src/features/room/roomBuild.state.svelte.ts',
         ],
         rules: {
             'no-restricted-syntax': syntax({
@@ -543,11 +541,11 @@ export default defineConfig([
         rules: { 'no-restricted-syntax': syntax({ allow: ['rawTimer'] }) },
     },
     {
-        files: ['src/core/net/transport.ts'],
+        files: ['src/runtime/net/transport.ts'],
         rules: { 'no-restricted-syntax': syntax({ allow: ['rawConnection'] }) },
     },
     {
-        files: ['src/lib/tabStorage.ts'],
+        files: ['src/runtime/session/tabStorage.ts'],
         rules: { 'no-restricted-syntax': syntax({ allow: ['storage'] }) },
     },
 

@@ -259,7 +259,7 @@ import {
     TargetedOfferEventMessage,
     TargetedOfferNotFoundEventMessage,
     ThumbnailStatusMessage,
-    TradeOpenFailedEventPaserMessage,
+    TradingOpenFailedEventMessage,
     TradeSilverFeeMessage,
     TradeSilverSetMessage,
     TradingAcceptEventMessage,
@@ -471,7 +471,7 @@ export const GetIncomingPackets = () => {
         [IncomingHeader.PetRemovedFromInventoryMessage]:
             PetRemovedFromInventoryEventMessage,
         [IncomingHeader.CreditBalanceMessage]: CreditBalanceEventMessage,
-        [IncomingHeader.TradeOpenFailedMessage]: TradeOpenFailedEventPaserMessage,
+        [IncomingHeader.TradeOpenFailedMessage]: TradingOpenFailedEventMessage,
         [IncomingHeader.TradeSilverFeeMessage]: TradeSilverFeeMessage,
         [IncomingHeader.TradeSilverSetMessage]: TradeSilverSetMessage,
         [IncomingHeader.TradingAcceptMessage]: TradingAcceptEventMessage,

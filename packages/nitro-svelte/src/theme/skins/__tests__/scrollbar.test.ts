@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { themeVariables } from '../../selection';
+import { themeVariables } from '#base/theme/selection';
 import { SCROLLBAR_SKINS, scrollbarBindings, scrollbarVariables } from '../scrollbar';
 
 describe('scrollbar theme inheritance', () => {

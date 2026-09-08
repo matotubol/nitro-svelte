@@ -1,7 +1,7 @@
 import { NitroLogger } from '@nitrodevco/nitro-api';
 
 /*
- * Lifetime scopes — see CLAUDE.md "Lifetime scopes" for who owns what. Children
+ * Lifetime scopes — see CONTRIBUTION.md "Lifetime and ownership" for who owns what. Children
  * reset before their parent's own callbacks run. Register from a state class
  * constructor: `connectionScope.onReset(() => this.reset())`.
  */
@@ -34,7 +34,3 @@ export class Scope {
         }
     }
 }
-
-export const appScope = new Scope('app');
-export const connectionScope = new Scope('connection', appScope);
-export const roomScope = new Scope('room', connectionScope);

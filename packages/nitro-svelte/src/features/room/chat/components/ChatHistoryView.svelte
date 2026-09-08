@@ -1,7 +1,7 @@
 <script lang="ts">
     import { NitroLogger } from '@nitrodevco/nitro-api';
     import { tick, untrack } from 'svelte';
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
     import RegionButton from '#base/ui/controls/RegionButton.svelte';
     import { chat } from '../chat.state.svelte';

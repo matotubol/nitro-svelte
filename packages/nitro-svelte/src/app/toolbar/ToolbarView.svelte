@@ -3,9 +3,9 @@
     import Border from '#base/ui/surfaces/Border.svelte';
     import { chatDock, TOOLBAR_LAYOUT } from './toolbarLayout';
 
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { user } from '#base/core/user/user.state.svelte';
-    import { windows } from '#base/core/windows.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { user } from '#base/features/user/api';
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
     import { onDismiss } from '#base/lib/onDismiss.svelte';
     import AvatarImage from '#base/ui/avatar/AvatarImage.svelte';
 

@@ -5,9 +5,9 @@
     import { AvatarGenderType, RoomObjectUserType } from '@nitrodevco/nitro-api';
     import '../../src/features/room/chat/chatBubbleStyles.css';
     import RoomSettingsView from '../../src/features/navigator/RoomSettingsView.svelte';
-    import { roomSettings } from '../../src/core/room/roomSettings.state.svelte';
-    import { windows } from '../../src/core/windows.state.svelte';
-    import { socket } from '../../src/core/net/socket.svelte';
+    import { roomSettings } from '../../src/features/navigator/settings/roomSettings.state.svelte';
+    import { windows } from '../../src/runtime/windows/windows.state.svelte';
+    import { socket } from '../../src/runtime/net/socket.svelte';
     import {
         GetRoomSettingsComposer,
         SaveRoomSettingsComposer,

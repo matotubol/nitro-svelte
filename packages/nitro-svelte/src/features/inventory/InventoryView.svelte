@@ -1,9 +1,16 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { windows } from '#base/core/windows.state.svelte';
+    import type { Snippet } from 'svelte';
+    import { trading } from '#base/features/room/api';
+    const {
+        extension,
+        extensionHeight = 0,
+    }: { extension?: Snippet; extensionHeight?: number } = $props();
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
     import Button from '#base/ui/controls/Button.svelte';
     import TabStrip from '#base/ui/controls/TabStrip.svelte';
     import { regionStyle } from '#base/ui/layout/layout';
+    import type { LayoutRegion } from '#base/ui/layout/layout';
     import { inventoryLayout as layout } from './layouts/inventoryLayout';
     import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
 
@@ -11,6 +18,14 @@
     import InventoryFurniFilters from './components/InventoryFurniFilters.svelte';
     import InventoryFurniGrid from './components/InventoryFurniGrid.svelte';
     import InventoryFurniPreview from './components/InventoryFurniPreview.svelte';
+    // InventoryMainView.disableScaling resets to the source frame minimum before
+    // inserting the trading subview. Stretching content loses the same height.
+    const baseHeight = $derived(
+        extensionHeight > 0 ? layout.minimumHeight : layout.height,
+    );
+    const contraction = $derived(layout.height - baseHeight);
+    const stretchRegion = (region: LayoutRegion) =>
+        regionStyle(layout, { ...region, height: region.height - contraction });
 
     /*
      * `HabboInventory.checkCategoryInitilization`: opening the strip loads it once, and
@@ -39,13 +54,21 @@
     initialY={90}
     variant={3}
     width={layout.width}
-    height={layout.height}
+    height={baseHeight + extensionHeight}
+    onclose={() => {
+        if (trading.active) trading.cancel();
+        else trading.reset();
+        windows.hide('inventory');
+    }}
     contentHorizontalInset={layout.margins.left}
     contentTopInset={layout.margins.top}
     contentBottomInset={layout.margins.bottom}
     contentClass="text-black text-[12px]"
 >
-    <div class="relative h-full w-full">
+    <div
+        class="relative w-full shrink-0"
+        style:height="{baseHeight - layout.margins.top - layout.margins.bottom}px"
+    >
         <TabStrip
             tabs={[{ id: 'furni', label: i18n.t('inventory.furni', 'Furniture') }]}
             selected="furni"
@@ -103,17 +126,18 @@
                 </Button>
             </div>
         {:else}
-            <div style={regionStyle(layout, layout.regions.contentArea)}>
+            <div style={stretchRegion(layout.regions.contentArea)}>
                 <div style={regionStyle(layout, layout.regions.options_container)}>
                     <InventoryFurniFilters />
                 </div>
-                <div style={regionStyle(layout, layout.regions.grid_container)}>
+                <div style={stretchRegion(layout.regions.grid_container)}>
                     <InventoryFurniGrid />
                 </div>
-                <div style={regionStyle(layout, layout.regions.preview_container)}>
+                <div style={stretchRegion(layout.regions.preview_container)}>
                     <InventoryFurniPreview />
                 </div>
             </div>
         {/if}
     </div>
+    {@render extension?.()}
 </FloatingPanel>

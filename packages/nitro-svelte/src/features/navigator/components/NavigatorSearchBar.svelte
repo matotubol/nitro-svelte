@@ -1,7 +1,7 @@
 <script lang="ts">
     import { NavigatorSearchFilterType } from '@nitrodevco/nitro-api';
 
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import Button from '#base/ui/controls/Button.svelte';
     import SearchInput from '#base/ui/controls/SearchInput.svelte';
 
@@ -48,7 +48,7 @@
 
 <div class="relative h-full">
     <select
-        class="absolute top-[10px] left-1 h-6 w-[116px] shrink-0 rounded border border-[#999] bg-white py-0 pr-5 pl-1 text-style-u-regular text-black"
+        class="text-style-u-regular absolute top-[10px] left-1 h-6 w-[116px] shrink-0 rounded border border-[#999] bg-white py-0 pr-5 pl-1 text-black"
         aria-label={i18n.t('navigator.filter.anything', 'Anything')}
         value={type}
         onchange={changeType}
@@ -86,4 +86,3 @@
         </Button>
     {/if}
 </div>
-

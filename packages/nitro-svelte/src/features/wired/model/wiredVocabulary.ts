@@ -117,7 +117,12 @@ const FIELD_KINDS: readonly string[] = [
     'NodeList',
 ];
 
-export const SUBJECT_FORMS: readonly WiredSubjectForm[] = ['binding', 'furni', 'tiles', 'definition'];
+export const SUBJECT_FORMS: readonly WiredSubjectForm[] = [
+    'binding',
+    'furni',
+    'tiles',
+    'definition',
+];
 
 export const NODE_KINDS: readonly WiredNodeKind[] = [
     'Trigger',
@@ -173,7 +178,11 @@ const readSubjectForms = (raw: unknown): WiredSubjectForm[] => {
     for (const raw_form of asStrings(raw)) {
         const form = raw_form.toLowerCase();
         const known: WiredSubjectForm | undefined =
-            form === 'tile' ? 'tiles' : (SUBJECT_FORMS as readonly string[]).includes(form) ? (form as WiredSubjectForm) : undefined;
+            form === 'tile'
+                ? 'tiles'
+                : (SUBJECT_FORMS as readonly string[]).includes(form)
+                  ? (form as WiredSubjectForm)
+                  : undefined;
 
         if (known && !forms.includes(known)) forms.push(known);
     }
@@ -241,8 +250,13 @@ const readNodeType = (
         ports: asStrings(record?.ports),
         produces: produces
             .map(readProduced)
-            .filter((binding): binding is WiredProducedBinding => binding !== undefined),
-        fields: [...readFields(record?.fields, false), ...(commonFields[nodeKind] ?? [])],
+            .filter(
+                (binding): binding is WiredProducedBinding => binding !== undefined,
+            ),
+        fields: [
+            ...readFields(record?.fields, false),
+            ...(commonFields[nodeKind] ?? []),
+        ],
     };
 };
 

@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { roomSettings } from '#base/core/room/roomSettings.state.svelte';
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { roomSettings } from './settings/roomSettings.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
     import NavigatorRoomSettings from './components/NavigatorRoomSettings.svelte';
     import { roomSettingsLayout } from './roomSettingsLayout.generated';

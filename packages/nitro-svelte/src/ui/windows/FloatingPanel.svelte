@@ -3,11 +3,11 @@
     import { on } from 'svelte/events';
     import { startPanelDrag } from '#base/lib/panelDrag';
 
-    import type { WindowName } from '#base/core/windows.state.svelte';
-    import { windows } from '#base/core/windows.state.svelte';
+    import type { WindowName } from '#base/runtime/windows/windows.state.svelte';
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
     import { type SkinSelection, themeVariables } from '#base/theme/selection';
     import { FRAME_SKINS } from '#base/theme/skins/surface';
-    import NineSlice from '../surfaces/NineSlice.svelte';
+    import NineSlice from '#base/ui/surfaces/NineSlice.svelte';
 
     /*
      * The one window chrome: a draggable header, a close button, the stack order from the

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import RegionButton from '#base/ui/controls/RegionButton.svelte';
     import Border from '#base/ui/surfaces/Border.svelte';
     import { skinTintMatrix } from '#base/theme/skins/surface';

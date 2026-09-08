@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { config } from '#base/core/config.state.svelte';
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { config } from '#base/runtime/config/config.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { catalog } from '../catalog.state.svelte';
     const teaser = $derived(catalog.activePage?.imageDatas[1]);
     const teaserUrl = $derived(

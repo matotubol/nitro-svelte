@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
     import type { WiredFamily } from '../model/wiredFamily';
     import { FAMILY_STYLES, familyOfKind } from '../model/wiredFamily';
@@ -29,12 +29,17 @@
     const { items, end, family }: Props = $props();
 
     const isGroup = (key: string): boolean =>
-        wired.nodeType(wired.node(key)?.type ?? '')?.fields.some(field => field.kind === 'NodeList') ?? false;
+        wired
+            .nodeType(wired.node(key)?.type ?? '')
+            ?.fields.some(field => field.kind === 'NodeList') ?? false;
 
     const hasBranch = (key: string): boolean => {
         const node = wired.node(key);
 
-        return node !== undefined && branchPort(wired.typeInfo(node.type).ports) !== undefined;
+        return (
+            node !== undefined &&
+            branchPort(wired.typeInfo(node.type).ports) !== undefined
+        );
     };
 
     /** The tab the chooser opens on after a block: the block's own family, a pause counting as an effect. */
@@ -47,15 +52,29 @@
 
     // inside a group only checks land, so the insert after a member stays a check
     const insertAfter = (key: string) =>
-        wired.startAdd({ at: 'after', key }, family === 'check' ? 'check' : familyAfter(key));
+        wired.startAdd(
+            { at: 'after', key },
+            family === 'check' ? 'check' : familyAfter(key),
+        );
 
     const footLabel = $derived(
-        family === 'check' ? i18n.t(FAMILY_STYLES.check.addKey, FAMILY_STYLES.check.addLabel) : i18n.t('wired.add.step', 'Add a step'),
+        family === 'check'
+            ? i18n.t(FAMILY_STYLES.check.addKey, FAMILY_STYLES.check.addLabel)
+            : i18n.t('wired.add.step', 'Add a step'),
     );
 </script>
 
 {#each items as item, index (item.key)}
-    <WiredNodeTile nodeKey={item.key} continued={continuesRun(items, index, key => wired.node(key), wired.typeInfo, isGroup)} />
+    <WiredNodeTile
+        nodeKey={item.key}
+        continued={continuesRun(
+            items,
+            index,
+            key => wired.node(key),
+            wired.typeInfo,
+            isGroup,
+        )}
+    />
 
     {#if item.members.length > 0 || isGroup(item.key)}
         <WiredNestBox kind="members" owner={item} />
@@ -67,7 +86,8 @@
         <div class="otherwise-slot">
             <WiredAddSlot
                 label={i18n.t('wired.otherwise', 'Otherwise')}
-                onclick={() => wired.startAdd({ at: 'otherwise', ownerKey: item.key }, 'effect')}
+                onclick={() =>
+                    wired.startAdd({ at: 'otherwise', ownerKey: item.key }, 'effect')}
             />
         </div>
     {/if}

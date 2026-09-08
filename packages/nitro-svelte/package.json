@@ -8,12 +8,14 @@
         "check": "svelte-check --tsconfig ./tsconfig.json",
         "typecheck": "svelte-check --tsconfig ./tsconfig.json",
         "test": "vitest run && bun run layouts:test && bun run layouts:check",
-        "layouts:import": "bun scripts/layouts/importLayouts.ts && bun scripts/layouts/importCatalogShell.ts && bun scripts/layouts/importNavigator.ts && bun scripts/layouts/importRoomCreator.ts && bun scripts/layouts/importInventory.ts && bun scripts/layouts/importAvatarMenu.ts && bun scripts/layouts/importFriendBar.ts && bun scripts/layouts/importFriendBarAlert.ts && bun scripts/layouts/importAvatarEditor.ts && bun scripts/layouts/importClothing.ts && bun scripts/layouts/importRoomTools.ts && bun scripts/layouts/importRoomSettings.ts",
-        "layouts:check": "bun scripts/layouts/importLayouts.ts --check && bun scripts/layouts/importCatalogShell.ts --check && bun scripts/layouts/importNavigator.ts --check && bun scripts/layouts/importRoomCreator.ts --check && bun scripts/layouts/importInventory.ts --check && bun scripts/layouts/importAvatarMenu.ts --check && bun scripts/layouts/importFriendBar.ts --check && bun scripts/layouts/importFriendBarAlert.ts --check && bun scripts/layouts/importAvatarEditor.ts --check && bun scripts/layouts/importClothing.ts --check && bun scripts/layouts/importRoomTools.ts --check && bun scripts/layouts/importRoomSettings.ts --check",
+        "layouts:import": "bun scripts/layouts/importLayouts.ts && bun scripts/layouts/importCatalogShell.ts && bun scripts/layouts/importNavigator.ts && bun scripts/layouts/importRoomCreator.ts && bun scripts/layouts/importInventory.ts && bun scripts/layouts/importAvatarMenu.ts && bun scripts/layouts/importFriendBar.ts && bun scripts/layouts/importFriendBarAlert.ts && bun scripts/layouts/importAvatarEditor.ts && bun scripts/layouts/importClothing.ts && bun scripts/layouts/importRoomTools.ts && bun scripts/layouts/importRoomSettings.ts && bun scripts/layouts/importTrading.ts",
+        "layouts:check": "bun scripts/layouts/importLayouts.ts --check && bun scripts/layouts/importCatalogShell.ts --check && bun scripts/layouts/importNavigator.ts --check && bun scripts/layouts/importRoomCreator.ts --check && bun scripts/layouts/importInventory.ts --check && bun scripts/layouts/importAvatarMenu.ts --check && bun scripts/layouts/importFriendBar.ts --check && bun scripts/layouts/importFriendBarAlert.ts --check && bun scripts/layouts/importAvatarEditor.ts --check && bun scripts/layouts/importClothing.ts --check && bun scripts/layouts/importRoomTools.ts --check && bun scripts/layouts/importRoomSettings.ts --check && bun scripts/layouts/importTrading.ts --check",
         "layouts:test": "bun test scripts/layouts/__tests__",
-        "lint": "bun run lint:rules && eslint src",
+        "lint": "bun run format:check && bun run lint:rules && eslint src",
         "lint:rules": "bun test scripts/eslint/__tests__",
-        "contract": "node ../../scripts/contract.mjs"
+        "contract": "node ../../scripts/contract.mjs",
+        "format": "node scripts/format.mjs --write",
+        "format:check": "node scripts/format.mjs"
     },
     "dependencies": {
         "@nitrodevco/nitro-api": "workspace:*",

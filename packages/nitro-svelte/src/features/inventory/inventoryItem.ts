@@ -7,7 +7,7 @@ import type { IFurnitureListItem } from '@nitrodevco/nitro-packets';
 
 /*
  * One piece of furniture the player owns, in the shape the strip actually reads. The
- * wire record stops at the handler (CLAUDE.md, "Adding a packet flow" step 2): a
+ * wire record stops at the handler (CONTRIBUTION.md, "How Svelte and packets fit together"): a
  * protocol field the inventory never looks at cannot leak into a view from here.
  *
  * `stuffData` is the exception that stays: it is an engine value (nitro-api), not a

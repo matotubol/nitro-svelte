@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
     import { FAMILY_STYLES } from '../model/wiredFamily';
     import type { WiredShapeItem } from '../model/wiredLayout';
@@ -19,7 +19,9 @@
     const { kind, owner }: Props = $props();
 
     const ownerType = $derived(wired.nodeType(wired.node(owner.key)?.type ?? ''));
-    const colour = $derived(kind === 'members' ? FAMILY_STYLES.check.colour : '#e0523e');
+    const colour = $derived(
+        kind === 'members' ? FAMILY_STYLES.check.colour : '#e0523e',
+    );
     const heading = $derived(
         kind === 'members'
             ? i18n.t(ownerType?.titleKey ?? '', ownerType?.title ?? '')
@@ -30,9 +32,17 @@
 <div class="box" style:border-left-color={colour}>
     <span class="heading" style:color={colour}>{heading}</span>
     {#if kind === 'members'}
-        <WiredScriptItems items={owner.members} end={{ at: 'member', groupKey: owner.key }} family="check" />
+        <WiredScriptItems
+            items={owner.members}
+            end={{ at: 'member', groupKey: owner.key }}
+            family="check"
+        />
     {:else}
-        <WiredScriptItems items={owner.otherwise} end={{ at: 'otherwise', ownerKey: owner.key }} family="effect" />
+        <WiredScriptItems
+            items={owner.otherwise}
+            end={{ at: 'otherwise', ownerKey: owner.key }}
+            family="effect"
+        />
     {/if}
 </div>
 

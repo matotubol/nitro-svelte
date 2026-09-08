@@ -3,15 +3,17 @@
     import { onMount } from 'svelte';
     import { on } from 'svelte/events';
 
-    import { boot } from '#base/core/boot/boot.svelte';
-    import { room } from '#base/core/room/room.state.svelte';
-    import { socket } from '#base/core/net/socket.svelte';
+    import { boot } from '#base/runtime/boot/boot.svelte';
+    import { room } from '#base/features/room/api';
+    import { socket } from '#base/runtime/net/socket.svelte';
 
-    import LoadingScreen from './app/LoadingScreen.svelte';
-    import MainView from './app/MainView.svelte';
+    import LoadingScreen from '#base/app/LoadingScreen.svelte';
+    import MainView from '#base/app/MainView.svelte';
 
     onMount(() => {
-        boot.start().catch(err => NitroLogger.error('Boot failed', err));
+        boot.start(() => room.armInitialEntry()).catch(err =>
+            NitroLogger.error('Boot failed', err),
+        );
     });
 
     /*

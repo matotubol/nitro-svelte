@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { friends } from '#base/core/friends/friends.state.svelte';
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { friends } from '#base/features/friends/api';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import NineSlice from '#base/ui/surfaces/NineSlice.svelte';
     import RegionButton from '#base/ui/controls/RegionButton.svelte';
     import { FRIEND_BAR_SKIN } from './friendBarSkin';

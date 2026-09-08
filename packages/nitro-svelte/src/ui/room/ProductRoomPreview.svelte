@@ -6,8 +6,8 @@
         ProductPreviewContent,
         PreviewAvatarAction,
     } from '@nitrodevco/nitro-renderer';
-    import { boot } from '#base/core/boot/boot.svelte';
-    import { createProductPreview } from '#base/core/stage/productPreview';
+    import { boot } from '#base/runtime/boot/boot.svelte';
+    import { createProductPreview } from '#base/runtime/stage/productPreview';
     import Button from '#base/ui/controls/Button.svelte';
     import RegionButton from '#base/ui/controls/RegionButton.svelte';
     import { regionStyle } from '#base/ui/layout/layout';

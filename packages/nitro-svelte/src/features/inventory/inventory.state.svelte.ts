@@ -9,12 +9,12 @@ import {
     RequestFurniInventoryWhenNotInRoomComposer,
 } from '@nitrodevco/nitro-packets';
 
-import { furniData } from '#base/core/furniData.state.svelte';
-import { socket } from '#base/core/net/socket.svelte';
-import { room } from '#base/core/room/room.state.svelte';
-import { roomBuild } from '#base/core/room/roomBuild.state.svelte';
-import { windows } from '#base/core/windows.state.svelte';
-import { connectionScope, roomScope } from '#base/lib/Scope';
+import { furniData } from '#base/runtime/assets/furniData.state.svelte';
+import { socket } from '#base/runtime/net/socket.svelte';
+import { room, trading } from '#base/features/room/api';
+import { roomBuild } from '#base/features/room/api';
+import { windows } from '#base/runtime/windows/windows.state.svelte';
+import { connectionScope, roomScope } from '#base/runtime/session/scopes';
 
 import {
     inventoryTypeFilters,
@@ -50,7 +50,7 @@ import {
  *
  * The singleton outlives the window: closing the strip drops its subscriptions (they are
  * registered by handlers, not here) and keeps every item, so reopening is instant. The
- * wire bridge is registered in features/background.svelte.ts rather than by the view,
+ * wire bridge is registered in app/session/registerSession.svelte.ts rather than by the view,
  * because the run continues — and items keep arriving — while the window is hidden.
  */
 export class InventoryState {
@@ -138,8 +138,25 @@ export class InventoryState {
     );
 
     readonly canPlace: boolean = $derived(
-        this.placementError === FurniturePlacementError.None,
+        !trading.active && this.placementError === FurniturePlacementError.None,
     );
+
+    readonly tradeableSelection: readonly InventoryItem[] = $derived(
+        (this.selectedGroup?.items ?? []).filter(
+            item => item.flatId <= 0 && !item.isRented && trading.canOffer(item),
+        ),
+    );
+
+    offerSelected(quantity = 1): boolean {
+        if (!Number.isSafeInteger(quantity) || quantity < 1) return false;
+        const items = this.isPhotoGroup
+            ? this.tradeableSelection.filter(
+                  item => item.itemId === this.previewItem?.itemId,
+              )
+            : this.tradeableSelection;
+        if (quantity > items.length) return false;
+        return trading.offer(items.slice(-quantity));
+    }
 
     // ---- actions: loading ----
 
@@ -254,6 +271,7 @@ export class InventoryState {
      * ghost is dropped on a tile, from the build policy's commit path.
      */
     place(): FurniturePlacementError {
+        if (trading.active) return FurniturePlacementError.NoPermission;
         const item = this.nextPlaceable;
         const error = this.placementError;
 

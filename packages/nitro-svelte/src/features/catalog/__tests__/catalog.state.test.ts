@@ -4,12 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { observeCatalogContent } from './catalogHandlersHarness.svelte';
 
-import { socket } from '#base/core/net/socket.svelte';
-import { windows } from '#base/core/windows.state.svelte';
-import { user } from '#base/core/user/user.state.svelte';
-import { catalogNavigation } from '#base/core/catalogNavigation.state.svelte';
-import { wallet } from '#base/core/user/wallet.state.svelte';
-import { connectionScope } from '#base/lib/Scope';
+import { socket } from '#base/runtime/net/socket.svelte';
+import { windows } from '#base/runtime/windows/windows.state.svelte';
+import { user } from '#base/features/user/user.state.svelte';
+import { catalogNavigation } from '#base/features/catalog/catalogNavigation.state.svelte';
+import { wallet } from '#base/features/user/wallet.state.svelte';
+import { connectionScope } from '#base/runtime/session/scopes';
 
 import { catalog } from '../catalog.state.svelte';
 import type { CatalogTree } from '../catalogNode';
@@ -554,7 +554,6 @@ describe('catalog foundation navigation', () => {
     });
 });
 
-
 it('updates the content header reactively between pending page requests', () => {
     const observed: (number | undefined)[] = [];
     const dispose = observeCatalogContent(pageId => observed.push(pageId));
@@ -564,5 +563,7 @@ it('updates the content header reactively between pending page requests', () => 
         catalog.openPageById(5);
         flushSync();
         expect(observed).toEqual([3, 5]);
-    } finally { dispose(); }
+    } finally {
+        dispose();
+    }
 });

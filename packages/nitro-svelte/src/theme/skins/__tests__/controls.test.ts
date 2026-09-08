@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { resolveSkinState, SKINS, skinBindings, skinVariables } from '../controls';
-import { themeVariables } from '../../selection';
+import { themeVariables } from '#base/theme/selection';
 
 describe('skin interaction resolution', () => {
     it('uses the original shiny artwork and white caption for thick button style 6', () => {

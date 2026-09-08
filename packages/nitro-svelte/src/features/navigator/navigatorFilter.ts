@@ -1,4 +1,7 @@
-import { NAVIGATOR_FILTER_PREFIX, NavigatorSearchFilterType } from '@nitrodevco/nitro-api';
+import {
+    NAVIGATOR_FILTER_PREFIX,
+    NavigatorSearchFilterType,
+} from '@nitrodevco/nitro-api';
 
 /*
  * The server echoes the running filter back as one string, so the dropdown and the text
@@ -19,7 +22,8 @@ export const splitNavigatorFilter = (
     for (const type of PREFIXED_TYPES) {
         const prefix = NAVIGATOR_FILTER_PREFIX[type];
 
-        if (filteringData.startsWith(prefix)) return [type, filteringData.slice(prefix.length)];
+        if (filteringData.startsWith(prefix))
+            return [type, filteringData.slice(prefix.length)];
     }
 
     return [NavigatorSearchFilterType.Anything, filteringData];
@@ -28,4 +32,5 @@ export const splitNavigatorFilter = (
 export const joinNavigatorFilter = (
     filterType: NavigatorSearchFilterType,
     filterText: string,
-): string => (filterText.length ? NAVIGATOR_FILTER_PREFIX[filterType] + filterText : '');
+): string =>
+    filterText.length ? NAVIGATOR_FILTER_PREFIX[filterType] + filterText : '';

@@ -1,8 +1,8 @@
-import { i18n } from '#base/core/i18n.state.svelte';
+import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 import {
     ACTIVITY_POINT_TYPE_DIAMONDS,
     ACTIVITY_POINT_TYPE_DUCKETS,
-} from '#base/core/user/wallet.state.svelte';
+} from '#base/features/user/api';
 
 import type { CatalogCurrency } from './catalogPrice';
 

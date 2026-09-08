@@ -38,7 +38,9 @@ export const onDismiss = (
             dismiss('escape');
         };
 
-        const offPointerDown = on(document, 'pointerdown', handlePointerDown, { capture: true });
+        const offPointerDown = on(document, 'pointerdown', handlePointerDown, {
+            capture: true,
+        });
         const offKeyDown = on(document, 'keydown', handleKeyDown);
 
         return () => {

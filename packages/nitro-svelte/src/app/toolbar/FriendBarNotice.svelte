@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { friends } from '#base/core/friends/friends.state.svelte';
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { windows } from '#base/core/windows.state.svelte';
+    import { friends } from '#base/features/friends/api';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
     import { startPanelDrag } from '#base/lib/panelDrag';
     import { FRAME_SKINS } from '#base/theme/skins/surface';
     import Button from '#base/ui/controls/Button.svelte';

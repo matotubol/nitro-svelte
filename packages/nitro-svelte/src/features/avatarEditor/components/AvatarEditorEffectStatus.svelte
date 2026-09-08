@@ -1,6 +1,6 @@
 <script lang="ts">
     import { TimerBag } from '#base/lib/TimerBag';
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { regionStyle } from '#base/ui/layout/layout';
     import { avatarEditor as editor } from '../avatarEditor.state.svelte';
     import { avatarEditorLayout as layout } from '../avatarEditorLayout.generated';

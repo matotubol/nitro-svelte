@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { furniData } from '#base/core/furniData.state.svelte';
-    import { furnitureIconUrl } from '#base/core/stage/furnitureIcon';
-    import Border from '#base/ui/surfaces/Border.svelte';
+    import { furniData } from '#base/runtime/assets/furniData.state.svelte';
+    import { furnitureIconUrl } from '#base/runtime/stage/furnitureIcon';
+    import ItemTile from '#base/ui/surfaces/ItemTile.svelte';
     import Tooltip from '#base/ui/overlays/Tooltip.svelte';
 
     import { inventory } from '../inventory.state.svelte';
@@ -50,29 +50,12 @@
         aria-label={groupName(group)}
         onclick={() => inventory.select(group.groupId)}
     >
-        <Border
-            variant={5}
+        <ItemTile
+            size={42}
+            {iconUrl}
+            count={group.items.length}
+            selected={isSelected}
             tint={group.hasUnseenItems ? '#9ccb65' : '#cacaca'}
-            class="absolute top-px left-px grid size-[40px] place-items-center overflow-hidden"
-        >
-            {#if iconUrl}<img
-                    src={iconUrl}
-                    alt=""
-                    class="max-h-none max-w-none [image-rendering:pixelated]"
-                />{/if}
-        </Border>
-        {#if group.items.length > 1}
-            <span
-                class="absolute top-[3px] right-[2px] border border-[#2f6982] bg-white px-px text-[10px] leading-[12px] text-[#2f6982]"
-                >{group.items.length}</span
-            >
-        {/if}
-        {#if isSelected}
-            <img
-                src="/assets/images/layouts/inventory_thumb_selected_outline.png"
-                alt=""
-                class="pointer-events-none absolute inset-0 size-[42px] [image-rendering:pixelated]"
-            />
-        {/if}
+        />
     </button>
 </Tooltip>

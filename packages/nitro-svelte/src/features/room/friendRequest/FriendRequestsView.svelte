@@ -1,8 +1,8 @@
 <script lang="ts">
     import { RoomObjectUserType } from '@nitrodevco/nitro-api';
-    import { friends } from '#base/core/friends/friends.state.svelte';
-    import { user } from '#base/core/user/user.state.svelte';
-    import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
+    import { friends } from '#base/features/friends/api';
+    import { user } from '#base/features/user/api';
+    import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
     import RoomObjectMenuAnchor from '#base/ui/room/RoomObjectMenuAnchor.svelte';
     import FriendRequestBubble from './components/FriendRequestBubble.svelte';
     let dismissed: readonly number[] = $state.raw([]);

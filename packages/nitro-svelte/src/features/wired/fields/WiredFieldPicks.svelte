@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
     import { pickedMemberLabel } from '../model/wiredFurniLabel';
     import { holdsOne, pickFormsOf } from '../model/wiredPickFields';
@@ -23,30 +23,65 @@
 
     const forms = $derived(pickFormsOf(field));
     const single = $derived(holdsOne(field));
-    const list = $derived(Array.isArray(value) ? (value as unknown[]) : value === undefined ? [] : [value]);
+    const list = $derived(
+        Array.isArray(value)
+            ? (value as unknown[])
+            : value === undefined
+              ? []
+              : [value],
+    );
 
     const members = $derived(
         list.map((member, index): WiredPickMember => {
             const key = String(index);
-            const record = typeof member === 'object' && member !== null ? (member as Record<string, unknown>) : undefined;
+            const record =
+                typeof member === 'object' && member !== null
+                    ? (member as Record<string, unknown>)
+                    : undefined;
 
             switch (field.kind) {
                 case 'Furni':
                     // a single furni is stored by id alone, which names nothing the room is not asked for
-                    return { key, name: i18n.t('wired.pick.onepiece', 'One piece'), iconUrl: undefined, hover: typeof member === 'number' ? { objectId: member } : undefined };
+                    return {
+                        key,
+                        name: i18n.t('wired.pick.onepiece', 'One piece'),
+                        iconUrl: undefined,
+                        hover:
+                            typeof member === 'number'
+                                ? { objectId: member }
+                                : undefined,
+                    };
                 case 'FurniDefinition': {
                     const label = pickedMemberLabel('definition', member);
 
-                    return { key, name: i18n.t('wired.pick.every', 'Every %name%', { name: label.name }), iconUrl: label.iconUrl, hover: undefined };
+                    return {
+                        key,
+                        name: i18n.t('wired.pick.every', 'Every %name%', {
+                            name: label.name,
+                        }),
+                        iconUrl: label.iconUrl,
+                        hover: undefined,
+                    };
                 }
                 case 'TileSet':
                     return {
                         key,
                         ...pickedMemberLabel('tiles', member),
-                        hover: typeof record?.x === 'number' && typeof record.y === 'number' ? { tile: { x: record.x, y: record.y } } : undefined,
+                        hover:
+                            typeof record?.x === 'number' &&
+                            typeof record.y === 'number'
+                                ? { tile: { x: record.x, y: record.y } }
+                                : undefined,
                     };
                 default:
-                    return { key, ...pickedMemberLabel('furni', member), hover: typeof record?.furniId === 'number' ? { objectId: record.furniId } : undefined };
+                    return {
+                        key,
+                        ...pickedMemberLabel('furni', member),
+                        hover:
+                            typeof record?.furniId === 'number'
+                                ? { objectId: record.furniId }
+                                : undefined,
+                    };
             }
         }),
     );
@@ -62,4 +97,10 @@
     };
 </script>
 
-<WiredPickControl {instance} fieldName={field.name} {forms} {members} onremove={removeAt} />
+<WiredPickControl
+    {instance}
+    fieldName={field.name}
+    {forms}
+    {members}
+    onremove={removeAt}
+/>

@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import { BinaryReader, BinaryWriter, EvaWireDataWrapper, ParseUtf8 } from '@nitrodevco/nitro-api';
+import {
+    BinaryReader,
+    BinaryWriter,
+    EvaWireDataWrapper,
+    ParseUtf8,
+} from '@nitrodevco/nitro-api';
 import {
     WiredProgramMessage,
     WiredSaveProgramComposer,
     WiredVocabularyMessage,
 } from '@nitrodevco/nitro-packets';
 
-import { decodePackets, encodePacket } from '#base/core/net/wireCodec';
+import { decodePackets, encodePacket } from '#base/runtime/net/wireCodec';
 
 /*
  * D-E35: a wired JSON document travels as UTF-8 behind an int count on both sides, so it
@@ -20,7 +25,10 @@ const BIG_DOCUMENT = `{"name":"héllo","nodes":[${Array.from({ length: 1200 }, (
 const UTF8 = new TextEncoder().encode(BIG_DOCUMENT);
 
 /** A server frame's body as the client reads it: the header, then whatever the writer put behind it. */
-const wrapperOf = (header: number, write: (writer: BinaryWriter) => void): EvaWireDataWrapper => {
+const wrapperOf = (
+    header: number,
+    write: (writer: BinaryWriter) => void,
+): EvaWireDataWrapper => {
     const writer = new BinaryWriter();
 
     write(writer);
@@ -82,7 +90,11 @@ describe('wired JSON transport', () => {
     it('composes a save as id, version, count and bytes that read back whole', () => {
         const wire = encodePacket(
             4203,
-            new WiredSaveProgramComposer({ programId: 9, expectedVersion: 2, documentJson: BIG_DOCUMENT }).compose(),
+            new WiredSaveProgramComposer({
+                programId: 9,
+                expectedVersion: 2,
+                documentJson: BIG_DOCUMENT,
+            }).compose(),
         );
         const { wrappers, malformed } = decodePackets(wire);
 
@@ -100,7 +112,11 @@ describe('wired JSON transport', () => {
     it('composes an empty document as a zero count', () => {
         const wire = encodePacket(
             4203,
-            new WiredSaveProgramComposer({ programId: 0, expectedVersion: 0, documentJson: '' }).compose(),
+            new WiredSaveProgramComposer({
+                programId: 0,
+                expectedVersion: 0,
+                documentJson: '',
+            }).compose(),
         );
         const [packet] = decodePackets(wire).wrappers;
 

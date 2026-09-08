@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
     import { FAMILY_STYLES } from '../model/wiredFamily';
     import type { WiredProgram } from '../model/wiredLayout';
@@ -20,7 +20,10 @@
 </script>
 
 <div class="script">
-    <section class="triggers" aria-label={i18n.t(FAMILY_STYLES.trigger.labelKey, FAMILY_STYLES.trigger.label)}>
+    <section
+        class="triggers"
+        aria-label={i18n.t(FAMILY_STYLES.trigger.labelKey, FAMILY_STYLES.trigger.label)}
+    >
         {#each program.shape.triggers as key (key)}
             <WiredNodeTile nodeKey={key} />
         {/each}

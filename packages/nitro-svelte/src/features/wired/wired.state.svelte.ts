@@ -21,13 +21,17 @@ import {
     WiredSetVariableComposer,
 } from '@nitrodevco/nitro-packets';
 
-import { socket } from '#base/core/net/socket.svelte';
-import { room } from '#base/core/room/room.state.svelte';
-import type { RoomPickClick, RoomPickField, RoomPickPlan } from '#base/core/room/roomPick.state.svelte';
-import { user } from '#base/core/user/user.state.svelte';
-import { windows } from '#base/core/windows.state.svelte';
-import { connectionScope, roomScope } from '#base/lib/Scope';
-import { readTabValue, writeTabValue } from '#base/lib/tabStorage';
+import { socket } from '#base/runtime/net/socket.svelte';
+import { room } from '#base/features/room/api';
+import type {
+    RoomPickClick,
+    RoomPickField,
+    RoomPickPlan,
+} from '#base/features/room/api';
+import { user } from '#base/features/user/api';
+import { windows } from '#base/runtime/windows/windows.state.svelte';
+import { connectionScope, roomScope } from '#base/runtime/session/scopes';
+import { readTabValue, writeTabValue } from '#base/runtime/session/tabStorage';
 import { TimerBag } from '#base/lib/TimerBag';
 
 import type { WiredNode } from './model/wiredDocument';
@@ -44,12 +48,21 @@ import {
     setOverride,
 } from './model/wiredGraph';
 import type { WiredProgram, WiredTypeInfo } from './model/wiredLayout';
-import { emptyProgram, readProgram, typeInfoOf, writeDocument } from './model/wiredLayout';
+import {
+    emptyProgram,
+    readProgram,
+    typeInfoOf,
+    writeDocument,
+} from './model/wiredLayout';
 import { pickFieldOf, pickFormsOf, valueAfterClick } from './model/wiredPickFields';
 import type { WiredProblem } from './model/wiredValidation';
 import { problemsOf } from './model/wiredValidation';
 import type { WiredNodeType, WiredVocabulary } from './model/wiredVocabulary';
-import { defaultConfig, needsConfiguring, parseVocabulary } from './model/wiredVocabulary';
+import {
+    defaultConfig,
+    needsConfiguring,
+    parseVocabulary,
+} from './model/wiredVocabulary';
 
 /** One row of the room's program list. */
 export type WiredProgramRow = {
@@ -114,7 +127,8 @@ export type WiredRuntimeStatus = {
 };
 
 /** Where the open program stands against the room: what the save strip says (C5). */
-export type WiredSaveState = 'clean' | 'queued' | 'saving' | 'refused' | 'conflict' | 'denied';
+export type WiredSaveState =
+    'clean' | 'queued' | 'saving' | 'refused' | 'conflict' | 'denied';
 
 /** A document the script cannot edit, shown as it is with the reason. */
 export type WiredReadOnly = {
@@ -236,7 +250,8 @@ export class WiredState {
     refusals: WiredRefusal[] = $state.raw([]);
     saveState: WiredSaveState = $state('clean');
     /** somebody else saved the open program over the version on the script (D-W19) */
-    changedBy: { readonly name: string; readonly version: number } | undefined = $state.raw(undefined);
+    changedBy: { readonly name: string; readonly version: number } | undefined =
+        $state.raw(undefined);
 
     /** the panels open beside the editor, oldest first */
     dialogs: WiredDialog[] = $state.raw([]);
@@ -283,7 +298,15 @@ export class WiredState {
 
         if (dialog.kind === 'furni') {
             return {
-                fields: [{ id: ROLES_PIECE_FIELD, forms: ['furni'], furni: dialog.piece ? [{ furniId: dialog.piece.furniId }] : [], tiles: [], definition: undefined }],
+                fields: [
+                    {
+                        id: ROLES_PIECE_FIELD,
+                        forms: ['furni'],
+                        furni: dialog.piece ? [{ furniId: dialog.piece.furniId }] : [],
+                        tiles: [],
+                        definition: undefined,
+                    },
+                ],
                 armed: ROLES_PIECE_FIELD,
             };
         }
@@ -292,7 +315,9 @@ export class WiredState {
 
         const fields = this.pickFieldsOf(dialog);
 
-        return fields.some(field => field.id === armed.field) ? { fields, armed: armed.field } : undefined;
+        return fields.some(field => field.id === armed.field)
+            ? { fields, armed: armed.field }
+            : undefined;
     }
 
     /** Whether a dialog's field is the one the room answers, for the field to show it. */
@@ -343,14 +368,20 @@ export class WiredState {
     /** The messages about one block: the room's refusals first, then what would be refused. */
     problemsAt(key: string): string[] {
         return [
-            ...this.refusals.filter(refusal => refusal.nodeKey === key).map(refusal => refusal.message),
-            ...this.problems.filter(problem => problem.nodeKey === key).map(problem => problem.message),
+            ...this.refusals
+                .filter(refusal => refusal.nodeKey === key)
+                .map(refusal => refusal.message),
+            ...this.problems
+                .filter(problem => problem.nodeKey === key)
+                .map(problem => problem.message),
         ];
     }
 
     /** Whether a block has its dialog open. */
     isEditing(key: string): boolean {
-        return this.dialogs.some(dialog => dialog.kind === 'node' && dialog.key === key);
+        return this.dialogs.some(
+            dialog => dialog.kind === 'node' && dialog.key === key,
+        );
     }
 
     dialog(instance: string): WiredDialog | undefined {
@@ -375,7 +406,9 @@ export class WiredState {
 
     /** What one piece holds under a name, or undefined when nothing was written for it. */
     furniValue(furniId: number, name: string): string | undefined {
-        return this.furniValues.find(row => row.furniId === furniId && row.name === name)?.valueJson;
+        return this.furniValues.find(
+            row => row.furniId === furniId && row.name === name,
+        )?.valueJson;
     }
 
     // ---- what the handlers write ----
@@ -408,10 +441,16 @@ export class WiredState {
         }
 
         // the script always shows a program when the room has one
-        if (!this.open && programs.length > 0 && !denied) this.openProgram(programs[0].id);
+        if (!this.open && programs.length > 0 && !denied)
+            this.openProgram(programs[0].id);
     }
 
-    setProgram(id: number, version: number, documentJson: string, refusals: WiredRefusal[]): void {
+    setProgram(
+        id: number,
+        version: number,
+        documentJson: string,
+        refusals: WiredRefusal[],
+    ): void {
         const document = parseDocument(documentJson);
         const reading = document ? readProgram(document, this.typeInfo) : undefined;
 
@@ -424,7 +463,11 @@ export class WiredState {
                     ? { reason: 'The document is not JSON', name: '', nodes: [] }
                     : reading.ok
                       ? undefined
-                      : { reason: reading.reason, name: reading.name, nodes: reading.nodes },
+                      : {
+                            reason: reading.reason,
+                            name: reading.name,
+                            nodes: reading.nodes,
+                        },
             dirty: false,
         };
 
@@ -435,7 +478,12 @@ export class WiredState {
         this.queued = false;
     }
 
-    setSaveResult(programId: number, version: number, result: WiredSaveResult, refusals: WiredRefusal[]): void {
+    setSaveResult(
+        programId: number,
+        version: number,
+        result: WiredSaveResult,
+        refusals: WiredRefusal[],
+    ): void {
         this.saving = false;
         this.lastSaveAt = Date.now();
 
@@ -472,7 +520,10 @@ export class WiredState {
                 return;
             case WiredSaveResult.VersionMismatch:
                 // quoting the version the answer carried is what makes "keep mine" a legal save
-                this.open = { ...open, serverVersion: version > 0 ? version : open.serverVersion };
+                this.open = {
+                    ...open,
+                    serverVersion: version > 0 ? version : open.serverVersion,
+                };
                 this.saveState = 'conflict';
 
                 return;
@@ -482,7 +533,10 @@ export class WiredState {
 
                 return;
             case WiredSaveResult.Refused:
-                this.open = { ...open, serverVersion: version > 0 ? version : open.serverVersion };
+                this.open = {
+                    ...open,
+                    serverVersion: version > 0 ? version : open.serverVersion,
+                };
                 this.refusals = refusals;
                 this.saveState = 'refused';
 
@@ -493,7 +547,12 @@ export class WiredState {
         }
     }
 
-    setProgramChanged(programId: number, version: number, byPlayerId: number, byName: string): void {
+    setProgramChanged(
+        programId: number,
+        version: number,
+        byPlayerId: number,
+        byName: string,
+    ): void {
         // our own save, announced back to us
         if (byPlayerId === user.info.userId) return;
 
@@ -575,7 +634,9 @@ export class WiredState {
 
     setEnabled(programId: number, enabled: boolean): void {
         // the room re-lists for every editor (S2); the row moves now so the switch does not lag
-        this.programs = this.programs.map(row => (row.id === programId ? { ...row, enabled } : row));
+        this.programs = this.programs.map(row =>
+            row.id === programId ? { ...row, enabled } : row,
+        );
 
         socket.send(new WiredSetProgramEnabledComposer({ programId, enabled }));
     }
@@ -606,7 +667,11 @@ export class WiredState {
 
         const version = this.changedBy?.version ?? open.serverVersion;
 
-        this.open = { ...open, serverVersion: Math.max(version, open.serverVersion), dirty: true };
+        this.open = {
+            ...open,
+            serverVersion: Math.max(version, open.serverVersion),
+            dirty: true,
+        };
         this.changedBy = undefined;
         this.requestSave();
     }
@@ -630,8 +695,15 @@ export class WiredState {
         socket.send(new WiredDeleteVariableComposer({ name }));
     }
 
-    setVariable(name: string, subjectKind: WiredSubjectKind, subjectId: number, valueJson: string): void {
-        socket.send(new WiredSetVariableComposer({ name, subjectKind, subjectId, valueJson }));
+    setVariable(
+        name: string,
+        subjectKind: WiredSubjectKind,
+        subjectId: number,
+        valueJson: string,
+    ): void {
+        socket.send(
+            new WiredSetVariableComposer({ name, subjectKind, subjectId, valueJson }),
+        );
     }
 
     // ---- roles ----
@@ -646,12 +718,17 @@ export class WiredState {
             return;
         }
 
-        this.dialogs = [...this.dialogs, { kind: 'furni', instance: this.instance(), piece: undefined }];
+        this.dialogs = [
+            ...this.dialogs,
+            { kind: 'furni', instance: this.instance(), piece: undefined },
+        ];
     }
 
     /** The piece the roles panel is about; nothing happens while the panel is shut. */
     inspect(piece: WiredPiece): void {
-        this.dialogs = this.dialogs.map(dialog => (dialog.kind === 'furni' ? { ...dialog, piece } : dialog));
+        this.dialogs = this.dialogs.map(dialog =>
+            dialog.kind === 'furni' ? { ...dialog, piece } : dialog,
+        );
     }
 
     /** A piece clicked in the room, named by its object. */
@@ -692,12 +769,18 @@ export class WiredState {
     }
 
     /** The type a piece in the room is drawn as, copied off its handle and the handle dropped (rule 8); undefined when the room does not hold it. */
-    pieceOf(furniId: number, category?: RoomObjectCategoryEnum): WiredPiece | undefined {
+    pieceOf(
+        furniId: number,
+        category?: RoomObjectCategoryEnum,
+    ): WiredPiece | undefined {
         const stage = room.stage;
 
         if (!stage) return undefined;
 
-        const candidates = category === undefined ? [RoomObjectCategoryEnum.Floor, RoomObjectCategoryEnum.Wall] : [category];
+        const candidates =
+            category === undefined
+                ? [RoomObjectCategoryEnum.Floor, RoomObjectCategoryEnum.Wall]
+                : [category];
 
         for (const candidate of candidates) {
             const handle = stage.objects.get(candidate, furniId);
@@ -706,7 +789,10 @@ export class WiredState {
 
             return {
                 furniId,
-                definitionId: handle.getModelValue<number>(RoomObjectVariableEnum.FurnitureTypeId) ?? 0,
+                definitionId:
+                    handle.getModelValue<number>(
+                        RoomObjectVariableEnum.FurnitureTypeId,
+                    ) ?? 0,
                 category: candidate,
             };
         }
@@ -718,7 +804,9 @@ export class WiredState {
 
     /** A block's dialog: the one already open for it comes forward, else a new one opens on its settings. */
     openNodeDialog(key: string): void {
-        const existing = this.dialogs.find(dialog => dialog.kind === 'node' && dialog.key === key);
+        const existing = this.dialogs.find(
+            dialog => dialog.kind === 'node' && dialog.key === key,
+        );
 
         if (existing) {
             windows.bringToFront('wired', existing.instance);
@@ -758,13 +846,22 @@ export class WiredState {
             return;
         }
 
-        this.dialogs = [...this.dialogs, { kind: 'program', instance: this.instance() }];
+        this.dialogs = [
+            ...this.dialogs,
+            { kind: 'program', instance: this.instance() },
+        ];
     }
 
     /** What a dialog's controls hold right now; the program takes it on Save. */
-    setDraft(instance: string, config: Readonly<Record<string, unknown>>, override: boolean): void {
+    setDraft(
+        instance: string,
+        config: Readonly<Record<string, unknown>>,
+        override: boolean,
+    ): void {
         this.dialogs = this.dialogs.map(dialog =>
-            dialog.kind === 'node' && dialog.instance === instance ? { ...dialog, draft: { config, override } } : dialog,
+            dialog.kind === 'node' && dialog.instance === instance
+                ? { ...dialog, draft: { config, override } }
+                : dialog,
         );
     }
 
@@ -773,7 +870,9 @@ export class WiredState {
 
         if (!dialog) return;
 
-        this.dialogs = this.dialogs.filter(candidate => candidate.instance !== instance);
+        this.dialogs = this.dialogs.filter(
+            candidate => candidate.instance !== instance,
+        );
 
         if (this.armed?.instance === instance) this.armed = undefined;
 
@@ -789,22 +888,40 @@ export class WiredState {
         if (!program || dialog?.kind !== 'node') return;
 
         const nodeType = this.nodeType(this.node(dialog.key)?.type ?? '');
-        const config = nodeType ? schemaOnly(dialog.draft.config, nodeType) : dialog.draft.config;
+        const config = nodeType
+            ? schemaOnly(dialog.draft.config, nodeType)
+            : dialog.draft.config;
 
-        this.dialogs = this.dialogs.filter(candidate => candidate.instance !== instance);
+        this.dialogs = this.dialogs.filter(
+            candidate => candidate.instance !== instance,
+        );
 
         if (this.armed?.instance === instance) this.armed = undefined;
 
-        this.commit(setOverride(setConfig(program, dialog.key, config), dialog.key, dialog.draft.override));
+        this.commit(
+            setOverride(
+                setConfig(program, dialog.key, config),
+                dialog.key,
+                dialog.draft.override,
+            ),
+        );
     }
 
     /** A "+" on the script: the chooser, pre-filtered to what lands there. One chooser at a time — a second "+" moves it. */
     startAdd(placement: WiredPlacement, family: WiredFamily): void {
         if (!this.open?.program) return;
 
-        const chooser: WiredDialog = { kind: 'chooser', instance: this.instance(), placement, family };
+        const chooser: WiredDialog = {
+            kind: 'chooser',
+            instance: this.instance(),
+            placement,
+            family,
+        };
 
-        this.dialogs = [...this.dialogs.filter(dialog => dialog.kind !== 'chooser'), chooser];
+        this.dialogs = [
+            ...this.dialogs.filter(dialog => dialog.kind !== 'chooser'),
+            chooser,
+        ];
     }
 
     /**
@@ -818,9 +935,16 @@ export class WiredState {
         if (!open?.program || chooser?.kind !== 'chooser') return;
 
         const key = freshKey(open.program, nodeType.type);
-        const node: WiredNode = { key, type: nodeType.type, override: false, config: defaultConfig(nodeType) };
+        const node: WiredNode = {
+            key,
+            type: nodeType.type,
+            override: false,
+            config: defaultConfig(nodeType),
+        };
         const program = addNode(open.program, node, chooser.placement);
-        const others = this.dialogs.filter(dialog => dialog.instance !== chooser.instance);
+        const others = this.dialogs.filter(
+            dialog => dialog.instance !== chooser.instance,
+        );
 
         if (needsConfiguring(nodeType)) {
             const instance = this.instance();
@@ -855,7 +979,9 @@ export class WiredState {
         const next = removeNode(program, key);
         const kept = next.nodes.map(node => node.key);
 
-        this.dialogs = this.dialogs.filter(dialog => dialog.kind !== 'node' || kept.includes(dialog.key));
+        this.dialogs = this.dialogs.filter(
+            dialog => dialog.kind !== 'node' || kept.includes(dialog.key),
+        );
 
         if (this.armed && !this.dialog(this.armed.instance)) this.armed = undefined;
 
@@ -882,7 +1008,9 @@ export class WiredState {
 
         this.armed = { instance, field };
         this.dialogs = this.dialogs.map(candidate =>
-            candidate.kind === 'node' && candidate.instance === instance ? { ...candidate, armedField: field } : candidate,
+            candidate.kind === 'node' && candidate.instance === instance
+                ? { ...candidate, armedField: field }
+                : candidate,
         );
     }
 
@@ -913,7 +1041,12 @@ export class WiredState {
         const dialog = armed ? this.dialog(armed.instance) : undefined;
 
         if (dialog?.kind === 'furni') {
-            if (click.form === 'furni') this.inspect({ furniId: click.pick.furniId, definitionId: click.pick.definitionId, category: click.pick.category });
+            if (click.form === 'furni')
+                this.inspect({
+                    furniId: click.pick.furniId,
+                    definitionId: click.pick.definitionId,
+                    category: click.pick.category,
+                });
 
             return;
         }
@@ -921,7 +1054,9 @@ export class WiredState {
         // only the armed field is answered; a click for any other names a plan the room no longer holds
         if (dialog?.kind !== 'node' || fieldId !== armed?.field) return;
 
-        const field = this.nodeType(this.node(dialog.key)?.type ?? '')?.fields.find(candidate => candidate.name === fieldId);
+        const field = this.nodeType(this.node(dialog.key)?.type ?? '')?.fields.find(
+            candidate => candidate.name === fieldId,
+        );
 
         if (!field) return;
 
@@ -940,14 +1075,19 @@ export class WiredState {
 
         if (dialog?.kind !== 'node') return;
 
-        const fields = this.nodeType(this.node(dialog.key)?.type ?? '')?.fields.filter(field => pickFormsOf(field).length > 0) ?? [];
+        const fields =
+            this.nodeType(this.node(dialog.key)?.type ?? '')?.fields.filter(
+                field => pickFormsOf(field).length > 0,
+            ) ?? [];
         const first = fields.find(field => !field.advanced) ?? fields.at(0);
 
         if (first) this.arm(instance, first.name);
     }
 
     /** A node dialog's fields as the room lights them: those the room can answer, with what the draft holds. */
-    private pickFieldsOf(dialog: Extract<WiredDialog, { kind: 'node' }>): RoomPickField[] {
+    private pickFieldsOf(
+        dialog: Extract<WiredDialog, { kind: 'node' }>,
+    ): RoomPickField[] {
         const nodeType = this.nodeType(this.node(dialog.key)?.type ?? '');
 
         if (!nodeType) return [];
@@ -973,21 +1113,37 @@ export class WiredState {
         };
 
         return {
-            width: Math.max(MIN_WIDTH, Math.min(wanted.width, Math.max(MIN_WIDTH, screenWidth - 24))),
-            height: Math.max(MIN_HEIGHT, Math.min(wanted.height, Math.max(MIN_HEIGHT, screenHeight - 80))),
+            width: Math.max(
+                MIN_WIDTH,
+                Math.min(wanted.width, Math.max(MIN_WIDTH, screenWidth - 24)),
+            ),
+            height: Math.max(
+                MIN_HEIGHT,
+                Math.min(wanted.height, Math.max(MIN_HEIGHT, screenHeight - 80)),
+            ),
         };
     }
 
     setWindowSize(width: number, height: number): void {
         this.windowSize = { width: Math.round(width), height: Math.round(height) };
 
-        writeTabValue('wiredWindowSize', `${String(this.windowSize.width)},${String(this.windowSize.height)}`);
+        writeTabValue(
+            'wiredWindowSize',
+            `${String(this.windowSize.width)},${String(this.windowSize.height)}`,
+        );
     }
 
     restoreWindowSize(): void {
-        const [width, height] = (readTabValue('wiredWindowSize') ?? '').split(',').map(Number);
+        const [width, height] = (readTabValue('wiredWindowSize') ?? '')
+            .split(',')
+            .map(Number);
 
-        if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
+        if (
+            Number.isFinite(width) &&
+            Number.isFinite(height) &&
+            width > 0 &&
+            height > 0
+        ) {
             this.windowSize = { width, height };
         }
     }
@@ -1091,7 +1247,10 @@ export class WiredState {
  * owns): a spelling the server still reads but no longer publishes — relocate's old `tile`
  * beside its `to` — must not ride along once the author has answered the new field.
  */
-const schemaOnly = (config: Readonly<Record<string, unknown>>, nodeType: WiredNodeType): Record<string, unknown> => {
+const schemaOnly = (
+    config: Readonly<Record<string, unknown>>,
+    nodeType: WiredNodeType,
+): Record<string, unknown> => {
     const kept: Record<string, unknown> = {};
     const names = [...nodeType.fields.map(field => field.name), 'conditions'];
 

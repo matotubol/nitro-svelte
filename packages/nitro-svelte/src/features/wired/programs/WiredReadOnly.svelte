@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
     import { FAMILY_STYLES, familyOfKind } from '../model/wiredFamily';
     import { summaryOf } from '../model/wiredSummary';
@@ -24,11 +24,23 @@
     <div class="nodes">
         {#each readOnly.nodes as node (node.key)}
             {@const nodeType = wired.nodeType(node.type)}
-            {@const style = FAMILY_STYLES[familyOfKind(nodeType?.kind ?? wired.typeInfo(node.type).kind)]}
+            {@const style =
+                FAMILY_STYLES[
+                    familyOfKind(nodeType?.kind ?? wired.typeInfo(node.type).kind)
+                ]}
             <div class="node">
-                <span class="word" style:color={style.colour} style:border-color={style.colour}>{i18n.t(style.wordKey, style.word)}</span>
+                <span
+                    class="word"
+                    style:color={style.colour}
+                    style:border-color={style.colour}
+                    >{i18n.t(style.wordKey, style.word)}</span
+                >
                 <span class="text">
-                    <span class="title">{nodeType ? i18n.t(nodeType.titleKey, nodeType.title) : node.type}</span>
+                    <span class="title"
+                        >{nodeType
+                            ? i18n.t(nodeType.titleKey, nodeType.title)
+                            : node.type}</span
+                    >
                     <span class="summary">{summaryOf(node, nodeType)}</span>
                 </span>
             </div>

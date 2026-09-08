@@ -22,8 +22,8 @@ import {
     UpdateHomeRoomComposer,
 } from '@nitrodevco/nitro-packets';
 
-import { socket } from '#base/core/net/socket.svelte';
-import { connectionScope } from '#base/lib/Scope';
+import { socket } from '#base/runtime/net/socket.svelte';
+import { connectionScope } from '#base/runtime/session/scopes';
 
 import type { NavigatorCategory } from './navigatorCategory';
 import { joinNavigatorFilter, splitNavigatorFilter } from './navigatorFilter';
@@ -49,7 +49,7 @@ export type NavigatorRoomDraft = {
  * clean slate and re-runs the init handshake.
  *
  * Room ENTRY is deliberately not here — doors and doorbells outlive this window and live
- * in core/room/roomEntry.state.
+ * in features/room/roomEntry.state.
  */
 export class NavigatorState {
     /** tabs across the top, from NavigatorMetadataMessage */

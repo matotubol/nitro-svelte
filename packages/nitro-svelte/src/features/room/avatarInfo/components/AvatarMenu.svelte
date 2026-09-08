@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import ObjectMenu from '#base/ui/overlays/ObjectMenu.svelte';
     import AvatarSignals from './AvatarSignals.svelte';
     import AvatarRelationships from './AvatarRelationships.svelte';

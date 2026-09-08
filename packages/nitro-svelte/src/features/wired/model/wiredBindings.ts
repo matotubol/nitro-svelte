@@ -53,14 +53,23 @@ const producedBy = (
 };
 
 const isUnder = (items: readonly WiredShapeItem[], key: string): boolean =>
-    items.some(item => item.key === key || isUnder(item.members, key) || isUnder(item.otherwise, key));
+    items.some(
+        item =>
+            item.key === key ||
+            isUnder(item.members, key) ||
+            isUnder(item.otherwise, key),
+    );
 
 /** The chain items the frame passed through before reaching `key`, outermost first. */
-const upstreamOf = (items: readonly WiredShapeItem[], key: string): WiredShapeItem[] | undefined => {
+const upstreamOf = (
+    items: readonly WiredShapeItem[],
+    key: string,
+): WiredShapeItem[] | undefined => {
     for (let index = 0; index < items.length; index++) {
         const item = items[index];
 
-        if (item.key === key || isUnder(item.members, key)) return items.slice(0, index);
+        if (item.key === key || isUnder(item.members, key))
+            return items.slice(0, index);
 
         const inOtherwise = upstreamOf(item.otherwise, key);
 
@@ -83,7 +92,10 @@ export const bindingsAt = (
     // triggers' bindings too, because they all start the one chain
     const producers: string[] = program.shape.triggers.includes(key)
         ? []
-        : [...program.shape.triggers, ...(upstreamOf(program.shape.chain, key) ?? []).map(item => item.key)];
+        : [
+              ...program.shape.triggers,
+              ...(upstreamOf(program.shape.chain, key) ?? []).map(item => item.key),
+          ];
 
     const options: WiredBindingOption[] = [];
     const seen = new Set<string>();
@@ -109,8 +121,12 @@ export const bindingsFor = (
     options: readonly WiredBindingOption[],
     kinds: readonly string[],
 ): WiredBindingOption[] =>
-    kinds.length === 0 ? [...options] : options.filter(option => kinds.includes(option.kind));
+    kinds.length === 0
+        ? [...options]
+        : options.filter(option => kinds.includes(option.kind));
 
 /** The sentence for a `$name`, or the name itself when nothing on offer says it. */
-export const labelOfBinding = (options: readonly WiredBindingOption[], name: string): string =>
-    options.find(option => option.name === name)?.label ?? name;
+export const labelOfBinding = (
+    options: readonly WiredBindingOption[],
+    name: string,
+): string => options.find(option => option.name === name)?.label ?? name;

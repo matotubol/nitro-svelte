@@ -8,8 +8,8 @@
     import InfostandPlayer from '../../src/features/room/infostand/components/InfostandPlayer.svelte';
     import { infostand } from '../../src/features/room/infostand/infostand.state.svelte';
     import { infostandFurniturePermissions } from '../../src/features/room/infostand/infostandPermissions';
-    import { furniData } from '../../src/core/furniData.state.svelte';
-    import { config } from '../../src/core/config.state.svelte';
+    import { furniData } from '../../src/runtime/assets/furniData.state.svelte';
+    import { config } from '../../src/runtime/config/config.state.svelte';
     import ToolbarView from '../../src/app/toolbar/ToolbarView.svelte';
     const furniture = Object.values(furniData.floorItems);
     const samples = ['soft_sofachair_norja', 'firework', 'dragon', 'wildwest_bgtrain']

@@ -1,8 +1,8 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import { catalogNavigation } from '#base/core/catalogNavigation.state.svelte';
-    import { furniData } from '#base/core/furniData.state.svelte';
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { catalogNavigation } from '#base/features/catalog/catalogNavigation.state.svelte';
+    import { furniData } from '#base/runtime/assets/furniData.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { regionStyle } from '#base/ui/layout/layout';
     import { catalogShell } from './layouts/catalogShell';
     import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';

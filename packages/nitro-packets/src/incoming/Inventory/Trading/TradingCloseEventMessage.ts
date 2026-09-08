@@ -1,18 +1,14 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
-
+import type {
+    IIncomingPacket,
+    IMessageDataWrapper,
+    TradingCloseReason,
+} from '@nitrodevco/nitro-api';
 export type TradingCloseEventMessageType = {
-  // no fields
-
+    userId: number;
+    reason: TradingCloseReason;
 };
-
-export class TradingCloseEventMessage implements IIncomingPacket<TradingCloseEventMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): TradingCloseEventMessageType
-  {
-
-    const packet: TradingCloseEventMessageType = {
-    };
-
-    return packet;
-  }
+export class TradingCloseEventMessage implements IIncomingPacket<TradingCloseEventMessageType> {
+    public parse(wrapper: IMessageDataWrapper): TradingCloseEventMessageType {
+        return { userId: wrapper.readInt(), reason: wrapper.readInt() };
+    }
 }

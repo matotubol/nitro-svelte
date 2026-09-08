@@ -1,12 +1,11 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
-
-export type SilverFeeComposerType = object;
-
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
+export type SilverFeeComposerType = { readonly increase: boolean };
 export class SilverFeeComposer implements IOutgoingPacket<SilverFeeComposerType> {
-    public constructor(private params: SilverFeeComposerType) { }
-
-    public compose(): (number | string | boolean)[] {
-        return [
-        ];
+    private readonly increase: boolean;
+    constructor({ increase }: SilverFeeComposerType) {
+        this.increase = increase;
+    }
+    public compose(): boolean[] {
+        return [this.increase];
     }
 }

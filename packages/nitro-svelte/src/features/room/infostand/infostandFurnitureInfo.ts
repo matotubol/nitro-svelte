@@ -6,8 +6,8 @@ import {
 import { RoomObjectCategoryEnum, RoomObjectVariableEnum } from '@nitrodevco/nitro-api';
 import type { RoomStage } from '@nitrodevco/nitro-renderer';
 
-import { furniData } from '#base/core/furniData.state.svelte';
-import { i18n } from '#base/core/i18n.state.svelte';
+import { furniData } from '#base/runtime/assets/furniData.state.svelte';
+import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
 export type RoomFurniInfo = {
     name: string;

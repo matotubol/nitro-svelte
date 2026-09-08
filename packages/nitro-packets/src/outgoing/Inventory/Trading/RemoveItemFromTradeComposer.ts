@@ -1,12 +1,12 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
-
-export type RemoveItemFromTradeComposerType = object;
-
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import { tradingItemId } from './tradingValidation';
+export type RemoveItemFromTradeComposerType = { readonly itemId: number };
 export class RemoveItemFromTradeComposer implements IOutgoingPacket<RemoveItemFromTradeComposerType> {
-    public constructor(private params: RemoveItemFromTradeComposerType) { }
-
-    public compose(): (number | string | boolean)[] {
-        return [
-        ];
+    private readonly itemId: number;
+    constructor({ itemId }: RemoveItemFromTradeComposerType) {
+        this.itemId = tradingItemId(itemId);
+    }
+    public compose(): number[] {
+        return [this.itemId];
     }
 }

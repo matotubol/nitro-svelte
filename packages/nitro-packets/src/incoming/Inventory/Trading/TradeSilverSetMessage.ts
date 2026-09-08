@@ -1,18 +1,13 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
-
+import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 export type TradeSilverSetMessageType = {
-  // no fields
-
+    playerSilver: number;
+    otherPlayerSilver: number;
 };
-
-export class TradeSilverSetMessage implements IIncomingPacket<TradeSilverSetMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): TradeSilverSetMessageType
-  {
-
-    const packet: TradeSilverSetMessageType = {
-    };
-
-    return packet;
-  }
+export class TradeSilverSetMessage implements IIncomingPacket<TradeSilverSetMessageType> {
+    public parse(wrapper: IMessageDataWrapper): TradeSilverSetMessageType {
+        return {
+            playerSilver: wrapper.readInt(),
+            otherPlayerSilver: wrapper.readInt(),
+        };
+    }
 }

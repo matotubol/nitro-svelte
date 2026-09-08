@@ -1,5 +1,9 @@
-import { type SkinFamily, type SkinVariant, skinVariables } from './skins/controls';
-import { type ScrollbarVariant, scrollbarVariables } from './skins/scrollbar';
+import {
+    type SkinFamily,
+    type SkinVariant,
+    skinVariables,
+} from '#base/theme/skins/controls';
+import { type ScrollbarVariant, scrollbarVariables } from '#base/theme/skins/scrollbar';
 
 export type SkinSelection = { [F in SkinFamily]?: SkinVariant<F> } & {
     scrollbar?: ScrollbarVariant;

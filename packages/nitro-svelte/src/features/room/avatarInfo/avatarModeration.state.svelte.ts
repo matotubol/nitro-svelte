@@ -10,12 +10,12 @@ import {
     MuteUserComposer,
     RemoveRightsComposer,
 } from '@nitrodevco/nitro-packets';
-import { socket } from '#base/core/net/socket.svelte';
-import { room } from '#base/core/room/room.state.svelte';
-import { roomModeration } from '#base/core/room/roomModeration.state.svelte';
-import { roomSelection } from '#base/core/room/roomSelection.state.svelte';
-import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
-import { user } from '#base/core/user/user.state.svelte';
+import { socket } from '#base/runtime/net/socket.svelte';
+import { room } from '#base/features/room/room.state.svelte';
+import { roomModeration } from '#base/features/room/roomModeration.state.svelte';
+import { roomSelection } from '#base/features/room/roomSelection.state.svelte';
+import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
+import { user } from '#base/features/user/api';
 import {
     avatarModerationPermissions,
     type AvatarModerationAction,

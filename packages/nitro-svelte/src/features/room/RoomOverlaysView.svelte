@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { room } from '#base/core/room/room.state.svelte';
+    import { room } from '#base/features/room/room.state.svelte';
 
     import InfostandView from './infostand/InfostandView.svelte';
     import AvatarInfoView from './avatarInfo/AvatarInfoView.svelte';
@@ -8,7 +8,7 @@
 
     /*
      * Room-anchored DOM overlays, positioned per frame by RoomObjectAnchor. No packet
-     * bridge of its own: unit identity is core/room/roomUnits, so the entry burst is
+     * bridge of its own: unit identity is features/room/roomUnits, so the entry burst is
      * caught whether or not an overlay is mounted.
      */
 </script>

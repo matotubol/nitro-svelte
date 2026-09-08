@@ -1,19 +1,19 @@
 <script lang="ts">
     import { RoomDoorModeEnum, RoomTradeModeEnum } from '@nitrodevco/nitro-api';
 
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import RadioButton from '#base/ui/controls/RadioButton.svelte';
     import Checkbox from '#base/ui/controls/Checkbox.svelte';
     import Button from '#base/ui/controls/Button.svelte';
     import Select from '#base/ui/controls/Select.svelte';
     import TabStrip from '#base/ui/controls/TabStrip.svelte';
     import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
-    import { roomSettings } from '#base/core/room/roomSettings.state.svelte';
+    import { roomSettings } from '../settings/roomSettings.state.svelte';
 
     import { navigator } from '../navigator.state.svelte';
     import { navigatorCategoryLabel } from '../navigatorCategory';
-    import type { RoomSettings } from '#base/core/room/roomSettings';
-    import { roomSettingsErrorText } from '#base/core/room/roomSettings';
+    import type { RoomSettings } from '../settings/roomSettings';
+    import { roomSettingsErrorText } from '../settings/roomSettings';
 
     /** `RoomSettings` — the owner's door, category, tags and behaviour in one form. */
     type Props = {

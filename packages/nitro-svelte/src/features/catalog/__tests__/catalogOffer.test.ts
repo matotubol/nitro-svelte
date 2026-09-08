@@ -7,7 +7,7 @@ import type {
 import { FurnitureSpecialType, FurnitureTypeEnum } from '@nitrodevco/nitro-api';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { furniData } from '#base/core/furniData.state.svelte';
+import { furniData } from '#base/runtime/assets/furniData.state.svelte';
 
 import { toCatalogOffer } from '../catalogOffer';
 import { filterPageOffers } from '../catalogSearch';
@@ -87,10 +87,22 @@ afterEach(() => {
 
 describe('catalog offer seam', () => {
     it('retains effect offers without furniture data and safely filters them', () => {
-        const effect = toCatalogOffer(wireOffer({ products: [wireProduct({ productType: FurnitureTypeEnum.Effect, spriteId: 1 })] }));
+        const effect = toCatalogOffer(
+            wireOffer({
+                products: [
+                    wireProduct({ productType: FurnitureTypeEnum.Effect, spriteId: 1 }),
+                ],
+            }),
+        );
         expect(effect?.product.productType).toBe(FurnitureTypeEnum.Effect);
         expect(effect?.product.furnitureData).toBeUndefined();
-        expect(filterPageOffers([effect!], { scope: 'page', text: '', filters: { furnitureCategories: ['chair'] } })).toEqual([]);
+        expect(
+            filterPageOffers([effect!], {
+                scope: 'page',
+                text: '',
+                filters: { furnitureCategories: ['chair'] },
+            }),
+        ).toEqual([]);
     });
     it('resolves a product against furnidata and names it from the product data', () => {
         furniData.floorItems = { 1: furniture(1, 'Plain sofa') };

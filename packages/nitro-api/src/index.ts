@@ -329,3 +329,7 @@ export * from './room/object/data/type/MapDataType';
 export * from './room/object/data/type/NumberDataType';
 export * from './room/object/data/type/StringDataType';
 export * from './room/object/data/type/VoteDataType';
+export * from './session/trading/ITradingItem';
+export * from './session/trading/TradingLimits';
+export * from './session/trading/TradingOpenFailureReason';
+export * from './session/trading/TradingCloseReason';

@@ -5,16 +5,16 @@
         SecurityLevelEnum,
     } from '@nitrodevco/nitro-api';
 
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { room } from '#base/core/room/room.state.svelte';
-    import { roomSelection } from '#base/core/room/roomSelection.state.svelte';
-    import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
-    import { onRoomEvent } from '#base/core/stage/stageEvents.svelte';
-    import { windows } from '#base/core/windows.state.svelte';
-    import { user } from '#base/core/user/user.state.svelte';
-    import { config } from '#base/core/config.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { room } from '#base/features/room/room.state.svelte';
+    import { roomSelection } from '#base/features/room/roomSelection.state.svelte';
+    import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
+    import { onRoomEvent } from '#base/runtime/stage/stageEvents.svelte';
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
+    import { user } from '#base/features/user/api';
+    import { config } from '#base/runtime/config/config.state.svelte';
     import { infostand } from './infostand.state.svelte';
-    import { infostandHandler } from './infostand.handler.svelte';
+    import { registerRoomInfostandHandlers } from '../handlers/register.svelte';
     import { infostandFurniturePermissions } from './infostandPermissions';
     import InfostandPanel from './components/InfostandPanel.svelte';
 
@@ -24,7 +24,7 @@
 
     /** doubles as the window-manager id, so the panel gets focus and stacking free */
     const WINDOW_ID = 'roomInfostand';
-    infostandHandler();
+    registerRoomInfostandHandlers();
     let revision = $state(0);
     onRoomEvent(
         () => room.stage,

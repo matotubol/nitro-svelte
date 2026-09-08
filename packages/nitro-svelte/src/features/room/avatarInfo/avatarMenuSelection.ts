@@ -1,7 +1,7 @@
 import { RoomObjectCategoryEnum, RoomObjectUserType } from '@nitrodevco/nitro-api';
 
-import type { RoomSelection } from '#base/core/room/roomSelection.state.svelte';
-import type { RoomUnit } from '#base/core/room/roomUnits.state.svelte';
+import type { RoomSelection } from '#base/features/room/roomSelection.state.svelte';
+import type { RoomUnit } from '#base/features/room/roomUnits.state.svelte';
 
 type AvatarSelection = Pick<RoomSelection, 'objectId' | 'category' | 'userType'>;
 type AvatarUnit = Pick<RoomUnit, 'objectId' | 'userType'>;

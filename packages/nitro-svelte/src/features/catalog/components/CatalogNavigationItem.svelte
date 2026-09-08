@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { config } from '#base/core/config.state.svelte';
+    import { config } from '#base/runtime/config/config.state.svelte';
 
     import { catalog } from '../catalog.state.svelte';
     import type { CatalogNode } from '../catalogNode';
@@ -34,22 +34,44 @@
     onclick={() => catalog.activate(node)}
 >
     <span
-        class={['absolute top-0 right-0 left-px bg-[#82d1ed] group-hover:block', isActive ? 'block' : 'hidden']}
+        class={[
+            'absolute top-0 right-0 left-px bg-[#82d1ed] group-hover:block',
+            isActive ? 'block' : 'hidden',
+        ]}
         style:height={node.depth === 1 ? '20px' : '19px'}
     >
-        <span class="absolute top-0.5 right-0 left-0 bg-[#63c5e9]" style:height={node.depth === 1 ? '16px' : '15px'}></span>
+        <span
+            class="absolute top-0.5 right-0 left-0 bg-[#63c5e9]"
+            style:height={node.depth === 1 ? '16px' : '15px'}
+        ></span>
     </span>
-    <span class="absolute grid size-5 place-items-center overflow-hidden" style:left="{node.depth === 1 ? 0 : 15}px" style:top="{node.depth === 1 ? 1 : 0}px">
+    <span
+        class="absolute grid size-5 place-items-center overflow-hidden"
+        style:left="{node.depth === 1 ? 0 : 15}px"
+        style:top="{node.depth === 1 ? 1 : 0}px"
+    >
         {#if iconUrl}<img class="pixel-art max-w-none" src={iconUrl} alt="" />{/if}
     </span>
     <span
-        class={['absolute right-[18px] h-[17px] truncate leading-[17px] group-hover:text-white', isActive ? 'text-white' : node.depth === 1 ? 'text-[#666]' : 'text-[#52819a] italic']}
+        class={[
+            'absolute right-[18px] h-[17px] truncate leading-[17px] group-hover:text-white',
+            isActive
+                ? 'text-white'
+                : node.depth === 1
+                  ? 'text-[#666]'
+                  : 'text-[#52819a] italic',
+        ]}
         style:left="{node.depth === 1 ? 26 : 42}px"
-        style:top="{node.depth === 1 ? 2 : 1}px"
-    >{node.title}</span>
+        style:top="{node.depth === 1 ? 2 : 1}px">{node.title}</span
+    >
     {#if children.length}
         <span class="absolute top-[6px] left-[145px] size-[15px]">
-            <span class="habbo-icon pixel-art absolute top-0 left-0 brightness-[0.6]" aria-hidden="true" class:icon-tri-arrow-down={isOpen} class:icon-tri-arrow-right={!isOpen}></span>
+            <span
+                class="habbo-icon pixel-art absolute top-0 left-0 brightness-[0.6]"
+                aria-hidden="true"
+                class:icon-tri-arrow-down={isOpen}
+                class:icon-tri-arrow-right={!isOpen}
+            ></span>
         </span>
     {/if}
 </button>
@@ -58,4 +80,3 @@
         <CatalogNavigationItem node={child} />
     {/each}
 {/if}
-

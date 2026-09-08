@@ -1,9 +1,9 @@
 import { CatalogPublishedMessage } from '@nitrodevco/nitro-packets';
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { socket } from '#base/core/net/socket.svelte';
-import { windows } from '#base/core/windows.state.svelte';
-import { connectionScope } from '#base/lib/Scope';
+import { socket } from '#base/runtime/net/socket.svelte';
+import { windows } from '#base/runtime/windows/windows.state.svelte';
+import { connectionScope } from '#base/runtime/session/scopes';
 import { catalog } from '../catalog.state.svelte';
 import { mountCatalogHandlers } from './catalogHandlersHarness.svelte';
 

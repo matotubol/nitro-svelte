@@ -1,9 +1,9 @@
-import './index.css';
+import '#base/index.css';
 
 import { mount } from 'svelte';
 
-import App from './App.svelte';
-import { installDebugTools } from './core/diagnostics/debug.svelte';
+import App from '#base/App.svelte';
+import { installDebugTools } from '#base/app/diagnostics/debug.svelte';
 
 const target = document.getElementById('root');
 

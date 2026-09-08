@@ -1,7 +1,7 @@
 <script lang="ts">
     import { NitroLogger, SecurityLevelEnum } from '@nitrodevco/nitro-api';
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { user } from '#base/core/user/user.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { user } from '#base/features/user/api';
     import Button from '#base/ui/controls/Button.svelte';
     import InfostandPanel from './InfostandPanel.svelte';
     import type { RoomFurniInfo } from '../infostandFurnitureInfo';

@@ -1,8 +1,8 @@
 <script lang="ts">
     import { NitroLogger, RoomObjectCategoryEnum } from '@nitrodevco/nitro-api';
 
-    import { room } from '#base/core/room/room.state.svelte';
-    import { onStageEvent } from '#base/core/stage/stageEvents.svelte';
+    import { room } from '#base/features/room/room.state.svelte';
+    import { onStageEvent } from '#base/runtime/stage/stageEvents.svelte';
 
     import type { BubbleElements } from '../ChatBubbleFlow';
     import { ChatBubbleFlow } from '../ChatBubbleFlow';
@@ -22,7 +22,7 @@
     let live = $state.raw<readonly ChatEntry[]>([]);
 
     // Plain fields: the frame callback reads them, and `mounted` mirrors `live` so the
-    // entry effect never reads what it writes (CLAUDE.md rule 6).
+    // entry effect never reads what it writes (CONTRIBUTION.md, Lifetime and ownership).
     let flow: ChatBubbleFlow | undefined;
     let mounted: ChatEntry[] = [];
     let lastSeenId = 0;

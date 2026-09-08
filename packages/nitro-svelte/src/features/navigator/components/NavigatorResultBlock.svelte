@@ -7,7 +7,7 @@
     import { NAVIGATOR_SKIN } from '../navigatorSkin';
     import RegionButton from '#base/ui/controls/RegionButton.svelte';
 
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
     import { navigator } from '../navigator.state.svelte';
     import type { NavigatorResultBlock } from '../navigatorRoom';
@@ -58,7 +58,11 @@
 </script>
 
 <section class="flex shrink-0 flex-col gap-[5px] bg-white">
-    <header class="flex items-center gap-1 pl-[5px] pr-[14px] {collapsed ? 'h-[26px]' : 'h-[30px]'}">
+    <header
+        class="flex items-center gap-1 pr-[14px] pl-[5px] {collapsed
+            ? 'h-[26px]'
+            : 'h-[30px]'}"
+    >
         {#if isDrillDown}
             <RegionButton
                 type="button"

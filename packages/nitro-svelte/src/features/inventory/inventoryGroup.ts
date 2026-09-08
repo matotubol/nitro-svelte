@@ -22,7 +22,7 @@ export type InventoryGroup = {
 };
 
 /*
- * The whole strip, swapped wholesale into `$state.raw` (CLAUDE.md rule 7). `nextGroupId`
+ * The whole strip, swapped wholesale into `$state.raw` (CONTRIBUTION.md, Lifetime and ownership). `nextGroupId`
  * rides along because a group keeps its identity for as long as it holds any item, and
  * the selection, the placement run and the grid keys all point at it.
  */

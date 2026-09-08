@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { user } from '#base/core/user/user.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { user } from '#base/features/user/api';
     import AvatarPartImage from '#base/ui/avatar/AvatarPartImage.svelte';
     import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
     import { regionStyle } from '#base/ui/layout/layout';

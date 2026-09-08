@@ -19,10 +19,13 @@
         {title}
         {onclick}
     >
-        <span class="pointer-events-none absolute top-0 left-0 grid h-[59px] w-[186px] place-items-center overflow-hidden">
+        <span
+            class="pointer-events-none absolute top-0 left-0 grid h-[59px] w-[186px] place-items-center overflow-hidden"
+        >
             <img class="pixel-art max-w-none" src={image} alt="" />
         </span>
-        <span class="absolute top-[22px] left-[60px] block h-[17px] w-[125px] text-center text-[11px] font-bold"
+        <span
+            class="absolute top-[22px] left-[60px] block h-[17px] w-[125px] text-center text-[11px] font-bold"
             >{label}</span
         >
     </button>

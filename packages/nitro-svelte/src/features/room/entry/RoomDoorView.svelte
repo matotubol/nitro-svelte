@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { roomEntry } from '#base/core/room/roomEntry.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { roomEntry } from '#base/features/room/roomEntry.state.svelte';
     import ModalDialog from '#base/ui/windows/ModalDialog.svelte';
 
     /*
@@ -23,9 +23,15 @@
             case 'password':
                 return i18n.t('navigator.password.title', 'This room needs a password');
             case 'wrongPassword':
-                return i18n.t('navigator.password.retryenter', 'Wrong password, try again');
+                return i18n.t(
+                    'navigator.password.retryenter',
+                    'Wrong password, try again',
+                );
             case 'noAnswer':
-                return i18n.t('navigator.doorbell.no.answer', 'Nobody answered the door');
+                return i18n.t(
+                    'navigator.doorbell.no.answer',
+                    'Nobody answered the door',
+                );
             case 'unavailable':
                 return i18n.t(
                     'navigator.roomdoesnotexist',
@@ -66,15 +72,27 @@
         {/if}
 
         {#snippet actions()}
-            <button type="button" class="nitro-button" onclick={() => roomEntry.clearDoor()}>
+            <button
+                type="button"
+                class="nitro-button"
+                onclick={() => roomEntry.clearDoor()}
+            >
                 {i18n.t('generic.cancel', 'Cancel')}
             </button>
             {#if isPassword}
-                <button type="button" class="nitro-button nitro-button-primary" onclick={submit}>
+                <button
+                    type="button"
+                    class="nitro-button nitro-button-primary"
+                    onclick={submit}
+                >
                     {i18n.t('navigator.password.enter', 'Enter')}
                 </button>
             {:else if !isWaiting}
-                <button type="button" class="nitro-button nitro-button-primary" onclick={submit}>
+                <button
+                    type="button"
+                    class="nitro-button nitro-button-primary"
+                    onclick={submit}
+                >
                     {i18n.t('navigator.doorbell.button.ring.again', 'Ring again')}
                 </button>
             {/if}

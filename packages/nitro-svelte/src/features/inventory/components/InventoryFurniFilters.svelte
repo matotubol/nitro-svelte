@@ -3,7 +3,7 @@
         InventoryMainFilterEnum,
         InventoryTypeFilterEnum,
     } from '@nitrodevco/nitro-api';
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import Border from '#base/ui/surfaces/Border.svelte';
     import Select from '#base/ui/controls/Select.svelte';
 

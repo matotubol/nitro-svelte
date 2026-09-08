@@ -1,7 +1,7 @@
 <script lang="ts">
     import { NAVIGATOR_SKIN } from './navigatorSkin';
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { windows } from '#base/core/windows.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
     import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
     import { regionStyle } from '#base/ui/layout/layout';
     import { navigatorLayout } from './layouts/navigatorLayout';
@@ -14,15 +14,15 @@
     import NavigatorRoomInfo from './components/NavigatorRoomInfo.svelte';
     import NavigatorSearchBar from './components/NavigatorSearchBar.svelte';
     import { navigator } from './navigator.state.svelte';
-    import { navigatorSearchHandler } from './navigatorSearch.handler.svelte';
+    import { registerNavigatorWindowHandlers } from './handlers/register.svelte';
     import {
         NAVIGATOR_FALLBACK_SEARCH_CODES,
         isNavigatorPromoteView,
         navigatorSearchCodeFallback,
     } from './navigatorSearchCode';
 
-    // Window-lifetime bridges; the session-lifetime ones are in background.svelte.ts.
-    navigatorSearchHandler();
+    // Register only the window group; app/session owns the session group.
+    registerNavigatorWindowHandlers();
 
     const searchCodes = $derived(
         navigator.topLevelContexts.length
@@ -43,7 +43,9 @@
     const rects = navigatorLayout.regions;
     // NavigatorView.setLeftPaneVisibility: 159 - 6 + 7 = 160; window shrinks by 153.
     const paneShift = rects.right_pane.x - rects.left_pane.x;
-    const panelWidth = $derived(navigatorLayout.width - (navigator.isLeftPaneHidden ? paneShift : 0));
+    const panelWidth = $derived(
+        navigatorLayout.width - (navigator.isLeftPaneHidden ? paneShift : 0),
+    );
     const contentSize = { width: 572, height: 589 };
 </script>
 
@@ -67,50 +69,99 @@
 >
     <div class="relative h-full min-h-0 {NAVIGATOR_SKIN.text}">
         <div class="absolute -top-[5px] -right-0.5 -left-0.5 h-[33px] bg-white"></div>
-        <div style={regionStyle(contentSize, {...rects.top_view_select_tab_context, x: navigator.isLeftPaneHidden ? 35 : rects.top_view_select_tab_context.x, width: navigator.isLeftPaneHidden ? panelWidth - 41 : rects.top_view_select_tab_context.width})}>
-            <TabStrip {tabs} inset={8} gap={0} itemWidth={88} selected={navigator.searchCode} label={i18n.t('navigator.title', 'Navigator')} onselect={(code: string) => navigator.searchTopLevel(code)} />
+        <div
+            style={regionStyle(contentSize, {
+                ...rects.top_view_select_tab_context,
+                x: navigator.isLeftPaneHidden
+                    ? 35
+                    : rects.top_view_select_tab_context.x,
+                width: navigator.isLeftPaneHidden
+                    ? panelWidth - 41
+                    : rects.top_view_select_tab_context.width,
+            })}
+        >
+            <TabStrip
+                {tabs}
+                inset={8}
+                gap={0}
+                itemWidth={88}
+                selected={navigator.searchCode}
+                label={i18n.t('navigator.title', 'Navigator')}
+                onselect={(code: string) => navigator.searchTopLevel(code)}
+            />
         </div>
-        <button type="button" class="absolute flex cursor-pointer items-center justify-center border-0 bg-transparent" style={regionStyle(contentSize, rects.temp_back)} title={i18n.t('navigator.tooltip.left.show.hide', 'Show or hide quick links')} aria-expanded={!navigator.isLeftPaneHidden} onclick={() => navigator.setLeftPaneHidden(!navigator.isLeftPaneHidden)}>
+        <button
+            type="button"
+            class="absolute flex cursor-pointer items-center justify-center border-0 bg-transparent"
+            style={regionStyle(contentSize, rects.temp_back)}
+            title={i18n.t(
+                'navigator.tooltip.left.show.hide',
+                'Show or hide quick links',
+            )}
+            aria-expanded={!navigator.isLeftPaneHidden}
+            onclick={() => navigator.setLeftPaneHidden(!navigator.isLeftPaneHidden)}
+        >
             <span class="habbo-icon icon-search_save"></span>
         </button>
         {#if !navigator.isLeftPaneHidden}
-            <div style={regionStyle(contentSize, {...rects.left_pane, vertical:'stretch'})}><NavigatorQuickLinks /></div>
+            <div
+                style={regionStyle(contentSize, {
+                    ...rects.left_pane,
+                    vertical: 'stretch',
+                })}
+            >
+                <NavigatorQuickLinks />
+            </div>
         {/if}
-        <div style={regionStyle(contentSize, {...rects.right_pane, x:navigator.isLeftPaneHidden ? 7 : rects.right_pane.x, vertical:'stretch'})}>
-            <div style={regionStyle(rects.right_pane, rects.search_tools)}><NavigatorSearchBar /></div>
-            <div style={regionStyle(rects.right_pane, {...rects.block_results, vertical:'stretch'})}><NavigatorResults /></div>
+        <div
+            style={regionStyle(contentSize, {
+                ...rects.right_pane,
+                x: navigator.isLeftPaneHidden ? 7 : rects.right_pane.x,
+                vertical: 'stretch',
+            })}
+        >
+            <div style={regionStyle(rects.right_pane, rects.search_tools)}>
+                <NavigatorSearchBar />
+            </div>
+            <div
+                style={regionStyle(rects.right_pane, {
+                    ...rects.block_results,
+                    vertical: 'stretch',
+                })}
+            >
+                <NavigatorResults />
+            </div>
             <div class="absolute right-4 bottom-0 left-0 flex h-[60px] gap-4">
+                <NavigatorAction
+                    variant={4}
+                    image="/assets/images/layouts/newnavigator_create_room.png"
+                    label={i18n.t('navigator.create.room', 'Create a room')}
+                    title={i18n.t('navigator.tooltip.create.room', 'Create a room')}
+                    onclick={() => navigator.openCreator()}
+                />
+                {#if isNavigatorPromoteView(navigator.searchCode)}
                     <NavigatorAction
-                        variant={4}
-                        image="/assets/images/layouts/newnavigator_create_room.png"
-                        label={i18n.t('navigator.create.room', 'Create a room')}
-                        title={i18n.t('navigator.tooltip.create.room', 'Create a room')}
-                        onclick={() => navigator.openCreator()}
+                        variant={5}
+                        image="/assets/images/layouts/newnavigator_promote_room.png"
+                        label={i18n.t('navigator.promote.room', 'Promote a room')}
+                        title={i18n.t(
+                            'navigator.tooltip.promote.room',
+                            'Promote a room',
+                        )}
+                        onclick={() => windows.show('catalog')}
                     />
-                    {#if isNavigatorPromoteView(navigator.searchCode)}
-                        <NavigatorAction
-                            variant={5}
-                            image="/assets/images/layouts/newnavigator_promote_room.png"
-                            label={i18n.t('navigator.promote.room', 'Promote a room')}
-                            title={i18n.t(
-                                'navigator.tooltip.promote.room',
-                                'Promote a room',
-                            )}
-                            onclick={() => windows.show('catalog')}
-                        />
-                    {:else}
-                        <NavigatorAction
-                            variant={5}
-                            image="/assets/images/layouts/newnavigator_random_room.png"
-                            label={i18n.t('navigator.random.room', 'Take me somewhere')}
-                            title={i18n.t(
-                                'navigator.tooltip.random.room',
-                                'Take me somewhere',
-                            )}
-                            onclick={() => navigator.goToRandomRoom()}
-                        />
-                    {/if}
-
+                {:else}
+                    <NavigatorAction
+                        variant={5}
+                        image="/assets/images/layouts/newnavigator_random_room.png"
+                        label={i18n.t('navigator.random.room', 'Take me somewhere')}
+                        title={i18n.t(
+                            'navigator.tooltip.random.room',
+                            'Take me somewhere',
+                        )}
+                        onclick={() => navigator.goToRandomRoom()}
+                    />
+                {/if}
             </div>
         </div>
     </div>
@@ -123,4 +174,3 @@
 {#if navigator.isCreatorOpen}
     <NavigatorRoomCreator />
 {/if}
-

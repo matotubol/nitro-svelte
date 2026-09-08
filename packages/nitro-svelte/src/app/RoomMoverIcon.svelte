@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { room } from '#base/core/room/room.state.svelte';
-    import { roomBuild } from '#base/core/room/roomBuild.state.svelte';
-    import { onRoomEvent } from '#base/core/stage/stageEvents.svelte';
+    import { room } from '#base/features/room/api';
+    import { roomBuild } from '#base/features/room/api';
+    import { onRoomEvent } from '#base/runtime/stage/stageEvents.svelte';
 
     /*
      * The legacy overlay_icon_sprite: a DOM overlay rather than a room object, because it
@@ -22,12 +22,16 @@
 
     // Tracked unconditionally: an icon that appears mid-gesture has to know where the
     // cursor already is, or it flashes at its parking spot until the next move.
-    onRoomEvent(() => room.stage, 'pointer', event => {
-        pointerX = event.screen.x;
-        pointerY = event.screen.y;
+    onRoomEvent(
+        () => room.stage,
+        'pointer',
+        event => {
+            pointerX = event.screen.x;
+            pointerY = event.screen.y;
 
-        park();
-    });
+            park();
+        },
+    );
 
     // re-park when the element appears or the image is replaced
     $effect(() => {

@@ -1,7 +1,7 @@
 import {
     ACTIVITY_POINT_TYPE_DIAMONDS,
     ACTIVITY_POINT_TYPE_DUCKETS,
-} from '#base/core/user/wallet.state.svelte';
+} from '#base/features/user/api';
 
 import type { CatalogOffer } from './catalogOffer';
 

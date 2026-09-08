@@ -4,7 +4,7 @@
         FurnitureTypeEnum,
         LegacyDataType,
     } from '@nitrodevco/nitro-api';
-    import { furniData } from '../../src/core/furniData.state.svelte';
+    import { furniData } from '../../src/runtime/assets/furniData.state.svelte';
     import { inventory } from '../../src/features/inventory/inventory.state.svelte';
     import InventoryView from '../../src/features/inventory/InventoryView.svelte';
     import type { InventoryItem } from '../../src/features/inventory/inventoryItem';

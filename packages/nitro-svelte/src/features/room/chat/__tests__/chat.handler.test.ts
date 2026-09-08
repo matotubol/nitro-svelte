@@ -23,13 +23,13 @@ import {
 import type { RoomStage } from '@nitrodevco/nitro-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { room } from '#base/core/room/room.state.svelte';
-import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
-import { user } from '#base/core/user/user.state.svelte';
-import { roomUsersHandler } from '#base/core/room/handlers/roomUsers.handler.svelte';
-import { roomScope } from '#base/lib/Scope';
+import { room } from '#base/features/room/room.state.svelte';
+import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
+import { user } from '#base/features/user/user.state.svelte';
+import { roomUsersHandler } from '#base/features/room/handlers/roomUsers.handler.svelte';
+import { roomScope } from '#base/runtime/session/scopes';
 
-import { chatHandler } from '../chat.handler.svelte';
+import { chatHandler } from '../../handlers/chat.handler.svelte';
 import { chat } from '../chat.state.svelte';
 
 /*
@@ -72,7 +72,7 @@ const bus = vi.hoisted(() => {
     };
 });
 
-vi.mock('#base/core/net/listen.svelte', () => ({
+vi.mock('#base/runtime/net/listen.svelte', () => ({
     listen: (packet: unknown, handler: (data: object) => void) =>
         bus.register(packet, handler),
 }));

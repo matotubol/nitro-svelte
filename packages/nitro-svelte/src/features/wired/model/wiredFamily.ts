@@ -78,7 +78,13 @@ export const FAMILY_STYLES: Readonly<Record<WiredFamily, WiredFamilyStyle>> = {
 };
 
 /** The chooser's tabs, in reading order. */
-export const FAMILIES: readonly WiredFamily[] = ['trigger', 'check', 'selection', 'effect', 'flow'];
+export const FAMILIES: readonly WiredFamily[] = [
+    'trigger',
+    'check',
+    'selection',
+    'effect',
+    'flow',
+];
 
 export const familyOfKind = (kind: WiredNodeKind | undefined): WiredFamily => {
     switch (kind) {
@@ -96,4 +102,5 @@ export const familyOfKind = (kind: WiredNodeKind | undefined): WiredFamily => {
 };
 
 /** The i18n key a category heading is looked up under; the server's English is the fallback. */
-export const categoryKey = (category: string): string => `wired.category.${category.toLowerCase()}`;
+export const categoryKey = (category: string): string =>
+    `wired.category.${category.toLowerCase()}`;

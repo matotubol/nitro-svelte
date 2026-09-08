@@ -21,15 +21,15 @@
         AcceptFriendComposer,
         SetRelationshipStatusComposer,
     } from '@nitrodevco/nitro-packets';
-    import { room } from '../../src/core/room/room.state.svelte';
-    import { roomSelection } from '../../src/core/room/roomSelection.state.svelte';
-    import { roomUnits } from '../../src/core/room/roomUnits.state.svelte';
-    import { roomModeration } from '../../src/core/room/roomModeration.state.svelte';
-    import { roomIgnoreHandler } from '../../src/core/room/handlers/roomIgnore.handler.svelte';
-    import { user } from '../../src/core/user/user.state.svelte';
-    import { friends } from '../../src/core/friends/friends.state.svelte';
-    import { config } from '../../src/core/config.state.svelte';
-    import { socket } from '../../src/core/net/socket.svelte';
+    import { room } from '../../src/features/room/api';
+    import { roomSelection } from '../../src/features/room/api';
+    import { roomUnits } from '../../src/features/room/api';
+    import { roomModeration } from '../../src/features/room/api';
+    import { roomIgnoreHandler } from '../../src/features/room/handlers/roomIgnore.handler.svelte';
+    import { user } from '../../src/features/user/api';
+    import { friends } from '../../src/features/friends/api';
+    import { config } from '../../src/runtime/config/config.state.svelte';
+    import { socket } from '../../src/runtime/net/socket.svelte';
     import RoomStageHost from '../../src/app/RoomStageHost.svelte';
     import RoomOverlaysView from '../../src/features/room/RoomOverlaysView.svelte';
     import ChatInput from '../../src/features/room/chat/components/ChatInput.svelte';

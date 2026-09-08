@@ -2,7 +2,7 @@
     import type { AvatarGenderType } from '@nitrodevco/nitro-api';
     import { NitroLogger } from '@nitrodevco/nitro-api';
 
-    import { boot } from '#base/core/boot/boot.svelte';
+    import { boot } from '#base/runtime/boot/boot.svelte';
 
     import type { AvatarCrop } from './avatarImagery';
     import { avatarImagery, avatarPartImagery } from './avatarImagery';

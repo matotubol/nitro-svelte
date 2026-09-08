@@ -2,10 +2,10 @@
     import { NitroLogger } from '@nitrodevco/nitro-api';
     import type { Component } from 'svelte';
 
-    import type { FeatureName } from '#base/features/registry';
-    import { isFeatureName, loadFeature } from '#base/features/registry';
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { windows } from '#base/core/windows.state.svelte';
+    import type { FeatureName } from '#base/app/features/registry';
+    import { isFeatureName, loadFeature } from '#base/app/features/registry';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
     import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
 
     // Windows open/close drives feature mount/unmount: subscriptions and DOM

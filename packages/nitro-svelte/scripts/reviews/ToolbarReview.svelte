@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { friends } from '../../src/core/friends/friends.state.svelte';
+    import { friends } from '../../src/features/friends/api';
     import { AvatarGenderType } from '@nitrodevco/nitro-api';
     import ToolbarView from '../../src/app/toolbar/ToolbarView.svelte';
     import { ChatInput } from '../../src/features/room';

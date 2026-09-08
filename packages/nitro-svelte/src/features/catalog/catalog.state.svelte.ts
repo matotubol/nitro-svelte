@@ -5,10 +5,10 @@ import {
     PurchaseFromCatalogComposer,
 } from '@nitrodevco/nitro-packets';
 
-import { socket } from '#base/core/net/socket.svelte';
-import { catalogNavigation } from '#base/core/catalogNavigation.state.svelte';
-import { user } from '#base/core/user/user.state.svelte';
-import { connectionScope } from '#base/lib/Scope';
+import { socket } from '#base/runtime/net/socket.svelte';
+import { catalogNavigation } from '#base/features/catalog/catalogNavigation.state.svelte';
+import { user } from '#base/features/user/api';
+import { connectionScope } from '#base/runtime/session/scopes';
 
 import type { CatalogAlert } from './catalogAlert';
 import type { CatalogNode, CatalogTree } from './catalogNode';

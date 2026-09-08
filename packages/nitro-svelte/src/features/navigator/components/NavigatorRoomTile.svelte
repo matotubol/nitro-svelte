@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { roomEntry } from '#base/core/room/roomEntry.state.svelte';
+    import { roomEntry } from '#base/features/room/api';
     import Border from '#base/ui/surfaces/Border.svelte';
     import RegionButton from '#base/ui/controls/RegionButton.svelte';
     import { NAVIGATOR_SKIN } from '../navigatorSkin';
@@ -29,7 +29,6 @@
     // a hotel that configures a thumbnail endpoint still has rooms with no picture
     let thumbnailFailed = $state(false);
     let badgeFailed = $state(false);
-
 </script>
 
 <Border
@@ -66,19 +65,20 @@
         >
     </RegionButton>
 
-    <span
-        class="pointer-events-none absolute top-[93px] left-10"
-    >
+    <span class="pointer-events-none absolute top-[93px] left-10">
         <NavigatorUserCount population={room.population} playersMax={room.playersMax} />
-
     </span>
 
     {#if doorIcon}
-        <span class="habbo-icon {doorIcon} pointer-events-none absolute top-24 left-[92px]"></span>
+        <span
+            class="habbo-icon {doorIcon} pointer-events-none absolute top-24 left-[92px]"
+        ></span>
     {/if}
 
     {#if badgeUrl && !badgeFailed}
-        <span class="pointer-events-none absolute -top-[3px] left-1 flex h-[61px] w-[50px] items-center justify-center">
+        <span
+            class="pointer-events-none absolute -top-[3px] left-1 flex h-[61px] w-[50px] items-center justify-center"
+        >
             <img
                 class="[image-rendering:pixelated]"
                 src={badgeUrl}
@@ -90,7 +90,7 @@
 
     <RegionButton
         type="button"
-        class="absolute top-[120px] left-[98px] flex cursor-pointer items-center border-0 bg-transparent size-[18px] p-0"
+        class="absolute top-[120px] left-[98px] flex size-[18px] cursor-pointer items-center border-0 bg-transparent p-0"
         aria-label={`Room info: ${room.name}`}
         onclick={event =>
             navigator.toggleInfoRoom(

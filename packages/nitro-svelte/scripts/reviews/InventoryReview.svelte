@@ -7,9 +7,9 @@
         item,
         stuff,
     } from '../../src/features/inventory/__tests__/inventoryFixtures';
-    import { furniData } from '../../src/core/furniData.state.svelte';
-    import { i18n } from '../../src/core/i18n.state.svelte';
-    import { config } from '../../src/core/config.state.svelte';
+    import { furniData } from '../../src/runtime/assets/furniData.state.svelte';
+    import { i18n } from '../../src/runtime/localization/i18n.state.svelte';
+    import { config } from '../../src/runtime/config/config.state.svelte';
     import { FurnitureTypeEnum } from '@nitrodevco/nitro-api';
     config.set({ 'catalog.asset.url': 'http://localhost:5555/c_images/catalogue' });
     furniData.parseWallItems(

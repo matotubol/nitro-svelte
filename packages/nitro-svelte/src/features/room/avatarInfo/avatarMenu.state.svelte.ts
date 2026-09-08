@@ -11,19 +11,19 @@ import {
     ChangePostureComposer,
     DanceComposer,
     SignComposer,
-    OpenTradingComposer,
 } from '@nitrodevco/nitro-packets';
-import { config } from '#base/core/config.state.svelte';
-import { friends } from '#base/core/friends/friends.state.svelte';
-import { socket } from '#base/core/net/socket.svelte';
-import { room } from '#base/core/room/room.state.svelte';
-import { roomModeration } from '#base/core/room/roomModeration.state.svelte';
-import { roomSelection } from '#base/core/room/roomSelection.state.svelte';
-import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
-import { user } from '#base/core/user/user.state.svelte';
-import { windows } from '#base/core/windows.state.svelte';
-import { roomScope } from '#base/lib/Scope';
+import { config } from '#base/runtime/config/config.state.svelte';
+import { friends } from '#base/features/friends/api';
+import { socket } from '#base/runtime/net/socket.svelte';
+import { room } from '#base/features/room/room.state.svelte';
+import { roomModeration } from '#base/features/room/roomModeration.state.svelte';
+import { roomSelection } from '#base/features/room/roomSelection.state.svelte';
+import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
+import { user } from '#base/features/user/api';
+import { windows } from '#base/runtime/windows/windows.state.svelte';
+import { roomScope } from '#base/runtime/session/scopes';
 import { chat } from '../chat/chat.state.svelte';
+import { trading } from '../trading/trading.state.svelte';
 import { avatarMenuPermissions, type AvatarMenuAction } from './avatarMenuPermissions';
 
 export class AvatarMenuState {
@@ -100,8 +100,7 @@ export class AvatarMenuState {
         else if (action === 'whisper') chat.beginWhisper(unit.name);
         else if (action === 'friend') return friends.request(unit.webId);
         else if (action === 'respect') return user.giveRespect(unit.webId);
-        else if (action === 'trade')
-            socket.send(new OpenTradingComposer({ roomObjectId: unit.objectId }));
+        else if (action === 'trade') return trading.requestOpen(unit.objectId);
         else if (action === 'no_relationship' || action.startsWith('relationship_')) {
             const types = {
                 no_relationship: 0,

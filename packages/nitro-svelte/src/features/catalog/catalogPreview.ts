@@ -1,7 +1,7 @@
 import { FurnitureTypeEnum } from '@nitrodevco/nitro-api';
 import type { AvatarGenderType, IFigureData } from '@nitrodevco/nitro-api';
 import type { ProductPreviewContent } from '@nitrodevco/nitro-renderer';
-import { clothingFigure } from '#base/core/clothing/clothingFigure';
+import { clothingFigure } from '#base/features/clothing/api';
 import type { CatalogProduct } from './catalogOffer';
 
 export function catalogPreviewContent(

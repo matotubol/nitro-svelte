@@ -1,10 +1,10 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { furnitureIconUrl } from '#base/core/stage/furnitureIcon';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { furnitureIconUrl } from '#base/runtime/stage/furnitureIcon';
 
     import { catalog } from '../catalog.state.svelte';
-    import { user } from '#base/core/user/user.state.svelte';
-    import { figureData } from '#base/core/figureData.state.svelte';
+    import { user } from '#base/features/user/api';
+    import { figureData } from '#base/runtime/assets/figureData.state.svelte';
     import ProductRoomPreview from '#base/ui/room/ProductRoomPreview.svelte';
     import { catalogPreviewContent } from '../catalogPreview';
     import CatalogPageInfo from './CatalogPageInfo.svelte';

@@ -13,6 +13,20 @@ Do not infer payload type or fall back to username parsing; both endpoints must 
 the same contract. The server remains responsible for authentication, target existence,
 self requests, duplicates, limits and permission checks.
 
+## Trading wire contract
+
+Furniture trading codecs follow the supplied AS3 decompilation. Open uses a room
+object ID; participants use account IDs; add/remove use signed inventory IDs
+(negative wall IDs must remain negative). Bulk-add starts with an int32 count.
+Open permissions and accept flags are int32, while item groupability and silver
+fee direction are booleans. Trading item records have their own parser, separate
+from furniture inventory records. `nitro-api` owns the shared item contract,
+reason enums and nine-group / 1,500-item limits; packet payloads stay in
+`nitro-packets`. Svelte owns countdowns, window phases and session orchestration.
+The client adapter enables Turbo furniture trading by default; the boolean
+`trading.protocol.enabled: false` disables it. Turbo validates permissions, offer
+limits and custody, and transfers furniture in one durable transaction. The avatar
+menu's Trade action uses the existing room-owned trading state and packet adapter.
 ## The layer graph
 
 ```
@@ -45,8 +59,8 @@ Ask them top to bottom. The first "yes" decides it.
 2. **Are its inputs handles, model values, camera scale, sprite offsets, textures or
    iso coordinates?**
    Yes -> `nitro-renderer`. No exceptions. This is the rule that keeps room geometry
-   out of the client; see "Room behaviour — the geometry port" in
-   `packages/nitro-svelte/CLAUDE.md`.
+   out of the client; see "Lifetime and ownership" in
+   `CONTRIBUTION.md`.
 3. **Does it exist only because a human is looking at a screen?**
    Yes -> `nitro-svelte`.
 
@@ -156,7 +170,7 @@ it. The file is a debt ledger to shrink, never a place to park a new violation.
 Layering is checked by the script; the per-file rules (who may call `listen()`,
 who may send a composer, who may reach `GetNitroStage()`, runes-only) are
 enforced by `packages/nitro-svelte/eslint.config.js` and documented — with the
-rest of the client's internal contract — in `packages/nitro-svelte/CLAUDE.md`.
+rest of the client's internal contract — in `CONTRIBUTION.md`.
 
 The geometry check is a heuristic on identifier names, so it catches a copy-paste
 but not a hand-rolled projection under a new name.

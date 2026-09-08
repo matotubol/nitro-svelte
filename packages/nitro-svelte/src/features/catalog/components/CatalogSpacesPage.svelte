@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { furniData } from '#base/core/furniData.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { furniData } from '#base/runtime/assets/furniData.state.svelte';
     import Layout from '#base/ui/layout/Layout.svelte';
     import GroupTabs from '#base/ui/controls/GroupTabs.svelte';
     import Border from '#base/ui/surfaces/Border.svelte';

@@ -1,7 +1,7 @@
 <script lang="ts">
     import { innerWidth, innerHeight } from 'svelte/reactivity/window';
-    import { clothing } from '#base/core/clothing/clothing.state.svelte';
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { clothing } from '#base/features/clothing/clothing.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
     import AvatarImage from '#base/ui/avatar/AvatarImage.svelte';
     import Button from '#base/ui/controls/Button.svelte';

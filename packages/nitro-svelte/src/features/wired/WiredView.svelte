@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { room } from '#base/core/room/room.state.svelte';
-    import { roomPick } from '#base/core/room/roomPick.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { room } from '#base/features/room/api';
+    import { roomPick } from '#base/features/room/api';
     import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
 
     import WiredChooser from './chooser/WiredChooser.svelte';
@@ -13,18 +13,18 @@
     import WiredSaveStrip from './programs/WiredSaveStrip.svelte';
     import WiredScript from './script/WiredScript.svelte';
     import { wired } from './wired.state.svelte';
-    import { wiredEditorHandler } from './wiredEditor.handler.svelte';
+    import { registerWiredWindowHandlers } from './handlers/register.svelte';
 
     /*
      * The wired editor: a floating, resizable window over the room (D-E31) holding one
      * program's script (D-E30), and beside it as many panels as the author opens — a
      * block's dialog, the chooser, the program's own, the roles panel. Its window-lifetime
-     * packet bridge registers here; the two unasked-for packets are in features/background.
+     * packet bridge registers here; the two unasked-for packets are in app/session/registerSession.
      * The room is one of the editor's inputs (D-E40): whichever dialog's field is armed,
      * the room lights what it holds and its clicks land there, and nothing here ever hides
      * to make room for that.
      */
-    wiredEditorHandler();
+    registerWiredWindowHandlers();
 
     let innerWidth = $state(0);
     let innerHeight = $state(0);
@@ -38,8 +38,10 @@
     const STAGGER = 28;
 
     /** Dialogs open at the screen's centre, each a step down and right from the one before. */
-    const dialogX = (index: number): number => Math.max(8, Math.round((innerWidth - DIALOG_WIDTH) / 2) + index * STAGGER);
-    const dialogY = (index: number): number => Math.max(8, Math.round((innerHeight - DIALOG_HEIGHT) / 2) + index * STAGGER);
+    const dialogX = (index: number): number =>
+        Math.max(8, Math.round((innerWidth - DIALOG_WIDTH) / 2) + index * STAGGER);
+    const dialogY = (index: number): number =>
+        Math.max(8, Math.round((innerHeight - DIALOG_HEIGHT) / 2) + index * STAGGER);
 
     // Programs belong to the room, so they are asked for per room; the window is opened
     // from the toolbar, which cannot know whether the room ever answered.
@@ -98,23 +100,41 @@
                 <input
                     type="checkbox"
                     checked={activeRow.enabled}
-                    onchange={event => wired.setEnabled(activeRow.id, event.currentTarget.checked)}
+                    onchange={event =>
+                        wired.setEnabled(activeRow.id, event.currentTarget.checked)}
                 />
-                <span>{activeRow.enabled ? i18n.t('wired.on', 'on') : i18n.t('wired.off', 'off')}</span>
+                <span
+                    >{activeRow.enabled
+                        ? i18n.t('wired.on', 'on')
+                        : i18n.t('wired.off', 'off')}</span
+                >
             </label>
         {/if}
-        <button type="button" class="wired-roles" onclick={() => wired.openRolesDialog()}>
+        <button
+            type="button"
+            class="wired-roles"
+            onclick={() => wired.openRolesDialog()}
+        >
             {i18n.t('wired.roles', 'Roles')}
         </button>
         <WiredSaveStrip />
     {/snippet}
 
     {#if !room.isInRoom}
-        <p class="wired-empty">{i18n.t('wired.notinroom', 'Enter a room to edit its wired.')}</p>
+        <p class="wired-empty">
+            {i18n.t('wired.notinroom', 'Enter a room to edit its wired.')}
+        </p>
     {:else if wired.denied}
-        <p class="wired-empty">{i18n.t('wired.denied', 'You need rights in this room to edit its wired.')}</p>
+        <p class="wired-empty">
+            {i18n.t('wired.denied', 'You need rights in this room to edit its wired.')}
+        </p>
     {:else if wired.vocabularyRefused}
-        <p class="wired-empty">{i18n.t('wired.vocabulary.refused', 'This client cannot read what the server offers. Update the client.')}</p>
+        <p class="wired-empty">
+            {i18n.t(
+                'wired.vocabulary.refused',
+                'This client cannot read what the server offers. Update the client.',
+            )}
+        </p>
     {:else}
         <WiredProgramTabs />
 
@@ -125,7 +145,11 @@
                 <WiredScript program={open.program} />
             {:else if wired.hasListed && wired.vocabulary}
                 <div class="wired-start">
-                    <button type="button" class="nitro-button nitro-button-primary" onclick={() => wired.createProgram()}>
+                    <button
+                        type="button"
+                        class="nitro-button nitro-button-primary"
+                        onclick={() => wired.createProgram()}
+                    >
                         {i18n.t('wired.program.new', 'New program')}
                     </button>
                 </div>

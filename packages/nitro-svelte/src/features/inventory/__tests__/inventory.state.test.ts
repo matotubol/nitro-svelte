@@ -5,16 +5,17 @@ import {
 } from '@nitrodevco/nitro-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApplyRoomDecorationComposer } from '@nitrodevco/nitro-packets';
-import { socket } from '#base/core/net/socket.svelte';
+import { socket } from '#base/runtime/net/socket.svelte';
 
-import { room } from '#base/core/room/room.state.svelte';
+import { room } from '#base/features/room/room.state.svelte';
+import { trading } from '#base/features/room/api';
 import type {
     BuildInsert,
     RoomBuildSession,
-} from '#base/core/room/roomBuild.state.svelte';
-import { roomBuild } from '#base/core/room/roomBuild.state.svelte';
-import { windows } from '#base/core/windows.state.svelte';
-import { connectionScope } from '#base/lib/Scope';
+} from '#base/features/room/roomBuild.state.svelte';
+import { roomBuild } from '#base/features/room/roomBuild.state.svelte';
+import { windows } from '#base/runtime/windows/windows.state.svelte';
+import { connectionScope } from '#base/runtime/session/scopes';
 
 import { inventory } from '../inventory.state.svelte';
 import { item } from './inventoryFixtures';
@@ -306,6 +307,45 @@ describe('placing', () => {
         room.setOwner(false);
         inventory.loadStrip([item(1, { category: FurnitureSpecialType.WallPaper })]);
         expect(inventory.place()).toBe(FurniturePlacementError.NoPermission);
+    });
+});
+
+describe('trading from inventory', () => {
+    it('offers only available copies and blocks placement until the trade ends', () => {
+        enterOwnedRoom();
+        inventory.loadStrip([
+            item(1),
+            item(2),
+            item(3, { isTradeable: false }),
+            item(4, { isRented: true }),
+            item(5, { flatId: 10 }),
+        ]);
+        const send = vi.fn(() => true);
+        const detach = trading.attachTransport(send);
+        try {
+            trading.applyOpen(
+                trading.visitToken,
+                { userId: 1, name: 'Me', canTrade: true },
+                { userId: 2, name: 'Peer', canTrade: true },
+            );
+            trading.applyOffers(
+                trading.visitToken,
+                { userId: 1, items: [item(1)], itemCount: 1, credits: 0 },
+                { userId: 2, items: [], itemCount: 0, credits: 0 },
+            );
+            expect(inventory.tradeableSelection.map(item => item.itemId)).toEqual([2]);
+            expect(inventory.offerSelected(2)).toBe(false);
+            expect(inventory.offerSelected(1.5)).toBe(false);
+            expect(inventory.offerSelected()).toBe(true);
+            expect(send).toHaveBeenLastCalledWith({ type: 'add', itemIds: [2] });
+            expect(inventory.strip.groups.flatMap(group => group.items)).toHaveLength(
+                5,
+            );
+            expect(inventory.canPlace).toBe(false);
+            expect(inventory.place()).toBe(FurniturePlacementError.NoPermission);
+        } finally {
+            detach();
+        }
     });
 });
 

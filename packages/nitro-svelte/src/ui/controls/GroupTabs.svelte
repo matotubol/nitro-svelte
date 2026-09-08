@@ -1,6 +1,6 @@
 <script lang="ts" generics="Id extends string">
     import { skinBindings, skinVariables } from '#base/theme/skins/controls';
-    import SkinBackground from '../surfaces/SkinBackground.svelte';
+    import SkinBackground from '#base/ui/surfaces/SkinBackground.svelte';
     const {
         tabs,
         selected,

@@ -1,7 +1,7 @@
 import '../../src/index.css';
 import { mount } from 'svelte';
-import { loadConfig, initEngine, loadAvatarAssets } from '../../src/core/boot/loaders';
-import { boot } from '../../src/core/boot/boot.svelte';
+import { loadConfig, initEngine, loadAvatarAssets } from '../../src/runtime/boot/loaders';
+import { boot } from '../../src/runtime/boot/boot.svelte';
 import Review from './AvatarEditorReview.svelte';
 const target = document.getElementById('root')!;
 try {

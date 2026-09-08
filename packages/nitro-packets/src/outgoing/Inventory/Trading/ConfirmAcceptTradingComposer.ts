@@ -1,12 +1,7 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
-
-export type ConfirmAcceptTradingComposerType = object;
-
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
+export type ConfirmAcceptTradingComposerType = Record<string, never>;
 export class ConfirmAcceptTradingComposer implements IOutgoingPacket<ConfirmAcceptTradingComposerType> {
-    public constructor(private params: ConfirmAcceptTradingComposerType) { }
-
-    public compose(): (number | string | boolean)[] {
-        return [
-        ];
+    public compose(): number[] {
+        return [];
     }
 }

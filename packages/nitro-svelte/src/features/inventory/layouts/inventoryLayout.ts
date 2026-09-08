@@ -2,6 +2,7 @@
 export const inventoryLayout = {
     "width": 490,
     "height": 342,
+    "minimumHeight": 300,
     "margins": {
         "left": 6,
         "top": 35,

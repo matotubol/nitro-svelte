@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
 
     import { FAMILY_STYLES, familyOfKind } from '../model/wiredFamily';
@@ -46,7 +46,9 @@
     >
         <div class="dialog">
             {#if nodeType.description}
-                <p class="description">{i18n.t(nodeType.descriptionKey ?? '', nodeType.description)}</p>
+                <p class="description">
+                    {i18n.t(nodeType.descriptionKey ?? '', nodeType.description)}
+                </p>
             {/if}
 
             <WiredNodeFields
@@ -55,7 +57,10 @@
                 instance={dialog.instance}
                 config={dialog.draft.config}
                 override={dialog.draft.override}
-                onchange={(config: Readonly<Record<string, unknown>>, override: boolean) => wired.setDraft(dialog.instance, config, override)}
+                onchange={(
+                    config: Readonly<Record<string, unknown>>,
+                    override: boolean,
+                ) => wired.setDraft(dialog.instance, config, override)}
             />
 
             {#if problems.length > 0 && !dialog.isNew}
@@ -68,17 +73,41 @@
 
             <div class="actions">
                 {#if !dialog.isNew}
-                    <button type="button" class="nitro-button quiet" aria-label={i18n.t('wired.move.up', 'Move up')} onclick={() => wired.move(dialog.key, -1)}>▲</button>
-                    <button type="button" class="nitro-button quiet" aria-label={i18n.t('wired.move.down', 'Move down')} onclick={() => wired.move(dialog.key, 1)}>▼</button>
-                    <button type="button" class="nitro-button quiet" onclick={() => wired.remove(dialog.key)}>
-                        {i18n.t('generic.delete', 'Delete')}{goingWith > 0 ? ` (+${String(goingWith)})` : ''}
+                    <button
+                        type="button"
+                        class="nitro-button quiet"
+                        aria-label={i18n.t('wired.move.up', 'Move up')}
+                        onclick={() => wired.move(dialog.key, -1)}>▲</button
+                    >
+                    <button
+                        type="button"
+                        class="nitro-button quiet"
+                        aria-label={i18n.t('wired.move.down', 'Move down')}
+                        onclick={() => wired.move(dialog.key, 1)}>▼</button
+                    >
+                    <button
+                        type="button"
+                        class="nitro-button quiet"
+                        onclick={() => wired.remove(dialog.key)}
+                    >
+                        {i18n.t('generic.delete', 'Delete')}{goingWith > 0
+                            ? ` (+${String(goingWith)})`
+                            : ''}
                     </button>
                 {/if}
                 <span class="spacer"></span>
-                <button type="button" class="nitro-button" onclick={() => wired.closeDialog(dialog.instance)}>
+                <button
+                    type="button"
+                    class="nitro-button"
+                    onclick={() => wired.closeDialog(dialog.instance)}
+                >
                     {i18n.t('generic.cancel', 'Cancel')}
                 </button>
-                <button type="button" class="nitro-button nitro-button-primary" onclick={() => wired.saveDialog(dialog.instance)}>
+                <button
+                    type="button"
+                    class="nitro-button nitro-button-primary"
+                    onclick={() => wired.saveDialog(dialog.instance)}
+                >
                     {i18n.t('generic.save', 'Save')}
                 </button>
             </div>

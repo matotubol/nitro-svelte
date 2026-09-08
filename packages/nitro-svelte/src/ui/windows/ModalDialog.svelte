@@ -1,10 +1,10 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
 
-    import { windows } from '#base/core/windows.state.svelte';
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
     import { startPanelDrag } from '#base/lib/panelDrag';
     import { onDismiss } from '#base/lib/onDismiss.svelte';
-    import NineSlice from '../surfaces/NineSlice.svelte';
+    import NineSlice from '#base/ui/surfaces/NineSlice.svelte';
     import { FRAME_SKINS } from '#base/theme/skins/surface';
     import { type SkinSelection, themeVariables } from '#base/theme/selection';
 

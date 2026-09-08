@@ -9,7 +9,11 @@
 </script>
 
 <label class="switch">
-    <input type="checkbox" checked={value === true} onchange={event => onchange(event.currentTarget.checked)} />
+    <input
+        type="checkbox"
+        checked={value === true}
+        onchange={event => onchange(event.currentTarget.checked)}
+    />
     <span>{label}</span>
 </label>
 

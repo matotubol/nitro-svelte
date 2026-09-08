@@ -11,8 +11,8 @@ import {
     WhisperComposer,
 } from '@nitrodevco/nitro-packets';
 
-import { socket } from '#base/core/net/socket.svelte';
-import { connectionScope, roomScope } from '#base/lib/Scope';
+import { socket } from '#base/runtime/net/socket.svelte';
+import { connectionScope, roomScope } from '#base/runtime/session/scopes';
 
 import { DEFAULT_CHAT_STYLE } from './chatStyles';
 

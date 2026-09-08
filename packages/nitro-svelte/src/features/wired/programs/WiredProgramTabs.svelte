@@ -1,7 +1,7 @@
 <script lang="ts">
     import { WiredProgramState } from '@nitrodevco/nitro-api';
 
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
     import { wired } from '../wired.state.svelte';
 
@@ -14,7 +14,11 @@
 
     const dotClass = (row: (typeof wired.tabs)[number]): string => {
         if (!row.enabled || row.id === 0) return 'off';
-        if (row.state === WiredProgramState.Refused || row.state === WiredProgramState.BreakerOpen) return 'trouble';
+        if (
+            row.state === WiredProgramState.Refused ||
+            row.state === WiredProgramState.BreakerOpen
+        )
+            return 'trouble';
 
         return 'on';
     };

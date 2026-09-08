@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { roomEntry } from '#base/core/room/roomEntry.state.svelte';
-    import { windows } from '#base/core/windows.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { roomEntry } from '#base/features/room/roomEntry.state.svelte';
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
 
     /*
      * The answerer's half of the doorbell: everyone with rights in the room sees who is

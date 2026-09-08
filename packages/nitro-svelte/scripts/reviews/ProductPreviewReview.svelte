@@ -1,7 +1,7 @@
 <script lang="ts">
     import { AvatarGenderType, FurnitureTypeEnum } from '@nitrodevco/nitro-api';
-    import { furniData } from '../../src/core/furniData.state.svelte';
-    import { figureData } from '../../src/core/figureData.state.svelte';
+    import { furniData } from '../../src/runtime/assets/furniData.state.svelte';
+    import { figureData } from '../../src/runtime/assets/figureData.state.svelte';
     import { catalogPreviewContent } from '../../src/features/catalog/catalogPreview';
     import ProductRoomPreview from '../../src/ui/room/ProductRoomPreview.svelte';
     import Theme from '../../src/ui/Theme.svelte';

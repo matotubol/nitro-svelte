@@ -1,4 +1,4 @@
-import { connectionScope } from '#base/lib/Scope';
+import { connectionScope } from '#base/runtime/session/scopes';
 
 export type ToolbarMenuName = 'me' | 'progression';
 export type ToolbarSide = 'left' | 'right';

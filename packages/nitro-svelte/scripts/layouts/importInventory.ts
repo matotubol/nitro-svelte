@@ -6,6 +6,7 @@ interface XmlElement {
     y: number;
     width: number;
     height: number;
+    height_min?: number;
     children?: Record<string, XmlElement | XmlElement[]>;
     variables?: { var: { key: string; value: number }[] };
 }
@@ -51,6 +52,7 @@ regions.contentArea = rect(content);
 const output = {
     width: source.width,
     height: source.height,
+    minimumHeight: frame.height_min ?? source.height,
     margins: Object.fromEntries(
         (frame.variables?.var ?? [])
             .filter(v => v.key.startsWith('margin_'))

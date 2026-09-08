@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { config } from '#base/core/config.state.svelte';
+    import { config } from '#base/runtime/config/config.state.svelte';
 
     import { catalog } from '../catalog.state.svelte';
 

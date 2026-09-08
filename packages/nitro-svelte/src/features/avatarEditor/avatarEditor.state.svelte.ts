@@ -1,4 +1,4 @@
-import { clothing } from '#base/core/clothing/clothing.state.svelte';
+import { clothing } from '#base/features/clothing/api';
 import { AvatarGenderType } from '@nitrodevco/nitro-api';
 import {
     AvatarEffectActivatedComposer,
@@ -11,13 +11,13 @@ import {
     SaveWardrobeOutfitComposer,
     UpdateFigureDataComposer,
 } from '@nitrodevco/nitro-packets';
-import { config } from '#base/core/config.state.svelte';
-import { catalogNavigation } from '#base/core/catalogNavigation.state.svelte';
-import { figureData } from '#base/core/figureData.state.svelte';
-import { socket } from '#base/core/net/socket.svelte';
-import { user } from '#base/core/user/user.state.svelte';
-import { windows } from '#base/core/windows.state.svelte';
-import { connectionScope } from '#base/lib/Scope';
+import { config } from '#base/runtime/config/config.state.svelte';
+import { catalogNavigation } from '#base/features/catalog/api';
+import { figureData } from '#base/runtime/assets/figureData.state.svelte';
+import { socket } from '#base/runtime/net/socket.svelte';
+import { user } from '#base/features/user/api';
+import { windows } from '#base/runtime/windows/windows.state.svelte';
+import { connectionScope } from '#base/runtime/session/scopes';
 import { AvatarEditorCategory, avatarEditorCategories } from './avatarEditorCategory';
 import {
     editorColorLayers,

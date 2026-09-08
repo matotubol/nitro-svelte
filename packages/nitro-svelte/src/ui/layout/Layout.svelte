@@ -1,11 +1,7 @@
 <script lang="ts" generics="Name extends string">
     import type { Snippet } from 'svelte';
 
-    import {
-        type LayoutDefinition,
-        layoutRegionNames,
-        regionStyle,
-    } from '#base/ui/layout/layout';
+    import { type LayoutDefinition, layoutRegionNames, regionStyle } from './layout';
 
     type Props = {
         definition: LayoutDefinition<Name>;

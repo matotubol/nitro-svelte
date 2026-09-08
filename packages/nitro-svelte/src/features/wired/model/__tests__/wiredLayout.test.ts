@@ -10,17 +10,38 @@ const info = typeInfoOf(vocabulary());
 const MARATHON: WiredDocument = {
     name: 'marathon door',
     nodes: [
-        { key: 'enter', type: 'trigger.player_step_on', config: { furni: [{ furniId: 1 }] } },
+        {
+            key: 'enter',
+            type: 'trigger.player_step_on',
+            config: { furni: [{ furniId: 1 }] },
+        },
         { key: 'lap', type: 'trigger.signal', config: { name: 'marathon_lap' } },
         {
             key: 'level',
             type: 'condition.variable_compare',
-            config: { variable: 'marathon_level', subject: '$actor', comparison: 'GreaterThanOrEqual', value: 10 },
+            config: {
+                variable: 'marathon_level',
+                subject: '$actor',
+                comparison: 'GreaterThanOrEqual',
+                value: 10,
+            },
         },
-        { key: 'sorry', type: 'effect.say', config: { speaker: '$actor', text: 'Not yet' } },
-        { key: 'exits', type: 'selector.furni_picks', config: { as: '$exits', items: [{ furniId: 7 }] } },
+        {
+            key: 'sorry',
+            type: 'effect.say',
+            config: { speaker: '$actor', text: 'Not yet' },
+        },
+        {
+            key: 'exits',
+            type: 'selector.furni_picks',
+            config: { as: '$exits', items: [{ furniId: 7 }] },
+        },
         { key: 'wait', type: 'control.delay', config: { ms: 1000 } },
-        { key: 'go', type: 'effect.teleport_player', config: { to: { binding: '$exits' }, pick: 'Random' } },
+        {
+            key: 'go',
+            type: 'effect.teleport_player',
+            config: { to: { binding: '$exits' }, pick: 'Random' },
+        },
     ],
     edges: [
         { from: 'enter', to: 'level' },
@@ -51,8 +72,15 @@ describe('readProgram', () => {
         const program = read(MARATHON);
 
         expect(program.shape.triggers).toEqual(['enter', 'lap']);
-        expect(program.shape.chain.map(item => item.key)).toEqual(['level', 'exits', 'wait', 'go']);
-        expect(program.shape.chain[0].otherwise.map(item => item.key)).toEqual(['sorry']);
+        expect(program.shape.chain.map(item => item.key)).toEqual([
+            'level',
+            'exits',
+            'wait',
+            'go',
+        ]);
+        expect(program.shape.chain[0].otherwise.map(item => item.key)).toEqual([
+            'sorry',
+        ]);
     });
 
     it('reads a check after an effect as the author wrote it (D-E30)', () => {
@@ -60,7 +88,11 @@ describe('readProgram', () => {
             nodes: [
                 { key: 't', type: 'trigger.signal' },
                 { key: 'a', type: 'effect.say', config: { text: 'first' } },
-                { key: 'c', type: 'condition.variable_compare', config: { variable: 'v', value: 1 } },
+                {
+                    key: 'c',
+                    type: 'condition.variable_compare',
+                    config: { variable: 'v', value: 1 },
+                },
                 { key: 'b', type: 'effect.say', config: { text: 'second' } },
             ],
             edges: [
@@ -77,10 +109,22 @@ describe('readProgram', () => {
         const program = read({
             nodes: [
                 { key: 't', type: 'trigger.signal', config: { name: 'x' } },
-                { key: 'any', type: 'condition.any', config: { conditions: ['a', 'inner'] } },
-                { key: 'a', type: 'condition.variable_compare', config: { variable: 'v', value: 1 } },
+                {
+                    key: 'any',
+                    type: 'condition.any',
+                    config: { conditions: ['a', 'inner'] },
+                },
+                {
+                    key: 'a',
+                    type: 'condition.variable_compare',
+                    config: { variable: 'v', value: 1 },
+                },
                 { key: 'inner', type: 'condition.any', config: { conditions: ['b'] } },
-                { key: 'b', type: 'condition.variable_compare', config: { variable: 'w', value: 2 } },
+                {
+                    key: 'b',
+                    type: 'condition.variable_compare',
+                    config: { variable: 'w', value: 2 },
+                },
                 { key: 'e', type: 'effect.say', config: { text: 'hi' } },
             ],
             edges: [
@@ -121,10 +165,18 @@ describe('readProgram', () => {
         const program = read({
             nodes: [
                 { key: 't', type: 'trigger.signal' },
-                { key: 'claim', type: 'effect.claim_variable', config: { variable: 'v' } },
+                {
+                    key: 'claim',
+                    type: 'effect.claim_variable',
+                    config: { variable: 'v' },
+                },
                 { key: 'won', type: 'effect.say', config: { text: 'mine' } },
                 { key: 'lost', type: 'effect.say', config: { text: 'taken' } },
-                { key: 'again', type: 'effect.claim_variable', config: { variable: 'w' } },
+                {
+                    key: 'again',
+                    type: 'effect.claim_variable',
+                    config: { variable: 'w' },
+                },
                 { key: 'twice', type: 'effect.say', config: { text: 'twice' } },
             ],
             edges: [
@@ -146,14 +198,70 @@ describe('readProgram', () => {
         const trigger = { key: 't', type: 'trigger.signal' };
         const say = (key: string) => ({ key, type: 'effect.say' });
 
-        expect(refusal({ nodes: [trigger, say('a'), say('b')], edges: [{ from: 't', to: 'a' }, { from: 't', to: 'b' }] })).toContain('"t" forks');
-        expect(refusal({ nodes: [trigger, say('a'), say('b')], edges: [{ from: 't', to: 'a' }, { from: 'a', to: 'b' }, { from: 'b', to: 'a' }] })).toContain('"a" is reached twice');
-        expect(refusal({ nodes: [trigger, say('a'), say('b')], edges: [{ from: 't', to: 'a' }] })).toContain('"b" is not on the chain');
-        expect(refusal({ nodes: [trigger, { key: 'u', type: 'trigger.signal' }, say('a'), say('b')], edges: [{ from: 't', to: 'a' }, { from: 'u', to: 'b' }] })).toContain('do not all start the same chain');
-        expect(refusal({ nodes: [say('a'), say('b')], edges: [] })).toContain('both start a chain');
-        expect(refusal({ nodes: [trigger, say('a'), say('a')], edges: [] })).toContain('share the key "a"');
-        expect(refusal({ nodes: [trigger, { key: 'g', type: 'condition.any', config: { conditions: ['g'] } }], edges: [{ from: 't', to: 'g' }] })).toContain('names itself');
-        expect(refusal({ nodes: [trigger, { key: 'g', type: 'condition.any', config: { conditions: ['a'] } }, say('a')], edges: [{ from: 't', to: 'g' }] })).toContain('"a" is not a check');
+        expect(
+            refusal({
+                nodes: [trigger, say('a'), say('b')],
+                edges: [
+                    { from: 't', to: 'a' },
+                    { from: 't', to: 'b' },
+                ],
+            }),
+        ).toContain('"t" forks');
+        expect(
+            refusal({
+                nodes: [trigger, say('a'), say('b')],
+                edges: [
+                    { from: 't', to: 'a' },
+                    { from: 'a', to: 'b' },
+                    { from: 'b', to: 'a' },
+                ],
+            }),
+        ).toContain('"a" is reached twice');
+        expect(
+            refusal({
+                nodes: [trigger, say('a'), say('b')],
+                edges: [{ from: 't', to: 'a' }],
+            }),
+        ).toContain('"b" is not on the chain');
+        expect(
+            refusal({
+                nodes: [
+                    trigger,
+                    { key: 'u', type: 'trigger.signal' },
+                    say('a'),
+                    say('b'),
+                ],
+                edges: [
+                    { from: 't', to: 'a' },
+                    { from: 'u', to: 'b' },
+                ],
+            }),
+        ).toContain('do not all start the same chain');
+        expect(refusal({ nodes: [say('a'), say('b')], edges: [] })).toContain(
+            'both start a chain',
+        );
+        expect(refusal({ nodes: [trigger, say('a'), say('a')], edges: [] })).toContain(
+            'share the key "a"',
+        );
+        expect(
+            refusal({
+                nodes: [
+                    trigger,
+                    { key: 'g', type: 'condition.any', config: { conditions: ['g'] } },
+                ],
+                edges: [{ from: 't', to: 'g' }],
+            }),
+        ).toContain('names itself');
+        expect(
+            refusal({
+                nodes: [
+                    trigger,
+                    { key: 'g', type: 'condition.any', config: { conditions: ['a'] } },
+                    say('a'),
+                ],
+                edges: [{ from: 't', to: 'g' }],
+            }),
+        ).toContain('"a" is not a check');
     });
 });
 
@@ -179,20 +287,31 @@ describe('writeDocument', () => {
             nodes: [
                 { key: 't', type: 'trigger.signal' },
                 { key: 'any', type: 'condition.any', config: { conditions: ['a'] } },
-                { key: 'a', type: 'condition.variable_compare', config: { variable: 'v', value: 1 } },
+                {
+                    key: 'a',
+                    type: 'condition.variable_compare',
+                    config: { variable: 'v', value: 1 },
+                },
             ],
             edges: [{ from: 't', to: 'any' }],
         });
 
         const written = writeDocument(program, info);
 
-        expect(written.nodes?.find(node => node.key === 'any')?.config).toEqual({ conditions: ['a'] });
+        expect(written.nodes?.find(node => node.key === 'any')?.config).toEqual({
+            conditions: ['a'],
+        });
         expect(written.edges).toEqual([{ from: 't', fromPort: 'next', to: 'any' }]);
     });
 
     it('drops an empty config and writes override only when it is set', () => {
         const written = writeDocument(
-            read({ nodes: [{ key: 't', type: 'trigger.signal', override: true }, { key: 'u', type: 'trigger.signal', config: {} }] }),
+            read({
+                nodes: [
+                    { key: 't', type: 'trigger.signal', override: true },
+                    { key: 'u', type: 'trigger.signal', config: {} },
+                ],
+            }),
             info,
         );
 

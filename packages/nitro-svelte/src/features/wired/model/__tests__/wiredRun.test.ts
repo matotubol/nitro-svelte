@@ -8,8 +8,16 @@ import { vocabulary } from './vocabularyFixture';
 
 const info = typeInfoOf(vocabulary());
 
-const node = (key: string, type: string, config: Record<string, unknown> = {}): WiredNode => ({ key, type, override: false, config });
-const item = (key: string, otherwise: WiredShapeItem[] = []): WiredShapeItem => ({ key, members: [], otherwise });
+const node = (
+    key: string,
+    type: string,
+    config: Record<string, unknown> = {},
+): WiredNode => ({ key, type, override: false, config });
+const item = (key: string, otherwise: WiredShapeItem[] = []): WiredShapeItem => ({
+    key,
+    members: [],
+    otherwise,
+});
 
 describe('continuesRun', () => {
     const nodes = new Map<string, WiredNode>([
@@ -23,18 +31,44 @@ describe('continuesRun', () => {
     const never = () => false;
 
     it('says and for an effect straight after an effect', () => {
-        expect(continuesRun([item('say'), item('say2')], 1, nodeOf, info, never)).toBe(true);
+        expect(continuesRun([item('say'), item('say2')], 1, nodeOf, info, never)).toBe(
+            true,
+        );
     });
 
     it('starts over at the top, after a check, after a pause, and with a delay of its own', () => {
-        expect(continuesRun([item('say'), item('say2')], 0, nodeOf, info, never)).toBe(false);
-        expect(continuesRun([item('chance'), item('say')], 1, nodeOf, info, never)).toBe(false);
-        expect(continuesRun([item('wait'), item('say')], 1, nodeOf, info, never)).toBe(false);
-        expect(continuesRun([item('say'), item('late')], 1, nodeOf, info, never)).toBe(false);
+        expect(continuesRun([item('say'), item('say2')], 0, nodeOf, info, never)).toBe(
+            false,
+        );
+        expect(
+            continuesRun([item('chance'), item('say')], 1, nodeOf, info, never),
+        ).toBe(false);
+        expect(continuesRun([item('wait'), item('say')], 1, nodeOf, info, never)).toBe(
+            false,
+        );
+        expect(continuesRun([item('say'), item('late')], 1, nodeOf, info, never)).toBe(
+            false,
+        );
     });
 
     it('starts over under a box', () => {
-        expect(continuesRun([item('say', [item('say2')]), item('say2')], 1, nodeOf, info, never)).toBe(false);
-        expect(continuesRun([item('say'), item('say2')], 1, nodeOf, info, key => key === 'say')).toBe(false);
+        expect(
+            continuesRun(
+                [item('say', [item('say2')]), item('say2')],
+                1,
+                nodeOf,
+                info,
+                never,
+            ),
+        ).toBe(false);
+        expect(
+            continuesRun(
+                [item('say'), item('say2')],
+                1,
+                nodeOf,
+                info,
+                key => key === 'say',
+            ),
+        ).toBe(false);
     });
 });

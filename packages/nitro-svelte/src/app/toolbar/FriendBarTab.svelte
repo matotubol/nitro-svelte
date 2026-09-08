@@ -1,9 +1,6 @@
 <script lang="ts">
-    import {
-        friends,
-        type FriendSummary,
-    } from '#base/core/friends/friends.state.svelte';
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { friends, type FriendSummary } from '#base/features/friends/api';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { onDismiss } from '#base/lib/onDismiss.svelte';
     import { FRIEND_BAR_SKIN } from './friendBarSkin';
     import AvatarImage from '#base/ui/avatar/AvatarImage.svelte';

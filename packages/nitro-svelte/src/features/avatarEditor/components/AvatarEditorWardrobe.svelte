@@ -4,7 +4,7 @@
     import AvatarImage from '#base/ui/avatar/AvatarImage.svelte';
     import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
     import { regionStyle } from '#base/ui/layout/layout';
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     const art = '/assets/flash/avatareditor/';
     const layout = avatarEditorLayout.wardrobe;
 </script>

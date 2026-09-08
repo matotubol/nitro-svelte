@@ -1,7 +1,7 @@
 import type { INavigatorFlatCategory } from '@nitrodevco/nitro-packets';
 import { GetFlatCategoryLocalizationKey } from '@nitrodevco/nitro-packets';
 
-import { i18n } from '#base/core/i18n.state.svelte';
+import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
 /** A room category the creator and the settings form can file a room under. */
 export type NavigatorCategory = {

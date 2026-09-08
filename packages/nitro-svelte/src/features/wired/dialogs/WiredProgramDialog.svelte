@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
 
     import type { WiredDialog } from '../wired.state.svelte';
@@ -67,10 +67,19 @@
                     {i18n.t('generic.delete', 'Delete')}
                 </button>
                 <span class="spacer"></span>
-                <button type="button" class="nitro-button" onclick={() => wired.closeDialog(dialog.instance)}>
+                <button
+                    type="button"
+                    class="nitro-button"
+                    onclick={() => wired.closeDialog(dialog.instance)}
+                >
                     {i18n.t('generic.cancel', 'Cancel')}
                 </button>
-                <button type="button" class="nitro-button nitro-button-primary" disabled={!name.trim()} onclick={save}>
+                <button
+                    type="button"
+                    class="nitro-button nitro-button-primary"
+                    disabled={!name.trim()}
+                    onclick={save}
+                >
                     {i18n.t('generic.save', 'Save')}
                 </button>
             </div>

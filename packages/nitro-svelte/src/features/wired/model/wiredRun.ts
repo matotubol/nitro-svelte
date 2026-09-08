@@ -20,13 +20,22 @@ export const continuesRun = (
     const previous = items[index - 1];
     const current = items[index];
 
-    if (previous.members.length > 0 || previous.otherwise.length > 0 || isGroup(previous.key)) return false;
+    if (
+        previous.members.length > 0 ||
+        previous.otherwise.length > 0 ||
+        isGroup(previous.key)
+    )
+        return false;
 
     const before = nodeOf(previous.key);
     const here = nodeOf(current.key);
 
     if (!before || !here) return false;
-    if (typeInfo(before.type).kind !== 'Effect' || typeInfo(here.type).kind !== 'Effect') return false;
+    if (
+        typeInfo(before.type).kind !== 'Effect' ||
+        typeInfo(here.type).kind !== 'Effect'
+    )
+        return false;
 
     return delayOf(here) === 0;
 };

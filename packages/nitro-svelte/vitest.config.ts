@@ -18,11 +18,20 @@ export default defineConfig({
         // need the client one, which node conditions would not pick
         conditions: ['browser'],
         alias: [
-            { find: /^svelte$/, replacement: r('node_modules/svelte/src/index-client.js') },
+            {
+                find: /^svelte$/,
+                replacement: r('node_modules/svelte/src/index-client.js'),
+            },
             { find: /^#base\/(.*)/, replacement: r('src/$1') },
             { find: '@nitrodevco/nitro-api', replacement: r('../nitro-api/src') },
-            { find: '@nitrodevco/nitro-renderer', replacement: r('../nitro-renderer/src') },
-            { find: '@nitrodevco/nitro-packets', replacement: r('../nitro-packets/src') },
+            {
+                find: '@nitrodevco/nitro-renderer',
+                replacement: r('../nitro-renderer/src'),
+            },
+            {
+                find: '@nitrodevco/nitro-packets',
+                replacement: r('../nitro-packets/src'),
+            },
         ],
     },
     test: {

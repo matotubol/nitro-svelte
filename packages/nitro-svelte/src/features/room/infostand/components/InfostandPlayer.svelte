@@ -1,8 +1,8 @@
 <script lang="ts">
-    import type { RoomUnit } from '#base/core/room/roomUnits.state.svelte';
-    import { user } from '#base/core/user/user.state.svelte';
-    import { config } from '#base/core/config.state.svelte';
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import type { RoomUnit } from '#base/features/room/roomUnits.state.svelte';
+    import { user } from '#base/features/user/api';
+    import { config } from '#base/runtime/config/config.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import AvatarImage from '#base/ui/avatar/AvatarImage.svelte';
     import Border from '#base/ui/surfaces/Border.svelte';
     import InfostandPanel from './InfostandPanel.svelte';

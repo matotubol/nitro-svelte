@@ -5,13 +5,9 @@
         "strict": true,
         "verbatimModuleSyntax": true,
         "isolatedModules": true,
-        "types": [
-            "vite/client"
-        ],
+        "types": ["vite/client"],
         "paths": {
-            "#base/*": [
-                "./src/*"
-            ]
+            "#base/*": ["./src/*"]
         }
     },
     "references": [
@@ -25,13 +21,6 @@
             "path": "../nitro-renderer"
         }
     ],
-    "include": [
-        "src/**/*",
-        "src/**/*.svelte"
-    ],
-    "exclude": [
-        "dist",
-        "node_modules",
-        "vite.config.ts"
-    ]
+    "include": ["src/**/*", "src/**/*.svelte"],
+    "exclude": ["dist", "node_modules", "vite.config.ts"]
 }

@@ -6,18 +6,18 @@
     } from '@nitrodevco/nitro-api';
     import type { RoomStage } from '@nitrodevco/nitro-renderer';
     import ClothingView from '../../src/features/clothing/ClothingView.svelte';
-    import { clothing } from '../../src/core/clothing/clothing.state.svelte';
-    import { furniData } from '../../src/core/furniData.state.svelte';
-    import { room } from '../../src/core/room/room.state.svelte';
+    import { clothing } from '../../src/features/clothing/api';
+    import { furniData } from '../../src/runtime/assets/furniData.state.svelte';
+    import { room } from '../../src/features/room/api';
     import { untrack } from 'svelte';
     import AvatarEditorView from '../../src/features/avatarEditor/AvatarEditorView.svelte';
     import { avatarEditor as editor } from '../../src/features/avatarEditor/avatarEditor.state.svelte';
-    import { catalogNavigation } from '../../src/core/catalogNavigation.state.svelte';
-    import { config } from '../../src/core/config.state.svelte';
-    import { user } from '../../src/core/user/user.state.svelte';
-    import { socket } from '../../src/core/net/socket.svelte';
-    import { windows } from '../../src/core/windows.state.svelte';
-    import { figureData } from '../../src/core/figureData.state.svelte';
+    import { catalogNavigation } from '../../src/features/catalog/api';
+    import { config } from '../../src/runtime/config/config.state.svelte';
+    import { user } from '../../src/features/user/api';
+    import { socket } from '../../src/runtime/net/socket.svelte';
+    import { windows } from '../../src/runtime/windows/windows.state.svelte';
+    import { figureData } from '../../src/runtime/assets/figureData.state.svelte';
     let lastPacket = $state('No action');
     const figure = 'hd-180-1.hr-100-45.ch-210-66.lg-270-82.sh-290-80';
     config.set({

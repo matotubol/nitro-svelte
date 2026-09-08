@@ -5,7 +5,7 @@
         skinVariables,
     } from '#base/theme/skins/controls';
 
-    import SkinBackground from '../surfaces/SkinBackground.svelte';
+    import SkinBackground from '#base/ui/surfaces/SkinBackground.svelte';
 
     /*
      * The tab row across the top of a window. Shared: the navigator draws its top-level

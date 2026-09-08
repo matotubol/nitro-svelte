@@ -58,11 +58,15 @@ export const parseDocument = (json: string): WiredDocument | undefined => {
         name: typeof raw.name === 'string' ? raw.name : undefined,
         nodes: nodes.filter(
             (node): node is WiredNodeDocument =>
-                isRecord(node) && typeof node.key === 'string' && typeof node.type === 'string',
+                isRecord(node) &&
+                typeof node.key === 'string' &&
+                typeof node.type === 'string',
         ),
         edges: edges.filter(
             (edge): edge is WiredEdgeDocument =>
-                isRecord(edge) && typeof edge.from === 'string' && typeof edge.to === 'string',
+                isRecord(edge) &&
+                typeof edge.from === 'string' &&
+                typeof edge.to === 'string',
         ),
     };
 };
@@ -74,4 +78,5 @@ export const nodeOf = (document: WiredNodeDocument): WiredNode => ({
     config: isRecord(document.config) ? { ...document.config } : {},
 });
 
-export const serializeDocument = (document: WiredDocument): string => JSON.stringify(document);
+export const serializeDocument = (document: WiredDocument): string =>
+    JSON.stringify(document);

@@ -4,7 +4,7 @@ import {
     RoomObjectCategoryEnum,
 } from '@nitrodevco/nitro-api';
 
-import type { BuildInsert } from '#base/core/room/roomBuild.state.svelte';
+import type { BuildInsert } from '#base/features/room/api';
 
 import type { InventoryGroup } from './inventoryGroup';
 import type { InventoryItem } from './inventoryItem';

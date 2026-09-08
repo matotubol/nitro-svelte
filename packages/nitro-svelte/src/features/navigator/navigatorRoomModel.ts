@@ -1,6 +1,6 @@
 import { ClubLevelEnum } from '@nitrodevco/nitro-api';
 
-import { config } from '#base/core/config.state.svelte';
+import { config } from '#base/runtime/config/config.state.svelte';
 
 export type NavigatorRoomModel = {
     /** `flatModelName` on the wire, and the thumbnail file name. */
@@ -58,7 +58,7 @@ const isRoomModel = (value: unknown): value is NavigatorRoomModel => {
 /*
  * Validating rather than casting, for the same reason config's getters do: a hotel JSON
  * can hold anything, and a half-shaped model would render a broken tile with no
- * diagnostic (CLAUDE.md, "No lying signatures").
+ * diagnostic (CONTRIBUTION.md, "Code style").
  */
 export const navigatorRoomModels = (): NavigatorRoomModel[] => {
     const configured = config.values['navigator.room.models'];

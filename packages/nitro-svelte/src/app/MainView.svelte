@@ -1,24 +1,8 @@
 <script lang="ts">
-    import { untrack } from 'svelte';
+    import { registerSession } from '#base/app/session/registerSession.svelte';
 
-    import { registerBackgroundHandlers } from '#base/features/background.svelte';
-    import { roomFurnitureHandler } from '#base/core/room/handlers/roomFurniture.handler.svelte';
-    import { roomEntryHandler } from '#base/core/room/handlers/roomEntry.handler.svelte';
-    import { roomLifecycleHandler } from '#base/core/room/handlers/roomLifecycle.handler.svelte';
-    import { roomMovementHandler } from '#base/core/room/handlers/roomMovement.handler.svelte';
-    import { roomRightsHandler } from '#base/core/room/handlers/roomRights.handler.svelte';
-    import { roomModerationHandler } from '#base/core/room/handlers/roomModeration.handler.svelte';
-    import { roomIgnoreHandler } from '#base/core/room/handlers/roomIgnore.handler.svelte';
-    import { friendsHandler } from '#base/core/friends/friends.handler.svelte';
-    import { roomStackHeightsHandler } from '#base/core/room/handlers/roomStackHeights.handler.svelte';
-    import { roomUsersHandler } from '#base/core/room/handlers/roomUsers.handler.svelte';
-    import { userHandler } from '#base/core/user/user.handler.svelte';
-    import { walletHandler } from '#base/core/user/wallet.handler.svelte';
-    import { socket } from '#base/core/net/socket.svelte';
-    import { user } from '#base/core/user/user.state.svelte';
-    import { wallet } from '#base/core/user/wallet.state.svelte';
-    import GpuStatsOverlay from '#base/core/diagnostics/GpuStatsOverlay.svelte';
-    import { room } from '#base/core/room/room.state.svelte';
+    import GpuStatsOverlay from '#base/app/diagnostics/GpuStatsOverlay.svelte';
+    import { room } from '#base/features/room/api';
     import {
         ChatView,
         ChatInput,
@@ -31,40 +15,9 @@
     import GameDataBanner from './GameDataBanner.svelte';
     import ReconnectOverlay from './ReconnectOverlay.svelte';
     import RoomStageHost from './RoomStageHost.svelte';
-    import ToolbarView from './toolbar/ToolbarView.svelte';
+    import ToolbarView from '#base/app/toolbar/ToolbarView.svelte';
 
-    // Handlers register during init; their $effects run in creation order,
-    // so every subscription exists before the session effect below flushes
-    // the buffered server traffic.
-    userHandler();
-    walletHandler();
-    roomLifecycleHandler();
-    roomEntryHandler();
-    roomRightsHandler();
-    roomModerationHandler();
-    roomIgnoreHandler();
-    friendsHandler();
-    roomFurnitureHandler();
-    roomStackHeightsHandler();
-    roomUsersHandler();
-    roomMovementHandler();
-    registerBackgroundHandlers();
-
-    // Session handshake â€” re-runs per connection epoch, so a reconnected
-    // session re-requests the own user and re-releases buffered traffic. The body
-    // is untracked: setReady() moves the connection phase that sending reads, and a
-    // tracked body would re-run the whole handshake on that write.
-    $effect(() => {
-        void socket.epoch;
-
-        if (!socket.isAuthenticated) return;
-
-        untrack(() => {
-            user.refresh();
-            wallet.refresh();
-            socket.setReady();
-        });
-    });
+    registerSession();
 </script>
 
 <!-- The stage owns the whole screen; every piece of chrome floats over it in #ui-container,

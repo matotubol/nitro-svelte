@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { windows } from '#base/core/windows.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
     import { toolbar } from './toolbar.state.svelte';
 
     import ToolbarMenu from './ToolbarMenu.svelte';

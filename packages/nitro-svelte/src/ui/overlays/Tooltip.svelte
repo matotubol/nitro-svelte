@@ -1,14 +1,15 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
+    import { TimerBag } from '#base/lib/TimerBag';
 
-    import { windows } from '#base/core/windows.state.svelte';
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
 
     /*
      * The hover label the flash client draws over toolbar icons, catalog offers and
      * room objects. Shared chrome, so it lives in ui/ rather than a copy per feature.
      *
-     * Fixed-positioned and portalled to the viewport by that alone: a tooltip inside a
-     * FloatingPanel's scroll box would be clipped by it, and every panel has one.
+     * Mounted on the body: FloatingPanel's drop-shadow filter creates a containing
+     * block even for fixed children, otherwise offsetting and clipping the tooltip.
      *
      * The anchor's rect is read once per show — a hover is not per-frame work (rule 6) —
      * and the bubble reports its own size back through clientWidth/clientHeight, so the
@@ -21,12 +22,31 @@
         text: string;
         children: Snippet;
         placement?: TooltipPlacement;
+        content?: Snippet;
+        hideDelay?: number;
+        offset?: number;
+        keepInViewport?: boolean;
+        chrome?: boolean;
     };
 
-    const { text, children, placement = 'top' }: Props = $props();
+    const {
+        text,
+        children,
+        placement = 'top',
+        content,
+        hideDelay = 0,
+        offset = 6,
+        keepInViewport = true,
+        chrome = true,
+    }: Props = $props();
+    const timers = new TimerBag();
+    $effect(() => () => timers.disposeAll());
+    const portal = (element: HTMLElement) => {
+        document.body.appendChild(element);
+        return { destroy: () => element.remove() };
+    };
 
     /** the gap the flash tooltip keeps between the pointer target and the bubble */
-    const OFFSET = 6;
     /** the bubble never touches the window edge, whichever side it had to flip to */
     const VIEWPORT_MARGIN = 4;
 
@@ -49,6 +69,14 @@
      */
     const place = (rect: Rect | undefined, width: number, height: number) => {
         if (!rect) return { left: 0, top: 0 };
+        if (!keepInViewport)
+            return {
+                left:
+                    placement === 'left'
+                        ? rect.x - width - offset
+                        : rect.x + rect.width + offset,
+                top: rect.y + (rect.height - height) / 2,
+            };
 
         const viewportWidth = window.innerWidth;
         const viewportHeight = window.innerHeight;
@@ -56,13 +84,13 @@
         if (placement === 'left' || placement === 'right') {
             const wantsRight =
                 placement === 'right'
-                    ? rect.x + rect.width + OFFSET + width <= viewportWidth
-                    : rect.x - OFFSET - width < 0;
+                    ? rect.x + rect.width + offset + width <= viewportWidth
+                    : rect.x - offset - width < 0;
 
             return {
                 left: wantsRight
-                    ? rect.x + rect.width + OFFSET
-                    : rect.x - OFFSET - width,
+                    ? rect.x + rect.width + offset
+                    : rect.x - offset - width,
                 top: clamp(
                     rect.y + rect.height / 2 - height / 2,
                     viewportHeight - height,
@@ -72,18 +100,19 @@
 
         const wantsBelow =
             placement === 'bottom'
-                ? rect.y + rect.height + OFFSET + height <= viewportHeight
-                : rect.y - OFFSET - height < 0;
+                ? rect.y + rect.height + offset + height <= viewportHeight
+                : rect.y - offset - height < 0;
 
         return {
             left: clamp(rect.x + rect.width / 2 - width / 2, viewportWidth - width),
-            top: wantsBelow ? rect.y + rect.height + OFFSET : rect.y - OFFSET - height,
+            top: wantsBelow ? rect.y + rect.height + offset : rect.y - offset - height,
         };
     };
 
     const position = $derived(place(anchorRect, bubbleWidth, bubbleHeight));
 
     const show = () => {
+        timers.disposeAll();
         const element = anchor;
 
         if (!element || !text.length) return;
@@ -99,7 +128,13 @@
     };
 
     const hide = () => {
+        timers.disposeAll();
         anchorRect = undefined;
+    };
+    const hideLater = () => {
+        timers.disposeAll();
+        if (hideDelay > 0) timers.timeout(hide, hideDelay);
+        else hide();
     };
 </script>
 
@@ -108,7 +143,7 @@
     bind:this={anchor}
     class="tooltip-anchor"
     onpointerenter={show}
-    onpointerleave={hide}
+    onpointerleave={hideLater}
     onpointerdown={hide}
     onfocusin={show}
     onfocusout={hide}
@@ -118,7 +153,9 @@
 
 {#if isOpen}
     <span
+        use:portal
         class="tooltip-bubble"
+        class:unstyled={!chrome}
         role="tooltip"
         bind:clientWidth={bubbleWidth}
         bind:clientHeight={bubbleHeight}
@@ -126,7 +163,7 @@
         style:top="{position.top}px"
         style:z-index={windows.tooltipZIndex}
     >
-        {text}
+        {#if content}{@render content()}{:else}{text}{/if}
     </span>
 {/if}
 
@@ -154,5 +191,14 @@
         white-space: pre-line;
         box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
         pointer-events: none;
+    }
+    .tooltip-bubble.unstyled {
+        max-width: none;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        white-space: normal;
     }
 </style>

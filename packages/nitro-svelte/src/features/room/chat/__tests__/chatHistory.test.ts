@@ -1,6 +1,6 @@
 import { AvatarGenderType, RoomObjectUserType } from '@nitrodevco/nitro-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { roomScope, connectionScope } from '#base/lib/Scope';
+import { roomScope, connectionScope } from '#base/runtime/session/scopes';
 import { chat, type ChatEntry } from '../chat.state.svelte';
 import { chatHistoryTimestamp } from '../chatHistory';
 

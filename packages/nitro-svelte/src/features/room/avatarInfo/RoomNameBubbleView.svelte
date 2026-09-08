@@ -1,10 +1,10 @@
 <script lang="ts">
     import { RoomObjectCategoryEnum } from '@nitrodevco/nitro-api';
 
-    import { room } from '#base/core/room/room.state.svelte';
-    import { roomSelection } from '#base/core/room/roomSelection.state.svelte';
-    import { roomUnits } from '#base/core/room/roomUnits.state.svelte';
-    import { onRoomEvent } from '#base/core/stage/stageEvents.svelte';
+    import { room } from '#base/features/room/room.state.svelte';
+    import { roomSelection } from '#base/features/room/roomSelection.state.svelte';
+    import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
+    import { onRoomEvent } from '#base/runtime/stage/stageEvents.svelte';
 
     import RoomObjectAnchor from '#base/ui/room/RoomObjectAnchor.svelte';
     import RoomObjectNameBubble from './components/RoomObjectNameBubble.svelte';

@@ -17,7 +17,14 @@ const tailwindAutoReference = (): Plugin => {
             // `src/`, not `src/views/`: that path is inherited from nitro-react and does
             // not exist here, so the plugin silently never fired and any co-located
             // feature CSS using @apply would fail with no diagnostic.
-            if (file === indexCss || !file.endsWith('.css') || !file.startsWith(path.resolve(r('./src'))) || /@reference\b/.test(code) || /@import\s+['"]tailwindcss['"]/.test(code)) return;
+            if (
+                file === indexCss ||
+                !file.endsWith('.css') ||
+                !file.startsWith(path.resolve(r('./src'))) ||
+                /@reference\b/.test(code) ||
+                /@import\s+['"]tailwindcss['"]/.test(code)
+            )
+                return;
 
             const rel = path.relative(path.dirname(file), indexCss).replace(/\\/g, '/');
 
@@ -51,11 +58,7 @@ export default defineConfig({
             },
         },
     },
-    plugins: [
-        tailwindAutoReference(),
-        svelte(),
-        tailwindcss(),
-    ],
+    plugins: [tailwindAutoReference(), svelte(), tailwindcss()],
     resolve: {
         dedupe: ['pixi.js', 'svelte'],
         // The sibling packages carry stale compiled `.js` next to their `.ts` sources
@@ -70,7 +73,10 @@ export default defineConfig({
                 find: '@nitrodevco/nitro-renderer',
                 replacement: r('../nitro-renderer/src'),
             },
-            { find: '@nitrodevco/nitro-packets', replacement: r('../nitro-packets/src') },
+            {
+                find: '@nitrodevco/nitro-packets',
+                replacement: r('../nitro-packets/src'),
+            },
         ],
     },
     server: {

@@ -1,8 +1,8 @@
 <script lang="ts">
     import Button from '#base/ui/controls/Button.svelte';
-    import { furniData } from '#base/core/furniData.state.svelte';
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { room } from '#base/core/room/room.state.svelte';
+    import { furniData } from '#base/runtime/assets/furniData.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { room, trading } from '#base/features/room/api';
     import ProductRoomPreview from '#base/ui/room/ProductRoomPreview.svelte';
     import { inventoryPreviewContent } from '../inventoryPreview';
     import { inventoryLayout } from '../layouts/inventoryLayout';
@@ -45,6 +45,7 @@
     );
 
     const hint = $derived(placementHint(inventory.placementError));
+    let quantity = $state(1);
 </script>
 
 <div class="relative h-full w-full text-[12px] text-black">
@@ -76,15 +77,49 @@
                     >{i18n.t('inventory.furni.next', 'Next photo')}</Button
                 >
             {/if}
-            {#if hint}<span class="text-[10px] leading-[13px]">{hint}</span>{/if}
-            <Button
-                variant={3}
-                class="h-[22px] w-[180px]"
-                disabled={!inventory.canPlace}
-                onclick={() => inventory.place()}
-            >
-                {i18n.t('inventory.furni.placetoroom', 'Place in room')}
-            </Button>
+            {#if trading.active}
+                <div class="flex flex-col items-start gap-px">
+                    <input
+                        type="number"
+                        min="1"
+                        max={inventory.isPhotoGroup
+                            ? 1
+                            : inventory.tradeableSelection.length}
+                        bind:value={quantity}
+                        aria-label={i18n.t(
+                            'inventory.trading.quantity',
+                            'Quantity to offer',
+                        )}
+                        class="h-[19px] w-[50px] border border-black/50 bg-white px-1"
+                    />
+                    <Button
+                        variant={3}
+                        class="h-[22px] min-w-[60px]"
+                        disabled={!trading.canEdit ||
+                            !quantity ||
+                            !Number.isSafeInteger(quantity) ||
+                            quantity < 1 ||
+                            (inventory.isPhotoGroup && quantity !== 1) ||
+                            quantity > inventory.tradeableSelection.length ||
+                            (inventory.isPhotoGroup &&
+                                !inventory.tradeableSelection.some(
+                                    candidate => candidate.itemId === item?.itemId,
+                                ))}
+                        onclick={() => inventory.offerSelected(quantity)}
+                        >{i18n.t('inventory.trading.offer', 'Offer')}</Button
+                    >
+                </div>
+            {:else}
+                {#if hint}<span class="text-[10px] leading-[13px]">{hint}</span>{/if}
+                <Button
+                    variant={3}
+                    class="h-[22px] w-[180px]"
+                    disabled={!inventory.canPlace}
+                    onclick={() => inventory.place()}
+                >
+                    {i18n.t('inventory.furni.placetoroom', 'Place in room')}
+                </Button>
+            {/if}
         </div>
     {:else}
         <div class="grid h-full place-items-center text-center text-[11px]">

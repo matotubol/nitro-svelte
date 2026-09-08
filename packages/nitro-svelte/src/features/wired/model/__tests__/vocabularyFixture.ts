@@ -41,36 +41,82 @@ const node = (
     ...extra,
 });
 
-const HEADINGS = ['North', 'NorthEast', 'East', 'SouthEast', 'South', 'SouthWest', 'West', 'NorthWest', 'Random', 'AwayFromPlayer', 'TowardPlayer'];
+const HEADINGS = [
+    'North',
+    'NorthEast',
+    'East',
+    'SouthEast',
+    'South',
+    'SouthWest',
+    'West',
+    'NorthWest',
+    'Random',
+    'AwayFromPlayer',
+    'TowardPlayer',
+];
 
 /** The advanced fields every mover shares: how it travels, and how a destination set is narrowed. */
 const travel = () => [
-    field('style', 'Choice', { advanced: true, default: 'Slide', choices: ['Instant', 'Slide'] }),
-    field('durationMs', 'Duration', { advanced: true, min: 1, max: 10000, default: 400 }),
-    field('easing', 'Choice', { advanced: true, default: 'Linear', choices: ['Linear', 'Smooth', 'Bounce'] }),
+    field('style', 'Choice', {
+        advanced: true,
+        default: 'Slide',
+        choices: ['Instant', 'Slide'],
+    }),
+    field('durationMs', 'Duration', {
+        advanced: true,
+        min: 1,
+        max: 10000,
+        default: 400,
+    }),
+    field('easing', 'Choice', {
+        advanced: true,
+        default: 'Linear',
+        choices: ['Linear', 'Smooth', 'Bounce'],
+    }),
 ];
 
 export const VOCABULARY_JSON = JSON.stringify({
     version: 5,
     common: {
         Condition: [field('negate', 'Bool', { label: 'Not', default: false })],
-        Effect: [field('delayMs', 'Duration', { label: 'Wait before', min: 0, default: 0 })],
+        Effect: [
+            field('delayMs', 'Duration', { label: 'Wait before', min: 0, default: 0 }),
+        ],
     },
     nodes: [
-        node('trigger.player_step_on', 'Trigger', 'Furniture', [field('furni', 'FurniPicks')], {
-            produces: [
-                { name: '$actor', kind: 'Entity', label: 'the player who stepped on it' },
-                { name: '$trigger_furni', kind: 'Entity', label: 'the furniture stepped on' },
-            ],
-        }),
-        node('trigger.signal', 'Trigger', 'Signal', [field('name', 'Text', { required: true })]),
+        node(
+            'trigger.player_step_on',
+            'Trigger',
+            'Furniture',
+            [field('furni', 'FurniPicks')],
+            {
+                produces: [
+                    {
+                        name: '$actor',
+                        kind: 'Entity',
+                        label: 'the player who stepped on it',
+                    },
+                    {
+                        name: '$trigger_furni',
+                        kind: 'Entity',
+                        label: 'the furniture stepped on',
+                    },
+                ],
+            },
+        ),
+        node('trigger.signal', 'Trigger', 'Signal', [
+            field('name', 'Text', { required: true }),
+        ]),
         node(
             'condition.variable_compare',
             'Condition',
             'Variable',
             [
                 field('variable', 'Variable', { required: true }),
-                field('subject', 'Subject', { bindingKinds: ['Entity'], subjectForms: ['Binding', 'Furni'] }),
+                field('subject', 'Subject', {
+                    bindingKinds: ['Entity'],
+                    subjectForms: ['Binding', 'Furni'],
+                }),
                 field('comparison', 'Choice', {
                     required: true,
                     default: 'Equal',
@@ -85,8 +131,15 @@ export const VOCABULARY_JSON = JSON.stringify({
             'Condition',
             'Filter',
             [
-                field('set', 'Binding', { required: true, bindingKinds: ['EntitySet', 'PositionSet'] }),
-                field('comparison', 'Choice', { required: true, default: 'GreaterThanOrEqual', choices: ['Equal', 'GreaterThanOrEqual'] }),
+                field('set', 'Binding', {
+                    required: true,
+                    bindingKinds: ['EntitySet', 'PositionSet'],
+                }),
+                field('comparison', 'Choice', {
+                    required: true,
+                    default: 'GreaterThanOrEqual',
+                    choices: ['Equal', 'GreaterThanOrEqual'],
+                }),
                 field('value', 'Int', { required: true, min: 0 }),
             ],
             { ports: ['true', 'false'] },
@@ -95,19 +148,41 @@ export const VOCABULARY_JSON = JSON.stringify({
             'condition.any',
             'Condition',
             'Flow',
-            [field('conditions', 'NodeList', { required: true, nodeKinds: ['Condition'] })],
+            [
+                field('conditions', 'NodeList', {
+                    required: true,
+                    nodeKinds: ['Condition'],
+                }),
+            ],
             { ports: ['true', 'false'] },
         ),
         node('selector.furni_picks', 'Selector', 'Furniture', [
-            field('as', 'Binding', { required: true, produces: true, bindingKinds: ['EntitySet'] }),
+            field('as', 'Binding', {
+                required: true,
+                produces: true,
+                bindingKinds: ['EntitySet'],
+            }),
             field('items', 'FurniPicks', { required: true }),
         ]),
         node('selector.players_on', 'Selector', 'Player', [
-            field('as', 'Binding', { required: true, produces: true, bindingKinds: ['EntitySet'] }),
-            field('furni', 'Subject', { required: true, default: { binding: '$trigger_furni' }, bindingKinds: ['Entity', 'EntitySet'], subjectForms: ['Binding', 'Furni', 'Definition'] }),
+            field('as', 'Binding', {
+                required: true,
+                produces: true,
+                bindingKinds: ['EntitySet'],
+            }),
+            field('furni', 'Subject', {
+                required: true,
+                default: { binding: '$trigger_furni' },
+                bindingKinds: ['Entity', 'EntitySet'],
+                subjectForms: ['Binding', 'Furni', 'Definition'],
+            }),
         ]),
         node('selector.tiles', 'Selector', 'Room', [
-            field('as', 'Binding', { required: true, produces: true, bindingKinds: ['PositionSet'] }),
+            field('as', 'Binding', {
+                required: true,
+                produces: true,
+                bindingKinds: ['PositionSet'],
+            }),
             field('tiles', 'TileSet', { required: true }),
         ]),
         node('effect.teleport_player', 'Effect', 'Player', [
@@ -116,31 +191,84 @@ export const VOCABULARY_JSON = JSON.stringify({
                 bindingKinds: ['Entity', 'EntitySet', 'Position', 'PositionSet'],
                 subjectForms: ['Binding', 'Furni', 'Tiles'],
             }),
-            field('who', 'Subject', { advanced: true, default: { binding: '$actor' }, bindingKinds: ['Entity', 'EntitySet'], subjectForms: ['Binding'] }),
-            field('pick', 'Choice', { advanced: true, default: 'First', choices: ['First', 'Random'] }),
-            field('style', 'Choice', { advanced: true, default: 'Instant', choices: ['Instant', 'Slide'] }),
-            field('durationMs', 'Duration', { advanced: true, min: 1, max: 10000, default: 400 }),
-            field('easing', 'Choice', { advanced: true, default: 'Linear', choices: ['Linear', 'Smooth', 'Bounce'] }),
-            field('blocked', 'Choice', { advanced: true, default: 'NearestFreeTile', choices: ['Stay', 'NearestFreeTile'] }),
+            field('who', 'Subject', {
+                advanced: true,
+                default: { binding: '$actor' },
+                bindingKinds: ['Entity', 'EntitySet'],
+                subjectForms: ['Binding'],
+            }),
+            field('pick', 'Choice', {
+                advanced: true,
+                default: 'First',
+                choices: ['First', 'Random'],
+            }),
+            field('style', 'Choice', {
+                advanced: true,
+                default: 'Instant',
+                choices: ['Instant', 'Slide'],
+            }),
+            field('durationMs', 'Duration', {
+                advanced: true,
+                min: 1,
+                max: 10000,
+                default: 400,
+            }),
+            field('easing', 'Choice', {
+                advanced: true,
+                default: 'Linear',
+                choices: ['Linear', 'Smooth', 'Bounce'],
+            }),
+            field('blocked', 'Choice', {
+                advanced: true,
+                default: 'NearestFreeTile',
+                choices: ['Stay', 'NearestFreeTile'],
+            }),
         ]),
         node('effect.move_furni', 'Effect', 'Furniture', [
-            field('furni', 'Subject', { required: true, bindingKinds: ['EntitySet'], subjectForms: ['Binding', 'Furni'] }),
+            field('furni', 'Subject', {
+                required: true,
+                bindingKinds: ['EntitySet'],
+                subjectForms: ['Binding', 'Furni'],
+            }),
             field('to', 'Subject', {
                 required: true,
                 bindingKinds: ['Entity', 'EntitySet', 'Position', 'PositionSet'],
                 subjectForms: ['Binding', 'Furni', 'Tiles'],
             }),
-            field('pick', 'Choice', { advanced: true, default: 'First', choices: ['First', 'Random'] }),
+            field('pick', 'Choice', {
+                advanced: true,
+                default: 'First',
+                choices: ['First', 'Random'],
+            }),
             ...travel(),
-            field('policy', 'Choice', { advanced: true, default: 'AllOrNothing', choices: ['AllOrNothing', 'BestEffort'] }),
+            field('policy', 'Choice', {
+                advanced: true,
+                default: 'AllOrNothing',
+                choices: ['AllOrNothing', 'BestEffort'],
+            }),
         ]),
         node('effect.push_furni', 'Effect', 'Furniture', [
-            field('furni', 'Subject', { required: true, bindingKinds: ['EntitySet'], subjectForms: ['Binding', 'Furni'] }),
-            field('direction', 'Choice', { required: true, default: 'AwayFromPlayer', choices: HEADINGS }),
+            field('furni', 'Subject', {
+                required: true,
+                bindingKinds: ['EntitySet'],
+                subjectForms: ['Binding', 'Furni'],
+            }),
+            field('direction', 'Choice', {
+                required: true,
+                default: 'AwayFromPlayer',
+                choices: HEADINGS,
+            }),
             field('steps', 'Int', { min: 1, max: 8, default: 1 }),
-            field('rotate', 'Choice', { default: 'None', choices: ['None', 'Clockwise', 'CounterClockwise'] }),
+            field('rotate', 'Choice', {
+                default: 'None',
+                choices: ['None', 'Clockwise', 'CounterClockwise'],
+            }),
             ...travel(),
-            field('blocked', 'Choice', { advanced: true, default: 'Stay', choices: ['Stay', 'TurnClockwise'] }),
+            field('blocked', 'Choice', {
+                advanced: true,
+                default: 'Stay',
+                choices: ['Stay', 'TurnClockwise'],
+            }),
         ]),
         node('effect.match_snapshot', 'Effect', 'Furniture', [
             field('furni', 'FurniPicks', { required: true }),
@@ -150,34 +278,75 @@ export const VOCABULARY_JSON = JSON.stringify({
             ...travel(),
         ]),
         node('effect.set_state', 'Effect', 'Furniture', [
-            field('target', 'Subject', { required: true, default: { binding: '$trigger_furni' }, bindingKinds: ['Entity', 'EntitySet'], subjectForms: ['Binding', 'Furni', 'Definition'] }),
+            field('target', 'Subject', {
+                required: true,
+                default: { binding: '$trigger_furni' },
+                bindingKinds: ['Entity', 'EntitySet'],
+                subjectForms: ['Binding', 'Furni', 'Definition'],
+            }),
             field('state', 'Int', { min: 0 }),
         ]),
         node('effect.say', 'Effect', 'Communication', [
-            field('speaker', 'Subject', { required: true, default: { binding: '$actor' }, bindingKinds: ['Entity'], subjectForms: ['Binding'] }),
+            field('speaker', 'Subject', {
+                required: true,
+                default: { binding: '$actor' },
+                bindingKinds: ['Entity'],
+                subjectForms: ['Binding'],
+            }),
             field('text', 'Text', { required: true, max: 100 }),
         ]),
-        node('effect.emit_signal', 'Effect', 'Signal', [field('name', 'Text', { required: true })]),
-        node('effect.claim_variable', 'Effect', 'Variable', [field('variable', 'Variable', { required: true })], {
-            ports: ['done', 'failed'],
-        }),
+        node('effect.emit_signal', 'Effect', 'Signal', [
+            field('name', 'Text', { required: true }),
+        ]),
+        node(
+            'effect.claim_variable',
+            'Effect',
+            'Variable',
+            [field('variable', 'Variable', { required: true })],
+            {
+                ports: ['done', 'failed'],
+            },
+        ),
         node('effect.set_variable', 'Effect', 'Variable', [
             field('variable', 'Variable', { required: true }),
-            field('subject', 'Subject', { bindingKinds: ['Entity'], subjectForms: ['Binding', 'Furni'] }),
+            field('subject', 'Subject', {
+                bindingKinds: ['Entity'],
+                subjectForms: ['Binding', 'Furni'],
+            }),
             field('value', 'Decimal'),
-            field('entity', 'Subject', { bindingKinds: ['Entity', 'EntitySet'], subjectForms: ['Binding', 'Furni', 'Definition'] }),
+            field('entity', 'Subject', {
+                bindingKinds: ['Entity', 'EntitySet'],
+                subjectForms: ['Binding', 'Furni', 'Definition'],
+            }),
         ]),
         node('selector.furni_by_variable', 'Selector', 'Variable', [
-            field('as', 'Binding', { required: true, produces: true, bindingKinds: ['EntitySet'] }),
+            field('as', 'Binding', {
+                required: true,
+                produces: true,
+                bindingKinds: ['EntitySet'],
+            }),
             field('variable', 'Variable', { required: true }),
-            field('comparison', 'Choice', { required: true, default: 'Equal', choices: ['Equal', 'NotEqual'] }),
+            field('comparison', 'Choice', {
+                required: true,
+                default: 'Equal',
+                choices: ['Equal', 'NotEqual'],
+            }),
             field('value', 'Decimal'),
             field('text', 'Text'),
-            field('among', 'Subject', { bindingKinds: ['Entity', 'EntitySet'], subjectForms: ['Binding', 'Furni', 'Definition'] }),
+            field('among', 'Subject', {
+                bindingKinds: ['Entity', 'EntitySet'],
+                subjectForms: ['Binding', 'Furni', 'Definition'],
+            }),
         ]),
-        node('control.delay', 'Control', 'Flow', [field('ms', 'Duration', { required: true, min: 1 })], {
-            ports: ['done'],
-        }),
+        node(
+            'control.delay',
+            'Control',
+            'Flow',
+            [field('ms', 'Duration', { required: true, min: 1 })],
+            {
+                ports: ['done'],
+            },
+        ),
     ],
 });
 

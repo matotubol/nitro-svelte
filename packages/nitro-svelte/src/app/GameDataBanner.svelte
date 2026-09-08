@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { boot } from '#base/core/boot/boot.svelte';
+    import { boot } from '#base/runtime/boot/boot.svelte';
 
     // Surfaces game-data streams that exhausted their retries (see BootController).
     // Without this a failed figuremap or furnidata download is invisible: avatars

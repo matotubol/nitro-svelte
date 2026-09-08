@@ -17,10 +17,7 @@ export type ChatStyle = {
     anonymous: boolean;
 };
 
-const style = (
-    id: number,
-    flags: Partial<Omit<ChatStyle, 'id'>> = {},
-): ChatStyle => ({
+const style = (id: number, flags: Partial<Omit<ChatStyle, 'id'>> = {}): ChatStyle => ({
     id,
     system: false,
     hcOnly: false,
@@ -77,11 +74,14 @@ const BY_ID = new Map(CHAT_STYLES.map(entry => [entry.id, entry]));
 export const DEFAULT_CHAT_STYLE = CHAT_STYLES[0];
 
 /** Unknown ids (NFT styles, a hotel's own) resolve to `normal` — never a skinless box. */
-export const chatStyleFor = (id: number): ChatStyle => BY_ID.get(id) ?? DEFAULT_CHAT_STYLE;
+export const chatStyleFor = (id: number): ChatStyle =>
+    BY_ID.get(id) ?? DEFAULT_CHAT_STYLE;
 
 /** What the picker offers, gated on membership. */
 export const selectableChatStyles = (hasClub: boolean): ChatStyle[] =>
-    CHAT_STYLES.filter(entry => !entry.system && !entry.ambassadorOnly && (!entry.hcOnly || hasClub));
+    CHAT_STYLES.filter(
+        entry => !entry.system && !entry.ambassadorOnly && (!entry.hcOnly || hasClub),
+    );
 
 /**
  * `HabboFreeFlowChat.chatFontSizeScale`, indexed by `chatFontSizeMode` 0..4 — not a

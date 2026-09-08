@@ -1,8 +1,8 @@
 <script lang="ts">
-    import type { BootPhase } from '#base/core/boot/boot.svelte';
-    import { boot } from '#base/core/boot/boot.svelte';
-    import { socket } from '#base/core/net/socket.svelte';
-    import { room } from '#base/core/room/room.state.svelte';
+    import type { BootPhase } from '#base/runtime/boot/boot.svelte';
+    import { boot } from '#base/runtime/boot/boot.svelte';
+    import { socket } from '#base/runtime/net/socket.svelte';
+    import { room } from '#base/features/room/api';
 
     // Minimal for now — the branded loading screen replaces this once its assets land.
     const labels: Record<BootPhase, string> = {

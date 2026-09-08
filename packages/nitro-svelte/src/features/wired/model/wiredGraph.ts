@@ -26,7 +26,10 @@ export type WiredPlacement =
 
 const leaf = (key: string): WiredShapeItem => ({ key, members: [], otherwise: [] });
 
-const withShape = (program: WiredProgram, shape: WiredShape): WiredProgram => ({ ...program, shape });
+const withShape = (program: WiredProgram, shape: WiredShape): WiredProgram => ({
+    ...program,
+    shape,
+});
 
 /** A key nothing in the program uses; the server only asks that it be stable and unique. */
 export const freshKey = (program: WiredProgram, type: string): string => {
@@ -50,7 +53,10 @@ export const freshKey = (program: WiredProgram, type: string): string => {
 const rewriteRunOf = (
     items: readonly WiredShapeItem[],
     key: string,
-    rewrite: (run: readonly WiredShapeItem[], index: number) => WiredShapeItem[] | undefined,
+    rewrite: (
+        run: readonly WiredShapeItem[],
+        index: number,
+    ) => WiredShapeItem[] | undefined,
 ): WiredShapeItem[] | undefined => {
     const index = items.findIndex(item => item.key === key);
 
@@ -59,13 +65,19 @@ const rewriteRunOf = (
     for (let position = 0; position < items.length; position++) {
         const item = items[position];
         const members = rewriteRunOf(item.members, key, rewrite);
-        const otherwise = members ? undefined : rewriteRunOf(item.otherwise, key, rewrite);
+        const otherwise = members
+            ? undefined
+            : rewriteRunOf(item.otherwise, key, rewrite);
 
         if (!members && !otherwise) continue;
 
         const next = [...items];
 
-        next[position] = { ...item, members: members ?? item.members, otherwise: otherwise ?? item.otherwise };
+        next[position] = {
+            ...item,
+            members: members ?? item.members,
+            otherwise: otherwise ?? item.otherwise,
+        };
 
         return next;
     }
@@ -73,7 +85,11 @@ const rewriteRunOf = (
     return undefined;
 };
 
-const spliced = (run: readonly WiredShapeItem[], index: number, item: WiredShapeItem): WiredShapeItem[] => {
+const spliced = (
+    run: readonly WiredShapeItem[],
+    index: number,
+    item: WiredShapeItem,
+): WiredShapeItem[] => {
     const next = [...run];
 
     next.splice(index, 0, item);
@@ -92,20 +108,38 @@ export const addNode = (
 
     switch (placement.at) {
         case 'trigger':
-            return { ...program, nodes, shape: { ...shape, triggers: [...shape.triggers, node.key] } };
+            return {
+                ...program,
+                nodes,
+                shape: { ...shape, triggers: [...shape.triggers, node.key] },
+            };
         case 'end':
-            return { ...program, nodes, shape: { ...shape, chain: [...shape.chain, item] } };
+            return {
+                ...program,
+                nodes,
+                shape: { ...shape, chain: [...shape.chain, item] },
+            };
         case 'after':
         case 'before': {
             // after a trigger is the head of the chain: the triggers all start it
             if (shape.triggers.includes(placement.key)) {
-                return { ...program, nodes, shape: { ...shape, chain: [item, ...shape.chain] } };
+                return {
+                    ...program,
+                    nodes,
+                    shape: { ...shape, chain: [item, ...shape.chain] },
+                };
             }
 
             const offset = placement.at === 'after' ? 1 : 0;
-            const chain = rewriteRunOf(shape.chain, placement.key, (run, index) => spliced(run, index + offset, item));
+            const chain = rewriteRunOf(shape.chain, placement.key, (run, index) =>
+                spliced(run, index + offset, item),
+            );
 
-            return { ...program, nodes, shape: { ...shape, chain: chain ?? [...shape.chain, item] } };
+            return {
+                ...program,
+                nodes,
+                shape: { ...shape, chain: chain ?? [...shape.chain, item] },
+            };
         }
         case 'member':
             return {
@@ -128,7 +162,10 @@ export const addNode = (
                     ...shape,
                     chain: mapItems(shape.chain, candidate =>
                         candidate.key === placement.ownerKey
-                            ? { ...candidate, otherwise: [...candidate.otherwise, item] }
+                            ? {
+                                  ...candidate,
+                                  otherwise: [...candidate.otherwise, item],
+                              }
                             : candidate,
                     ),
                 },
@@ -173,7 +210,13 @@ export const removeNode = (program: WiredProgram, key: string): WiredProgram => 
                 return item.members;
             }
 
-            return [{ ...item, members: prune(item.members), otherwise: prune(item.otherwise) }];
+            return [
+                {
+                    ...item,
+                    members: prune(item.members),
+                    otherwise: prune(item.otherwise),
+                },
+            ];
         });
 
     const chain = prune(program.shape.chain);
@@ -193,12 +236,19 @@ export const removalCount = (program: WiredProgram, key: string): number =>
     program.nodes.length - removeNode(program, key).nodes.length - 1;
 
 /** Moves a node one place up or down in the run it sits in; the document's edges follow. */
-export const moveNode = (program: WiredProgram, key: string, delta: -1 | 1): WiredProgram => {
+export const moveNode = (
+    program: WiredProgram,
+    key: string,
+    delta: -1 | 1,
+): WiredProgram => {
     const shape = program.shape;
 
     // undefined at the end of a run: the same value comes back, which is what the state
     // checks before it saves
-    const swapped = (run: readonly WiredShapeItem[], index: number): WiredShapeItem[] | undefined => {
+    const swapped = (
+        run: readonly WiredShapeItem[],
+        index: number,
+    ): WiredShapeItem[] | undefined => {
         const target = index + delta;
 
         if (target < 0 || target >= run.length) return undefined;
@@ -211,7 +261,10 @@ export const moveNode = (program: WiredProgram, key: string, delta: -1 | 1): Wir
     };
 
     if (shape.triggers.includes(key)) {
-        const triggers = swapped(shape.triggers.map(leaf), shape.triggers.indexOf(key))?.map(item => item.key);
+        const triggers = swapped(
+            shape.triggers.map(leaf),
+            shape.triggers.indexOf(key),
+        )?.map(item => item.key);
 
         return triggers ? withShape(program, { ...shape, triggers }) : program;
     }
@@ -230,15 +283,25 @@ export const setConfig = (
     nodes: program.nodes.map(node => (node.key === key ? { ...node, config } : node)),
 });
 
-export const setOverride = (program: WiredProgram, key: string, override: boolean): WiredProgram => ({
+export const setOverride = (
+    program: WiredProgram,
+    key: string,
+    override: boolean,
+): WiredProgram => ({
     ...program,
     nodes: program.nodes.map(node => (node.key === key ? { ...node, override } : node)),
 });
 
-export const renameProgram = (program: WiredProgram, name: string): WiredProgram => ({ ...program, name });
+export const renameProgram = (program: WiredProgram, name: string): WiredProgram => ({
+    ...program,
+    name,
+});
 
 /** The item for a key wherever it sits, or undefined for a trigger or an unknown key. */
-export const itemOf = (program: WiredProgram, key: string): WiredShapeItem | undefined => {
+export const itemOf = (
+    program: WiredProgram,
+    key: string,
+): WiredShapeItem | undefined => {
     const find = (items: readonly WiredShapeItem[]): WiredShapeItem | undefined => {
         for (const item of items) {
             if (item.key === key) return item;

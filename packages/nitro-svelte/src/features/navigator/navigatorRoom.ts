@@ -7,7 +7,7 @@ import type {
 import { RoomDoorModeEnum as DoorMode } from '@nitrodevco/nitro-api';
 import type { INavigatorSearchResultBlock, IRoomInfo } from '@nitrodevco/nitro-packets';
 
-import { config } from '#base/core/config.state.svelte';
+import { config } from '#base/runtime/config/config.state.svelte';
 
 /*
  * One room in a result list. App-local by contract: IRoomInfo is a wire shape and stops
@@ -88,7 +88,9 @@ export const NAVIGATOR_ROOM_THUMBNAIL_PLACEHOLDER =
     '/assets/flash/navigator/default_room.png';
 
 /** `RoomEntryUtils.getDoorModeIconAsset` — open doors get no marker at all. */
-export const navigatorDoorModeIcon = (doorMode: RoomDoorModeEnum): string | undefined => {
+export const navigatorDoorModeIcon = (
+    doorMode: RoomDoorModeEnum,
+): string | undefined => {
     switch (doorMode) {
         case DoorMode.Locked:
             return 'icon-navigator-room-locked';
@@ -105,7 +107,10 @@ export const navigatorDoorModeIcon = (doorMode: RoomDoorModeEnum): string | unde
  * `HabboWindowUtils.getUserCountColor` — the pill is tinted by how full the room is.
  * 80% and 50% return the same amber in the flash client.
  */
-export const navigatorUserCountColor = (population: number, playersMax: number): string => {
+export const navigatorUserCountColor = (
+    population: number,
+    playersMax: number,
+): string => {
     const percentage = playersMax > 0 ? (100 * population) / playersMax : 0;
 
     if (percentage >= 92) return '#c2332c';

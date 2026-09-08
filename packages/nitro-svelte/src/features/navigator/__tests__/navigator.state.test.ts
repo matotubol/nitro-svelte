@@ -7,7 +7,7 @@ import {
 } from '@nitrodevco/nitro-api';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connectionScope } from '#base/lib/Scope';
+import { connectionScope } from '#base/runtime/session/scopes';
 
 import { navigator } from '../navigator.state.svelte';
 import type { NavigatorResultBlock, NavigatorRoom } from '../navigatorRoom';
@@ -167,7 +167,6 @@ describe('navigator connection scope', () => {
         expect(navigator.blocks).toHaveLength(1);
     });
 });
-
 
 describe('room info hover', () => {
     it('only follows hovered rooms after opening, and clicks close the open bubble', () => {

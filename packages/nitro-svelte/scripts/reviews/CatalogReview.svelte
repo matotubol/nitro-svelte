@@ -4,10 +4,10 @@
     import { buildCatalogTree } from '../../src/features/catalog/catalogNode';
     import type { CatalogPage } from '../../src/features/catalog/catalogOffer';
     import CatalogView from '../../src/features/catalog/CatalogView.svelte';
-    import { catalogNavigation } from '../../src/core/catalogNavigation.state.svelte';
-    import { furniData } from '../../src/core/furniData.state.svelte';
-    import { socket } from '../../src/core/net/socket.svelte';
-    import { windows } from '../../src/core/windows.state.svelte';
+    import { catalogNavigation } from '../../src/features/catalog/api';
+    import { furniData } from '../../src/runtime/assets/furniData.state.svelte';
+    import { socket } from '../../src/runtime/net/socket.svelte';
+    import { windows } from '../../src/runtime/windows/windows.state.svelte';
 
     const node = (
         pageName: string,
@@ -45,7 +45,10 @@
         pageId,
         layoutCode: pageId === 3 ? 'pets' : 'default_3x3',
         imageDatas: [],
-        textDatas: [`Fixture page ${pageId}`, `Page ${pageId} information. Select a product to open its room preview.`],
+        textDatas: [
+            `Fixture page ${pageId}`,
+            `Page ${pageId} information. Select a product to open its room preview.`,
+        ],
         offers: [],
         acceptSeasonCurrencyAsCredits: false,
     });

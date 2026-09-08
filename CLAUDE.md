@@ -8,17 +8,16 @@ A Habbo-style client, rebuilt as a bun workspace. The active work is porting
 
 1. **`PACKAGE-CONTRACT.md`** — which package a thing belongs in. Binding for every
    package; executable via `bun run contract`.
-2. **`packages/nitro-svelte/CLAUDE.md`** — everything inside the client: layers, file
-   roles, naming, lifetimes, the leak & race rules, and the enforcement map. Binding
+2. **`CONTRIBUTION.md`** — everything inside the client: layers, file
+   roles, naming, lifetimes and code style. Binding
    for any change under `packages/nitro-svelte`.
 3. **`packages/nitro-renderer/CLAUDE.md`** — resource lifetime inside the engine:
    texture/lease ownership, the asset-collection eviction model, frame/reclaim
    machinery, the leak rules, and their enforcement map. Binding for any change
    under `packages/nitro-renderer`.
 
-These three files plus per-package docs are the documentation surface. Do not add new
-markdown files; extend the right contract instead, and keep prose in sync with the
-eslint rules that enforce it (same commit).
+`CONTRIBUTION.md` is the contributor entry point for client architecture and style.
+Keep it and these contracts in sync with the rules that enforce them (same commit).
 
 ## Packages
 

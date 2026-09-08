@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
     import { bindingsAt, labelOfBinding } from '../model/wiredBindings';
     import { FAMILY_STYLES, familyOfKind } from '../model/wiredFamily';
@@ -22,10 +22,24 @@
 
     const node = $derived(wired.node(nodeKey));
     const nodeType = $derived(node ? wired.nodeType(node.type) : undefined);
-    const style = $derived(FAMILY_STYLES[familyOfKind(nodeType?.kind ?? (node ? wired.typeInfo(node.type).kind : undefined))]);
-    const title = $derived(nodeType ? i18n.t(nodeType.titleKey, nodeType.title) : (node?.type ?? ''));
-    const offered = $derived(wired.open?.program ? bindingsAt(wired.open.program, nodeKey, wired.vocabulary) : []);
-    const summary = $derived(node ? summaryOf(node, nodeType, name => labelOfBinding(offered, name)) : '');
+    const style = $derived(
+        FAMILY_STYLES[
+            familyOfKind(
+                nodeType?.kind ?? (node ? wired.typeInfo(node.type).kind : undefined),
+            )
+        ],
+    );
+    const title = $derived(
+        nodeType ? i18n.t(nodeType.titleKey, nodeType.title) : (node?.type ?? ''),
+    );
+    const offered = $derived(
+        wired.open?.program
+            ? bindingsAt(wired.open.program, nodeKey, wired.vocabulary)
+            : [],
+    );
+    const summary = $derived(
+        node ? summaryOf(node, nodeType, name => labelOfBinding(offered, name)) : '',
+    );
     const delay = $derived(node ? delayOf(node) : 0);
     const signal = $derived(node ? signalOf(node, nodeType) : undefined);
     const negated = $derived(node?.config.negate === true);
@@ -42,14 +56,24 @@
         title={problems[0]}
         onclick={() => wired.openNodeDialog(nodeKey)}
     >
-        <span class="word" style:color={style.colour} style:border-color={style.colour}>{continued ? i18n.t('wired.word.and', 'and') : i18n.t(style.wordKey, style.word)}</span>
+        <span class="word" style:color={style.colour} style:border-color={style.colour}
+            >{continued
+                ? i18n.t('wired.word.and', 'and')
+                : i18n.t(style.wordKey, style.word)}</span
+        >
         <span class="text">
-            <span class="title">{negated ? i18n.t('wired.not', 'Not') + ' ' : ''}{title}</span>
+            <span class="title"
+                >{negated ? i18n.t('wired.not', 'Not') + ' ' : ''}{title}</span
+            >
             <span class="summary">{summary}</span>
         </span>
         <span class="meta">
             {#if signal}
-                <span class="chip signal">{nodeType?.kind === 'Trigger' ? `${signal} →` : `→ ${signal}`}</span>
+                <span class="chip signal"
+                    >{nodeType?.kind === 'Trigger'
+                        ? `${signal} →`
+                        : `→ ${signal}`}</span
+                >
             {/if}
             {#if delay > 0}
                 <span class="chip">{seconds(delay)}</span>

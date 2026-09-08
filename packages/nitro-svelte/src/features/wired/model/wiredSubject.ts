@@ -22,7 +22,11 @@ export type WiredSubject =
     | { readonly form: 'players'; readonly players: readonly number[] };
 
 /** The forms that are answered by pointing at the room. */
-export const SUBJECT_PICK_FORMS: readonly Exclude<WiredSubjectForm, 'binding'>[] = ['furni', 'tiles', 'definition'];
+export const SUBJECT_PICK_FORMS: readonly Exclude<WiredSubjectForm, 'binding'>[] = [
+    'furni',
+    'tiles',
+    'definition',
+];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -32,16 +36,26 @@ const isTile = (value: unknown): value is WiredTileValue =>
 
 /** The value as a subject, or undefined when it is nothing this editor can read. */
 export const readSubject = (value: unknown): WiredSubject | undefined => {
-    if (typeof value === 'string') return value.length > 0 ? { form: 'binding', name: value } : undefined;
+    if (typeof value === 'string')
+        return value.length > 0 ? { form: 'binding', name: value } : undefined;
     if (!isRecord(value)) return undefined;
 
-    if (typeof value.binding === 'string') return { form: 'binding', name: value.binding };
+    if (typeof value.binding === 'string')
+        return { form: 'binding', name: value.binding };
     if (Array.isArray(value.furni)) return { form: 'furni', members: value.furni };
-    if (isTile(value.tile)) return { form: 'tiles', tiles: [{ x: value.tile.x, y: value.tile.y }] };
-    if (Array.isArray(value.tiles)) return { form: 'tiles', tiles: value.tiles.filter(isTile) };
-    if (typeof value.definition === 'number') return { form: 'definition', definition: value.definition };
+    if (isTile(value.tile))
+        return { form: 'tiles', tiles: [{ x: value.tile.x, y: value.tile.y }] };
+    if (Array.isArray(value.tiles))
+        return { form: 'tiles', tiles: value.tiles.filter(isTile) };
+    if (typeof value.definition === 'number')
+        return { form: 'definition', definition: value.definition };
     if (Array.isArray(value.players)) {
-        return { form: 'players', players: value.players.filter((player): player is number => typeof player === 'number') };
+        return {
+            form: 'players',
+            players: value.players.filter(
+                (player): player is number => typeof player === 'number',
+            ),
+        };
     }
 
     return undefined;
@@ -98,14 +112,26 @@ export const subjectMembers = (subject: WiredSubject): readonly unknown[] => {
 };
 
 /** The subject with one member taken out; a single-member form empties to undefined. */
-export const withoutMember = (subject: WiredSubject, index: number): WiredSubject | undefined => {
+export const withoutMember = (
+    subject: WiredSubject,
+    index: number,
+): WiredSubject | undefined => {
     switch (subject.form) {
         case 'furni':
-            return { form: 'furni', members: subject.members.filter((_, position) => position !== index) };
+            return {
+                form: 'furni',
+                members: subject.members.filter((_, position) => position !== index),
+            };
         case 'tiles':
-            return { form: 'tiles', tiles: subject.tiles.filter((_, position) => position !== index) };
+            return {
+                form: 'tiles',
+                tiles: subject.tiles.filter((_, position) => position !== index),
+            };
         case 'players':
-            return { form: 'players', players: subject.players.filter((_, position) => position !== index) };
+            return {
+                form: 'players',
+                players: subject.players.filter((_, position) => position !== index),
+            };
         default:
             return undefined;
     }

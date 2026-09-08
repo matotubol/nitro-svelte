@@ -1,9 +1,12 @@
 <script lang="ts">
-    import { NavigatorSearchFilterType, RoomTradeModeEnum } from '@nitrodevco/nitro-api';
+    import {
+        NavigatorSearchFilterType,
+        RoomTradeModeEnum,
+    } from '@nitrodevco/nitro-api';
 
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { user } from '#base/core/user/user.state.svelte';
-    import { windows } from '#base/core/windows.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { user } from '#base/features/user/api';
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
     import Bubble from '#base/ui/surfaces/Bubble.svelte';
     import Border from '#base/ui/surfaces/Border.svelte';
     import RegionButton from '#base/ui/controls/RegionButton.svelte';
@@ -11,7 +14,7 @@
 
     import { TimerBag } from '#base/lib/TimerBag';
 
-    import { roomSettings } from '#base/core/room/roomSettings.state.svelte';
+    import { roomSettings } from '../settings/roomSettings.state.svelte';
     import { navigator } from '../navigator.state.svelte';
     import { navigatorLayout } from '../layouts/navigatorLayout';
     import {
@@ -38,7 +41,10 @@
             'navigator.roomsettings.trade_not_with_Controller',
             'Owner and rights',
         ],
-        [RoomTradeModeEnum.Everyone]: ['navigator.roomsettings.trade_allowed', 'Everyone'],
+        [RoomTradeModeEnum.Everyone]: [
+            'navigator.roomsettings.trade_allowed',
+            'Everyone',
+        ],
     };
 
     const TRADE_MODE_DEFAULT: [string, string] = [
@@ -53,7 +59,9 @@
     const isOwner = $derived(room?.ownerId === user.userId);
     // `SecurityLevel.MODERATOR` — staff picks are a moderator affordance
     const isModerator = $derived(user.securityLevel >= 2);
-    const badgeUrl = $derived(room ? navigatorGroupBadgeUrl(room.groupBadgeCode) : undefined);
+    const badgeUrl = $derived(
+        room ? navigatorGroupBadgeUrl(room.groupBadgeCode) : undefined,
+    );
 
     let hovered = false;
     let expired = false;
@@ -126,7 +134,9 @@
         }}
     >
         <Border variant={2} class="flex min-h-[125px] items-start px-[7px] py-1.5">
-            <span class="relative flex size-[112px] shrink-0 items-center justify-center overflow-hidden">
+            <span
+                class="relative flex size-[112px] shrink-0 items-center justify-center overflow-hidden"
+            >
                 <img
                     class="pixel-art size-full object-cover"
                     src={thumbnailFailed
@@ -137,26 +147,42 @@
                 />
             </span>
             <span class="flex min-w-0 flex-1 flex-col pl-[5px]">
-                <span class="text-style-u-bold line-clamp-2 min-h-[33px] leading-4 break-words">{room.name}</span>
+                <span
+                    class="text-style-u-bold line-clamp-2 min-h-[33px] leading-4 break-words"
+                    >{room.name}</span
+                >
                 {#if room.description.length}
-                    <span class="line-clamp-5 leading-4 break-words">{room.description}</span>
+                    <span class="line-clamp-5 leading-4 break-words"
+                        >{room.description}</span
+                    >
                 {/if}
             </span>
             {#if badgeUrl && !badgeFailed}
-                <img class="pixel-art absolute top-1.5 left-[7px]" src={badgeUrl} alt="" onerror={() => (badgeFailed = true)} />
+                <img
+                    class="pixel-art absolute top-1.5 left-[7px]"
+                    src={badgeUrl}
+                    alt=""
+                    onerror={() => (badgeFailed = true)}
+                />
             {/if}
         </Border>
 
         {#if room.showOwner || room.groupName.length}
-            <div class="text-style-u-bold flex min-h-[30px] items-start gap-3 px-[5px] pt-[3px]">
+            <div
+                class="text-style-u-bold flex min-h-[30px] items-start gap-3 px-[5px] pt-[3px]"
+            >
                 {#if room.showOwner}
-                    <span class="inline-flex min-w-0 flex-1 items-start gap-1 break-words">
+                    <span
+                        class="inline-flex min-w-0 flex-1 items-start gap-1 break-words"
+                    >
                         <span class="habbo-icon icon-nav-owner"></span>
                         {room.ownerName}
                     </span>
                 {/if}
                 {#if room.groupName.length}
-                    <span class="inline-flex min-w-0 flex-1 items-start gap-1 break-words">
+                    <span
+                        class="inline-flex min-w-0 flex-1 items-start gap-1 break-words"
+                    >
                         <span class="habbo-icon icon-navigator-room-group"></span>
                         {room.groupName}
                     </span>
@@ -165,25 +191,41 @@
         {/if}
 
         <div class="grid grid-cols-2 gap-1">
-            <dl class="m-0 grid content-start grid-cols-[auto_1fr] gap-x-2 gap-y-1 py-0.5">
+            <dl
+                class="m-0 grid grid-cols-[auto_1fr] content-start gap-x-2 gap-y-1 py-0.5"
+            >
                 <dt>{i18n.t('navigator.roompopup.property.trading', 'Trading')}</dt>
                 <dd class="m-0">{i18n.t(tradeText[0], tradeText[1])}</dd>
                 <dt>{i18n.t('navigator.roompopup.property.ranking', 'Ranking')}</dt>
                 <dd class="m-0">{room.ranking}</dd>
-                <dt>{i18n.t('navigator.roompopup.property.max_users', 'Max. visitors')}</dt>
+                <dt>
+                    {i18n.t('navigator.roompopup.property.max_users', 'Max. visitors')}
+                </dt>
                 <dd class="m-0">{room.playersMax}</dd>
             </dl>
 
             <div class="flex flex-col">
-                <RegionButton type="button" interaction="underline" class="flex min-h-5 cursor-pointer items-center gap-[5px] text-left" onclick={() => navigator.toggleFavourite(room.roomId)}>
+                <RegionButton
+                    type="button"
+                    interaction="underline"
+                    class="flex min-h-5 cursor-pointer items-center gap-[5px] text-left"
+                    onclick={() => navigator.toggleFavourite(room.roomId)}
+                >
                     <span
                         class="habbo-icon"
                         class:icon-nav-favourite-on={navigator.isFavourite(room.roomId)}
-                        class:icon-nav-favourite-off={!navigator.isFavourite(room.roomId)}
+                        class:icon-nav-favourite-off={!navigator.isFavourite(
+                            room.roomId,
+                        )}
                     ></span>
                     {i18n.t('navigator.room.popup.room.info.favorite', 'Favourite')}
                 </RegionButton>
-                <RegionButton type="button" interaction="underline" class="flex min-h-5 cursor-pointer items-center gap-[5px] text-left" onclick={() => navigator.toggleHomeRoom(room.roomId)}>
+                <RegionButton
+                    type="button"
+                    interaction="underline"
+                    class="flex min-h-5 cursor-pointer items-center gap-[5px] text-left"
+                    onclick={() => navigator.toggleHomeRoom(room.roomId)}
+                >
                     <span
                         class="habbo-icon"
                         class:icon-nav-home-on={navigator.homeRoomId === room.roomId}
@@ -192,15 +234,24 @@
                     {i18n.t('navigator.room.popup.room.info.home', 'Home room')}
                 </RegionButton>
                 {#if isOwner}
-                    <RegionButton type="button" interaction="underline" class="flex min-h-5 cursor-pointer items-center gap-[5px] text-left" onclick={openSettings}>
+                    <RegionButton
+                        type="button"
+                        interaction="underline"
+                        class="flex min-h-5 cursor-pointer items-center gap-[5px] text-left"
+                        onclick={openSettings}
+                    >
                         <span class="habbo-icon icon-nav-room-settings"></span>
-                        {i18n.t('navigator.room.popup.info.room.settings', 'Room settings')}
+                        {i18n.t(
+                            'navigator.room.popup.info.room.settings',
+                            'Room settings',
+                        )}
                     </RegionButton>
                 {/if}
                 {#if isModerator}
                     <RegionButton
                         type="button"
-                        interaction="underline" class="flex min-h-5 cursor-pointer items-center gap-[5px] text-left"
+                        interaction="underline"
+                        class="flex min-h-5 cursor-pointer items-center gap-[5px] text-left"
                         onclick={() => navigator.toggleStaffPick(room.roomId, true)}
                     >
                         <span class="habbo-icon icon-nav-room-settings"></span>
@@ -213,13 +264,23 @@
         {#if room.tags.length}
             <div class="flex min-h-[23px] flex-wrap gap-1">
                 {#each room.tags as tag (tag)}
-                    <RegionButton type="button" interaction="underline" class="cursor-pointer text-left" onclick={() => searchTag(tag)}>{tag}</RegionButton>
+                    <RegionButton
+                        type="button"
+                        interaction="underline"
+                        class="cursor-pointer text-left"
+                        onclick={() => searchTag(tag)}>{tag}</RegionButton
+                    >
                 {/each}
             </div>
         {/if}
 
         {#if room.hasEvent}
-            <Border variant={3} tint="#f1a700" blend={0.7} class="text-style-u-bold mx-[7px] flex min-h-[55px] items-start gap-1.5 px-1.5 py-[3px] text-white">
+            <Border
+                variant={3}
+                tint="#f1a700"
+                blend={0.7}
+                class="text-style-u-bold mx-[7px] flex min-h-[55px] items-start gap-1.5 px-1.5 py-[3px] text-white"
+            >
                 <span class="habbo-icon icon-nav-event"></span>
                 <span class="flex min-w-0 flex-col break-words">
                     <strong>{room.eventName}</strong>

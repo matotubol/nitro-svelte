@@ -1,13 +1,13 @@
 import { AvatarFigurePartType, AvatarGenderType } from '@nitrodevco/nitro-api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { figureData } from '#base/core/figureData.state.svelte';
-import { user } from '#base/core/user/user.state.svelte';
-import { connectionScope } from '#base/lib/Scope';
+import { figureData } from '#base/runtime/assets/figureData.state.svelte';
+import { user } from '#base/features/user/user.state.svelte';
+import { connectionScope } from '#base/runtime/session/scopes';
 import { avatarEditor as editor } from '../avatarEditor.state.svelte';
 import { AvatarEditorCategory } from '../avatarEditorCategory';
 
 const session = vi.hoisted(() => ({ phase: 'ready', send: vi.fn() }));
-vi.mock('#base/core/net/socket.svelte', () => ({ socket: session }));
+vi.mock('#base/runtime/net/socket.svelte', () => ({ socket: session }));
 const outfit = { figure: 'hd-180-1', gender: AvatarGenderType.Male };
 beforeEach(() => {
     connectionScope.reset();

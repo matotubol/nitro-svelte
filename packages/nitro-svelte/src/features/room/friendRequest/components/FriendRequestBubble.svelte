@@ -1,7 +1,7 @@
 <script lang="ts">
     import Button from '#base/ui/controls/Button.svelte';
     import NineSlice from '#base/ui/surfaces/NineSlice.svelte';
-    import { i18n } from '#base/core/i18n.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     const {
         name,
         accepting,

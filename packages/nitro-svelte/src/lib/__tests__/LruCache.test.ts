@@ -1,18 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { LruCache } from '../LruCache';
+import { LruCache } from '#base/lib/LruCache';
 
 const withEvictions = <K, V>(maxSize: number) => {
     const evicted: [K, V][] = [];
-    const cache = new LruCache<K, V>(maxSize, (key, value) => evicted.push([key, value]));
+    const cache = new LruCache<K, V>(maxSize, (key, value) =>
+        evicted.push([key, value]),
+    );
 
     return { cache, evicted };
 };
 
 describe('LruCache', () => {
     it('rejects a maxSize that cannot hold an entry', () => {
-        expect(() => new LruCache<string, number>(0)).toThrow('LruCache maxSize must be >= 1');
-        expect(() => new LruCache<string, number>(-1)).toThrow('LruCache maxSize must be >= 1');
+        expect(() => new LruCache<string, number>(0)).toThrow(
+            'LruCache maxSize must be >= 1',
+        );
+        expect(() => new LruCache<string, number>(-1)).toThrow(
+            'LruCache maxSize must be >= 1',
+        );
     });
 
     it('hands the evicted key and value to onEvict when it overflows', () => {

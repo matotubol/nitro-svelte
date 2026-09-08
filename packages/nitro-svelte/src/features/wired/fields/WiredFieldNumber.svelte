@@ -31,7 +31,14 @@
 
 <div class="number">
     {#if bounded}
-        <input type="range" {min} {max} {step} value={current ?? min} oninput={event => read(event.currentTarget.value)} />
+        <input
+            type="range"
+            {min}
+            {max}
+            {step}
+            value={current ?? min}
+            oninput={event => read(event.currentTarget.value)}
+        />
     {/if}
     <input
         type="number"

@@ -1,15 +1,15 @@
 <script lang="ts">
     import { AvatarGenderType } from '@nitrodevco/nitro-api';
-    import { i18n } from '#base/core/i18n.state.svelte';
-    import { socket } from '#base/core/net/socket.svelte';
-    import { user } from '#base/core/user/user.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { socket } from '#base/runtime/net/socket.svelte';
+    import { user } from '#base/features/user/api';
     import AvatarImage from '#base/ui/avatar/AvatarImage.svelte';
     import Button from '#base/ui/controls/Button.svelte';
     import TabStrip from '#base/ui/controls/TabStrip.svelte';
     import { regionStyle } from '#base/ui/layout/layout';
     import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
     import { avatarEditor as editor } from './avatarEditor.state.svelte';
-    import { avatarEditorSessionHandler } from './avatarEditorSession.handler.svelte';
+    import { registerAvatarEditorWindowHandlers } from './handlers/register.svelte';
     import {
         AvatarEditorCategory,
         avatarEditorCategories,
@@ -21,7 +21,7 @@
     import AvatarEditorOutfits from './components/AvatarEditorOutfits.svelte';
     import AvatarEditorEffects from './components/AvatarEditorEffects.svelte';
     import AvatarEditorEffectStatus from './components/AvatarEditorEffectStatus.svelte';
-    avatarEditorSessionHandler();
+    registerAvatarEditorWindowHandlers();
     const art = '/assets/flash/avatareditor/';
     let hoveredPart = $state('');
     const category = $derived(

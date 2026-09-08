@@ -1,4 +1,4 @@
-import { connectionScope } from '#base/lib/Scope';
+import { connectionScope } from '#base/runtime/session/scopes';
 
 export class FriendBarState {
     selected: string | null = $state(null);
