@@ -26,6 +26,10 @@ export class RoomUpdateFacade {
         this._room = room;
     }
 
+    public setWorldType(worldType: string): void {
+        this._room.setWorldType(worldType);
+    }
+
     // ---- floor plan (M1) ----
 
     public setEntryTile(x: number, y: number, dir: number): void {

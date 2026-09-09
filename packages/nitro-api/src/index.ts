@@ -333,3 +333,4 @@ export * from './session/trading/ITradingItem';
 export * from './session/trading/TradingLimits';
 export * from './session/trading/TradingOpenFailureReason';
 export * from './session/trading/TradingCloseReason';
+export * from './session/enum/BadgeRarity';

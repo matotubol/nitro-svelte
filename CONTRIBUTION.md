@@ -1,218 +1,186 @@
-# Contributing to Nitro
+# Agent contribution contract
 
-This guide is the starting point for changes to `packages/nitro-svelte`.
-`PACKAGE-CONTRACT.md` defines package boundaries. This guide owns client architecture,
-code style and lifecycle rules; ESLint and the contract checks enforce them.
+This is the single source of architectural and coding rules for every package.
+It defines the intended ownership, including folders that do not exist yet.
+Existing placement is not precedent. Create only what the task needs; move affected
+callers with their owner and preserve behavior unless explicitly asked to change it.
 
-## Architecture: domain ownership first
+## Architecture
 
-Each game domain has one home under `src/features/`: Catalog, Room, User, Friends,
-Clothing, Navigator, Inventory, Avatar Editor and Wired. A domain owns its state,
-actions, models, policies, views and exactly one `handlers/` folder. Sharing data
-or keeping a subscription alive while a window is closed does not change its owner.
-A domain can be headless: User owns the account and wallet without needing a window.
+Dependencies flow toward contracts.
 
-| Home                     | Owns                                                                                                                                      | Must not own                                          |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `src/features/<domain>/` | Game behavior, state, packet handlers and domain UI                                                                                       | Another domain's private implementation               |
-| `src/app/`               | Startup composition, screen hosts, toolbar and session registration                                                                       | Domain packet handling or game rules                  |
-| `src/runtime/`           | Transport, connection scopes, configuration, asset loading, localization, renderer adapters, window bookkeeping and technical diagnostics | Game domains, packet handlers or feature/view imports |
-| `src/ui/<role>/`         | Reusable controls and rendering primitives                                                                                                | Feature workflows or packet subscriptions             |
-| `src/theme/`             | Skins, tokens, fonts and CSS                                                                                                              | Game state                                            |
-| `src/lib/`               | Generic algorithms and resource-management utilities                                                                                      | Application/domain dependencies                       |
+| Package          | Owns                                                                                                            | Workspace dependencies        |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `nitro-api`      | Platform-independent game contracts, domain enums, value types and small pure operations shared across packages | None                          |
+| `nitro-packets`  | Protocol framing, codecs, headers, packet registration, incoming parsers and outgoing composers                 | `nitro-api`                   |
+| `nitro-renderer` | Geometry, picking, scene objects, avatars, assets, GPU resources and the public rendering API                   | `nitro-api`                   |
+| `nitro-svelte`   | Player workflows, session state, transport, browser integration and UI                                          | All three above               |
+| `nitro-imager`   | HTTP image endpoints, request validation and headless host setup using the existing renderer                    | `nitro-api`, `nitro-renderer` |
 
-`core` has been removed. Runtime is a technical-services layer, not a second place
-for shared game state. Room policies and room state both belong to `features/room`;
-Catalog navigation belongs to `features/catalog`. New game behavior goes to its
-owning domain even when multiple screens need it.
+`nitro-api` is not a dumping ground for interfaces or utilities. No browser/Node
+globals, Svelte, Pixi types, logging services, configuration access or codec
+implementations belong there. A renderer-specific contract stays in the renderer
+even when the client consumes it. Pass configuration and platform services into
+their consumers; do not hide dependencies behind global lookups.
 
-App composes domains. Domains use runtime and lib, and their views use UI/theme.
-Runtime cannot import domains, app or presentation. Basic UI controls and theme
-cannot read game state. Game-aware shared UI may use a domain's headless `api.ts`;
-it must not import private state files, views or handler registrations. Cross-domain
-calls also use that API. View entries remain separate so those calls do not eagerly
-load a domain's UI. Avoid cycles between domains; expose the smallest needed surface.
+Inside each package's `src/`:
 
-## Before implementing a feature
+| Home                                                     | Responsibility                                                                                                                              |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nitro-api/<domain>/`                                    | Shared domain vocabulary: e.g. `inventory/`, `catalog/`, `room/`, `user/`, `avatar/`; keep related types, constants and pure rules together |
+| `nitro-api/utils/`                                       | Generic, platform-independent value operations shared across packages                                                                       |
+| `nitro-packets/codec/`                                   | Binary framing, readers/writers, wire wrappers, header tables and registries; reusable record codecs live with their domain                 |
+| `nitro-packets/incoming/<domain>/`, `outgoing/<domain>/` | One canonical parser/composer per wire message, with its payload type                                                                       |
+| `nitro-renderer/stage/`                                  | Engine composition and lifetime; `coords/`, `interaction/`, `scene/`, `gpu/` and `services/` own their respective capabilities              |
+| `nitro-renderer/room/`, `avatar/`, `assets/`             | Object behavior/visualization, avatar composition, and asset loading/ownership respectively                                                 |
+| `nitro-imager/routes/`, `loaders/`                       | HTTP adapters and host/asset initialization; no second rendering pipeline                                                                   |
 
-Write these answers in the issue or PR before choosing files. Use existing owners
-where possible; do not ask a maintainer to choose routine folder names.
-
-1. **What can the player do?** Define the visible behavior, success and failure.
-2. **Who owns the truth?** Identify server-owned data, client drafts and derived
-   values. Do not duplicate a server fact in several stores.
-3. **Which domain owns the change?** Reuse its state/actions. Keep a screen's draft
-   with that feature; keep room behavior used by engine policies with room.
-4. **Which packets are involved?** Identify composers, incoming messages, errors,
-   and whether the protocol package already provides them. Packet parsing belongs
-   to `nitro-packets`; the handler receives decoded data.
-5. **Must updates arrive while the UI is closed?** If yes, include it in the domain's
-   session registration group. Otherwise use its window/overlay registration group.
-   App calls session groups; the owning view calls window/overlay groups during
-   initialization. Never register the same handler in both groups.
-6. **When does data expire?** Choose page, connection, room visit or mounted view.
-   Say what happens on close/reopen, reconnect, room change and delayed responses.
-7. **What needs reuse?** Expose a narrow action API when another feature calls it.
-   Promote a component to UI only when its behavior is actually shared.
-8. **How will it be verified?** Cover meaningful packet/state transitions and the
-   visible interaction, especially rejection, reconnect and late responses.
+The renderer accepts domain values through narrow stage operations, never packets.
+Wire decoding stops in `nitro-packets`; geometry interpretation belongs to the
+renderer. Socket connection/reconnect belongs to Svelte runtime. These remain
+separate even when one operation uses all three.
 
 ## A feature's shape
 
-Create only the files it needs, but use these roles consistently from the first file:
+Under `nitro-svelte/src/`:
 
-```text
-features/example/
-  index.ts                       public view exports for lazy loading
-  api.ts                         optional headless actions/types for other features
-  ExampleView.svelte             feature entry view
-  example.state.svelte.ts        reactive state and explicit action methods
-  handlers/                      the ONLY handler folder in this domain
-    register.svelte.ts            public registration functions, grouped by lifetime
-    exampleSession.handler.svelte.ts
-  components/                    private child components
-  model/                         pure logic when there is enough to group
-  __tests__/                     behavior tests and local fixtures
-```
+| Home                 | Owns                                                                                                                                                     |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/`               | Boot/session composition, screen hosts and toolbar; no game rules                                                                                        |
+| `features/<domain>/` | One game domain's state, actions, policies and UI; account/wallet state belongs to `user/` even without a window                                         |
+| `runtime/`           | Technical adapters: `net/`, `session/`, `boot/`, `config/`, `assets/`, `localization/`, `stage/`, `windows/`, `diagnostics/`; no feature or view imports |
+| `ui/<role>/`         | Reusable controls, surfaces, windows, avatar and room presentation primitives                                                                            |
+| `theme/`             | Tokens, skins, fonts and CSS; no behavior                                                                                                                |
+| `lib/`               | Game-independent algorithms and resource utilities; no app, runtime or feature dependencies                                                              |
 
-All packet handlers live in `features/<domain>/handlers/`, including subdomains:
-Room's chat and infostand handlers belong in `features/room/handlers/`, not nested
-`chat/handlers` and `infostand/handlers` folders. Pure helpers and tests stay near
-their subject. Split large view/model areas by meaningful concern, and create only
-the folders that are needed. Do not create a global handlers directory.
+Start with `ExampleView.svelte`, `example.state.svelte.ts` and pure `.ts` helpers.
+Add `components/`, `layouts/`, `model/` or named subdomains only for real concerns.
+Keep tests/fixtures near their subject in `__tests__/`. Nest by ownership, not
+inherited AS3 namespaces or generic `managers/services/helpers` chains.
 
-There are three explicit domain surfaces:
+Importing a module must not start I/O, timers or subscriptions. Use separate entry
+points where needed:
 
-- `index.ts`: view exports for lazy loading (only needed for domains with views).
-- `api.ts`: explicit headless state/actions/types used by other domains or the shell.
-- `handlers/register.svelte.ts`: registration functions used by the shell and the
-  domain's views. Individual packet modules are private to this folder.
+- `index.ts`: public views for lazy loading.
+- `api.ts`: narrow headless queries, actions and types; no mutable store exposure.
+- `handlers/register.svelte.ts`: explicit subscription groups by lifetime, composed
+  from `*.handler.svelte.ts` modules in the domain's `handlers/` directory.
 
-For example, the app calls `registerCatalogSessionHandlers()` without knowing about
-Catalog's browse and purchase modules. Navigator's same entry module exposes
-`registerNavigatorSessionHandlers()` and `registerNavigatorWindowHandlers()`;
-opening a window subscribes only its window group. Room additionally has named chat
-and infostand groups, matching those overlays' lifetimes. Registration functions
-perform no work at module import time and never import view components.
+App composes features; features never import app. Cross-feature calls use `api.ts`,
+not private state, components or handlers. Shared UI takes props and callbacks;
+game-aware wrappers stay with their feature. Renderer-backed primitives use
+`runtime/stage/` adapters. A second consumer is a reason to expose the existing
+owner's capability, not copy its state or move it into runtime.
 
-Keep internal imports direct and relative. Other domains use the public surface.
-Adding a second caller is a reason to review the API, not to move state into runtime.
+## Reuse, contracts and packets
+
+Before adding a symbol, search with `rg` across API, packets, renderer and client.
+Search concepts, aliases, numeric values/headers, registrations, exports and tests.
+A missing export does not mean an implementation is missing.
+
+- Shared game meanings belong in `nitro-api/<domain>/`: furniture categories,
+  badge rarity, trade reasons and domain limits. Wire-only headers/codes belong
+  in packets; renderer internals and UI tabs/phases stay local.
+- Use one canonical enum or `as const` value set. Assign wire numbers explicitly;
+  never depend on declaration order. Use literal unions for local states and
+  discriminated unions when each phase has different data.
+- Packet payload types stay next to their codec. Shared domain records belong in
+  API; UI drafts and display models stay in their feature. Map at the boundary
+  when meanings differ; do not create identical DTO/model/view-model copies.
+- Reuse parsers only for identical wire layouts. Confirm header, field order,
+  widths, signedness, counts and optional fields against server/source fixtures.
+  Account IDs, room object IDs and signed inventory IDs are different identities.
+  No guessed headers, success responses, protocol fallbacks or silent coercion.
+- Keep registration and exports in sync with codecs; detect duplicate headers
+  and verify encode/decode with real-shaped fixtures, including malformed input.
+
+Import siblings through their declared package entry points. Export only actual
+public capabilities; no blanket export of renderer internals. Within an owner use
+direct relative imports, never its own barrel; across client owners use `#base/`.
+Avoid cycles, deep sibling imports and compatibility re-export trees. Extract
+shared code only when meaning and lifetime match, not merely similar syntax.
 
 ## How Svelte and packets fit together
 
 ```text
-Player interaction -> view calls state action -> composer -> socket -> server
-Server message -> socket decodes packet -> handler -> state action -> reactive view
-                                                   -> stage.update (engine data)
+view -> action -> composer -> transport -> server
+server -> codec -> handler -> action/state or stage update -> view
 ```
 
-- **Views** render state and call actions. Use `<script lang="ts">`, Svelte 5 runes,
-  keyed lists and typed props. Derive display values with `$derived`.
-- **State modules** expose one domain class and singleton. Actions validate intent,
-  send composers and apply incoming data. They do not subscribe or own `$effect`.
-- **Handlers** translate incoming messages into state actions or engine updates.
-  They call `listen()`, hold no independent store, send no composers and render
-  nothing. Register during component initialization so subscriptions have an owner.
-- **Policies** handle engine events during one room visit through `RoomPolicy`'s
-  context. They are plain TypeScript; the room owner disposes their subscriptions.
-- **Pure models** calculate, normalize and validate without runes or side effects.
+Views call intent-named actions. State owns invariants, requests and transitions;
+split large classes by concern. Handlers adapt decoded data without independent
+game stores or direct sends. State and pure models never import views. `RoomPolicy`
+translates engine interaction into actions without computing geometry.
 
-Do not use an effect to copy state that can be derived. Use effects for owned
-subscriptions and external synchronization, with cleanup when a resource is acquired.
-`.svelte.ts` means a module owns runes or registers rune-owned subscriptions; using
-a state singleton alone does not require that extension.
+Use Svelte 5 runes, typed `$props`, keyed lists and `$derived`. `$effect` owns
+external synchronization and cleanup, never copied state or implicit commands.
+`.svelte.ts` marks rune/lifecycle ownership; helpers stay `.ts`. Use `$state.raw`
+for engine handles and bulk-replaced data.
 
-For example, purchases can finish after Catalog closes: its purchase handler stays
-registered with the session, updates Catalog state and shared wallet/inventory
-owners, and reopening renders current state. Closing a view is not logging out.
-Do not invent optimistic server success; handle the actual response and error.
+The server owns balances, inventory, permissions and transaction outcomes.
+Keep one client projection per owner and keep drafts/pending state distinct.
+Handle rejection, timeout, duplicate and late responses. Sending is not success;
+closing a window does not cancel a server transaction.
 
 ## Lifetime and ownership
 
-The generic `Scope` class lives in lib. Nitro's `appScope`, `connectionScope` and
-`roomScope` instances live in `runtime/session/scopes.ts`. Session state registers its
-reset with the appropriate scope. Document fields deliberately retained beyond it.
-A state singleton surviving unmount does not mean it should survive reconnect.
+Every resource has an owner and release path: app, connection, room visit or view.
+Use existing `Scope`, `TimerBag` and effect cleanup. Reconnect resets connection
+state; entering a new visit resets room state even for the same room ID. After
+async work, check the request identity and connection/visit generation before
+applying results. Cancel obsolete work when possible.
 
-MainView calls `registerSession()` once during initialization. It registers domain session groups before the authentication effect calls `setReady()`
-and releases buffered packets. Preserve ordering between handlers of the same packet. User identity is applied
-before friend initialization, and room lifecycle listeners precede room entry listeners.
-Window-only subscriptions die on unmount; session subscriptions die with MainView.
-After async work, verify the connection epoch or room identity before applying data.
+Register handlers during component initialization through the domain entry point,
+once per intended lifetime. Session handlers remain active while windows are
+closed; view handlers end on unmount. Install session groups before authentication
+releases buffered packets; preserve identity and room-lifecycle ordering.
 
-Use `TimerBag`, effect cleanup and existing stage-event helpers. Do not introduce
-unowned timers/listeners. Renderer objects and geometry belong to `nitro-renderer`.
-Use the room stage seam; do not cache engine handles across frames or restarts.
+Renderer ownership is explicit:
 
-Use `$state.raw` for engine objects and bulk-replaced data. Per-frame work uses the
-engine ticker and writes the DOM, never reactive state. Bound caches and revoke
-object URLs on eviction or cleanup. Whoever creates a renderer resource owns its
-release. Scope children reset before their parent; register state resets in the
-constructor. Keep handshake effects untracked when they read a phase they also change.
+- Use stage operations, `onRoomEvent`/`onStageEvent`, `AvatarImage` and
+  `ProductRoomPreview`; reuse the renderer's frame driver, caches and readback.
+  Per-frame geometry/pixel work never updates Svelte state.
+- Leases release on failure and disposal; borrowed textures are never destroyed.
+  Use GPU lease/reclaim APIs, `TextureUtils` for owned loose textures/bitmaps,
+  and `TextureReadback` for extraction. Atlas slots end through their leases;
+  `dispose()` releases subscriptions as well as graphics resources.
+- Frame targets and sampled scratch targets are distinct: never sample the
+  render target's own source. Keep atlas `roundPixels: false`; replace displayed
+  avatar frames only when the replacement is ready.
+- Bound caches and concurrent loads. Eviction releases all owned resources,
+  revokes URLs and permits reload. Reclaim must work without visible frames.
+- Device restart invalidates handles and caches. Preserve the existing ordered
+  teardown, texture-source/bind-group cleanup and Pixi patch; changes require the
+  relevant GPU tests. Never suppress validation errors or strip repair listeners.
 
-## Runtime integration
+## Code style and checks
 
-Boot loads config, initializes the engine, then connects. Asset streams settle
-independently; gate a feature on the assets it needs. Keep MainView mounted through
-reconnects so its session subscriptions survive. Re-authentication resets connection
-state; room entry/exit resets room state. View unmount owns window subscriptions.
+Prettier owns formatting: four spaces, single quotes, semicolons, trailing commas,
+88 columns and LF. Use named exports, `import type`, `const`, honest nullability
+and `unknown` with narrowing at external boundaries. No new `any`, unchecked
+casts, lint suppressions or weakened compiler settings. Strict TypeScript is the
+target for every package; existing relaxed settings are debt, not permission.
 
-Use `listen()` for packets, `RoomPolicy` for room interaction, and `onRoomEvent` /
-`onStageEvent` for owned engine subscriptions. Clothing's room-widget integration
-belongs to Clothing and follows the active stage through `onRoomEvent`.
-Use `AvatarImage` for avatar rendering. HTTP, storage and connections go through
-`runtime/boot/loaders.ts`, `runtime/session/tabStorage.ts` and
-`runtime/net/transport.ts`. The precise raw-API allowances live in
-`packages/nitro-svelte/eslint.config.js`; change enforcement with the owning code.
-Keep renderer initialization's `roundPixels: false`: the explanation beside the
-option documents why pixel snapping breaks atlas-based avatar composition.
+Use PascalCase for components/classes/types and camelCase for modules/functions/
+folders. Migrate callers together when renaming. Prefer functions and objects;
+classes justify state/resource ownership. Avoid global singletons for objects
+with multiple lifetimes, speculative frameworks and pass-through wrappers.
 
-## Code style
+Use Bun and the existing lockfile. Shared dependency versions use the root catalog;
+declare dependencies where used. Edit layout generators in `scripts/layouts/`,
+then regenerate; generated source is not hand-edited. Put review harnesses in
+`scripts/reviews/`, static assets in `public/`, and runtime code in `src/`.
 
-Prettier owns layout: four spaces, single quotes in TypeScript, semicolons, trailing
-commas, 88 columns and LF. Do not hand-align code or invent a second style.
-Use `PascalCase.svelte` for components/classes and camelCase for functions/modules.
-State files use `<name>.state.svelte.ts`; handlers use `<scope>.handler.svelte.ts`
-and export `<scope>Handler`; policies use `<scope>.policy.ts`.
+Run formatting on changed files, affected package lint/typecheck and relevant
+behavior tests. Run `bun run contract` for boundary changes and `bun run verify`
+for workspace refactors; verify includes contract, lint and typecheck, not tests
+or builds. Run affected builds and exercise changed UI, including failure/reopen
+behavior. Test transitions, packet fixtures and resource release. Report checks
+actually run and distinguish regressions from existing failures.
 
-Use named imports and separate `import type`. Use `#base/` across owners and relative
-imports within an owner. Prefer explicit action names (`requestRoomSettings`,
-`applySearchResults`) over generic setters or helpers named `handleStuff`.
-Keep functions focused; extract a domain concept when it has a meaningful name,
-not merely to shorten a file. Classes own persistent state/resources; pure transforms
-are functions. Comments explain protocol constraints, ordering and lifetime.
-
-Types must represent missing values honestly. Validate external data at its boundary
-and fix inaccurate signatures at their source instead of casting around them.
-
-Do not add `any`, ignore directives or lint suppressions to make a refactor pass.
-Generated layout files are generator-owned: edit `scripts/layouts` inputs/generators,
-regenerate and check them. The package formatter skips generated source.
-
-## Checks and review
-
-From `packages/nitro-svelte`:
-
-```sh
-bun run format
-bun run format:check
-bun run lint
-bun run typecheck
-bun run test
-bun run build
-```
-
-From the repository root, run `bun run contract`; run `bun run verify` for changes
-that cross workspace boundaries. Report existing failures separately from regressions.
-For visible changes, exercise the affected view and failure/reopen behavior in the
-browser. Unit tests alone do not establish live-server compatibility.
-
-PRs explain behavior, ownership, lifetime, protocol assumptions and the checks run.
-Folder changes must migrate every caller, test, generator and enforcement rule in
-the same change. No compatibility re-export tree, duplicated store or blanket lint
-exception. Update this guide and its enforcement when an architectural rule changes.
-
-The generated `ui/room/productPreviewLayout.generated.ts` is owned by the reusable
-`ProductRoomPreview` control (used by Catalog and Inventory). Its geometry belongs
-with that shared control. This named layout is allowed by the ownership rule;
-feature screen layouts remain with their feature, and `layouts:check` verifies both.
+Keep this document concise. Agent entry files only point here. Protocol quirks and
+lifetime reasons belong beside their implementation and regression tests; task
+history, migration plans and verification logs belong in the task/PR. Existing
+reference notes and licenses are not additional agent policy. Do not add parallel
+rulebooks or per-feature Markdown reports. Change enforcement with the owning
+refactor; do not bypass it to satisfy a folder rule.

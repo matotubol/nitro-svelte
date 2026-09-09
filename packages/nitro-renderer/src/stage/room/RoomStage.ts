@@ -261,6 +261,7 @@ export class RoomStage {
     private _disposed = false;
 
     private _scale = 64;
+    private _worldType = '';
     private _entryTile: { x: number; y: number; dir: number } | undefined = undefined;
     private _mapData: RoomMapData | undefined = undefined;
     private _wallProtocol: WallProtocol | undefined = undefined;
@@ -432,6 +433,15 @@ export class RoomStage {
 
     public get geometry(): StageGeometry {
         return this._geometry;
+    }
+
+    /** Server-supplied world/model name; the floor plan supplies the actual geometry. */
+    public get worldType(): string {
+        return this._worldType;
+    }
+
+    public setWorldType(worldType: string): void {
+        this._worldType = worldType;
     }
 
     // forwards logic/canvas mouse events onto the room event bus

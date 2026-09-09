@@ -1,30 +1,29 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import { parseBadge } from './parseBadge';
+import type { BadgeData } from './parseBadge';
 
 export type BadgesEventMessageType = {
     totalFragments: number;
     fragmentNo: number;
-    fragment: Map<number, string>;
+    badges: BadgeData[];
 };
 
 export class BadgesEventMessage implements IIncomingPacket<BadgesEventMessageType> {
     public parse(wrapper: IMessageDataWrapper): BadgesEventMessageType {
-        const packet: BadgesEventMessageType = {
-            totalFragments: wrapper.readInt(),
-            fragmentNo: wrapper.readInt(),
-            fragment: new Map<number, string>(),
-        };
-
-        let count = wrapper.readInt();
-
-        while (count > 0) {
-            const badgeId = wrapper.readInt();
-            const badgeCode = wrapper.readString();
-
-            packet.fragment.set(badgeId, badgeCode);
-
-            count--;
-        }
-
-        return packet;
+        const totalFragments = wrapper.readInt();
+        const fragmentNo = wrapper.readInt();
+        const count = wrapper.readInt();
+        if (
+            totalFragments < 1 ||
+            totalFragments > 10000 ||
+            fragmentNo < 0 ||
+            fragmentNo >= totalFragments ||
+            count < 0 ||
+            count > 10000
+        )
+            throw new RangeError('Invalid badge inventory fragment');
+        const badges: BadgeData[] = [];
+        for (let index = 0; index < count; index++) badges.push(parseBadge(wrapper));
+        return { totalFragments, fragmentNo, badges };
     }
 }

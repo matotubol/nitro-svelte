@@ -5,6 +5,7 @@
 
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { user } from '#base/features/user/api';
+    import { room } from '#base/features/room/api';
     import { windows } from '#base/runtime/windows/windows.state.svelte';
     import { onDismiss } from '#base/lib/onDismiss.svelte';
     import AvatarImage from '#base/ui/avatar/AvatarImage.svelte';
@@ -102,7 +103,11 @@
                 inert={toolbar.isCollapsed('left')}
             >
                 <div class="toolbar-group">
-                    <ToolbarIcon icon="icon-habbo" />
+                    <ToolbarIcon
+                        icon="icon-habbo"
+                        label={i18n.t('landing.view.title', 'Hotel view')}
+                        onclick={() => room.leave()}
+                    />
                     <ToolbarIcon
                         icon="icon-rooms"
                         label={i18n.t('navigator.title', 'Navigator')}

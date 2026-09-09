@@ -64,6 +64,25 @@ const withFakeObject = (stage: RoomStage) => {
 };
 
 describe('RoomUpdateFacade verb DTOs', () => {
+    it('keeps the supplied world type with its room instance', () => {
+        const stage = makeStage();
+        const other = makeStage();
+
+        try {
+            stage.update.setWorldType('model_a');
+            other.update.setWorldType('model_b');
+
+            expect(stage.worldType).toBe('model_a');
+            expect(other.worldType).toBe('model_b');
+            stage.update.setWorldType('model_c');
+            expect(stage.worldType).toBe('model_c');
+            expect(other.worldType).toBe('model_b');
+        } finally {
+            stage.dispose();
+            other.dispose();
+        }
+    });
+
     it('updateFloorItem sends location/direction then data update', () => {
         const stage = makeStage();
         const { messages } = withFakeObject(stage);

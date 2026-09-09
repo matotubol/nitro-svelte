@@ -9,8 +9,8 @@ import { room } from '../room.state.svelte';
  * nothing: every query against it is engine work and lives in the renderer
  * (PACKAGE-CONTRACT.md, placement question 2).
  *
- * Both packets arrive after OpenConnectionMessage — verified against turbo-cloud's
- * RoomService entry sequence — so the stage always exists and there is nothing to defer.
+ * Both packets arrive after RoomReadyMessage — verified against Turbo's RoomEntryGrain
+ * entry sequence — so the stage already exists and there is nothing to defer.
  */
 export const roomStackHeightsHandler = (): void => {
     listen(HeightMapMessage, data => {

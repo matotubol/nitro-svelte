@@ -2,6 +2,7 @@ import { RoomObjectCategoryEnum, SecurityLevelEnum } from '@nitrodevco/nitro-api
 import {
     ChangeMottoComposer,
     GetRelationshipStatusInfoComposer,
+    GetSelectedBadgesComposer,
 } from '@nitrodevco/nitro-packets';
 import { InfostandFurniturePreview } from './infostandFurniturePreview';
 import { renderFurnitureSnapshot } from '#base/runtime/stage/furnitureSnapshot';
@@ -24,9 +25,14 @@ export type InfostandRelationship = {
     name: string;
     figure: string;
 };
+export type InfostandBadge = {
+    slot: number;
+    code: string;
+    ownerCount: number;
+    rarity: number;
+};
 export class InfostandState {
-    badges: Readonly<Record<number, readonly { slot: number; code: string }[]>> =
-        $state.raw({});
+    badges: Readonly<Record<number, readonly InfostandBadge[]>> = $state.raw({});
     relationships: Readonly<Record<number, readonly InfostandRelationship[]>> =
         $state.raw({});
     private lastMottoAt = -Infinity;
@@ -36,13 +42,14 @@ export class InfostandState {
     constructor() {
         roomScope.onReset(() => this.reset());
     }
-    setBadges(userId: number, badges: readonly { slot: number; code: string }[]): void {
+    setBadges(userId: number, badges: readonly InfostandBadge[]): void {
         this.badges = { ...this.badges, [userId]: badges };
     }
     setRelationships(userId: number, entries: readonly InfostandRelationship[]): void {
         this.relationships = { ...this.relationships, [userId]: entries };
     }
     requestPlayer(userId: number): void {
+        socket.send(new GetSelectedBadgesComposer({ userId }));
         if (config.values['relationship.status.enabled'] !== false)
             socket.send(new GetRelationshipStatusInfoComposer({ userId }));
     }

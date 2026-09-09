@@ -36,7 +36,7 @@ type EntryTile = { x: number; y: number; rotation: number };
 type FloorPlan = { modelData: string; fixedWallsHeight: number };
 
 /**
- * `entering` — the enter composer is out, no room object yet.
+ * `entering` — entry requested or connected, waiting for RoomReady to create the stage.
  * `loading`  — the RoomStage exists, the floor plan has not been parsed.
  * `ready`    — planes are built; furniture and avatars stream in on top.
  * `failed`   — the floor plan could not be parsed; the visit is unrecoverable.
@@ -66,7 +66,7 @@ export class RoomState {
      * the boot loading screen holds over the shell so a refresh into a room paints a
      * finished room, never the pop-in cascade. In-session entries never set it, so
      * navigator visits stay instant. Deliberately NOT cleared by reset() — reset runs
-     * inside open() while the forward is mid-flight; this keys on the first session
+     * inside connect() while the forward is mid-flight; this keys on the first session
      * entry, not on any one room.
      */
     initialEntryPending = $state(false);
@@ -87,7 +87,7 @@ export class RoomState {
     private lastRoomId: number | undefined;
     /** the password that got us into lastRoomId, so re-entry clears the same door */
     private lastEntryPassword = '';
-    /** the password riding the in-flight enter; promoted to lastEntryPassword by open() */
+    /** the password riding the in-flight enter; consumed when the server connects us */
     private pendingEntryPassword = '';
     /*
      * The epoch whose handshake has been served, deliberately NOT cleared by reset():
@@ -239,24 +239,42 @@ export class RoomState {
 
     // ---- lifecycle ----
 
-    open(roomId: number): void {
+    /** OpenConnection starts a new visit, including a re-entry into the same room. */
+    connect(roomId: number): void {
         // the previous visit dies before any of the next one's data lands
         roomScope.reset();
 
-        const stage = GetNitroStage().createRoom(roomId);
-
-        GetNitroStage().setActiveRoom(roomId);
-
-        this.stage = stage;
         this.id = roomId;
         this.lastRoomId = roomId;
         // the entry the server just accepted: a server forward had no enter(),
         // so the consumed slot leaves '' behind for it
         this.lastEntryPassword = this.pendingEntryPassword;
         this.pendingEntryPassword = '';
+        this.phase = 'entering';
+    }
+
+    /** RoomReady also establishes unsolicited sessions, as AS3 sessionReinitialize does. */
+    open(roomId: number, worldType = ''): void {
+        if (this.id !== roomId) this.connect(roomId);
+
+        // Repeated readiness for this visit must not erase objects, rights or credentials.
+        if (this.stage) {
+            this.stage.update.setWorldType(worldType);
+
+            return;
+        }
+
+        const stage = GetNitroStage().createRoom(roomId);
+
+        stage.update.setWorldType(worldType);
+        GetNitroStage().setActiveRoom(roomId);
+
+        this.stage = stage;
         this.phase = 'loading';
 
         this.policy = new RoomPolicy(stage, ROOM_POLICY_MODULES);
+
+        this.applyFloorPlan();
     }
 
     close(): void {

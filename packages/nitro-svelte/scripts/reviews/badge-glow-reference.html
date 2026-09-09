@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Badge glow — Flash convolution reference</title>
+        <style>
+            :root {
+                color-scheme: dark;
+                font: 14px system-ui;
+            }
+            body {
+                margin: 24px;
+                max-width: 1400px;
+            }
+            p {
+                max-width: 1000px;
+                line-height: 1.5;
+            }
+            table {
+                border-collapse: collapse;
+                width: 100%;
+            }
+            th,
+            td {
+                border: 1px solid #555;
+                padding: 8px;
+                text-align: left;
+            }
+            th {
+                background: #292929;
+            }
+            canvas {
+                image-rendering: pixelated;
+                width: 80px;
+                height: 80px;
+                background: #222;
+            }
+            .samples {
+                display: flex;
+                gap: 8px;
+            }
+            .samples figure {
+                margin: 0;
+            }
+            figcaption {
+                font-size: 11px;
+            }
+            pre {
+                white-space: pre-wrap;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>Badge glow: Flash convolution reference</h1>
+        <p>
+            These 80 × 80 crops come from Ruffle’s Flash Player screenshots. Compare
+            native browser convolution with no bias, −0.5/255 and −0.49/255. RGB cases
+            compare directly against Flash with black and white backgrounds. Alpha
+            diagnostics use a partial-opacity input and a numerical box-blur model; they
+            are not separate Flash alpha captures.
+        </p>
+        <p id="environment"></p>
+        <p id="status" role="status">Loading references…</p>
+        <div id="results"></div>
+        <details>
+            <summary>Machine-readable results</summary>
+            <pre id="json"></pre>
+        </details>
+        <script type="module" src="./badge-glow-reference.js"></script>
+    </body>
+</html>

@@ -38,16 +38,20 @@ const rect = ({ x, y, width, height }: XmlElement) => {
         throw new Error('Invalid inventory region geometry');
     return { x, y, width, height };
 };
-const regions: Record<string, ReturnType<typeof rect>> = {};
-function visit(node: XmlElement): void {
-    if (node.name) {
-        if (regions[node.name])
-            throw new Error(`Duplicate furniture region: ${node.name}`);
-        regions[node.name] = rect(node);
+function collectRegions(root: XmlElement): Record<string, ReturnType<typeof rect>> {
+    const regions: Record<string, ReturnType<typeof rect>> = {};
+    function visit(node: XmlElement): void {
+        if (node.name) {
+            if (regions[node.name])
+                throw new Error(`Duplicate inventory region: ${node.name}`);
+            regions[node.name] = rect(node);
+        }
+        children(node).forEach(visit);
     }
-    children(node).forEach(visit);
+    visit(root);
+    return regions;
 }
-visit(furni);
+const regions = collectRegions(furni);
 regions.contentArea = rect(content);
 const output = {
     width: source.width,
@@ -75,3 +79,22 @@ if (process.argv.includes('--check')) {
     if ((await readFile(dest, 'utf8')).replace(/\r\n/g, '\n') !== text)
         throw new Error('Inventory XML output is stale');
 } else await writeFile(dest, text);
+
+// Badge geometry comes from the same frame; duplicate names belong to separate branches.
+const badges = child(content, 'badges');
+const badgeText =
+    '// Generated from scripts/layouts/sources/inventory.xml (badges branch).\nexport const inventoryBadgesLayout = ' +
+    JSON.stringify(
+        { width: badges.width, height: badges.height, regions: collectRegions(badges) },
+        null,
+        4,
+    ) +
+    ' as const;\n';
+const badgeDest = new URL(
+    '../../src/features/inventory/layouts/inventoryBadgesLayout.ts',
+    import.meta.url,
+);
+if (process.argv.includes('--check')) {
+    if ((await readFile(badgeDest, 'utf8')).replace(/\r\n/g, '\n') !== badgeText)
+        throw new Error('Inventory badges XML output is stale');
+} else await writeFile(badgeDest, badgeText);

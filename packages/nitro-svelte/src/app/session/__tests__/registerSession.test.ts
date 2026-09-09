@@ -4,6 +4,7 @@ import {
     CatalogPublishedMessage,
     FloorHeightMapMessage,
     NavigatorSearchResultBlocksMessage,
+    RoomReadyMessage,
     UserObjectMessage,
 } from '@nitrodevco/nitro-packets';
 import { socket } from '#base/runtime/net/socket.svelte';
@@ -34,6 +35,7 @@ it('subscribes session domains before releasing traffic, and refreshes once per 
             expect.arrayContaining([
                 UserObjectMessage,
                 FloorHeightMapMessage,
+                RoomReadyMessage,
                 CatalogPublishedMessage,
             ]),
         );

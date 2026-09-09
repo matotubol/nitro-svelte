@@ -8,6 +8,7 @@ import {
     RoomEntryInfoMessage,
     RoomEntryTileMessage,
     RoomPropertyMessage,
+    RoomReadyMessage,
     RoomVisualizationSettingsMessage,
 } from '@nitrodevco/nitro-packets';
 
@@ -19,12 +20,15 @@ import { room } from '../room.state.svelte';
 /*
  * Room lifecycle: entering, the floor plan, and the room's own decoration.
  *
- * OpenConnectionMessage is the create signal, not RoomReadyMessage: the latter is
- * parsed and registered but no emulator relies on it for room creation.
+ * OpenConnection begins a visit; RoomReady establishes its stage and world type
+ * (AS3 RoomSessionHandler + RoomMessageHandler). The floor plan makes it visible.
+ * Turbo pushes the remaining entry snapshot after RoomReady, without a request.
  */
 
 export const roomLifecycleHandler = (): void => {
-    listen(OpenConnectionMessage, data => room.open(data.roomId));
+    listen(OpenConnectionMessage, data => room.connect(data.roomId));
+
+    listen(RoomReadyMessage, data => room.open(data.roomId, data.worldType));
 
     listen(CloseConnectionMessage, () => room.close());
 

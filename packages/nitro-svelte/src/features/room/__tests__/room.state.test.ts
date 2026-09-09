@@ -23,6 +23,7 @@ import { room } from '../room.state.svelte';
 const stageHost = vi.hoisted(() => ({
     events: { on: () => () => {} },
     createRoom: () => ({
+        update: { setWorldType: () => {} },
         dispose: () => {},
         parseFloorPlan: (modelData: string) => {
             if (modelData === 'THROW') throw new Error('malformed model');

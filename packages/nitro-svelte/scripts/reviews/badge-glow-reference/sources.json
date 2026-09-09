@@ -1,0 +1,70 @@
+{
+    "commit": "548ea3bade4b4cb9b63fecb533919b3a8c40dd71",
+    "sourceHashes": {
+        "blur_fractional/image.png": "aca10084778b93d211847d1f59b5b3caace97a5515a3bec4fffc0f497b002e7b",
+        "blur_fractional/output.expected.png": "75452f29d9d51be8308526e50bfbd8297a2d9a942bab20ec3af21f8479eb5d42",
+        "blur_quality/output.expected.png": "9b9938e82b6d94848a19b7207cf6d10396e4a8541935d2873bd80db98be0412d"
+    },
+    "cases": [
+        {
+            "name": "width4-quality1",
+            "width": 4,
+            "quality": 1,
+            "source": "blur_fractional/output.expected.png",
+            "rectangle": [
+                0,
+                320,
+                80,
+                400
+            ]
+        },
+        {
+            "name": "width8-quality1",
+            "width": 8,
+            "quality": 1,
+            "source": "blur_fractional/output.expected.png",
+            "rectangle": [
+                0,
+                640,
+                80,
+                720
+            ]
+        },
+        {
+            "name": "width6.2-quality1",
+            "width": 6.2,
+            "quality": 1,
+            "source": "blur_fractional/output.expected.png",
+            "rectangle": [
+                160,
+                480,
+                240,
+                560
+            ]
+        },
+        {
+            "name": "width4-quality2",
+            "width": 4,
+            "quality": 2,
+            "source": "blur_quality/output.expected.png",
+            "rectangle": [
+                160,
+                320,
+                240,
+                400
+            ]
+        },
+        {
+            "name": "width8-quality2",
+            "width": 8,
+            "quality": 2,
+            "source": "blur_quality/output.expected.png",
+            "rectangle": [
+                160,
+                640,
+                240,
+                720
+            ]
+        }
+    ]
+}

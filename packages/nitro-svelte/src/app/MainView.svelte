@@ -1,5 +1,6 @@
 <script lang="ts">
     import { registerSession } from '#base/app/session/registerSession.svelte';
+    import { LandingView } from '#base/features/landing';
 
     import GpuStatsOverlay from '#base/app/diagnostics/GpuStatsOverlay.svelte';
     import { room } from '#base/features/room/api';
@@ -27,6 +28,7 @@
     id="ui-container"
     class="pointer-events-none absolute top-0 left-0 z-10 size-full overflow-hidden"
 >
+    {#if !room.isInRoom}<LandingView />{/if}
     <!-- not a window: mounted unconditionally so its packet handlers are live
          before room entry, and inside #ui-container for the window z-index stack -->
     <RoomOverlaysView />

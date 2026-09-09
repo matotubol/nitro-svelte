@@ -4,6 +4,7 @@
     import { config } from '#base/runtime/config/config.state.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import AvatarImage from '#base/ui/avatar/AvatarImage.svelte';
+    import BadgeInfo from '#base/ui/avatar/BadgeInfo.svelte';
     import Border from '#base/ui/surfaces/Border.svelte';
     import InfostandPanel from './InfostandPanel.svelte';
     import { infostand } from '../infostand.state.svelte';
@@ -26,11 +27,6 @@
         void unit.motto;
         if (mottoInput) sizeMotto(mottoInput);
     });
-    function badgeUrl(code: string): string | undefined {
-        return config
-            .getString('badge.asset.url')
-            ?.replace('%badgename%', encodeURIComponent(code));
-    }
 </script>
 
 <InfostandPanel title={unit.name} player {onclose}>
@@ -54,14 +50,17 @@
             <div class="grid grid-cols-[42px_42px] grid-rows-[42px_42px_42px] gap-px">
                 {#each slots as slot (slot)}
                     {@const badge = badges.find(item => item.slot === slot)}
-                    {@const url = badge ? badgeUrl(badge.code) : undefined}
                     <div class="grid size-[42px] place-items-center">
-                        {#if badge && url}<img
-                                src={url}
-                                alt={i18n.t(`badge_name_${badge.code}`, badge.code)}
-                                title={i18n.t(`badge_desc_${badge.code}`, '')}
-                                class="pixel-art max-h-[42px] max-w-[42px]"
-                            />{/if}
+                        {#if badge}
+                            {#key unit.webId + ':' + badge.code + ':' + badge.rarity + ':' + badge.ownerCount}
+                                <BadgeInfo
+                                    code={badge.code}
+                                    size={42}
+                                    rarity={badge.rarity}
+                                    ownerCount={badge.ownerCount}
+                                />
+                            {/key}
+                        {/if}
                     </div>
                 {/each}
             </div>

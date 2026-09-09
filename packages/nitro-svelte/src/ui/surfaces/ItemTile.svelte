@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { Snippet } from 'svelte';
     import { ITEM_TILE } from '#base/theme/skins/itemTile';
     import Border from './Border.svelte';
     import ItemCounter from './ItemCounter.svelte';
@@ -11,6 +12,7 @@
         selected = false,
         tint = ITEM_TILE.tint,
         fallback = '',
+        children,
     }: {
         size?: 40 | 42;
         iconUrl?: string;
@@ -19,6 +21,7 @@
         selected?: boolean;
         tint?: string;
         fallback?: string;
+        children?: Snippet;
     } = $props();
     const inset = $derived((size - ITEM_TILE.imageSize) / 2);
 </script>
@@ -31,7 +34,7 @@
             class="grid size-10 place-items-center overflow-hidden"
         >
             {#if filled}
-                {#if iconUrl}<img
+                {#if children}{@render children()}{:else if iconUrl}<img
                         src={iconUrl}
                         alt=""
                         class="max-h-none max-w-none [image-rendering:pixelated]"

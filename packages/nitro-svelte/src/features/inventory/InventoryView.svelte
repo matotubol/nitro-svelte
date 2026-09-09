@@ -18,6 +18,9 @@
     import InventoryFurniFilters from './components/InventoryFurniFilters.svelte';
     import InventoryFurniGrid from './components/InventoryFurniGrid.svelte';
     import InventoryFurniPreview from './components/InventoryFurniPreview.svelte';
+    import InventoryBadges from './components/InventoryBadges.svelte';
+    let selectedTab = $state<'furni' | 'badges'>('furni');
+    const activeTab = $derived(trading.active ? 'furni' : selectedTab);
     // InventoryMainView.disableScaling resets to the source frame minimum before
     // inserting the trading subview. Stretching content loses the same height.
     const baseHeight = $derived(
@@ -33,7 +36,7 @@
      * the reload is immediate rather than waiting for the next open.
      */
     $effect(() => {
-        if (inventory.isLoaded) return;
+        if (activeTab !== 'furni' || inventory.isLoaded) return;
 
         inventory.requestFurniture();
     });
@@ -70,16 +73,25 @@
         style:height="{baseHeight - layout.margins.top - layout.margins.bottom}px"
     >
         <TabStrip
-            tabs={[{ id: 'furni', label: i18n.t('inventory.furni', 'Furniture') }]}
-            selected="furni"
-            onselect={() => undefined}
+            tabs={trading.active
+                ? [{ id: 'furni', label: i18n.t('inventory.furni', 'Furniture') }]
+                : [
+                      { id: 'furni', label: i18n.t('inventory.furni', 'Furniture') },
+                      { id: 'badges', label: i18n.t('inventory.badges', 'Badges') },
+                  ]}
+            selected={activeTab}
+            onselect={tab => (selectedTab = tab)}
             label={i18n.t('inventory.title', 'Inventory')}
             variant={3}
             inset={8}
             gap={0}
             itemWidth={107}
         />
-        {#if !inventory.isLoaded}
+        {#if activeTab === 'badges'}
+            <div style={regionStyle(layout, layout.regions.contentArea)}>
+                <InventoryBadges />
+            </div>
+        {:else if !inventory.isLoaded}
             <div
                 class="absolute top-[27px] left-[6px] grid h-[268px] w-[264px] place-items-center"
                 role="status"
