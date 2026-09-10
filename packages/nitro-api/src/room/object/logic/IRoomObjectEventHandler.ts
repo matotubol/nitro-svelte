@@ -1,4 +1,4 @@
-import { IAssetData } from '#api/asset/IAssetData';
+import { IAssetData } from '../../../asset/IAssetData';
 import type { IRoomEventHandler } from '../../IRoomEventHandler';
 import type { IRoomObjectController } from '../IRoomObjectController';
 import type { IRoomObjectUpdateMessage } from '../IRoomObjectUpdateMessage';

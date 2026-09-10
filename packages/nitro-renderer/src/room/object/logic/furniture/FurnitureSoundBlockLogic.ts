@@ -1,6 +1,8 @@
 import type { IAssetData, IRoomObjectUpdateMessage } from '@nitrodevco/nitro-api';
-import { RoomObjectVariableEnum } from '@nitrodevco/nitro-api';
-import { RoomObjectSamplePlaybackEvent } from '@nitrodevco/nitro-api';
+import {
+    RoomObjectSamplePlaybackEvent,
+    RoomObjectVariableEnum,
+} from '@nitrodevco/nitro-api';
 
 import { ObjectDataUpdateMessage } from '../../../messages';
 import { FurnitureMultiStateLogic } from './FurnitureMultiStateLogic';

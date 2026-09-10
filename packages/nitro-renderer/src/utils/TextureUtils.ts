@@ -11,7 +11,7 @@ import {
 
 // the ONE accepted utils->stage import: eviction ordering must sit in the one primitive
 // every texture death routes through, and the patched cache's control surface is
-// lint-fenced into that file (see CLAUDE.md texture-death prose). The atlas-slot brand
+// lint-fenced into that file. The atlas-slot brand
 // used to be a second such import, back from stage/gpu/AtlasArena — a bidirectional
 // cycle, since AtlasArena imports this file; it now lives in the AtlasSlotBrand leaf.
 import { BatchGroupCacheControl } from '../stage/gpu/BatchGroupCacheControl';
@@ -140,7 +140,7 @@ export class TextureUtils {
         this.destroyTexture(getCanvasTexture(canvas));
     }
 
-    // The ONE way a texture dies while a renderer lives (see CLAUDE.md "pixi facts").
+    // The ONE way a texture dies while a renderer lives.
     // Cached batch BindGroups hold a 'change' listener on each member source and
     // style — that listener chain is pixi's ONLY self-repair channel ('change' ->
     // group re-key -> cache miss -> loud fail-fast on a destroyed member) and is

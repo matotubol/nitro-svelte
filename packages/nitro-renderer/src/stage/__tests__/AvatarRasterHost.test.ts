@@ -373,7 +373,7 @@ describe('StageAvatarRasterHost slot render', () => {
 
 /**
  * `assertNoSelfSample` is the runtime half of the routing rule — the enforcement that
- * packages/nitro-renderer/CLAUDE.md's routing row and AtlasArena's header both name —
+ * AtlasArena's header names —
  * and it ran on every slot compose under vitest while being asserted by nothing: its
  * body could be emptied, or the `if (IS_DEV)` call dropped, with the whole suite green.
  * It is the ONLY detector left if a future intermediate leases with `leaseFrame`, so
@@ -449,7 +449,7 @@ describe('StageAvatarRasterHost self-sample assertion', () => {
  * The dev gate, in BOTH directions. Emptying `assertNoSelfSample`'s body and dropping
  * the call are both caught above; the `if (IS_DEV)` guard was the one unpinned axis —
  * and it is exactly the word three prose sites assert (this host's own header,
- * AtlasArena's routing paragraph, and CLAUDE.md's enforcement row). Under vitest IsDev
+ * AtlasArena's routing paragraph, and the renderer's eslint rule). Under vitest IsDev
  * defaults true (`?? true`), so a single-build test cannot see the guard removed: the
  * tree walk would then run on every slot compose in the SHIPPED client — the path the
  * atlas exists to serve — and log once per compose forever if it ever fired.
@@ -658,8 +658,8 @@ describe('StageAvatarRasterHost against a live device', () => {
      * sweep directly — so deleting that one line left the entire suite green while the
      * atlas reverted to the one-way ratchet the whole page budget rests on (pages never
      * returned, `pagesReclaimed` 0 for the session, the abandoned canvas family's pages
-     * stranded for the device epoch, and the MAX_PAGES arithmetic, the CLAUDE.md
-     * enforcement row and the design doc all quietly false). This drives a real page
+     * stranded for the device epoch, and the MAX_PAGES arithmetic, the lint
+     * fence and this file's own header all quietly false). This drives a real page
      * through the real service instead: mint, empty, wait out the window, flush.
      */
     it('gpu.flushFrame is what drives idle page reclaim', async () => {

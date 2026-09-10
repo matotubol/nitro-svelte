@@ -1,6 +1,7 @@
-import type { IRoomObject, IRoomObjectEvent } from '@nitrodevco/nitro-api';
+import type { IRoomObject } from '../../room/object/IRoomObject';
+import type { IRoomObjectEvent } from '../IRoomObjectEvent';
 
-import { NitroEvent } from "../NitroEvent";
+import { NitroEvent } from '../NitroEvent';
 
 export class RoomObjectEvent extends NitroEvent implements IRoomObjectEvent {
     private _object: IRoomObject;

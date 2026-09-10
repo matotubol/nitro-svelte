@@ -1,6 +1,6 @@
 import type { Texture } from 'pixi.js';
 
-import type { IEventDispatcher } from '#api/events';
+import type { IEventDispatcher } from '../events/IEventDispatcher';
 
 import type { IGraphicAsset, IGraphicAssetCollection } from '../asset';
 import type { IFurnitureData } from '../session';
@@ -24,11 +24,23 @@ export interface IRoomContentLoader {
     getFurnitureWallColorIndex(typeId: number): number;
     getImage(name: string): HTMLImageElement;
     getAssetIconUrl(type: string, colorIndex: string): string | undefined;
-    addAssetToCollection(collectionName: string, assetName: string, texture: Texture): IGraphicAsset | undefined;
+    addAssetToCollection(
+        collectionName: string,
+        assetName: string,
+        texture: Texture,
+    ): IGraphicAsset | undefined;
     getPetNameForType(type: number): string | undefined;
-    downloadImage(id: number, type: string, param: string, events?: IEventDispatcher): boolean;
+    downloadImage(
+        id: number,
+        type: string,
+        param: string,
+        events?: IEventDispatcher,
+    ): boolean;
     getRoomObjectAdUrl(type: string): string;
-    getPetColorResult(petIndex: number, paletteIndex: number): IPetColorResult | undefined;
+    getPetColorResult(
+        petIndex: number,
+        paletteIndex: number,
+    ): IPetColorResult | undefined;
     getPetColorResultsForTag(petIndex: number, tagName: string): IPetColorResult[];
     setIconListener(listener: IRoomContentListener): void;
     pets: { [index: string]: number };

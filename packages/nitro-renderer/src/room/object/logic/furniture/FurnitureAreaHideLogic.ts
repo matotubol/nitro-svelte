@@ -1,12 +1,24 @@
-import type { IRoomGeometry, IRoomObjectUpdateMessage, IRoomSpriteMouseEvent } from '@nitrodevco/nitro-api';
-import { MouseEventType, NumberDataType, RoomObjectStateChangedEvent, RoomObjectVariableEnum, RoomObjectWidgetRequestEvent } from '@nitrodevco/nitro-api';
+import type {
+    IRoomGeometry,
+    IRoomObjectUpdateMessage,
+    IRoomSpriteMouseEvent,
+} from '@nitrodevco/nitro-api';
+import {
+    NumberDataType,
+    RoomObjectStateChangedEvent,
+    RoomObjectVariableEnum,
+    RoomObjectWidgetRequestEvent,
+} from '@nitrodevco/nitro-api';
 
+import { MouseEventType } from '../../../../stage/interaction/MouseEventType';
 import { ObjectDataUpdateMessage } from '../../../messages';
 import { FurnitureMultiStateLogic } from './FurnitureMultiStateLogic';
 
 export class FurnitureAreaHideLogic extends FurnitureMultiStateLogic {
     public override getEventTypes(): string[] {
-        return this.mergeTypes(super.getEventTypes(), [RoomObjectWidgetRequestEvent.AREA_HIDE]);
+        return this.mergeTypes(super.getEventTypes(), [
+            RoomObjectWidgetRequestEvent.AREA_HIDE,
+        ]);
     }
 
     public override processUpdateMessage(message: IRoomObjectUpdateMessage): void {
@@ -19,20 +31,29 @@ export class FurnitureAreaHideLogic extends FurnitureMultiStateLogic {
         }
     }
 
-    public override mouseEvent(event: IRoomSpriteMouseEvent, geometry: IRoomGeometry | undefined): void {
+    public override mouseEvent(
+        event: IRoomSpriteMouseEvent,
+        geometry: IRoomGeometry | undefined,
+    ): void {
         if (!event || !geometry) return;
 
         switch (event.type) {
             case MouseEventType.DOUBLE_CLICK: {
                 if (event.spriteTag === 'turn_on' || event.spriteTag === 'turn_off') {
                     this.handleRoomObjectEvent(
-                        new RoomObjectStateChangedEvent(RoomObjectStateChangedEvent.STATE_CHANGE, this.object),
+                        new RoomObjectStateChangedEvent(
+                            RoomObjectStateChangedEvent.STATE_CHANGE,
+                            this.object,
+                        ),
                     );
                     return;
                 }
 
                 this.handleRoomObjectEvent(
-                    new RoomObjectWidgetRequestEvent(RoomObjectWidgetRequestEvent.AREA_HIDE, this.object),
+                    new RoomObjectWidgetRequestEvent(
+                        RoomObjectWidgetRequestEvent.AREA_HIDE,
+                        this.object,
+                    ),
                 );
 
                 return;
@@ -44,7 +65,10 @@ export class FurnitureAreaHideLogic extends FurnitureMultiStateLogic {
 
     public override useObject(): void {
         this.handleRoomObjectEvent(
-            new RoomObjectWidgetRequestEvent(RoomObjectWidgetRequestEvent.AREA_HIDE, this.object),
+            new RoomObjectWidgetRequestEvent(
+                RoomObjectWidgetRequestEvent.AREA_HIDE,
+                this.object,
+            ),
         );
     }
 
@@ -62,13 +86,34 @@ export class FurnitureAreaHideLogic extends FurnitureMultiStateLogic {
         const wallItems = numberData.getValue(6) === 1;
         const invert = numberData.getValue(7) === 1;
 
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureAreaHideRootX, rootX);
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureAreaHideRootY, rootY);
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureAreaHideWidth, width);
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureAreaHideLength, length);
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureAreaHideInvisibility, invisibility ? 1 : 0);
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureAreaHideWallItems, wallItems ? 1 : 0);
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureAreaHideInvert, invert ? 1 : 0);
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureAreaHideRootX,
+            rootX,
+        );
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureAreaHideRootY,
+            rootY,
+        );
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureAreaHideWidth,
+            width,
+        );
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureAreaHideLength,
+            length,
+        );
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureAreaHideInvisibility,
+            invisibility ? 1 : 0,
+        );
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureAreaHideWallItems,
+            wallItems ? 1 : 0,
+        );
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureAreaHideInvert,
+            invert ? 1 : 0,
+        );
         this.object.setState(state, 0);
     }
 }

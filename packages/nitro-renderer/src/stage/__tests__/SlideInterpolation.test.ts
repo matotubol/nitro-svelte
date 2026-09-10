@@ -2,14 +2,24 @@ import type { IVector3D } from '@nitrodevco/nitro-api';
 import { Vector3d, WiredEasing } from '@nitrodevco/nitro-api';
 import { describe, expect, it } from 'vitest';
 
-import { ObjectAvatarUpdateMessage, ObjectMoveUpdateMessage, RoomObjectUpdateMessage } from '../../room/messages';
+import {
+    ObjectAvatarUpdateMessage,
+    ObjectMoveUpdateMessage,
+    RoomObjectUpdateMessage,
+} from '../../room/messages';
 import { MovingObjectLogic } from '../../room/object/logic/MovingObjectLogic';
 import { FakeRoomObject, makeFakeEventHandler } from './FakeRoomObject';
 
 // the legacy MovingObjectLogic.update interpolation, verbatim. The ramp, the midpoint
 // nudge, the end clamp and the commit are unchanged; only what the slide is anchored TO
 // moved - see 'anchors a slide to the frame that draws it' below.
-const legacySlide = (source: IVector3D, delta: IVector3D, time: number, anchorTime: number, interval: number): Vector3d => {
+const legacySlide = (
+    source: IVector3D,
+    delta: IVector3D,
+    time: number,
+    anchorTime: number,
+    interval: number,
+): Vector3d => {
     let difference = time - anchorTime;
 
     if (difference === interval >> 1) difference++;
@@ -38,7 +48,9 @@ const startSlide = (animationTime: number | undefined) => {
     const target = new Vector3d(3, 3, 0.5);
 
     logic.update(100);
-    logic.processUpdateMessage(new ObjectMoveUpdateMessage(source, target, undefined, true, animationTime as number));
+    logic.processUpdateMessage(
+        new ObjectMoveUpdateMessage(source, target, undefined, true, animationTime),
+    );
 
     fake.calls = [];
 
@@ -99,7 +111,9 @@ describe('slide interpolation numeric parity', () => {
         logic.update(141);
 
         // anchoring at the previous frame (100) started the slide already 41ms deep
-        expect((fake.calls[fake.calls.length - 1].args[0] as Vector3d).x).toBe(source.x);
+        expect((fake.calls[fake.calls.length - 1].args[0] as Vector3d).x).toBe(
+            source.x,
+        );
     });
 });
 
@@ -114,7 +128,15 @@ describe('wired easing curves', () => {
 
         logic.update(100);
         logic.processUpdateMessage(
-            new ObjectMoveUpdateMessage(new Vector3d(0, 0, 0), new Vector3d(1, 0, 0), undefined, true, 400, false, easing)
+            new ObjectMoveUpdateMessage(
+                new Vector3d(0, 0, 0),
+                new Vector3d(1, 0, 0),
+                undefined,
+                true,
+                400,
+                false,
+                easing,
+            ),
         );
 
         return { fake, logic };
@@ -148,7 +170,11 @@ describe('wired easing curves', () => {
     });
 
     it('lands every curve on the target at the end of the interval', () => {
-        for (const easing of [WiredEasing.Linear, WiredEasing.Smooth, WiredEasing.Bounce]) {
+        for (const easing of [
+            WiredEasing.Linear,
+            WiredEasing.Smooth,
+            WiredEasing.Bounce,
+        ]) {
             const { fake, logic } = slideWith(easing);
 
             logic.update(ANCHOR);
@@ -174,11 +200,13 @@ describe('multi-tile walk continuity', () => {
         let sent = 0;
 
         for (let time = 0; time <= serverPeriod * tiles; time += frameMs) {
-            while ((sent < tiles) && ((sent * serverPeriod) <= time)) {
+            while (sent < tiles && sent * serverPeriod <= time) {
                 const from = new Vector3d(sent, 0, 0);
                 const to = new Vector3d(sent + 1, 0, 0);
 
-                logic.processUpdateMessage(new ObjectMoveUpdateMessage(from, to, undefined, true, NaN));
+                logic.processUpdateMessage(
+                    new ObjectMoveUpdateMessage(from, to, undefined, true, NaN),
+                );
                 sent++;
             }
 
@@ -218,18 +246,20 @@ describe('multi-tile walk continuity', () => {
         let sent = 0;
 
         for (let time = 0; time <= period * 4; time += frameMs) {
-            while ((sent < 4) && ((sent * period) <= time)) {
+            while (sent < 4 && sent * period <= time) {
                 const from = new Vector3d(sent, 0, 0);
                 const to = new Vector3d(sent + 1, 0, 0);
 
-                logic.processUpdateMessage(new ObjectMoveUpdateMessage(from, to, undefined, true, NaN));
+                logic.processUpdateMessage(
+                    new ObjectMoveUpdateMessage(from, to, undefined, true, NaN),
+                );
                 sent++;
             }
 
             logic.update(time);
 
             // the frame a tile is reached on must sit on the tile, not past it
-            if ((time % period) === 0) landings.push(fake.location.x);
+            if (time % period === 0) landings.push(fake.location.x);
         }
 
         expect(landings).toEqual([0, 1, 2, 3, 4]);
@@ -248,7 +278,15 @@ describe('replacing and settling a slide in flight', () => {
 
         logic.update(100);
         logic.processUpdateMessage(
-            new ObjectMoveUpdateMessage(new Vector3d(0, 0, 0), new Vector3d(1, 0, 0), undefined, true, 400, false, easing)
+            new ObjectMoveUpdateMessage(
+                new Vector3d(0, 0, 0),
+                new Vector3d(1, 0, 0),
+                undefined,
+                true,
+                400,
+                false,
+                easing,
+            ),
         );
         logic.update(ANCHOR);
 
@@ -259,7 +297,15 @@ describe('replacing and settling a slide in flight', () => {
         const { fake, logic } = sliding();
 
         // half-way through the first slide the next row says 1 -> 2; the object is at 0.5
-        logic.processUpdateMessage(new ObjectMoveUpdateMessage(new Vector3d(1, 0, 0), new Vector3d(2, 0, 0), undefined, true, 400));
+        logic.processUpdateMessage(
+            new ObjectMoveUpdateMessage(
+                new Vector3d(1, 0, 0),
+                new Vector3d(2, 0, 0),
+                undefined,
+                true,
+                400,
+            ),
+        );
         logic.update(ANCHOR + 200);
 
         expect(fake.location.x).toBeCloseTo(0.5, 6);
@@ -278,7 +324,15 @@ describe('replacing and settling a slide in flight', () => {
         const { fake, logic } = sliding();
 
         logic.update(ANCHOR + 400);
-        logic.processUpdateMessage(new ObjectMoveUpdateMessage(new Vector3d(1, 0, 0), new Vector3d(2, 0, 0), undefined, true, 400));
+        logic.processUpdateMessage(
+            new ObjectMoveUpdateMessage(
+                new Vector3d(1, 0, 0),
+                new Vector3d(2, 0, 0),
+                undefined,
+                true,
+                400,
+            ),
+        );
         logic.update(ANCHOR + 416);
 
         expect(fake.location.x).toBe(1);
@@ -287,7 +341,15 @@ describe('replacing and settling a slide in flight', () => {
     it('reads the drawn point along the old curve, not along a straight line', () => {
         const { fake, logic } = sliding(WiredEasing.Smooth);
 
-        logic.processUpdateMessage(new ObjectMoveUpdateMessage(new Vector3d(1, 0, 0), new Vector3d(2, 0, 0), undefined, true, 400));
+        logic.processUpdateMessage(
+            new ObjectMoveUpdateMessage(
+                new Vector3d(1, 0, 0),
+                new Vector3d(2, 0, 0),
+                undefined,
+                true,
+                400,
+            ),
+        );
         // a quarter through a smooth slide sits well short of a quarter of the way
         logic.update(ANCHOR + 100);
 
@@ -300,7 +362,9 @@ describe('replacing and settling a slide in flight', () => {
 
         logic.update(ANCHOR + 200);
         // the settle the server sends: the end, pixel-rounded a hair off in z
-        logic.processUpdateMessage(new RoomObjectUpdateMessage(new Vector3d(1, 0, 0.01), undefined));
+        logic.processUpdateMessage(
+            new RoomObjectUpdateMessage(new Vector3d(1, 0, 0.01), undefined),
+        );
         logic.update(ANCHOR + 300);
 
         expect(fake.location.x).toBeCloseTo(0.75, 6);
@@ -314,7 +378,16 @@ describe('replacing and settling a slide in flight', () => {
         const { fake, logic } = sliding();
 
         logic.update(ANCHOR + 200);
-        logic.processUpdateMessage(new ObjectAvatarUpdateMessage(new Vector3d(1, 0, 0), undefined, undefined, 0, false, 0));
+        logic.processUpdateMessage(
+            new ObjectAvatarUpdateMessage(
+                new Vector3d(1, 0, 0),
+                undefined,
+                undefined,
+                0,
+                false,
+                0,
+            ),
+        );
         logic.update(ANCHOR + 300);
 
         expect(fake.location.x).toBeCloseTo(0.75, 6);
@@ -324,7 +397,9 @@ describe('replacing and settling a slide in flight', () => {
         const { fake, logic } = sliding();
 
         logic.update(ANCHOR + 200);
-        logic.processUpdateMessage(new RoomObjectUpdateMessage(new Vector3d(5, 5, 0), undefined));
+        logic.processUpdateMessage(
+            new RoomObjectUpdateMessage(new Vector3d(5, 5, 0), undefined),
+        );
         fake.calls = [];
         logic.update(ANCHOR + 300);
 
@@ -336,7 +411,15 @@ describe('replacing and settling a slide in flight', () => {
     it('still takes a real slide that starts where the old one ends', () => {
         const { fake, logic } = sliding();
 
-        logic.processUpdateMessage(new ObjectMoveUpdateMessage(new Vector3d(1, 0, 0), new Vector3d(1, 3, 0), undefined, true, 400));
+        logic.processUpdateMessage(
+            new ObjectMoveUpdateMessage(
+                new Vector3d(1, 0, 0),
+                new Vector3d(1, 3, 0),
+                undefined,
+                true,
+                400,
+            ),
+        );
         logic.update(ANCHOR + 200);
         logic.update(ANCHOR + 300);
 

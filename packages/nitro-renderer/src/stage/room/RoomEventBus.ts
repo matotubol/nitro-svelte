@@ -1,4 +1,8 @@
-import type { IRoomObject, IRoomObjectEvent, IRoomSpriteMouseEvent } from '@nitrodevco/nitro-api';
+import type {
+    IRoomObject,
+    IRoomObjectEvent,
+    IRoomSpriteMouseEvent,
+} from '@nitrodevco/nitro-api';
 import {
     NitroLogger,
     RoomObjectBadgeAssetEvent,
@@ -20,7 +24,7 @@ import type { RoomPointerEvent, RoomWheelEvent } from '../interaction/PointerEve
 
 export type RoomObjectEventPayload = { objectId: number; category: number };
 
-// logic -> react bridge: every event class the kept logic classes dispatch maps to
+// logic -> host bridge: every event class the kept logic classes dispatch maps to
 // one typed bus kind, so subscribers get narrowed payloads without instanceof/casts
 export type ObjectEventKinds = {
     'object-mouse': RoomObjectMouseEvent; // includes the tile/wall subclasses
@@ -40,7 +44,10 @@ export type ObjectEventKinds = {
 
 // event class -> kind; resolution walks the event's class chain, so a subclass
 // without its own row (tile/wall mouse) rides its nearest mapped ancestor
-const OBJECT_EVENT_KIND_MAP = new Map<abstract new (...args: never[]) => IRoomObjectEvent, keyof ObjectEventKinds>([
+const OBJECT_EVENT_KIND_MAP = new Map<
+    abstract new (...args: never[]) => IRoomObjectEvent,
+    keyof ObjectEventKinds
+>([
     [RoomObjectMouseEvent, 'object-mouse'],
     [RoomObjectStateChangedEvent, 'object-state-changed'],
     [RoomObjectMoveEvent, 'object-move'],
@@ -56,11 +63,15 @@ const OBJECT_EVENT_KIND_MAP = new Map<abstract new (...args: never[]) => IRoomOb
     [RoomObjectHSLColorEnableEvent, 'object-hsl-color'],
 ]);
 
-export function resolveObjectEventKind(event: IRoomObjectEvent): keyof ObjectEventKinds | undefined {
+export function resolveObjectEventKind(
+    event: IRoomObjectEvent,
+): keyof ObjectEventKinds | undefined {
     let ctor: unknown = event.constructor;
 
     while (typeof ctor === 'function') {
-        const kind = OBJECT_EVENT_KIND_MAP.get(ctor as abstract new (...args: never[]) => IRoomObjectEvent);
+        const kind = OBJECT_EVENT_KIND_MAP.get(
+            ctor as abstract new (...args: never[]) => IRoomObjectEvent,
+        );
 
         if (kind) return kind;
 
@@ -98,7 +109,7 @@ export type RoomEventPayloads = ObjectEventKinds & {
     pointer: RoomPointerEvent;
     wheel: RoomWheelEvent;
     'canvas-mouse': { event: IRoomSpriteMouseEvent; object: IRoomObject };
-    // M4 widget stream: emitted by the react pointer policy, consumed by widgets
+    // M4 widget stream: emitted by the host pointer policy, consumed by widgets
     'object-selected': RoomObjectEventPayload;
     'object-deselected': RoomObjectEventPayload;
     'object-roll-over': RoomObjectEventPayload;
@@ -114,7 +125,10 @@ export type RoomEventName = keyof RoomEventPayloads;
 export class RoomEventBus {
     private _listeners = new Map<RoomEventName, Set<(payload: never) => void>>();
 
-    public on<K extends RoomEventName>(name: K, cb: (payload: RoomEventPayloads[K]) => void): () => void {
+    public on<K extends RoomEventName>(
+        name: K,
+        cb: (payload: RoomEventPayloads[K]) => void,
+    ): () => void {
         let set = this._listeners.get(name);
 
         if (!set) {
@@ -123,9 +137,9 @@ export class RoomEventBus {
             this._listeners.set(name, set);
         }
 
-        set.add(cb as (payload: never) => void);
+        set.add(cb);
 
-        return () => set.delete(cb as (payload: never) => void);
+        return () => set.delete(cb);
     }
 
     public emit<K extends RoomEventName>(name: K, payload: RoomEventPayloads[K]): void {

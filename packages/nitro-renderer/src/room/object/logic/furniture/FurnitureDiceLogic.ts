@@ -1,6 +1,11 @@
-import type { IRoomGeometry, IRoomSpriteMouseEvent, RoomObjectEvent } from '@nitrodevco/nitro-api';
-import { MouseEventType, RoomObjectFurnitureActionEvent } from '@nitrodevco/nitro-api';
+import type {
+    IRoomGeometry,
+    IRoomSpriteMouseEvent,
+    RoomObjectEvent,
+} from '@nitrodevco/nitro-api';
+import { RoomObjectFurnitureActionEvent } from '@nitrodevco/nitro-api';
 
+import { MouseEventType } from '../../../../stage/interaction/MouseEventType';
 import { FurnitureLogic } from './FurnitureLogic';
 
 export class FurnitureDiceLogic extends FurnitureLogic {
@@ -14,7 +19,10 @@ export class FurnitureDiceLogic extends FurnitureLogic {
         ]);
     }
 
-    public override mouseEvent(event: IRoomSpriteMouseEvent, geometry: IRoomGeometry | undefined): void {
+    public override mouseEvent(
+        event: IRoomSpriteMouseEvent,
+        geometry: IRoomGeometry | undefined,
+    ): void {
         if (!event || !geometry) return;
 
         let objectEvent: RoomObjectEvent | undefined = undefined;

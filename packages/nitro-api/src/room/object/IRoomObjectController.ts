@@ -1,4 +1,4 @@
-import type { IVector3D } from '#api/utils';
+import type { IVector3D } from '../../utils/IVector3D';
 
 import type { IRoomObject } from './IRoomObject';
 import type { IRoomObjectUpdateMessage } from './IRoomObjectUpdateMessage';

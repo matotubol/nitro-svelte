@@ -48,7 +48,6 @@ describe('AssetManager manifest loading', () => {
 
     beforeEach(() => {
         vi.useFakeTimers();
-        vi.stubGlobal('window', { NitroParsedConfig: {} });
         manager = new AssetManager();
         fetched = vi.fn();
         decoded = [];
@@ -82,7 +81,8 @@ describe('AssetManager manifest loading', () => {
             if (!url.endsWith('.json'))
                 return Promise.resolve(new Response(new Uint8Array([1])));
             return new Promise<Response>(resolve =>
-                pending.push(() => resolve(new Response(JSON.stringify(clownmask)))),);
+                pending.push(() => resolve(new Response(JSON.stringify(clownmask)))),
+            );
         });
         const loading = manager.downloadAssets(
             Array.from({ length: 20 }, (_, index) => `${ROOT}${index}.json`),

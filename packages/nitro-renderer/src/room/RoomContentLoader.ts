@@ -9,7 +9,6 @@ import type {
 } from '@nitrodevco/nitro-api';
 import {
     FurnitureTypeEnum,
-    GetConfigValue,
     NitroLogger,
     RoomContentLoadedEvent,
     RoomObjectCategoryEnum,
@@ -20,6 +19,7 @@ import {
 import type { Texture } from 'pixi.js';
 
 import { GetAssetManager } from '../assets';
+import { getRendererConfig } from '../stage/config/RendererConfig';
 import { PetColorResult } from './PetColorResult';
 
 // walkable-surface facts a floor type carries; the stage stamps them onto each
@@ -64,7 +64,7 @@ export class RoomContentLoader implements IRoomContentLoader {
     private _objectOriginalNames: Map<string, string> = new Map();
 
     public async init(): Promise<void> {
-        const petTypes = GetConfigValue<string[]>('renderer.petTypes') ?? [];
+        const petTypes = getRendererConfig<string[]>('renderer.petTypes') ?? [];
 
         if (petTypes)
             for (const [index, name] of petTypes.entries()) this._pets[name] = index;
@@ -289,7 +289,7 @@ export class RoomContentLoader implements IRoomContentLoader {
     }
 
     public getPetNameForType(type: number): string | undefined {
-        return GetConfigValue<string[]>('renderer.petTypes')?.[type] ?? undefined;
+        return getRendererConfig<string[]>('renderer.petTypes')?.[type] ?? undefined;
     }
 
     public isLoaderType(type: string): boolean {
@@ -528,28 +528,28 @@ export class RoomContentLoader implements IRoomContentLoader {
     }
 
     private getAssetUrlWithGenericBase(assetName: string): string {
-        return (GetConfigValue<string>('asset.urls.generic') ?? '').replace(
+        return (getRendererConfig<string>('asset.urls.generic') ?? '').replace(
             /%libname%/gi,
             assetName,
         );
     }
 
     public getAssetUrlWithFurniBase(assetName: string): string {
-        return (GetConfigValue<string>('asset.urls.furni') ?? '').replace(
+        return (getRendererConfig<string>('asset.urls.furni') ?? '').replace(
             /%libname%/gi,
             assetName,
         );
     }
 
     public getAssetUrlWithFurniIconBase(assetName: string): string {
-        return (GetConfigValue<string>('asset.urls.icons.furni') ?? '').replace(
+        return (getRendererConfig<string>('asset.urls.icons.furni') ?? '').replace(
             /%libname%/gi,
             assetName,
         );
     }
 
     public getAssetUrlWithPetBase(assetName: string): string {
-        return (GetConfigValue<string>('asset.urls.pet') ?? '').replace(
+        return (getRendererConfig<string>('asset.urls.pet') ?? '').replace(
             /%libname%/gi,
             assetName,
         );

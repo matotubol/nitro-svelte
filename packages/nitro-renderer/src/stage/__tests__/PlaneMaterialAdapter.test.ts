@@ -1,6 +1,8 @@
 import { Texture } from 'pixi.js';
 import { describe, expect, it, vi } from 'vitest';
 
+import { PlaneKind } from '../../room/object/PlaneKind';
+
 // swap-in asset manager: tests control when the 'room' collection "loads"
 const managerState: { collection: unknown; assets: Map<string, { texture: Texture }> } =
     {
@@ -16,7 +18,6 @@ vi.mock('#renderer/assets', () => ({
 }));
 
 const { PlaneMaterialAdapter } = await import('../scene/PlaneMaterialAdapter');
-const { PLANE_TYPE } = await import('../scene/PlaneNode');
 
 const wallTexture = new Texture();
 
@@ -170,13 +171,13 @@ describe('PlaneMaterialAdapter material cache', () => {
         managerState.assets.set('wallpaper_a', { texture: wallTexture });
 
         // pre-assets raster: white fallback served, but must NOT poison the cache
-        expect(adapter.getMaterial('201', PLANE_TYPE.WALL, 64).texture).toBe(
+        expect(adapter.getMaterial('201', PlaneKind.WALL, 64).texture).toBe(
             Texture.WHITE,
         );
 
         managerState.collection = roomCollection;
 
-        const material = adapter.getMaterial('201', PLANE_TYPE.WALL, 64);
+        const material = adapter.getMaterial('201', PlaneKind.WALL, 64);
 
         expect(material.texture).toBe(wallTexture);
         expect(material.color).toBe(0x123456);
@@ -184,7 +185,7 @@ describe('PlaneMaterialAdapter material cache', () => {
         // resolved-from-collection materials stay cached (collection swap not re-read)
         managerState.collection = undefined;
 
-        expect(adapter.getMaterial('201', PLANE_TYPE.WALL, 64).texture).toBe(
+        expect(adapter.getMaterial('201', PlaneKind.WALL, 64).texture).toBe(
             wallTexture,
         );
     });
@@ -217,6 +218,6 @@ describe('PlaneMaterialAdapter material cache', () => {
             },
         };
 
-        expect(adapter.getMaterial('9999', PLANE_TYPE.WALL, 64).color).toBe(0xabcdef);
+        expect(adapter.getMaterial('9999', PlaneKind.WALL, 64).color).toBe(0xabcdef);
     });
 });

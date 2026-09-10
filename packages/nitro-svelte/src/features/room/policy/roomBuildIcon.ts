@@ -16,8 +16,8 @@ import type { BuildInsert } from '../roomBuild.state.svelte';
  * What the mover icon should be a picture of: either an item already standing in the
  * room, or one still in the inventory where only a type id exists.
  *
- * MISPLACED — these read model values off a handle, so by PACKAGE-CONTRACT.md's
- * placement question 2 they belong in the renderer as
+ * MISPLACED — these read model values off a handle, so by CONTRIBUTION.md's
+ * Architecture rules they belong in the renderer as
  * `snapshots.requestForObject(objectId, category)`. Moving them needs a renderer edit.
  */
 

@@ -20,7 +20,13 @@ export class DeferredGpuDisposal {
 
         this._started = true;
 
-        GetTicker().add(this.drain, this, UPDATE_PRIORITY.LOW);
+        // called through the class rather than passed unbound: the ticker entry is
+        // never removed, so there is no handler identity to preserve
+        GetTicker().add(
+            () => DeferredGpuDisposal.drain(),
+            undefined,
+            UPDATE_PRIORITY.LOW,
+        );
     }
 
     private static drain(): void {

@@ -757,7 +757,7 @@ export class AtlasArena implements LeaseBackend {
 }
 
 // The owner of the empty tree every page clear renders — named here because the
-// ownership model at the head of packages/nitro-renderer/CLAUDE.md gives every
+// ownership rule in CONTRIBUTION.md "Lifetime and ownership" gives every
 // GPU-backed resource exactly one owner with a named release path, and a Container
 // handed to `renderer.render` acquires one. `AbstractRenderer.render` calls
 // `options.container.enableRenderGroup()`; `Container.enableRenderGroup` takes a

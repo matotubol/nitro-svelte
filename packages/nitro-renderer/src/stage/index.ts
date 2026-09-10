@@ -1,15 +1,16 @@
-// Public surface of the stage core; react imports ONLY from here.
+// Public surface of the stage core; hosts import ONLY from here.
+export { getRendererConfig, setRendererConfig } from './config/RendererConfig';
 export type { StageConfig, StageInitOptions } from './config/StageConfig';
 export type { IsoVec2, IsoVec3 } from './coords/IsoProjection';
 export { IsoProjection } from './coords/IsoProjection';
 export type { WallLocation, WallPosition } from './coords/WallProtocol';
 export { WallProtocol } from './coords/WallProtocol';
 export { GetNitroStage } from './GetNitroStage';
-export { ProductPreview } from './services/ProductPreview';
-export type { ProductPreviewContent, PreviewAvatarAction } from './services/ProductPreview';
 export type { AtlasClassStats, AtlasStats } from './gpu/AtlasArena';
 export type { GpuService, GpuServiceStats } from './gpu/GpuService';
 export type { TextureLease } from './gpu/TextureLease';
+export type { MouseEventTypeValue } from './interaction/MouseEventType';
+export { MouseEventType } from './interaction/MouseEventType';
 export type { Picker } from './interaction/Picker';
 export type {
     RoomPointerEvent,
@@ -53,6 +54,11 @@ export type {
     PreviewRoomHandle,
     PreviewScreenBounds,
 } from './services/PreviewerService';
+export type {
+    PreviewAvatarAction,
+    ProductPreviewContent,
+} from './services/ProductPreview';
+export { ProductPreview } from './services/ProductPreview';
 export type {
     SnapshotImage,
     SnapshotRequest,

@@ -5,7 +5,7 @@ import { DOMAdapter } from 'pixi.js';
 import { SubmitTally } from './SubmitTally';
 
 /*
- * The ONE way pixels leave the GPU (see CLAUDE.md "pixi facts"): pixi's extract
+ * The ONE way pixels leave the GPU. Pixi's extract
  * surface (extract.image/base64/canvas/pixels, texture.generateCanvas/getPixels on
  * WebGPU) configures a NEW WebGPU canvas context per call and abandons it to the JS
  * GC, which cannot see the swap-chain + descriptor cost behind the tiny JS object —

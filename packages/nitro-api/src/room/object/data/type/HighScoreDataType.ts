@@ -1,4 +1,4 @@
-import type { IMessageDataWrapper } from '#api/communication';
+import type { IMessageDataWrapper } from '../../../../communication/IMessageDataWrapper';
 
 import type { IRoomObjectModel } from '../../IRoomObjectModel';
 import { RoomObjectVariableEnum } from '../../RoomObjectVariableEnum';
@@ -44,11 +44,17 @@ export class HighScoreDataType extends ObjectDataBase implements IObjectData {
     }
 
     public override initializeFromRoomObjectModel(model: IRoomObjectModel): void {
-        this._scoreType = model.getValue<number>(RoomObjectVariableEnum.FurnitureHighscoreScoreType);
-        this._clearType = model.getValue<number>(RoomObjectVariableEnum.FurnitureHighscoreClearType);
+        this._scoreType = model.getValue<number>(
+            RoomObjectVariableEnum.FurnitureHighscoreScoreType,
+        );
+        this._clearType = model.getValue<number>(
+            RoomObjectVariableEnum.FurnitureHighscoreClearType,
+        );
         this._entries = [];
 
-        const totalEntries = model.getValue<number>(RoomObjectVariableEnum.FurnitureHighscoreDataEntryCount);
+        const totalEntries = model.getValue<number>(
+            RoomObjectVariableEnum.FurnitureHighscoreDataEntryCount,
+        );
 
         let i = 0;
 
@@ -56,10 +62,12 @@ export class HighScoreDataType extends ObjectDataBase implements IObjectData {
             const data = new HighScoreData();
 
             data.score = model.getValue<number>(
-                (RoomObjectVariableEnum.FurnitureHighscoreDataEntryBaseScore + i) as RoomObjectVariableEnum,
+                (RoomObjectVariableEnum.FurnitureHighscoreDataEntryBaseScore +
+                    i) as RoomObjectVariableEnum,
             );
             data.users = model.getValue<string[]>(
-                (RoomObjectVariableEnum.FurnitureHighscoreDataEntryBaseUsers + i) as RoomObjectVariableEnum,
+                (RoomObjectVariableEnum.FurnitureHighscoreDataEntryBaseUsers +
+                    i) as RoomObjectVariableEnum,
             );
 
             this._entries.push(data);
@@ -73,12 +81,24 @@ export class HighScoreDataType extends ObjectDataBase implements IObjectData {
     public override writeRoomObjectModel(model: IRoomObjectModel): void {
         super.writeRoomObjectModel(model);
 
-        model.setValue(RoomObjectVariableEnum.FurnitureDataFormat, ObjectDataFlagsEnum.Highscore);
-        model.setValue(RoomObjectVariableEnum.FurnitureHighscoreScoreType, this._scoreType);
-        model.setValue(RoomObjectVariableEnum.FurnitureHighscoreClearType, this._clearType);
+        model.setValue(
+            RoomObjectVariableEnum.FurnitureDataFormat,
+            ObjectDataFlagsEnum.Highscore,
+        );
+        model.setValue(
+            RoomObjectVariableEnum.FurnitureHighscoreScoreType,
+            this._scoreType,
+        );
+        model.setValue(
+            RoomObjectVariableEnum.FurnitureHighscoreClearType,
+            this._clearType,
+        );
 
         if (this._entries) {
-            model.setValue(RoomObjectVariableEnum.FurnitureHighscoreDataEntryCount, this._entries.length);
+            model.setValue(
+                RoomObjectVariableEnum.FurnitureHighscoreDataEntryCount,
+                this._entries.length,
+            );
 
             let i = 0;
 
@@ -86,11 +106,13 @@ export class HighScoreDataType extends ObjectDataBase implements IObjectData {
                 const entry = this._entries[i];
 
                 model.setValue(
-                    (RoomObjectVariableEnum.FurnitureHighscoreDataEntryBaseScore + i) as RoomObjectVariableEnum,
+                    (RoomObjectVariableEnum.FurnitureHighscoreDataEntryBaseScore +
+                        i) as RoomObjectVariableEnum,
                     entry.score,
                 );
                 model.setValue(
-                    (RoomObjectVariableEnum.FurnitureHighscoreDataEntryBaseUsers + i) as RoomObjectVariableEnum,
+                    (RoomObjectVariableEnum.FurnitureHighscoreDataEntryBaseUsers +
+                        i) as RoomObjectVariableEnum,
                     entry.users,
                 );
 

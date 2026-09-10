@@ -26,7 +26,7 @@ export class GameClickTargetAddition implements IAvatarAddition {
         }
     }
 
-    public update(sprite: IRoomObjectSprite, scale: RoomGeometryScaleType): void {
+    public update(sprite: IRoomObjectSprite, _scale: RoomGeometryScaleType): void {
         if (!sprite) return;
 
         if (!this._asset)
@@ -44,7 +44,7 @@ export class GameClickTargetAddition implements IAvatarAddition {
         }
     }
 
-    public animate(sprite: IRoomObjectSprite): boolean {
+    public animate(_sprite: IRoomObjectSprite): boolean {
         return false;
     }
 

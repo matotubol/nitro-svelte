@@ -4,7 +4,6 @@ export * from './IRoomMapMask';
 export * from './IRoomObject';
 export * from './IRoomObjectController';
 export * from './IRoomObjectModel';
-export * from './IRoomObjectSpriteData';
 export * from './IRoomObjectUpdateMessage';
 export * from './RoomObjectCategoryEnum';
 export * from './RoomObjectLogicType';

@@ -1,4 +1,4 @@
-import type { RoomGeometryScaleType } from '#api/room/enum';
+import type { RoomGeometryScaleType } from '../../../room/enum/RoomGeometryScaleType';
 
 import type { IParticleSystemEmitter } from './IParticleSystemEmitter';
 

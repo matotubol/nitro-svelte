@@ -1,9 +1,10 @@
-﻿import type { IRoomObject } from '@nitrodevco/nitro-api';
+﻿import type { IRoomObject } from '../../room/object/IRoomObject';
 
 import { RoomObjectEvent } from './RoomObjectEvent';
 
 export class RoomObjectHSLColorEnableEvent extends RoomObjectEvent {
-    public static ROOM_BACKGROUND_COLOR: string = 'ROHSLCEE_ROOM_BACKGROUND_COLOR' as const;
+    public static ROOM_BACKGROUND_COLOR: string =
+        'ROHSLCEE_ROOM_BACKGROUND_COLOR' as const;
 
     private _enable: boolean;
     private _hue: number;

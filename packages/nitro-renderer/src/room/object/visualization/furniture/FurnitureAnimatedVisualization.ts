@@ -1,11 +1,17 @@
-import { IObjectVisualizationData, RoomGeometryScaleType, RoomObjectVariableEnum, RoomObjectVisualizationType } from '@nitrodevco/nitro-api';
+import {
+    IObjectVisualizationData,
+    RoomGeometryScaleType,
+    RoomObjectVariableEnum,
+    RoomObjectVisualizationType,
+} from '@nitrodevco/nitro-api';
 
 import { AnimationData, AnimationFrame, AnimationStateData } from '../data';
 import { FurnitureAnimatedVisualizationData } from './FurnitureAnimatedVisualizationData';
 import { FurnitureVisualization } from './FurnitureVisualization';
 
 export class FurnitureAnimatedVisualization extends FurnitureVisualization {
-    public static override TYPE: string = RoomObjectVisualizationType.FURNITURE_ANIMATED;
+    public static override TYPE: string =
+        RoomObjectVisualizationType.FURNITURE_ANIMATED;
     public static DEFAULT_ANIMATION_ID: number = 0;
 
     protected _state: number = -1;
@@ -40,7 +46,7 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
         return this._animationData.animationId;
     }
 
-    protected getAnimationId(animationData: AnimationStateData): number {
+    protected getAnimationId(_animationData: AnimationStateData): number {
         if (
             this.animationId !== FurnitureAnimatedVisualization.DEFAULT_ANIMATION_ID &&
             this.data.hasAnimation(this._animationScale, this.animationId)
@@ -50,7 +56,10 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
         return FurnitureAnimatedVisualization.DEFAULT_ANIMATION_ID;
     }
 
-    protected override updateObject(scale: RoomGeometryScaleType, direction: number): boolean {
+    protected override updateObject(
+        scale: RoomGeometryScaleType,
+        direction: number,
+    ): boolean {
         if (!super.updateObject(scale, direction)) return false;
 
         const state = this.object.getState(0);
@@ -61,7 +70,9 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
             this._state = state;
 
             this._animationChangeTime =
-                this.object.model.getValue<number>(RoomObjectVariableEnum.FurnitureStateUpdateTime) || 0;
+                this.object.model.getValue<number>(
+                    RoomObjectVariableEnum.FurnitureStateUpdateTime,
+                ) || 0;
         }
 
         return true;
@@ -71,7 +82,9 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
         if (!super.updateModel(scale)) return false;
 
         if (this.usesAnimationResetting()) {
-            const updateTime = this.object.model.getValue<number>(RoomObjectVariableEnum.FurnitureStateUpdateTime);
+            const updateTime = this.object.model.getValue<number>(
+                RoomObjectVariableEnum.FurnitureStateUpdateTime,
+            );
 
             if (updateTime > this._animationChangeTime) {
                 this._animationChangeTime = updateTime;
@@ -80,7 +93,9 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
             }
         }
 
-        const state = this.object.model.getValue<number>(RoomObjectVariableEnum.FurnitureAutomaticStateIndex);
+        const state = this.object.model.getValue<number>(
+            RoomObjectVariableEnum.FurnitureAutomaticStateIndex,
+        );
 
         if (!isNaN(state)) {
             const animationId = this.data.getAnimationId(this._animationScale, state);
@@ -91,7 +106,10 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
         return true;
     }
 
-    private isPlayingTransition(animationData: AnimationStateData, animationId: number): boolean {
+    private isPlayingTransition(
+        animationData: AnimationStateData,
+        animationId: number,
+    ): boolean {
         if (
             !AnimationData.isTransitionFromAnimation(animationData.animationId) &&
             !AnimationData.isTransitionToAnimation(animationData.animationId)
@@ -123,7 +141,11 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
         this.setSubAnimation(this._animationData, animationId, this._state >= 0);
     }
 
-    protected setSubAnimation(animationData: AnimationStateData, animationId: number, _arg_3: boolean = true): boolean {
+    protected setSubAnimation(
+        animationData: AnimationStateData,
+        animationId: number,
+        _arg_3: boolean = true,
+    ): boolean {
         const currentAnimation = animationData.animationId;
 
         if (_arg_3) {
@@ -132,14 +154,21 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
             const state = this.getCurrentState(animationData);
 
             if (animationId !== state) {
-                if (!this.data.isImmediateChange(this._animationScale, animationId, state)) {
+                if (
+                    !this.data.isImmediateChange(
+                        this._animationScale,
+                        animationId,
+                        state,
+                    )
+                ) {
                     let transition = AnimationData.getTransitionFromAnimationId(state);
 
                     if (this.data.hasAnimation(this._animationScale, transition)) {
                         animationData.animationAfterTransitionId = animationId;
                         animationId = transition;
                     } else {
-                        transition = AnimationData.getTransitionToAnimationId(animationId);
+                        transition =
+                            AnimationData.getTransitionToAnimationId(animationId);
 
                         if (this.data.hasAnimation(this._animationScale, transition)) {
                             animationData.animationAfterTransitionId = animationId;
@@ -147,22 +176,29 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
                         }
                     }
                 }
-            } else if (AnimationData.isTransitionFromAnimation(animationData.animationId)) {
-                const transition = AnimationData.getTransitionToAnimationId(animationId);
+            } else if (
+                AnimationData.isTransitionFromAnimation(animationData.animationId)
+            ) {
+                const transition =
+                    AnimationData.getTransitionToAnimationId(animationId);
 
                 if (this.data.hasAnimation(this._animationScale, transition)) {
                     animationData.animationAfterTransitionId = animationId;
                     animationId = transition;
                 }
-            } else if (!AnimationData.isTransitionToAnimation(animationData.animationId)) {
+            } else if (
+                !AnimationData.isTransitionToAnimation(animationData.animationId)
+            ) {
                 if (this.usesAnimationResetting()) {
-                    const transition = AnimationData.getTransitionFromAnimationId(state);
+                    const transition =
+                        AnimationData.getTransitionFromAnimationId(state);
 
                     if (this.data.hasAnimation(this._animationScale, transition)) {
                         animationData.animationAfterTransitionId = animationId;
                         animationId = transition;
                     } else {
-                        const transition = AnimationData.getTransitionToAnimationId(animationId);
+                        const transition =
+                            AnimationData.getTransitionToAnimationId(animationId);
 
                         if (this.data.hasAnimation(this._animationScale, transition)) {
                             animationData.animationAfterTransitionId = animationId;
@@ -216,7 +252,9 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
 
         if (this._animationData.animationOver) {
             if (
-                AnimationData.isTransitionFromAnimation(this._animationData.animationId) ||
+                AnimationData.isTransitionFromAnimation(
+                    this._animationData.animationId,
+                ) ||
                 AnimationData.isTransitionToAnimation(this._animationData.animationId)
             ) {
                 this.setAnimation(this._animationData.animationAfterTransitionId);
@@ -227,13 +265,17 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
         return update;
     }
 
-    protected updateFramesForAnimation(animationData: AnimationStateData, scale: RoomGeometryScaleType): number {
+    protected updateFramesForAnimation(
+        animationData: AnimationStateData,
+        scale: RoomGeometryScaleType,
+    ): number {
         if (animationData.animationOver && !this._directionChanged) return 0;
 
         const animationId = this.getAnimationId(animationData);
         let frameCount = animationData.frameCounter;
 
-        if (!frameCount) frameCount = this.data.getStartFrame(scale, animationId, this._direction);
+        if (!frameCount)
+            frameCount = this.data.getStartFrame(scale, animationId, this._direction);
 
         frameCount += this.frameIncrease;
         animationData.frameCounter = frameCount;
@@ -254,7 +296,10 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
                 let frame = animationData.getFrame(layerId);
 
                 if (frame) {
-                    if (frame.isLastFrame && frame.remainingFrameRepeats <= this.frameIncrease) {
+                    if (
+                        frame.isLastFrame &&
+                        frame.remainingFrameRepeats <= this.frameIncrease
+                    ) {
                         lastFramePlayed = true;
                     }
                 }
@@ -263,14 +308,21 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
                     this._directionChanged ||
                     !frame ||
                     (frame.remainingFrameRepeats >= 0 &&
-                        (frame.remainingFrameRepeats = frame.remainingFrameRepeats - this.frameIncrease) <= 0)
+                        (frame.remainingFrameRepeats =
+                            frame.remainingFrameRepeats - this.frameIncrease) <= 0)
                 ) {
                     sequenceId = AnimationFrame.SEQUENCE_NOT_DEFINED;
 
                     if (frame) sequenceId = frame.activeSequence;
 
                     if (sequenceId === AnimationFrame.SEQUENCE_NOT_DEFINED) {
-                        frame = this.data.getFrame(scale, animationId, this._direction, layerId, frameCount);
+                        frame = this.data.getFrame(
+                            scale,
+                            animationId,
+                            this._direction,
+                            layerId,
+                            frameCount,
+                        );
                     } else {
                         frame = this.data.getFrameFromSequence(
                             scale,
@@ -288,7 +340,10 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
                     update = update | layerUpdate;
                 }
 
-                if (!frame || frame.remainingFrameRepeats == AnimationFrame.FRAME_REPEAT_FOREVER) {
+                if (
+                    !frame ||
+                    frame.remainingFrameRepeats == AnimationFrame.FRAME_REPEAT_FOREVER
+                ) {
                     lastFramePlayed = true;
                     animationPlayed = true;
                 } else {
@@ -307,11 +362,21 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
         return update;
     }
 
-    protected override getFrameNumber(scale: RoomGeometryScaleType, layerId: number): number {
-        return this._animationData.getFrame(layerId)?.id ?? super.getFrameNumber(scale, layerId);
+    protected override getFrameNumber(
+        scale: RoomGeometryScaleType,
+        layerId: number,
+    ): number {
+        return (
+            this._animationData.getFrame(layerId)?.id ??
+            super.getFrameNumber(scale, layerId)
+        );
     }
 
-    protected override getLayerXOffset(scale: RoomGeometryScaleType, direction: number, layerId: number): number {
+    protected override getLayerXOffset(
+        scale: RoomGeometryScaleType,
+        direction: number,
+        layerId: number,
+    ): number {
         let offset = super.getLayerXOffset(scale, direction, layerId);
 
         const currentFrame = this._animationData.getFrame(layerId);
@@ -321,7 +386,11 @@ export class FurnitureAnimatedVisualization extends FurnitureVisualization {
         return offset;
     }
 
-    protected override getLayerYOffset(scale: RoomGeometryScaleType, direction: number, layerId: number): number {
+    protected override getLayerYOffset(
+        scale: RoomGeometryScaleType,
+        direction: number,
+        layerId: number,
+    ): number {
         let offset = super.getLayerYOffset(scale, direction, layerId);
 
         const currentFrame = this._animationData.getFrame(layerId);

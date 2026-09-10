@@ -1,18 +1,24 @@
-import type { IAssetData, IRoomGeometry, IRoomObjectUpdateMessage, IRoomSpriteMouseEvent } from '@nitrodevco/nitro-api';
+import type {
+    IAssetData,
+    IRoomGeometry,
+    IRoomObjectUpdateMessage,
+    IRoomSpriteMouseEvent,
+} from '@nitrodevco/nitro-api';
 import {
     MapDataType,
-    MouseEventType,
+    RoomObjectRoomAdEvent,
     RoomObjectVariableEnum,
     RoomWidgetEnumItemExtradataParameter,
 } from '@nitrodevco/nitro-api';
-import { RoomObjectRoomAdEvent } from '@nitrodevco/nitro-api';
 
 import { GetAssetManager } from '../../../../assets';
+import { MouseEventType } from '../../../../stage/interaction/MouseEventType';
 import { ObjectAdUpdateMessage, ObjectDataUpdateMessage } from '../../../messages';
 import { FurnitureLogic } from './FurnitureLogic';
 
 /** An ad that never set the key parses to NaN, which every read below already guards on. */
-const toInt = (value: string | undefined): number => (value === undefined ? NaN : parseInt(value));
+const toInt = (value: string | undefined): number =>
+    value === undefined ? NaN : parseInt(value);
 
 export class FurnitureRoomBrandingLogic extends FurnitureLogic {
     public static STATE: string = 'state' as const;
@@ -26,14 +32,19 @@ export class FurnitureRoomBrandingLogic extends FurnitureLogic {
     protected _hasClickUrl: boolean = false;
 
     public override getEventTypes(): string[] {
-        return this.mergeTypes(super.getEventTypes(), [RoomObjectRoomAdEvent.ROOM_AD_LOAD_IMAGE]);
+        return this.mergeTypes(super.getEventTypes(), [
+            RoomObjectRoomAdEvent.ROOM_AD_LOAD_IMAGE,
+        ]);
     }
 
     public override initialize(asset: IAssetData | undefined): void {
         super.initialize(asset);
 
         if (this._disableFurnitureSelection)
-            this.object.model.setValue(RoomObjectVariableEnum.FurnitureSelectionDisabled, 1);
+            this.object.model.setValue(
+                RoomObjectVariableEnum.FurnitureSelectionDisabled,
+                1,
+            );
     }
 
     public override processUpdateMessage(message: IRoomObjectUpdateMessage): void {
@@ -48,10 +59,16 @@ export class FurnitureRoomBrandingLogic extends FurnitureLogic {
         if (message instanceof ObjectAdUpdateMessage) {
             switch (message.type) {
                 case ObjectAdUpdateMessage.IMAGE_LOADED:
-                    this.object.model.setValue(RoomObjectVariableEnum.FurnitureBrandingImageStatus, 1);
+                    this.object.model.setValue(
+                        RoomObjectVariableEnum.FurnitureBrandingImageStatus,
+                        1,
+                    );
                     break;
                 case ObjectAdUpdateMessage.IMAGE_LOADING_FAILED:
-                    this.object.model.setValue(RoomObjectVariableEnum.FurnitureBrandingImageStatus, -1);
+                    this.object.model.setValue(
+                        RoomObjectVariableEnum.FurnitureBrandingImageStatus,
+                        -1,
+                    );
                     break;
             }
 
@@ -59,8 +76,15 @@ export class FurnitureRoomBrandingLogic extends FurnitureLogic {
         }
     }
 
-    public override mouseEvent(event: IRoomSpriteMouseEvent, geometry: IRoomGeometry | undefined): void {
-        if (event.type === MouseEventType.MOUSE_MOVE || event.type === MouseEventType.DOUBLE_CLICK) return;
+    public override mouseEvent(
+        event: IRoomSpriteMouseEvent,
+        geometry: IRoomGeometry | undefined,
+    ): void {
+        if (
+            event.type === MouseEventType.MOUSE_MOVE ||
+            event.type === MouseEventType.DOUBLE_CLICK
+        )
+            return;
 
         super.mouseEvent(event, geometry);
     }
@@ -74,14 +98,23 @@ export class FurnitureRoomBrandingLogic extends FurnitureLogic {
 
         const state = toInt(objectData.getValue(FurnitureRoomBrandingLogic.STATE));
 
-        if (!isNaN(state) && this.object.getState(0) !== state) this.object.setState(state, 0);
+        if (!isNaN(state) && this.object.getState(0) !== state)
+            this.object.setState(state, 0);
 
         const imageUrl = objectData.getValue(FurnitureRoomBrandingLogic.IMAGEURL_KEY);
-        const existingUrl = this.object.model.getValue<string>(RoomObjectVariableEnum.FurnitureBrandingImageUrl);
+        const existingUrl = this.object.model.getValue<string>(
+            RoomObjectVariableEnum.FurnitureBrandingImageUrl,
+        );
 
         if (!existingUrl || existingUrl !== imageUrl) {
-            this.object.model.setValue(RoomObjectVariableEnum.FurnitureBrandingImageUrl, imageUrl);
-            this.object.model.setValue(RoomObjectVariableEnum.FurnitureBrandingImageStatus, 0);
+            this.object.model.setValue(
+                RoomObjectVariableEnum.FurnitureBrandingImageUrl,
+                imageUrl,
+            );
+            this.object.model.setValue(
+                RoomObjectVariableEnum.FurnitureBrandingImageStatus,
+                0,
+            );
 
             void this.downloadBackground();
         }
@@ -89,31 +122,62 @@ export class FurnitureRoomBrandingLogic extends FurnitureLogic {
         const clickUrl = objectData.getValue(FurnitureRoomBrandingLogic.CLICKURL_KEY);
 
         if (clickUrl) {
-            const existingUrl = this.object.model.getValue<string>(RoomObjectVariableEnum.FurnitureBrandingUrl);
+            const existingUrl = this.object.model.getValue<string>(
+                RoomObjectVariableEnum.FurnitureBrandingUrl,
+            );
 
             if (!existingUrl || existingUrl !== clickUrl) {
                 if (this.object.model)
-                    this.object.model.setValue(RoomObjectVariableEnum.FurnitureBrandingUrl, clickUrl);
+                    this.object.model.setValue(
+                        RoomObjectVariableEnum.FurnitureBrandingUrl,
+                        clickUrl,
+                    );
             }
         }
 
-        const offsetX = toInt(objectData.getValue(FurnitureRoomBrandingLogic.OFFSETX_KEY));
-        const offsetY = toInt(objectData.getValue(FurnitureRoomBrandingLogic.OFFSETY_KEY));
-        const offsetZ = toInt(objectData.getValue(FurnitureRoomBrandingLogic.OFFSETZ_KEY));
+        const offsetX = toInt(
+            objectData.getValue(FurnitureRoomBrandingLogic.OFFSETX_KEY),
+        );
+        const offsetY = toInt(
+            objectData.getValue(FurnitureRoomBrandingLogic.OFFSETY_KEY),
+        );
+        const offsetZ = toInt(
+            objectData.getValue(FurnitureRoomBrandingLogic.OFFSETZ_KEY),
+        );
 
-        if (!isNaN(offsetX)) this.object.model.setValue(RoomObjectVariableEnum.FurnitureBrandingOffsetX, offsetX);
-        if (!isNaN(offsetY)) this.object.model.setValue(RoomObjectVariableEnum.FurnitureBrandingOffsetY, offsetY);
-        if (!isNaN(offsetZ)) this.object.model.setValue(RoomObjectVariableEnum.FurnitureBrandingOffsetZ, offsetZ);
+        if (!isNaN(offsetX))
+            this.object.model.setValue(
+                RoomObjectVariableEnum.FurnitureBrandingOffsetX,
+                offsetX,
+            );
+        if (!isNaN(offsetY))
+            this.object.model.setValue(
+                RoomObjectVariableEnum.FurnitureBrandingOffsetY,
+                offsetY,
+            );
+        if (!isNaN(offsetZ))
+            this.object.model.setValue(
+                RoomObjectVariableEnum.FurnitureBrandingOffsetZ,
+                offsetZ,
+            );
 
-        let options = FurnitureRoomBrandingLogic.IMAGEURL_KEY + '=' + (imageUrl ?? '') + '\t';
+        let options =
+            FurnitureRoomBrandingLogic.IMAGEURL_KEY + '=' + (imageUrl ?? '') + '\t';
 
         if (this._hasClickUrl)
             options =
-                options + (FurnitureRoomBrandingLogic.CLICKURL_KEY + '=' + (clickUrl ?? '') + '\t');
+                options +
+                (FurnitureRoomBrandingLogic.CLICKURL_KEY +
+                    '=' +
+                    (clickUrl ?? '') +
+                    '\t');
 
-        options = options + (FurnitureRoomBrandingLogic.OFFSETX_KEY + '=' + offsetX + '\t');
-        options = options + (FurnitureRoomBrandingLogic.OFFSETY_KEY + '=' + offsetY + '\t');
-        options = options + (FurnitureRoomBrandingLogic.OFFSETZ_KEY + '=' + offsetZ + '\t');
+        options =
+            options + (FurnitureRoomBrandingLogic.OFFSETX_KEY + '=' + offsetX + '\t');
+        options =
+            options + (FurnitureRoomBrandingLogic.OFFSETY_KEY + '=' + offsetY + '\t');
+        options =
+            options + (FurnitureRoomBrandingLogic.OFFSETZ_KEY + '=' + offsetZ + '\t');
 
         this.object.model.setValue(
             RoomObjectVariableEnum.InfostandExtraParam,
@@ -126,8 +190,12 @@ export class FurnitureRoomBrandingLogic extends FurnitureLogic {
 
         if (!model) return;
 
-        const imageUrl = model.getValue<string>(RoomObjectVariableEnum.FurnitureBrandingImageUrl);
-        const imageStatus = model.getValue<number>(RoomObjectVariableEnum.FurnitureBrandingImageStatus);
+        const imageUrl = model.getValue<string>(
+            RoomObjectVariableEnum.FurnitureBrandingImageUrl,
+        );
+        const imageStatus = model.getValue<number>(
+            RoomObjectVariableEnum.FurnitureBrandingImageStatus,
+        );
 
         if (!imageUrl || imageUrl === '' || imageStatus === 1) return;
 
@@ -141,12 +209,18 @@ export class FurnitureRoomBrandingLogic extends FurnitureLogic {
             const status = await asset.downloadAsset(imageUrl);
 
             if (!status) {
-                this.processUpdateMessage(new ObjectAdUpdateMessage(ObjectAdUpdateMessage.IMAGE_LOADING_FAILED));
+                this.processUpdateMessage(
+                    new ObjectAdUpdateMessage(
+                        ObjectAdUpdateMessage.IMAGE_LOADING_FAILED,
+                    ),
+                );
 
                 return;
             }
         }
 
-        this.processUpdateMessage(new ObjectAdUpdateMessage(ObjectAdUpdateMessage.IMAGE_LOADED));
+        this.processUpdateMessage(
+            new ObjectAdUpdateMessage(ObjectAdUpdateMessage.IMAGE_LOADED),
+        );
     }
 }

@@ -1,4 +1,4 @@
-import type { IMessageDataWrapper } from '#api/communication';
+import type { IMessageDataWrapper } from '../../../../communication/IMessageDataWrapper';
 
 import type { IRoomObjectModel } from '../../IRoomObjectModel';
 import { RoomObjectVariableEnum } from '../../RoomObjectVariableEnum';
@@ -18,7 +18,8 @@ export class NumberDataType extends ObjectDataBase {
 
         const totalNumbers = wrapper.readInt();
 
-        if (totalNumbers) for (let i = 0; i < totalNumbers; i++) this._data.push(wrapper.readInt());
+        if (totalNumbers)
+            for (let i = 0; i < totalNumbers; i++) this._data.push(wrapper.readInt());
 
         super.parseWrapper(wrapper);
     }
@@ -32,7 +33,10 @@ export class NumberDataType extends ObjectDataBase {
     public override writeRoomObjectModel(model: IRoomObjectModel): void {
         super.writeRoomObjectModel(model);
 
-        model.setValue(RoomObjectVariableEnum.FurnitureDataFormat, ObjectDataFlagsEnum.Number);
+        model.setValue(
+            RoomObjectVariableEnum.FurnitureDataFormat,
+            ObjectDataFlagsEnum.Number,
+        );
         model.setValue(RoomObjectVariableEnum.FurnitureData, this._data);
     }
 

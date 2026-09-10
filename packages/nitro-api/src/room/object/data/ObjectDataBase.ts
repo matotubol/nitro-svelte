@@ -1,4 +1,4 @@
-import type { IMessageDataWrapper } from '#api/communication';
+import type { IMessageDataWrapper } from '../../../communication/IMessageDataWrapper';
 
 import type { IRoomObjectModel } from '../IRoomObjectModel';
 import { RoomObjectVariableEnum } from '../RoomObjectVariableEnum';
@@ -18,15 +18,25 @@ export class ObjectDataBase implements IObjectData {
     }
 
     public initializeFromRoomObjectModel(model: IRoomObjectModel): void {
-        this._uniqueNumber = model.getValue<number>(RoomObjectVariableEnum.FurnitureUniqueSerialNumber);
-        this._uniqueSeries = model.getValue<number>(RoomObjectVariableEnum.FurnitureUniqueEditionSize);
+        this._uniqueNumber = model.getValue<number>(
+            RoomObjectVariableEnum.FurnitureUniqueSerialNumber,
+        );
+        this._uniqueSeries = model.getValue<number>(
+            RoomObjectVariableEnum.FurnitureUniqueEditionSize,
+        );
     }
 
     public writeRoomObjectModel(model: IRoomObjectModel): void {
         if (!model) return;
 
-        model.setValue(RoomObjectVariableEnum.FurnitureUniqueSerialNumber, this._uniqueNumber);
-        model.setValue(RoomObjectVariableEnum.FurnitureUniqueEditionSize, this._uniqueSeries);
+        model.setValue(
+            RoomObjectVariableEnum.FurnitureUniqueSerialNumber,
+            this._uniqueNumber,
+        );
+        model.setValue(
+            RoomObjectVariableEnum.FurnitureUniqueEditionSize,
+            this._uniqueSeries,
+        );
     }
 
     public getLegacyString(): string {

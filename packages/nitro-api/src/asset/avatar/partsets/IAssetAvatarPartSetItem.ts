@@ -1,4 +1,4 @@
-import { AvatarFigurePartType } from "#api/avatar/enum";
+import { AvatarFigurePartType } from '../../../avatar/enum/AvatarFigurePartType';
 
 export interface IAssetAvatarPartSetItem {
     setType: AvatarFigurePartType;

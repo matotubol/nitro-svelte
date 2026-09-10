@@ -54,7 +54,7 @@ export class AnimationData {
         return this._immediateChanges.indexOf(animationId) >= 0 || false;
     }
 
-    public getStartFrame(direction: number): number {
+    public getStartFrame(_direction: number): number {
         return !this._randomStart ? 0 : Math.random() * this._frameCount;
     }
 
@@ -64,10 +64,13 @@ export class AnimationData {
         if (animation.layers) {
             for (const layer of animation.layers) {
                 const loopCount = layer.loopCount !== undefined ? layer.loopCount : 1;
-                const frameRepeat = layer.frameRepeat !== undefined ? layer.frameRepeat : 1;
-                const isRandom = layer.random !== undefined && layer.random !== 0 ? true : false;
+                const frameRepeat =
+                    layer.frameRepeat !== undefined ? layer.frameRepeat : 1;
+                const isRandom =
+                    layer.random !== undefined && layer.random !== 0 ? true : false;
 
-                if (!this.addLayer(layer.id, loopCount, frameRepeat, isRandom, layer)) return false;
+                if (!this.addLayer(layer.id, loopCount, frameRepeat, isRandom, layer))
+                    return false;
             }
         }
 
@@ -87,14 +90,15 @@ export class AnimationData {
             for (const animationSequence of layer.frameSequences) {
                 const loopCount = animationSequence.loopCount ?? 1;
                 const isSequenceRandom =
-                    animationSequence.random !== undefined && animationSequence.random !== 0 ? true : false;
+                    animationSequence.random !== undefined &&
+                    animationSequence.random !== 0
+                        ? true
+                        : false;
 
                 const frame = layerData.addFrameSequence(loopCount, isSequenceRandom);
 
                 if (animationSequence.frames) {
-                    for (const key in animationSequence.frames) {
-                        const animationFrame = animationSequence.frames[key];
-
+                    for (const animationFrame of animationSequence.frames) {
                         if (!animationFrame) {
                             layerData.dispose();
 
@@ -127,21 +131,31 @@ export class AnimationData {
         return true;
     }
 
-    private readDirectionalOffsets(frame: IAssetVisualAnimationSequenceFrame): DirectionalOffsetData | undefined {
+    private readDirectionalOffsets(
+        frame: IAssetVisualAnimationSequenceFrame,
+    ): DirectionalOffsetData | undefined {
         let directionalOffset: DirectionalOffsetData | undefined = undefined;
 
         if (frame && frame.offsets) {
             for (const offset of frame.offsets) {
                 if (!directionalOffset) directionalOffset = new DirectionalOffsetData();
 
-                directionalOffset.setDirection(offset.direction, offset.x ?? 0, offset.y ?? 0);
+                directionalOffset.setDirection(
+                    offset.direction,
+                    offset.x ?? 0,
+                    offset.y ?? 0,
+                );
             }
         }
 
         return directionalOffset;
     }
 
-    public getFrame(direction: number, layerId: number, frameCount: number): AnimationFrame | undefined {
+    public getFrame(
+        direction: number,
+        layerId: number,
+        frameCount: number,
+    ): AnimationFrame | undefined {
         return this._layers.get(layerId)?.getFrame(direction, frameCount) ?? undefined;
     }
 
@@ -152,6 +166,8 @@ export class AnimationData {
         offset: number,
         frameCount: number,
     ): AnimationFrame | undefined {
-        return this._layers.get(layerId)?.getFrameFromSequence(direction, sequenceId, offset, frameCount);
+        return this._layers
+            .get(layerId)
+            ?.getFrameFromSequence(direction, sequenceId, offset, frameCount);
     }
 }

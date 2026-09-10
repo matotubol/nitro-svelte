@@ -1,7 +1,7 @@
 /*
  * Runtime configuration (merged config JSONs + window.NitroConfig + URL
- * params). App-scoped: survives reconnects. The engine reads the same data
- * through window.NitroParsedConfig — the config loader keeps both in sync.
+ * params). App-scoped: survives reconnects. The engine receives the same data
+ * through setRendererConfig — the config loader keeps both in sync.
  *
  * Values are unknown until read: the typed getters VALIDATE instead of casting,
  * because a URL param arrives as a string no matter what its key means and a

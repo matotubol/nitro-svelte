@@ -1,6 +1,12 @@
-import { type IAssetData, IRoomGeometry, IRoomSpriteMouseEvent, MouseEventType, RoomObjectVariableEnum } from '@nitrodevco/nitro-api';
+import {
+    type IAssetData,
+    IRoomGeometry,
+    IRoomSpriteMouseEvent,
+    RoomObjectVariableEnum,
+} from '@nitrodevco/nitro-api';
 import { RoomObjectWidgetRequestEvent } from '@nitrodevco/nitro-api';
 
+import { MouseEventType } from '../../../../stage/interaction/MouseEventType';
 import { FurnitureLogic } from './FurnitureLogic';
 
 export class FurnitureEditableInternalLinkLogic extends FurnitureLogic {
@@ -8,13 +14,16 @@ export class FurnitureEditableInternalLinkLogic extends FurnitureLogic {
     private _updateCount: number = 0;
 
     public override getEventTypes(): string[] {
-        return this.mergeTypes(super.getEventTypes(), [RoomObjectWidgetRequestEvent.INERNAL_LINK]);
+        return this.mergeTypes(super.getEventTypes(), [
+            RoomObjectWidgetRequestEvent.INERNAL_LINK,
+        ]);
     }
 
     public override initialize(asset: IAssetData | undefined): void {
         super.initialize(asset);
 
-        if (asset?.logic?.action && asset.logic.action.startState === 1) this._showStateOnceRendered = true;
+        if (asset?.logic?.action && asset.logic.action.startState === 1)
+            this._showStateOnceRendered = true;
     }
 
     public override update(time: number): void {
@@ -31,7 +40,10 @@ export class FurnitureEditableInternalLinkLogic extends FurnitureLogic {
         }
     }
 
-    public override mouseEvent(event: IRoomSpriteMouseEvent, geometry: IRoomGeometry | undefined): void {
+    public override mouseEvent(
+        event: IRoomSpriteMouseEvent,
+        geometry: IRoomGeometry | undefined,
+    ): void {
         if (!event || !geometry) return;
 
         if (event.type === MouseEventType.DOUBLE_CLICK) {
@@ -43,7 +55,10 @@ export class FurnitureEditableInternalLinkLogic extends FurnitureLogic {
 
     public override useObject(): void {
         this.handleRoomObjectEvent(
-            new RoomObjectWidgetRequestEvent(RoomObjectWidgetRequestEvent.INERNAL_LINK, this.object),
+            new RoomObjectWidgetRequestEvent(
+                RoomObjectWidgetRequestEvent.INERNAL_LINK,
+                this.object,
+            ),
         );
     }
 
@@ -51,7 +66,10 @@ export class FurnitureEditableInternalLinkLogic extends FurnitureLogic {
         if (!this.object) return;
 
         if (this.object.model) {
-            this.object.model.setValue<number>(RoomObjectVariableEnum.FurnitureAutomaticStateIndex, state);
+            this.object.model.setValue<number>(
+                RoomObjectVariableEnum.FurnitureAutomaticStateIndex,
+                state,
+            );
         }
     }
 }

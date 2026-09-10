@@ -1,4 +1,4 @@
-import type { IRoomSpriteMouseEvent } from '@nitrodevco/nitro-api';
+import type { IRoomSpriteMouseEvent } from '../../room/IRoomSpriteMouseEvent';
 
 export class RoomSpriteMouseEvent implements IRoomSpriteMouseEvent {
     private _type: string;

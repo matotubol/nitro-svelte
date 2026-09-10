@@ -9,9 +9,9 @@ import { Texture } from 'pixi.js';
 
 import { GetAssetManager } from '#renderer/assets';
 
+import { PlaneKind } from '../../room/object/PlaneKind';
 import { PlaneMaskManager } from '../../room/object/visualization/room/mask/PlaneMaskManager';
-import type { PlaneType, PlaneVec3 } from './PlaneNode';
-import { PLANE_TYPE } from './PlaneNode';
+import type { PlaneVec3 } from './PlaneNode';
 
 export type PlaneMaterial = { texture: Texture; color: number };
 export type LandscapeLayer = {
@@ -30,9 +30,9 @@ export type LandscapeLayer = {
 type PlaneDataType = keyof IAssetRoomVisualizationData;
 
 const DATA_TYPE_BY_PLANE: Record<number, PlaneDataType> = {
-    [PLANE_TYPE.FLOOR]: 'floorData',
-    [PLANE_TYPE.WALL]: 'wallData',
-    [PLANE_TYPE.LANDSCAPE]: 'landscapeData',
+    [PlaneKind.FLOOR]: 'floorData',
+    [PlaneKind.WALL]: 'wallData',
+    [PlaneKind.LANDSCAPE]: 'landscapeData',
 };
 
 // mask manager is module-level: parseMasks writes converted assets into the shared
@@ -137,7 +137,8 @@ export class PlaneMaterialAdapter {
                                 ? manager.getAsset(bitmap.assetName)?.texture
                                 : undefined;
                             return texture ? [texture] : [];
-                        }),)
+                        }),
+                    )
                     .filter(column => column.length);
                 return columns.length
                     ? [
@@ -156,7 +157,7 @@ export class PlaneMaterialAdapter {
 
     public getMaterial(
         planeId: string,
-        planeType: PlaneType,
+        planeType: PlaneKind,
         scale: number,
     ): PlaneMaterial {
         const dataType = DATA_TYPE_BY_PLANE[planeType] ?? 'wallData';

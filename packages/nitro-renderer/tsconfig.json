@@ -1,7 +1,12 @@
 {
     "extends": "../../tsconfig.base.json",
     "compilerOptions": {
-        "outDir": "./.tsbuild"
+        "outDir": "./.tsbuild",
+        // Debt, not permission (CONTRIBUTION.md, Code style and checks): 54 remaining
+        // errors under --strict, 51 of them uninitialised class fields in the furniture
+        // particle system, GraphicAsset and AvatarImage. Every other package is strict.
+        "strict": false,
+        "strictNullChecks": true
     },
     "references": [
         {

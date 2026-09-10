@@ -7,16 +7,15 @@ import { FrameClock } from '../frame/FrameClock';
 import { FrameDriver } from '../frame/FrameDriver';
 import { RasterQueue } from '../frame/RasterQueue';
 import { GpuService } from '../gpu/GpuService';
-import { type PlaneNode } from '../scene/PlaneNode';
 import { RoomStage } from '../room/RoomStage';
-
-// GetConfigValue reads window.NitroParsedConfig; node tests stub it empty
-(globalThis as unknown as { window: { NitroParsedConfig: Record<string, unknown> } }).window ??= { NitroParsedConfig: {} };
+import { type PlaneNode } from '../scene/PlaneNode';
 
 const FAKE_TICKER = {} as Ticker;
 
 // FrameClock reads the shared ticker's lastTime; tests drive it as absolute ms
-const setTime = (ms: number) => { Ticker.shared.lastTime = ms; };
+const setTime = (ms: number) => {
+    Ticker.shared.lastTime = ms;
+};
 
 // the frozen FurnitureVisualization/AvatarVisualization 41ms gate, semantics verbatim:
 // step once per elapsed interval, clamp drift after long stalls
@@ -32,7 +31,8 @@ class GatedAnimationStandIn {
 
         this._lastUpdate += FrameClock.ANIMATION_INTERVAL_MS;
 
-        if (this._lastUpdate + FrameClock.ANIMATION_INTERVAL_MS < time) this._lastUpdate = time - FrameClock.ANIMATION_INTERVAL_MS;
+        if (this._lastUpdate + FrameClock.ANIMATION_INTERVAL_MS < time)
+            this._lastUpdate = time - FrameClock.ANIMATION_INTERVAL_MS;
 
         this.animationFrames++;
     }
@@ -41,15 +41,19 @@ class GatedAnimationStandIn {
 // drives the REAL FrameDriver.tick pipeline without touching the global ticker loop
 const runSimulation = (hz: number, durationMs: number) => {
     const gpu = new GpuService();
-    const driver = new FrameDriver(gpu, () => { }, 32);
+    const driver = new FrameDriver(gpu, () => {}, 32);
     const standIn = new GatedAnimationStandIn();
 
     let tickHookRuns = 0;
 
     driver.visualHooks.push(clock => standIn.update(clock.time));
-    driver.visualHooks.push(() => { tickHookRuns++; });
+    driver.visualHooks.push(() => {
+        tickHookRuns++;
+    });
 
-    const tick = (driver as unknown as { tick(ticker: Ticker): void }).tick.bind(driver);
+    const tick = (driver as unknown as { tick(ticker: Ticker): void }).tick.bind(
+        driver,
+    );
     const ticks = Math.round((durationMs * hz) / 1000);
 
     for (let i = 1; i <= ticks; i++) {
@@ -63,11 +67,17 @@ const runSimulation = (hz: number, durationMs: number) => {
 describe('frame cadence decoupling', () => {
     it('FrameClock names the cadence the frozen visualizations gate on', () => {
         // the frozen files keep their own constant; this guards against silent drift
-        const frozen = (RoomObjectSpriteVisualization as unknown as { UPDATE_TIME_INCREASER: number }).UPDATE_TIME_INCREASER;
+        const frozen = (
+            RoomObjectSpriteVisualization as unknown as {
+                UPDATE_TIME_INCREASER: number;
+            }
+        ).UPDATE_TIME_INCREASER;
 
         expect(FrameClock.ANIMATION_INTERVAL_MS).toBe(41);
         expect(frozen).toBe(FrameClock.ANIMATION_INTERVAL_MS);
-        expect(new FrameClock().animationIntervalMs).toBe(FrameClock.ANIMATION_INTERVAL_MS);
+        expect(new FrameClock().animationIntervalMs).toBe(
+            FrameClock.ANIMATION_INTERVAL_MS,
+        );
     });
 
     it('animation cadence is tick-rate independent: 120Hz and 60Hz step the same frames', () => {
@@ -84,7 +94,9 @@ describe('frame cadence decoupling', () => {
 
         // ...while gated animation steps only at the 24fps cadence, at either rate
         expect(at120.standIn.animationFrames).toBe(at60.standIn.animationFrames);
-        expect(at120.standIn.animationFrames).toBe(Math.floor(1000 / FrameClock.ANIMATION_INTERVAL_MS));
+        expect(at120.standIn.animationFrames).toBe(
+            Math.floor(1000 / FrameClock.ANIMATION_INTERVAL_MS),
+        );
     });
 });
 
@@ -113,14 +125,7 @@ describe('fps.limit config mapping', () => {
 });
 
 // classic left-door model shared with the raster recovery suite
-const MODEL = [
-    'xxxxxx',
-    'xx0000',
-    'x00000',
-    'xx0000',
-    'xx0000',
-    'xxxxxx',
-].join('\r');
+const MODEL = ['xxxxxx', 'xx0000', 'x00000', 'xx0000', 'xx0000', 'xxxxxx'].join('\r');
 
 type StageInternals = {
     _planes: PlaneNode[];
@@ -131,8 +136,8 @@ const makeSealedStage = (baseTime: number) => {
     setTime(baseTime);
 
     const gpu = new GpuService();
-    const driver = new FrameDriver(gpu, () => { }, 32);
-    const stage = new RoomStage(1, { gpu, driver, unregister: () => { } });
+    const driver = new FrameDriver(gpu, () => {}, 32);
+    const stage = new RoomStage(1, { gpu, driver, unregister: () => {} });
 
     stage.parseFloorPlan(MODEL, -1);
 
@@ -140,9 +145,15 @@ const makeSealedStage = (baseTime: number) => {
     const eligible = internals._planes.filter(plane => plane.rasterEligible);
 
     // seal every plane at its current signature = the idle steady state after load
-    for (const plane of eligible) plane.sealRaster(plane.rasterSignature(64, internals.planeExternals(plane, 64)), 64);
+    for (const plane of eligible)
+        plane.sealRaster(
+            plane.rasterSignature(64, internals.planeExternals(plane, 64)),
+            64,
+        );
 
-    const visuals = () => { for (const hook of driver.visualHooks) hook(driver.clock, FAKE_TICKER); };
+    const visuals = () => {
+        for (const hook of driver.visualHooks) hook(driver.clock, FAKE_TICKER);
+    };
 
     return { stage, driver, eligible, visuals };
 };

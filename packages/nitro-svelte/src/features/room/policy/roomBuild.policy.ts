@@ -36,7 +36,7 @@ import type { RoomPolicyModule } from './RoomPolicy';
  *
  * Two boundaries: no packet is composed here (action methods on roomBuild.state do it),
  * and no geometry is computed here (every "may it go there" is a stage call —
- * PACKAGE-CONTRACT.md, placement question 2).
+ * CONTRIBUTION.md, Architecture).
  */
 
 /** Wire rotations are eighths of a turn, always positive. */

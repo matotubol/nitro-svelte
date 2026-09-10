@@ -22,7 +22,7 @@ const STREAM_ATTEMPTS = 3;
 const STREAM_RETRY_BASE_MS = 2_000;
 
 /*
- * The app lifecycle as one state machine — see CONTRIBUTION.md "Runtime integration" for what gates
+ * The app lifecycle as one state machine — see CONTRIBUTION.md "A feature's shape" for what gates
  * what. `isReady` keys on the sticky hasEverAuthenticated, so MainView stays mounted
  * through reconnects. start() is idempotent, and so safe under HMR re-mounts.
  */

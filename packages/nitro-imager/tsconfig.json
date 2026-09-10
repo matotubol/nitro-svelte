@@ -1,7 +1,12 @@
 {
     "extends": "../../tsconfig.base.json",
     "compilerOptions": {
-        "outDir": "./.tsbuild"
+        "outDir": "./.tsbuild",
+        // The imager compiles nitro-renderer sources, so it inherits that package's
+        // remaining --strict debt (see packages/nitro-renderer/tsconfig.json). Its own
+        // src/ is strict-clean: this flips back with the renderer, not before.
+        "strict": false,
+        "strictNullChecks": true
     },
     "references": [
         {
@@ -11,13 +16,6 @@
             "path": "../nitro-renderer"
         }
     ],
-    "include": [
-        "src/**/*"
-    ],
-    "exclude": [
-        "dist",
-        "node_modules",
-        "eslint.config.js",
-        "prettier.config.js"
-    ]
+    "include": ["src/**/*"],
+    "exclude": ["dist", "node_modules", "eslint.config.js", "prettier.config.js"]
 }

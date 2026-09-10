@@ -1,4 +1,4 @@
-﻿import type { IRoomObject } from '@nitrodevco/nitro-api';
+﻿import type { IRoomObject } from '../../room/object/IRoomObject';
 
 import { RoomObjectMouseEvent } from './RoomObjectMouseEvent';
 

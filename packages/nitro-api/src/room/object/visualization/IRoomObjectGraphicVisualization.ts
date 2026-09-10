@@ -1,4 +1,4 @@
-import type { IGraphicAssetCollection } from '#api/asset';
+import type { IGraphicAssetCollection } from '../../../asset/IGraphicAssetCollection';
 
 import type { IRoomObjectVisualization } from './IRoomObjectVisualization';
 

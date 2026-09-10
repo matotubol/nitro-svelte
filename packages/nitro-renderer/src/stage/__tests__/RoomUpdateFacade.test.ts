@@ -1,5 +1,11 @@
 import type { IRoomObjectController, IVector3D } from '@nitrodevco/nitro-api';
-import { LegacyDataType, RoomObjectCategoryEnum, RoomObjectVariableEnum, Vector3d, WiredEasing } from '@nitrodevco/nitro-api';
+import {
+    LegacyDataType,
+    RoomObjectCategoryEnum,
+    RoomObjectVariableEnum,
+    Vector3d,
+    WiredEasing,
+} from '@nitrodevco/nitro-api';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -20,15 +26,12 @@ import { GpuService } from '../gpu/GpuService';
 import { RoomStage } from '../room/RoomStage';
 import { RoomUpdateFacade } from '../room/RoomUpdateFacade';
 
-// GetConfigValue reads window.NitroParsedConfig; node tests stub it empty
-(globalThis as unknown as { window: { NitroParsedConfig: Record<string, unknown> } }).window ??= { NitroParsedConfig: {} };
-
 // no GPU, no ticker: driver is never started, verbs run synchronously
 const makeStage = (): RoomStage => {
     const gpu = new GpuService();
-    const driver = new FrameDriver(gpu, () => { }, 32);
+    const driver = new FrameDriver(gpu, () => {}, 32);
 
-    return new RoomStage(1, { gpu, driver, unregister: () => { } });
+    return new RoomStage(1, { gpu, driver, unregister: () => {} });
 };
 
 // captures every DTO the verbs push into the object's logic
@@ -58,7 +61,8 @@ const makeFakeObject = () => {
 const withFakeObject = (stage: RoomStage) => {
     const fake = makeFakeObject();
 
-    (stage as unknown as { getObject: () => IRoomObjectController }).getObject = () => fake.object;
+    (stage as unknown as { getObject: () => IRoomObjectController }).getObject = () =>
+        fake.object;
 
     return fake;
 };
@@ -90,7 +94,9 @@ describe('RoomUpdateFacade verb DTOs', () => {
         const direction = new Vector3d(90, 0, 0);
         const data = new LegacyDataType();
 
-        expect(stage.update.updateFloorItem(5, location, direction, 2, data, 7)).toBe(true);
+        expect(stage.update.updateFloorItem(5, location, direction, 2, data, 7)).toBe(
+            true,
+        );
 
         expect(messages).toHaveLength(2);
 
@@ -139,9 +145,18 @@ describe('RoomUpdateFacade verb DTOs', () => {
         const { messages } = withFakeObject(stage);
         const direction = new Vector3d(180, 0, 0);
 
-        vi.spyOn(stage, 'roundSlideLocation').mockImplementation((v: IVector3D) => new Vector3d(v.x, v.y, v.z + 0.125));
+        vi.spyOn(stage, 'roundSlideLocation').mockImplementation(
+            (v: IVector3D) => new Vector3d(v.x, v.y, v.z + 0.125),
+        );
 
-        stage.update.wiredMoveFloorItem(5, new Vector3d(1, 1, 0), new Vector3d(2, 2, 0), direction, 350, WiredEasing.Bounce);
+        stage.update.wiredMoveFloorItem(
+            5,
+            new Vector3d(1, 1, 0),
+            new Vector3d(2, 2, 0),
+            direction,
+            350,
+            WiredEasing.Bounce,
+        );
 
         const move = messages[0] as ObjectMoveUpdateMessage;
 
@@ -193,12 +208,14 @@ describe('RoomUpdateFacade verb DTOs', () => {
         const stage = makeStage();
         const captured: { direction?: IVector3D; head?: number } = {};
 
-        vi.spyOn(stage, 'updateRoomObjectUserDirection').mockImplementation((_id, direction, head) => {
-            captured.direction = direction;
-            captured.head = head;
+        vi.spyOn(stage, 'updateRoomObjectUserDirection').mockImplementation(
+            (_id, direction, head) => {
+                captured.direction = direction;
+                captured.head = head;
 
-            return true;
-        });
+                return true;
+            },
+        );
 
         stage.update.updateUserDirection(5, 11, 3);
 
@@ -211,11 +228,13 @@ describe('RoomUpdateFacade verb DTOs', () => {
         const stage = makeStage();
         const resolved: string[] = [];
 
-        vi.spyOn(stage, 'resolveWallGridLocation').mockImplementation((_x, _y, _ox, _oy, direction) => {
-            resolved.push(direction);
+        vi.spyOn(stage, 'resolveWallGridLocation').mockImplementation(
+            (_x, _y, _ox, _oy, direction) => {
+                resolved.push(direction);
 
-            return new Vector3d(1, 1, 1);
-        });
+                return new Vector3d(1, 1, 1);
+            },
+        );
         vi.spyOn(stage, 'roundSlideLocation').mockImplementation(v => v);
 
         const slide = vi.spyOn(stage, 'slideObject').mockReturnValue(true);
@@ -223,14 +242,30 @@ describe('RoomUpdateFacade verb DTOs', () => {
         stage.update.wiredMoveWallItem(5, 1, 1, 0, 0, 2, 2, 0, 0, true, 250);
 
         expect(resolved).toEqual(['l', 'l']);
-        expect(slide).toHaveBeenCalledWith(5, RoomObjectCategoryEnum.Wall, expect.anything(), expect.anything(), undefined, 250, WiredEasing.Linear);
+        expect(slide).toHaveBeenCalledWith(
+            5,
+            RoomObjectCategoryEnum.Wall,
+            expect.anything(),
+            expect.anything(),
+            undefined,
+            250,
+            WiredEasing.Linear,
+        );
     });
 
     it('updateUserFigure carries gender, subtype and riding flag', () => {
         const stage = makeStage();
         const { messages } = withFakeObject(stage);
 
-        expect(stage.update.updateUserFigure(5, 'hd-180-1.ch-210-66', 'M', 'monsterplant', true)).toBe(true);
+        expect(
+            stage.update.updateUserFigure(
+                5,
+                'hd-180-1.ch-210-66',
+                'M',
+                'monsterplant',
+                true,
+            ),
+        ).toBe(true);
 
         const update = messages[0] as ObjectAvatarFigureUpdateMessage;
 
@@ -258,7 +293,9 @@ describe('RoomUpdateFacade verb DTOs', () => {
         const stage = makeStage();
         const { messages } = withFakeObject(stage);
 
-        expect(stage.update.updateUserAction(5, RoomObjectVariableEnum.FigureSign, 11)).toBe(true);
+        expect(
+            stage.update.updateUserAction(5, RoomObjectVariableEnum.FigureSign, 11),
+        ).toBe(true);
 
         const update = messages[0] as ObjectAvatarSignUpdateMessage;
 
@@ -270,7 +307,9 @@ describe('RoomUpdateFacade verb DTOs', () => {
         const stage = makeStage();
         const { messages } = withFakeObject(stage);
 
-        expect(stage.update.updateUserAction(5, RoomObjectVariableEnum.FurnitureColor, 1)).toBe(false);
+        expect(
+            stage.update.updateUserAction(5, RoomObjectVariableEnum.FurnitureColor, 1),
+        ).toBe(false);
         expect(messages).toHaveLength(0);
     });
 
@@ -301,7 +340,9 @@ describe('RoomUpdateFacade verb DTOs', () => {
         const target = new Vector3d(4, 4, 1.5);
         const direction = new Vector3d(90, 0, 0);
 
-        expect(stage.update.updateUser(5, location, target, true, 0.5, direction, 135)).toBe(true);
+        expect(
+            stage.update.updateUser(5, location, target, true, 0.5, direction, 135),
+        ).toBe(true);
 
         const update = messages[0] as ObjectAvatarUpdateMessage;
 
@@ -319,7 +360,10 @@ describe('RoomUpdateFacade verb DTOs', () => {
     it('updateUser applies the stair half-step from the model + stacking heights', () => {
         const stage = makeStage();
 
-        stage.parseFloorPlan(['xxxxxxx', 'x00000x', 'x00000x', 'x00001x', 'xxxxxxx'].join('\r'), -1);
+        stage.parseFloorPlan(
+            ['xxxxxxx', 'x00000x', 'x00000x', 'x00001x', 'xxxxxxx'].join('\r'),
+            -1,
+        );
 
         // stacking shorts: 1/256 tile units, negative = not a room tile
         const shorts: number[] = [];
@@ -340,7 +384,15 @@ describe('RoomUpdateFacade verb DTOs', () => {
         // (4,3) neighbors the height-1 tile at (5,3); (1,1) does not
         const direction = new Vector3d(90, 0, 0);
 
-        stage.update.updateUser(5, new Vector3d(4, 3, 0), new Vector3d(1, 1, 0), false, 0, direction, 135);
+        stage.update.updateUser(
+            5,
+            new Vector3d(4, 3, 0),
+            new Vector3d(1, 1, 0),
+            false,
+            0,
+            direction,
+            135,
+        );
 
         const lifted = messages[0] as ObjectAvatarUpdateMessage;
 
@@ -349,7 +401,15 @@ describe('RoomUpdateFacade verb DTOs', () => {
 
         // furniture on the tile (stack height above the model tile) suppresses the lift
         stage.update.updateStackingHeights([{ x: 4, y: 3, height: 1.5 * 0x0100 }]);
-        stage.update.updateUser(5, new Vector3d(4, 3, 0), undefined, false, 0, direction, 135);
+        stage.update.updateUser(
+            5,
+            new Vector3d(4, 3, 0),
+            undefined,
+            false,
+            0,
+            direction,
+            135,
+        );
 
         const onFurni = messages[1] as ObjectAvatarUpdateMessage;
 
@@ -358,18 +418,48 @@ describe('RoomUpdateFacade verb DTOs', () => {
 
     it('addFloorItem routes by type name when present, else by type id', () => {
         const stage = makeStage();
-        const byName = vi.spyOn(stage, 'addFurnitureFloorByTypeName').mockReturnValue(true);
+        const byName = vi
+            .spyOn(stage, 'addFurnitureFloorByTypeName')
+            .mockReturnValue(true);
         const byId = vi.spyOn(stage, 'addFurnitureFloorByTypeId').mockReturnValue(true);
         const facade = new RoomUpdateFacade(stage);
         const location = new Vector3d(1, 1, 0);
         const direction = new Vector3d(0, 0, 0);
 
-        facade.addFloorItem(9, 13, 'shelves_norja', location, direction, 0, undefined, NaN, -1, 0, 1, 'owner', 0);
+        facade.addFloorItem(
+            9,
+            13,
+            'shelves_norja',
+            location,
+            direction,
+            0,
+            undefined,
+            NaN,
+            -1,
+            0,
+            1,
+            'owner',
+            0,
+        );
 
         expect(byName).toHaveBeenCalledTimes(1);
         expect(byId).not.toHaveBeenCalled();
 
-        facade.addFloorItem(9, 13, undefined, location, direction, 0, undefined, NaN, -1, 0, 1, 'owner', 0);
+        facade.addFloorItem(
+            9,
+            13,
+            undefined,
+            location,
+            direction,
+            0,
+            undefined,
+            NaN,
+            -1,
+            0,
+            1,
+            'owner',
+            0,
+        );
 
         expect(byId).toHaveBeenCalledTimes(1);
     });
@@ -379,15 +469,10 @@ describe('RoomUpdateFacade verb DTOs', () => {
 // thickness verb always arrives just after the planes were built. It used to
 // rebuild them every single time, destroying leases pixi still had bound.
 describe('setPlaneThickness against the initial build', () => {
-    const MODEL = [
-        'xxxxxx',
-        'x00000',
-        'x00000',
-        'x00000',
-        'xxxxxx',
-    ].join('\r');
+    const MODEL = ['xxxxxx', 'x00000', 'x00000', 'x00000', 'xxxxxx'].join('\r');
 
-    const planesOf = (stage: RoomStage) => (stage as unknown as { _planes: unknown[] })._planes;
+    const planesOf = (stage: RoomStage) =>
+        (stage as unknown as { _planes: unknown[] })._planes;
 
     it('leaves the planes alone when the room reports the default thickness', () => {
         const stage = makeStage();

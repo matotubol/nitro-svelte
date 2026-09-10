@@ -1,6 +1,9 @@
 import type { IRoomObjectUpdateMessage } from '@nitrodevco/nitro-api';
-import { RoomObjectVariableEnum } from '@nitrodevco/nitro-api';
-import { RoomObjectDimmerStateUpdateEvent, RoomObjectWidgetRequestEvent } from '@nitrodevco/nitro-api';
+import {
+    RoomObjectDimmerStateUpdateEvent,
+    RoomObjectVariableEnum,
+    RoomObjectWidgetRequestEvent,
+} from '@nitrodevco/nitro-api';
 
 import { ObjectDataUpdateMessage } from '../../../messages';
 import { FurnitureLogic } from './FurnitureLogic';
@@ -19,9 +22,21 @@ export class FurnitureRoomDimmerLogic extends FurnitureLogic {
     public override dispose(): void {
         if (this._roomColorUpdated) {
             if (this.isRealRoomObject()) {
-                this.handleRoomObjectEvent(new RoomObjectDimmerStateUpdateEvent(this.object, 0, 1, 1, 0xffffff, 0xff));
                 this.handleRoomObjectEvent(
-                    new RoomObjectWidgetRequestEvent(RoomObjectWidgetRequestEvent.WIDGET_REMOVE_DIMMER, this.object),
+                    new RoomObjectDimmerStateUpdateEvent(
+                        this.object,
+                        0,
+                        1,
+                        1,
+                        0xffffff,
+                        0xff,
+                    ),
+                );
+                this.handleRoomObjectEvent(
+                    new RoomObjectWidgetRequestEvent(
+                        RoomObjectWidgetRequestEvent.WIDGET_REMOVE_DIMMER,
+                        this.object,
+                    ),
                 );
             }
 
@@ -35,7 +50,9 @@ export class FurnitureRoomDimmerLogic extends FurnitureLogic {
         super.update(time);
 
         if (this.isRealRoomObject()) {
-            const data = this.object.model.getValue<string>(RoomObjectVariableEnum.FurnitureData);
+            const data = this.object.model.getValue<string>(
+                RoomObjectVariableEnum.FurnitureData,
+            );
 
             if (data && data.length > 0) {
                 this.object.model.setValue(RoomObjectVariableEnum.FurnitureData, '');
@@ -55,7 +72,10 @@ export class FurnitureRoomDimmerLogic extends FurnitureLogic {
                 if (this.isRealRoomObject()) this.processDimmerData(extra);
 
                 super.processUpdateMessage(
-                    new ObjectDataUpdateMessage(this.getStateFromDimmerData(extra), message.data),
+                    new ObjectDataUpdateMessage(
+                        this.getStateFromDimmerData(extra),
+                        message.data,
+                    ),
                 );
             }
 
@@ -66,7 +86,12 @@ export class FurnitureRoomDimmerLogic extends FurnitureLogic {
     }
 
     public override useObject(): void {
-        this.handleRoomObjectEvent(new RoomObjectWidgetRequestEvent(RoomObjectWidgetRequestEvent.DIMMER, this.object));
+        this.handleRoomObjectEvent(
+            new RoomObjectWidgetRequestEvent(
+                RoomObjectWidgetRequestEvent.DIMMER,
+                this.object,
+            ),
+        );
     }
 
     private getStateFromDimmerData(data: string): number {
@@ -99,7 +124,14 @@ export class FurnitureRoomDimmerLogic extends FurnitureLogic {
             }
 
             this.handleRoomObjectEvent(
-                new RoomObjectDimmerStateUpdateEvent(this.object, state, presetId, effectId, colorCode, brightness),
+                new RoomObjectDimmerStateUpdateEvent(
+                    this.object,
+                    state,
+                    presetId,
+                    effectId,
+                    colorCode,
+                    brightness,
+                ),
             );
 
             this._roomColorUpdated = true;

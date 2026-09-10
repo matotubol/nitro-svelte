@@ -1,6 +1,6 @@
-import { NitroLogger } from "../utils";
-import { IEventDispatcher } from "./IEventDispatcher";
-import { INitroEvent } from "./INitroEvent";
+import { NitroLogger } from '../utils';
+import type { IEventDispatcher } from './IEventDispatcher';
+import type { INitroEvent } from './INitroEvent';
 
 export class EventDispatcher implements IEventDispatcher {
     private _listeners: Map<string, ((event: INitroEvent) => void)[]> = new Map();
@@ -9,8 +9,15 @@ export class EventDispatcher implements IEventDispatcher {
         this.removeAllListeners();
     }
 
-    public addEventListener<T extends INitroEvent>(type: string, cb: (event: T) => void): (() => void) | undefined {
+    public addEventListener<T extends INitroEvent>(
+        type: string,
+        cb: (event: T) => void,
+    ): (() => void) | undefined {
         if (!type || !type.length || !cb) return undefined;
+
+        // one erased list per type: the type key is what proves an event is a T,
+        // so the widening happens here, once, and never again on this path
+        const listener = cb as (event: INitroEvent) => void;
 
         let listeners = this._listeners.get(type);
 
@@ -22,12 +29,12 @@ export class EventDispatcher implements IEventDispatcher {
 
         // a duplicate registration would double-fire and leave one orphan copy behind
         // after the single disposer runs; the same pair registers exactly once
-        if (listeners.indexOf(cb as (event: INitroEvent) => void) < 0) listeners.push(cb);
+        if (listeners.indexOf(listener) < 0) listeners.push(listener);
 
         NitroLogger.events('Added Event Listener', type);
 
         return () => {
-            this.removeEventListener(type, cb);
+            this.removeEventListener(type, listener);
         };
     }
 
@@ -72,7 +79,7 @@ export class EventDispatcher implements IEventDispatcher {
             try {
                 callbacks.shift()?.(event);
             } catch (err) {
-                NitroLogger.error(err.stack);
+                NitroLogger.error(err instanceof Error ? err.stack : err);
 
                 return;
             }

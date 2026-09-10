@@ -1,6 +1,7 @@
-import { type IRoomGeometry, type IRoomSpriteMouseEvent, MouseEventType } from '@nitrodevco/nitro-api';
+import { type IRoomGeometry, type IRoomSpriteMouseEvent } from '@nitrodevco/nitro-api';
 import { RoomObjectFurnitureActionEvent } from '@nitrodevco/nitro-api';
 
+import { MouseEventType } from '../../../../stage/interaction/MouseEventType';
 import { FurnitureLogic } from './FurnitureLogic';
 
 export class FurnitureMultiStateLogic extends FurnitureLogic {
@@ -11,18 +12,27 @@ export class FurnitureMultiStateLogic extends FurnitureLogic {
         ]);
     }
 
-    public override mouseEvent(event: IRoomSpriteMouseEvent, geometry: IRoomGeometry | undefined): void {
+    public override mouseEvent(
+        event: IRoomSpriteMouseEvent,
+        geometry: IRoomGeometry | undefined,
+    ): void {
         if (!event || !geometry) return;
 
         switch (event.type) {
             case MouseEventType.ROLL_OVER:
                 this.handleRoomObjectEvent(
-                    new RoomObjectFurnitureActionEvent(RoomObjectFurnitureActionEvent.MOUSE_BUTTON, this.object),
+                    new RoomObjectFurnitureActionEvent(
+                        RoomObjectFurnitureActionEvent.MOUSE_BUTTON,
+                        this.object,
+                    ),
                 );
                 break;
             case MouseEventType.ROLL_OUT:
                 this.handleRoomObjectEvent(
-                    new RoomObjectFurnitureActionEvent(RoomObjectFurnitureActionEvent.MOUSE_ARROW, this.object),
+                    new RoomObjectFurnitureActionEvent(
+                        RoomObjectFurnitureActionEvent.MOUSE_ARROW,
+                        this.object,
+                    ),
                 );
                 break;
         }

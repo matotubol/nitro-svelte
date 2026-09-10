@@ -1,16 +1,23 @@
-import { RoomObjectVariableEnum } from '@nitrodevco/nitro-api';
-import { RoomObjectWidgetRequestEvent } from '@nitrodevco/nitro-api';
+import {
+    RoomObjectVariableEnum,
+    RoomObjectWidgetRequestEvent,
+} from '@nitrodevco/nitro-api';
 
 import { FurnitureGuildCustomizedLogic } from './FurnitureGuildCustomizedLogic';
 
 export class FurnitureGroupForumTerminalLogic extends FurnitureGuildCustomizedLogic {
     public override getEventTypes(): string[] {
-        return this.mergeTypes(super.getEventTypes(), [RoomObjectWidgetRequestEvent.INERNAL_LINK]);
+        return this.mergeTypes(super.getEventTypes(), [
+            RoomObjectWidgetRequestEvent.INERNAL_LINK,
+        ]);
     }
 
     public override useObject(): void {
         this.handleRoomObjectEvent(
-            new RoomObjectWidgetRequestEvent(RoomObjectWidgetRequestEvent.INERNAL_LINK, this.object),
+            new RoomObjectWidgetRequestEvent(
+                RoomObjectWidgetRequestEvent.INERNAL_LINK,
+                this.object,
+            ),
         );
 
         super.useObject();
@@ -19,6 +26,9 @@ export class FurnitureGroupForumTerminalLogic extends FurnitureGuildCustomizedLo
     protected override updateGroupId(id: string): void {
         super.updateGroupId(id);
 
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureInternalLink, `groupforum/${id}`);
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureInternalLink,
+            `groupforum/${id}`,
+        );
     }
 }

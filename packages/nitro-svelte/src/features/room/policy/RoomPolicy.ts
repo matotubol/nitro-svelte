@@ -7,16 +7,9 @@ import { GetNitroStage, GetRenderer } from '@nitrodevco/nitro-renderer';
 
 import { Disposer } from '#base/lib/Disposer';
 
-import { roomBuildPolicy } from './roomBuild.policy';
-import { roomCameraPolicy } from './roomCamera.policy';
-import { roomCursorPolicy } from './roomCursor.policy';
-import { roomPickPolicy } from './roomPick.policy';
-import { roomPointerPolicy } from './roomPointer.policy';
-import { roomSelectionPolicy } from './roomSelection.policy';
-import { roomUsePolicy } from './roomUse.policy';
-
 /*
- * Room behaviour for one visit, owned by RoomState — see CONTRIBUTION.md "Runtime integration". A module is a plain function handed a context; it never stores an
+ * Room behaviour for one visit, owned by RoomState — see CONTRIBUTION.md "A feature's
+ * shape". A module is a plain function handed a context; it never stores an
  * unsubscriber, because RoomPolicy tracks every one and releases them together.
  */
 
@@ -52,31 +45,6 @@ export type RoomPolicyDeps = {
     frames?: RoomFrameEmitter;
     canvas?: RoomPolicyCanvas;
 };
-
-/*
- * ORDER IS BEHAVIOUR — do not sort this list. Registration order is subscription order,
- * and the room bus dispatches listeners in the order they subscribed.
- *
- * Selection must run before the pointer policy. Both handle `object-mouse` CLICK. The
- * pointer policy commits a build gesture, which lowers
- * `roomSelection.setOperationActive(false)`; if selection ran second it would see the
- * gate already down and read the same click as "clicked the room background",
- * deselecting the item that was just placed.
- *
- * The pick policy sits between them (D-W18): while a pick is running it is the only one
- * that acts, because both neighbours check `roomPick.isPicking` and stand down.
- *
- * roomUsePolicy's position is the one that is free: `object-state-changed` is its alone.
- */
-export const ROOM_POLICY_MODULES: readonly RoomPolicyModule[] = [
-    roomSelectionPolicy,
-    roomPickPolicy,
-    roomPointerPolicy,
-    roomUsePolicy,
-    roomCursorPolicy,
-    roomCameraPolicy,
-    roomBuildPolicy,
-];
 
 export class RoomPolicy {
     private readonly disposer = new Disposer();

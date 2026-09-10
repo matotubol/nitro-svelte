@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-enum-comparison */
-import type { IMessageDataWrapper } from '#api/communication/IMessageDataWrapper';
+import type { IMessageDataWrapper } from '../../../communication/IMessageDataWrapper';
 
 import type { IObjectData } from './IObjectData';
 import { ObjectDataFlagsEnum } from './ObjectDataFlagsEnum';
@@ -17,7 +17,7 @@ import {
 export const GetObjectDataForFlags = (flags: ObjectDataFlagsEnum) => {
     let objectData: IObjectData;
 
-    const baseFlags = (flags & 0xff);
+    const baseFlags = flags & 0xff;
 
     switch (baseFlags) {
         case ObjectDataFlagsEnum.Crackable:
@@ -58,4 +58,4 @@ export const GetObjectDataFromWrapper = (wrapper: IMessageDataWrapper) => {
     data.parseWrapper(wrapper);
 
     return data;
-}
+};

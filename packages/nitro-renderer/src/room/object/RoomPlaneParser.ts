@@ -1,6 +1,7 @@
 import { type IVector3D, Vector3d } from '@nitrodevco/nitro-api';
 import { Point } from 'pixi.js';
 
+import { PlaneKind } from './PlaneKind';
 import { RoomFloorHole } from './RoomFloorHole';
 import { RoomMapData } from './RoomMapData';
 import { RoomPlaneData } from './RoomPlaneData';
@@ -69,8 +70,12 @@ export class RoomPlaneParser {
         this._floorHoleMatrix = [];
 
         for (let y = 0; y < height; y++) {
-            this._tileMatrix.push(new Array<number>(width).fill(RoomPlaneParser.TILE_BLOCKED));
-            this._tileMatrixOriginal.push(new Array<number>(width).fill(RoomPlaneParser.TILE_BLOCKED));
+            this._tileMatrix.push(
+                new Array<number>(width).fill(RoomPlaneParser.TILE_BLOCKED),
+            );
+            this._tileMatrixOriginal.push(
+                new Array<number>(width).fill(RoomPlaneParser.TILE_BLOCKED),
+            );
             this._floorHoleMatrix.push(new Array<boolean>(width).fill(false));
         }
 
@@ -138,7 +143,8 @@ export class RoomPlaneParser {
     }
 
     public getTileHeight(x: number, y: number): number {
-        if (x < 0 || x >= this._width || y < 0 || y >= this._height) return RoomPlaneParser.TILE_BLOCKED;
+        if (x < 0 || x >= this._width || y < 0 || y >= this._height)
+            return RoomPlaneParser.TILE_BLOCKED;
 
         // abs: after wall creation, blocked tiles hold -(wallTop) and read back as the wall top height
         return Math.abs(this._tileMatrix[y][x] ?? 0);
@@ -147,21 +153,27 @@ export class RoomPlaneParser {
     public initializeFromTileData(k: number = -1): boolean {
         this._fixedWallHeight = k;
 
-        this._tileMatrixOriginal = this._tileMatrix.map((row) => row.slice());
+        this._tileMatrixOriginal = this._tileMatrix.map(row => row.slice());
 
         // entrance detection sees pre-hole heights; holes stamp afterwards
         const entranceTile = RoomPlaneParser.findEntranceTile(this._tileMatrix);
 
         for (let y = 0; y < this._height; y++) {
             for (let x = 0; x < this._width; x++) {
-                if (this._floorHoleMatrix[y][x]) this.setTileHeight(x, y, RoomPlaneParser.TILE_HOLE);
+                if (this._floorHoleMatrix[y][x])
+                    this.setTileHeight(x, y, RoomPlaneParser.TILE_HOLE);
             }
         }
 
         return this.initialize(entranceTile);
     }
 
-    public initializeHighlightArea(x: number, y: number, width: number, height: number): void {
+    public initializeHighlightArea(
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+    ): void {
         this.clearHighlightArea();
         this.extractPlanes(this.floorTiles, x * 4, y * 4, width * 4, height * 4, true);
     }
@@ -202,7 +214,14 @@ export class RoomPlaneParser {
             for (const hole of data.holeMap) {
                 if (!hole) continue;
 
-                this.addFloorHole(hole.id, hole.x, hole.y, hole.width, hole.height, hole.invert);
+                this.addFloorHole(
+                    hole.id,
+                    hole.x,
+                    hole.y,
+                    hole.width,
+                    hole.height,
+                    hole.invert,
+                );
             }
 
             this.initializeHoleMap();
@@ -240,7 +259,8 @@ export class RoomPlaneParser {
             const matrixRow = this._tileMatrixOriginal[y];
             const tileRow: { height: number }[] = [];
 
-            for (let x = 0; x < this._width; x++) tileRow.push({ height: matrixRow[x] });
+            for (let x = 0; x < this._width; x++)
+                tileRow.push({ height: matrixRow[x] });
 
             data.tileMap.push(tileRow);
         }
@@ -248,13 +268,27 @@ export class RoomPlaneParser {
         for (const [holeId, hole] of this._floorHoles.entries()) {
             if (!hole) continue;
 
-            data.holeMap.push({ id: holeId, x: hole.x, y: hole.y, width: hole.width, height: hole.height, invert: false });
+            data.holeMap.push({
+                id: holeId,
+                x: hole.x,
+                y: hole.y,
+                width: hole.width,
+                height: hole.height,
+                invert: false,
+            });
         }
 
         for (const [holeId, hole] of this._floorHolesInverted.entries()) {
             if (!hole) continue;
 
-            data.holeMap.push({ id: holeId, x: hole.x, y: hole.y, width: hole.width, height: hole.height, invert: true });
+            data.holeMap.push({
+                id: holeId,
+                x: hole.x,
+                y: hole.y,
+                width: hole.width,
+                height: hole.height,
+                invert: true,
+            });
         }
 
         return data;
@@ -287,13 +321,14 @@ export class RoomPlaneParser {
 
         const normals: IVector3D[] = [];
 
-        for (let i = 0; i < plane.secondaryNormalCount; i++) normals.push(plane.getSecondaryNormal(i));
+        for (let i = 0; i < plane.secondaryNormalCount; i++)
+            normals.push(plane.getSecondaryNormal(i));
 
         return normals;
     }
 
     public getPlaneType(id: number): number {
-        return this._planes[id]?.type ?? RoomPlaneData.PLANE_UNDEFINED;
+        return this._planes[id]?.type ?? PlaneKind.UNDEFINED;
     }
 
     public getPlaneMaskCount(id: number): number {
@@ -316,7 +351,14 @@ export class RoomPlaneParser {
         return this._planes[id]?.getMaskRightSideLength(maskId) ?? -1;
     }
 
-    public addFloorHole(id: number, x: number, y: number, width: number, height: number, inverted: boolean = false): void {
+    public addFloorHole(
+        id: number,
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        inverted: boolean = false,
+    ): void {
         this.removeFloorHole(id);
 
         const hole = new RoomFloorHole(x, y, width, height);
@@ -336,7 +378,8 @@ export class RoomPlaneParser {
     }
 
     private getTileHeightInternal(x: number, y: number): number {
-        if (x < 0 || x >= this._width || y < 0 || y >= this._height) return RoomPlaneParser.TILE_BLOCKED;
+        if (x < 0 || x >= this._width || y < 0 || y >= this._height)
+            return RoomPlaneParser.TILE_BLOCKED;
 
         return this._tileMatrix[y][x];
     }
@@ -348,14 +391,18 @@ export class RoomPlaneParser {
         if (entranceTile) {
             entranceHeight = this.getTileHeight(entranceTile.x, entranceTile.y);
 
-            this.setTileHeight(entranceTile.x, entranceTile.y, RoomPlaneParser.TILE_BLOCKED);
+            this.setTileHeight(
+                entranceTile.x,
+                entranceTile.y,
+                RoomPlaneParser.TILE_BLOCKED,
+            );
         }
 
         this._floorHeight = RoomPlaneParser.getFloorHeight(this._tileMatrix);
 
         this.createWallPlanes();
 
-        const grid: number[][] = this._tileMatrix.map((row) => row.concat());
+        const grid: number[][] = this._tileMatrix.map(row => row.concat());
 
         RoomPlaneParser.padHeightMap(grid);
         RoomPlaneParser.markStairBevels(grid);
@@ -368,7 +415,11 @@ export class RoomPlaneParser {
         if (entranceTile != null) {
             this.setTileHeight(entranceTile.x, entranceTile.y, entranceHeight);
             this.addFloor(
-                new Vector3d(entranceTile.x + 0.5, entranceTile.y + 0.5, entranceHeight),
+                new Vector3d(
+                    entranceTile.x + 0.5,
+                    entranceTile.y + 0.5,
+                    entranceHeight,
+                ),
                 new Vector3d(-1, 0, 0),
                 new Vector3d(0, -1, 0),
                 false,
@@ -384,8 +435,14 @@ export class RoomPlaneParser {
     // Walks one wall run from `corner` in wall direction `direction`. Ends either where the scan row
     // hits floor (outer corner: returns the last covered tile) or where the flanking floor stops
     // (inner corner: returns the first tile of the next run). Hole-aware runs treat holes as floor edge.
-    private scanWallRun(corner: Point, direction: number, holeAware: boolean): Point | undefined {
-        const threshold = holeAware ? RoomPlaneParser.TILE_HOLE : RoomPlaneParser.TILE_BLOCKED;
+    private scanWallRun(
+        corner: Point,
+        direction: number,
+        holeAware: boolean,
+    ): Point | undefined {
+        const threshold = holeAware
+            ? RoomPlaneParser.TILE_HOLE
+            : RoomPlaneParser.TILE_BLOCKED;
         const step = RoomWallData.WALL_DIRECTION_VECTORS[direction];
         const flank = RoomWallData.WALL_NORMAL_VECTORS[direction];
 
@@ -395,7 +452,10 @@ export class RoomPlaneParser {
 
             if (this.getTileHeightInternal(probeX, probeY) > threshold)
                 return new Point(probeX - step.x, probeY - step.y);
-            if (this.getTileHeightInternal(probeX + flank.x, probeY + flank.y) <= threshold)
+            if (
+                this.getTileHeightInternal(probeX + flank.x, probeY + flank.y) <=
+                threshold
+            )
                 return new Point(probeX + flank.x, probeY + flank.y);
         }
 
@@ -412,7 +472,10 @@ export class RoomPlaneParser {
 
         while (guard++ < 1000) {
             const border =
-                corner.x < this.minX || corner.x > this.maxX || corner.y < this.minY || corner.y > this.maxY;
+                corner.x < this.minX ||
+                corner.x > this.maxX ||
+                corner.y < this.minY ||
+                corner.y > this.maxY;
 
             const end = this.scanWallRun(corner, direction, holeAware);
 
@@ -436,7 +499,12 @@ export class RoomPlaneParser {
 
             wallData.addWall(corner, runDirection, length, border, leftTurn);
 
-            if (end.x === start.x && end.y === start.y && (end.x !== corner.x || end.y !== corner.y)) break;
+            if (
+                end.x === start.x &&
+                end.y === start.y &&
+                (end.x !== corner.x || end.y !== corner.y)
+            )
+                break;
 
             corner = end;
         }
@@ -471,7 +539,8 @@ export class RoomPlaneParser {
             }
 
             if (isPeninsula) {
-                for (let i = segmentStart; i <= segmentEnd; i++) walls.setHideWall(i, true);
+                for (let i = segmentStart; i <= segmentEnd; i++)
+                    walls.setHideWall(i, true);
             }
 
             index++;
@@ -516,7 +585,11 @@ export class RoomPlaneParser {
     }
 
     // Finds the wall in `original` whose span contains the [start, end] segment on the same axis line.
-    private findOriginalWallIndex(start: Point, end: Point, original: RoomWallData): number {
+    private findOriginalWallIndex(
+        start: Point,
+        end: Point,
+        original: RoomWallData,
+    ): number {
         const minY = Math.min(start.y, end.y);
         const maxY = Math.max(start.y, end.y);
         const minX = Math.min(start.x, end.x);
@@ -548,14 +621,20 @@ export class RoomPlaneParser {
 
     // Walls of the hole-aware chain inherit hiding from the matching original-chain wall;
     // walls with no original counterpart (hole borders) are hidden outright.
-    private hideOriginallyHiddenWalls(walls: RoomWallData, original: RoomWallData): void {
+    private hideOriginallyHiddenWalls(
+        walls: RoomWallData,
+        original: RoomWallData,
+    ): void {
         for (let index = 0; index < walls.count; index++) {
             if (walls.getHideWall(index)) continue;
 
             const corner = walls.getCorner(index);
             const step = RoomWallData.WALL_DIRECTION_VECTORS[walls.getDirection(index)];
             const length = walls.getLength(index);
-            const end = new Point(corner.x + step.x * length, corner.y + step.y * length);
+            const end = new Point(
+                corner.x + step.x * length,
+                corner.y + step.y * length,
+            );
             const originalIndex = this.findOriginalWallIndex(corner, end, original);
 
             if (originalIndex >= 0) {
@@ -589,9 +668,13 @@ export class RoomPlaneParser {
             let minFloorHeight = -1;
 
             for (let i = 0; i < length; i++) {
-                const tile = this.getTileHeightInternal(corner.x + i * step.x + normal.x, corner.y + i * step.y + normal.y);
+                const tile = this.getTileHeightInternal(
+                    corner.x + i * step.x + normal.x,
+                    corner.y + i * step.y + normal.y,
+                );
 
-                if (tile >= 0 && (tile < minFloorHeight || minFloorHeight < 0)) minFloorHeight = tile;
+                if (tile >= 0 && (tile < minFloorHeight || minFloorHeight < 0))
+                    minFloorHeight = tile;
             }
 
             let loc = new Vector3d(corner.x, corner.y, minFloorHeight);
@@ -609,14 +692,22 @@ export class RoomPlaneParser {
             loc = Vector3d.dif(loc, leftSide);
 
             // neighbor directions come from the original chain when this wall lies on it
-            const originalIndex = this.findOriginalWallIndex(corner, walls.getEndPoint(index), original);
+            const originalIndex = this.findOriginalWallIndex(
+                corner,
+                walls.getEndPoint(index),
+                original,
+            );
 
             let nextDirection = 0;
             let prevDirection = 0;
 
             if (originalIndex >= 0) {
-                nextDirection = original.getDirection((originalIndex + 1) % originalCount);
-                prevDirection = original.getDirection((originalIndex - 1 + originalCount) % originalCount);
+                nextDirection = original.getDirection(
+                    (originalIndex + 1) % originalCount,
+                );
+                prevDirection = original.getDirection(
+                    (originalIndex - 1 + originalCount) % originalCount,
+                );
             } else {
                 nextDirection = walls.getDirection((index + 1) % count);
                 prevDirection = walls.getDirection((index - 1 + count) % count);
@@ -636,7 +727,8 @@ export class RoomPlaneParser {
                 leftSide,
                 rightSide,
                 secondaryNormal,
-                !walls.getLeftTurn((index - 1 + count) % count) || walls.getManuallyLeftCut(index),
+                !walls.getLeftTurn((index - 1 + count) % count) ||
+                    walls.getManuallyLeftCut(index),
                 !walls.getLeftTurn(index) || walls.getManuallyRightCut(index),
                 !walls.getHideWall((index + 1) % count),
             );
@@ -654,7 +746,9 @@ export class RoomPlaneParser {
 
         const clampedFloorHeight = Math.min(
             RoomPlaneParser.MAX_WALL_ADDITIONAL_HEIGHT,
-            this._fixedWallHeight !== -1 ? this._fixedWallHeight : RoomPlaneParser.getFloorHeight(tileMatrix),
+            this._fixedWallHeight !== -1
+                ? this._fixedWallHeight
+                : RoomPlaneParser.getFloorHeight(tileMatrix),
         );
 
         // wall walk starts on the blocked tile just above the first floor tile in the minX column
@@ -703,26 +797,39 @@ export class RoomPlaneParser {
         addRightCap: boolean,
         nextWallVisible: boolean,
     ): void {
-        this.addPlane(RoomPlaneData.PLANE_WALL, loc, leftSide, rightSide, [secondaryNormal!]);
-        this.addPlane(RoomPlaneData.PLANE_LANDSCAPE, loc, leftSide, rightSide, [secondaryNormal!]);
-
-        const wallThickness = RoomPlaneParser.WALL_THICKNESS * this._wallThicknessMultiplier;
-        const floorThickness = RoomPlaneParser.FLOOR_THICKNESS * this._floorThicknessMultiplier;
-        const normal = Vector3d.crossProduct(leftSide, rightSide);
-        const thicknessSide = Vector3d.product(normal, (1 / normal.length) * -wallThickness);
-
-        // top edge strip along the wall
-        this.addPlane(RoomPlaneData.PLANE_WALL, Vector3d.sum(loc, rightSide), leftSide, thicknessSide, [
-            normal,
+        this.addPlane(PlaneKind.WALL, loc, leftSide, rightSide, [secondaryNormal!]);
+        this.addPlane(PlaneKind.LANDSCAPE, loc, leftSide, rightSide, [
             secondaryNormal!,
         ]);
+
+        const wallThickness =
+            RoomPlaneParser.WALL_THICKNESS * this._wallThicknessMultiplier;
+        const floorThickness =
+            RoomPlaneParser.FLOOR_THICKNESS * this._floorThicknessMultiplier;
+        const normal = Vector3d.crossProduct(leftSide, rightSide);
+        const thicknessSide = Vector3d.product(
+            normal,
+            (1 / normal.length) * -wallThickness,
+        );
+
+        // top edge strip along the wall
+        this.addPlane(
+            PlaneKind.WALL,
+            Vector3d.sum(loc, rightSide),
+            leftSide,
+            thicknessSide,
+            [normal, secondaryNormal!],
+        );
 
         // cap at the wall's far (left) end, extended down past the floor slab
         if (addLeftCap)
             this.addPlane(
-                RoomPlaneData.PLANE_WALL,
+                PlaneKind.WALL,
                 Vector3d.sum(Vector3d.sum(loc, leftSide), rightSide),
-                Vector3d.product(rightSide, -(rightSide.length + floorThickness) / rightSide.length),
+                Vector3d.product(
+                    rightSide,
+                    -(rightSide.length + floorThickness) / rightSide.length,
+                ),
                 thicknessSide,
                 [normal, secondaryNormal!],
             );
@@ -730,20 +837,32 @@ export class RoomPlaneParser {
         if (addRightCap) {
             // cap at the wall's near (right) end
             this.addPlane(
-                RoomPlaneData.PLANE_WALL,
-                Vector3d.sum(loc, Vector3d.product(rightSide, -floorThickness / rightSide.length)),
-                Vector3d.product(rightSide, (rightSide.length + floorThickness) / rightSide.length),
+                PlaneKind.WALL,
+                Vector3d.sum(
+                    loc,
+                    Vector3d.product(rightSide, -floorThickness / rightSide.length),
+                ),
+                Vector3d.product(
+                    rightSide,
+                    (rightSide.length + floorThickness) / rightSide.length,
+                ),
                 thicknessSide,
                 [normal, secondaryNormal!],
             );
 
             // corner sliver bridging to the next wall when it stays visible
             if (nextWallVisible) {
-                const cornerSide = Vector3d.product(leftSide, wallThickness / leftSide.length);
+                const cornerSide = Vector3d.product(
+                    leftSide,
+                    wallThickness / leftSide.length,
+                );
 
                 this.addPlane(
-                    RoomPlaneData.PLANE_WALL,
-                    Vector3d.sum(Vector3d.sum(loc, rightSide), Vector3d.product(cornerSide, -1)),
+                    PlaneKind.WALL,
+                    Vector3d.sum(
+                        Vector3d.sum(loc, rightSide),
+                        Vector3d.product(cornerSide, -1),
+                    ),
                     cornerSide,
                     thicknessSide,
                     [normal, leftSide, secondaryNormal!],
@@ -762,20 +881,36 @@ export class RoomPlaneParser {
         hasTopEdge: boolean,
         highlight: boolean = false,
     ): void {
-        const plane = this.addPlane(RoomPlaneData.PLANE_FLOOR, loc, leftSide, rightSide, [], highlight);
+        const plane = this.addPlane(
+            PlaneKind.FLOOR,
+            loc,
+            leftSide,
+            rightSide,
+            [],
+            highlight,
+        );
 
         if (!plane) return;
 
         // skirt planes: floor-thickness strips along each exposed rectangle edge
-        const floorThickness = RoomPlaneParser.FLOOR_THICKNESS * this._floorThicknessMultiplier;
+        const floorThickness =
+            RoomPlaneParser.FLOOR_THICKNESS * this._floorThicknessMultiplier;
         const thicknessSide = new Vector3d(0, 0, floorThickness);
         const skirtLoc = Vector3d.dif(loc, thicknessSide);
 
-        if (hasBottomEdge) this.addPlane(RoomPlaneData.PLANE_FLOOR, skirtLoc, leftSide, thicknessSide, [], highlight);
+        if (hasBottomEdge)
+            this.addPlane(
+                PlaneKind.FLOOR,
+                skirtLoc,
+                leftSide,
+                thicknessSide,
+                [],
+                highlight,
+            );
 
         if (hasTopEdge)
             this.addPlane(
-                RoomPlaneData.PLANE_FLOOR,
+                PlaneKind.FLOOR,
                 Vector3d.sum(skirtLoc, Vector3d.sum(leftSide, rightSide)),
                 Vector3d.product(leftSide, -1),
                 thicknessSide,
@@ -785,7 +920,7 @@ export class RoomPlaneParser {
 
         if (hasRightEdge)
             this.addPlane(
-                RoomPlaneData.PLANE_FLOOR,
+                PlaneKind.FLOOR,
                 Vector3d.sum(skirtLoc, rightSide),
                 Vector3d.product(rightSide, -1),
                 thicknessSide,
@@ -794,7 +929,14 @@ export class RoomPlaneParser {
             );
 
         if (hasLeftEdge)
-            this.addPlane(RoomPlaneData.PLANE_FLOOR, Vector3d.sum(skirtLoc, leftSide), rightSide, thicknessSide, [], highlight);
+            this.addPlane(
+                PlaneKind.FLOOR,
+                Vector3d.sum(skirtLoc, leftSide),
+                rightSide,
+                thicknessSide,
+                [],
+                highlight,
+            );
     }
 
     private addPlane(
@@ -808,7 +950,13 @@ export class RoomPlaneParser {
         // negated positive-check so NaN lengths also reject the plane
         if (!(leftSide.length > 0 && rightSide.length > 0)) return undefined;
 
-        const plane = new RoomPlaneData(type, loc, leftSide, rightSide, secondaryNormals);
+        const plane = new RoomPlaneData(
+            type,
+            loc,
+            leftSide,
+            rightSide,
+            secondaryNormals,
+        );
 
         this._planes.push(plane);
 
@@ -827,7 +975,8 @@ export class RoomPlaneParser {
             for (let x = 0; x < this._width; x++) row[x] = defaultValue;
         }
 
-        for (const hole of this._floorHolesInverted.values()) this.stampHole(hole, true);
+        for (const hole of this._floorHolesInverted.values())
+            this.stampHole(hole, true);
         for (const hole of this._floorHoles.values()) this.stampHole(hole);
     }
 
@@ -858,8 +1007,10 @@ export class RoomPlaneParser {
     ): void {
         const rowCount = grid.length;
         const colCount = grid[0].length;
-        const endRow = clipHeight === -1 ? rowCount : Math.min(rowCount, offsetY + clipHeight);
-        const endCol = clipWidth === -1 ? colCount : Math.min(colCount, offsetX + clipWidth);
+        const endRow =
+            clipHeight === -1 ? rowCount : Math.min(rowCount, offsetY + clipHeight);
+        const endCol =
+            clipWidth === -1 ? colCount : Math.min(colCount, offsetX + clipWidth);
         const visited: boolean[][] = [];
 
         for (let y = 0; y < endRow; y++) visited[y] = [];
@@ -895,12 +1046,14 @@ export class RoomPlaneParser {
                 let rectEndY = y + 1;
 
                 while (rectEndY <= endRow && !stop) {
-                    hasBottomEdge = rectEndY === rowCount || grid[rectEndY][x] !== value;
+                    hasBottomEdge =
+                        rectEndY === rowCount || grid[rectEndY][x] !== value;
                     stop =
                         rectEndY === endRow ||
                         hasBottomEdge ||
                         (x > 0 && (grid[rectEndY][x - 1] === value) === hasLeftEdge) ||
-                        (rectEndX < colCount && (grid[rectEndY][rectEndX] === value) === hasRightEdge);
+                        (rectEndX < colCount &&
+                            (grid[rectEndY][rectEndX] === value) === hasRightEdge);
 
                     if (rectEndY === rowCount) break;
 
@@ -924,7 +1077,8 @@ export class RoomPlaneParser {
                 hasRightEdge = rectEndX === colCount || grid[y][rectEndX] !== value;
 
                 for (let markY = y; markY < rectEndY; markY++) {
-                    for (let markX = x; markX < rectEndX; markX++) visited[markY][markX] = true;
+                    for (let markX = x; markX < rectEndX; markX++)
+                        visited[markY][markX] = true;
                 }
 
                 // back to room units: grid is 4x, tile centers carry a -0.5 offset
@@ -1041,7 +1195,10 @@ export class RoomPlaneParser {
         }
 
         for (let y = 1; y < leftmostFloor.length - 1; y++) {
-            if (leftmostFloor[y] <= leftmostFloor[y - 1] - 1 && leftmostFloor[y] <= leftmostFloor[y + 1] - 1)
+            if (
+                leftmostFloor[y] <= leftmostFloor[y - 1] - 1 &&
+                leftmostFloor[y] <= leftmostFloor[y + 1] - 1
+            )
                 return new Point(leftmostFloor[y], y);
         }
 
@@ -1071,7 +1228,8 @@ export class RoomPlaneParser {
                     const expandedValue = value < 0 ? value : value * 4;
 
                     for (let dy = 0; dy < 4; dy++) {
-                        for (let dx = 0; dx < 4; dx++) expanded[blockY + dy][blockX + dx] = expandedValue;
+                        for (let dx = 0; dx < 4; dx++)
+                            expanded[blockY + dy][blockX + dx] = expandedValue;
                     }
 
                     continue;
@@ -1131,8 +1289,12 @@ export class RoomPlaneParser {
                 let flags =
                     (upLeft === raised || up === raised || left === raised ? 8 : 0) |
                     (upRight === raised || up === raised || right === raised ? 4 : 0) |
-                    (downLeft === raised || down === raised || left === raised ? 2 : 0) |
-                    (downRight === raised || down === raised || right === raised ? 1 : 0);
+                    (downLeft === raised || down === raised || left === raised
+                        ? 2
+                        : 0) |
+                    (downRight === raised || down === raised || right === raised
+                        ? 1
+                        : 0);
 
                 if (flags === 15) flags = 0;
 
@@ -1160,7 +1322,11 @@ export class RoomPlaneParser {
         }
 
         // rows are already width+2 here, so the pad rows span the full padded width
-        tileMatrix.push(new Array<number>(tileMatrix[0].length).fill(RoomPlaneParser.TILE_BLOCKED));
-        tileMatrix.unshift(new Array<number>(tileMatrix[0].length).fill(RoomPlaneParser.TILE_BLOCKED));
+        tileMatrix.push(
+            new Array<number>(tileMatrix[0].length).fill(RoomPlaneParser.TILE_BLOCKED),
+        );
+        tileMatrix.unshift(
+            new Array<number>(tileMatrix[0].length).fill(RoomPlaneParser.TILE_BLOCKED),
+        );
     }
 }

@@ -1,30 +1,34 @@
 import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
-// TODO(CanRentErrorCode: RentableSpaceRentFailedType): Unknown type 'RentableSpaceRentFailedType'. Add override mapping.
+/*
+ * Not registered: the wire layout of the field(s) named below was never decoded,
+ * so this codec cannot read its payload. CONTRIBUTION.md (Reuse, contracts and
+ * packets): "No guessed headers, success responses, protocol fallbacks or silent
+ * coercion." Confirm the layout against a server/source fixture, read the field,
+ * then register it in GetIncomingPackets.
+ *
+ * Undecoded fields:
+ * - canRentErrorCode
+ */
 
 export type RentableSpaceStatusMessageType = {
-  rented: boolean;
-  canRentErrorCode: any;
-  renterId: number;
-  renterName: string;
-  timeRemaining: number;
-  price: number;
+    rented: boolean;
+    renterId: number;
+    renterName: string;
+    timeRemaining: number;
+    price: number;
 };
 
-export class RentableSpaceStatusMessage implements IIncomingPacket<RentableSpaceStatusMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): RentableSpaceStatusMessageType
-  {
+export class RentableSpaceStatusMessage implements IIncomingPacket<RentableSpaceStatusMessageType> {
+    public parse(wrapper: IMessageDataWrapper): RentableSpaceStatusMessageType {
+        const packet: RentableSpaceStatusMessageType = {
+            rented: wrapper.readBoolean(),
+            renterId: wrapper.readInt(),
+            renterName: wrapper.readString(),
+            timeRemaining: wrapper.readInt(),
+            price: wrapper.readInt(),
+        };
 
-    const packet: RentableSpaceStatusMessageType = {
-      rented: wrapper.readBoolean(),
-      canRentErrorCode: undefined as any, // Unknown type 'RentableSpaceRentFailedType'. Add override mapping.
-      renterId: wrapper.readInt(),
-      renterName: wrapper.readString(),
-      timeRemaining: wrapper.readInt(),
-      price: wrapper.readInt(),
-    };
-
-    return packet;
-  }
+        return packet;
+    }
 }

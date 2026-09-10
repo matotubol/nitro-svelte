@@ -1,29 +1,30 @@
 import { Sprite, Texture } from 'pixi.js';
 
+import { PlaneKind } from '../../room/object/PlaneKind';
+import type { IsoProjection, IsoVec3 } from '../coords/IsoProjection';
 import type { GpuService } from '../gpu/GpuService';
 import type { TextureLease } from '../gpu/TextureLease';
-import type { IsoProjection, IsoVec3 } from '../coords/IsoProjection';
 
-export const PLANE_TYPE = {
-    UNDEFINED: 0,
-    WALL: 1,
-    FLOOR: 2,
-    LANDSCAPE: 3,
-} as const;
-
-export type PlaneType = (typeof PLANE_TYPE)[keyof typeof PLANE_TYPE];
-
-export type PlaneBitmapMaskDef = { type: string; leftSideLoc: number; rightSideLoc: number };
-export type PlaneRectangleMaskDef = { leftSideLoc: number; rightSideLoc: number; leftSideLength: number; rightSideLength: number };
+export type PlaneBitmapMaskDef = {
+    type: string;
+    leftSideLoc: number;
+    rightSideLoc: number;
+};
+export type PlaneRectangleMaskDef = {
+    leftSideLoc: number;
+    rightSideLoc: number;
+    leftSideLength: number;
+    rightSideLength: number;
+};
 
 export type PlaneVec3 = { x: number; y: number; z: number };
 
-const length3 = (v: PlaneVec3): number => Math.sqrt((v.x * v.x) + (v.y * v.y) + (v.z * v.z));
+const length3 = (v: PlaneVec3): number => Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
 
 // Retained plane: one masked Sprite + one arena lease. Never renders itself; the
 // rasterizer swaps the lease. Old lease release funnels destruction through gpu reclaim.
 export class PlaneNode {
-    public readonly type: PlaneType;
+    public readonly type: PlaneKind;
     public readonly location: PlaneVec3;
     public readonly leftSide: PlaneVec3;
     public readonly rightSide: PlaneVec3;
@@ -79,7 +80,7 @@ export class PlaneNode {
     private _scratch: IsoVec3 = { x: 0, y: 0, z: 0 };
 
     constructor(
-        type: PlaneType,
+        type: PlaneKind,
         location: PlaneVec3,
         leftSide: PlaneVec3,
         rightSide: PlaneVec3,
@@ -99,16 +100,16 @@ export class PlaneNode {
         this.rightSideLength = length3(rightSide);
 
         const normal = {
-            x: (leftSide.y * rightSide.z) - (leftSide.z * rightSide.y),
-            y: (leftSide.z * rightSide.x) - (leftSide.x * rightSide.z),
-            z: (leftSide.x * rightSide.y) - (leftSide.y * rightSide.x),
+            x: leftSide.y * rightSide.z - leftSide.z * rightSide.y,
+            y: leftSide.z * rightSide.x - leftSide.x * rightSide.z,
+            z: leftSide.x * rightSide.y - leftSide.y * rightSide.x,
         };
         const normalLength = length3(normal);
 
         if (normalLength > 0) {
-            normal.x *= (1 / normalLength);
-            normal.y *= (1 / normalLength);
-            normal.z *= (1 / normalLength);
+            normal.x *= 1 / normalLength;
+            normal.y *= 1 / normalLength;
+            normal.z *= 1 / normalLength;
         }
 
         this.normal = normal;
@@ -144,7 +145,7 @@ export class PlaneNode {
 
     // a raster is needed unless a sealed or in-flight raster already matches
     public needsRaster(signature: string): boolean {
-        return (this._rasteredSig !== signature) && (this._pendingSig !== signature);
+        return this._rasteredSig !== signature && this._pendingSig !== signature;
     }
 
     public get rasterEligible(): boolean {
@@ -169,7 +170,10 @@ export class PlaneNode {
 
     // derived views of the old flag triple (tests/debug); read-only by design
     public get dirty(): boolean {
-        return (this._rasteredSig === null) || !this._rasteredSig.startsWith(this.localSignature());
+        return (
+            this._rasteredSig === null ||
+            !this._rasteredSig.startsWith(this.localSignature())
+        );
     }
 
     public get queued(): boolean {
@@ -186,14 +190,28 @@ export class PlaneNode {
 
     // port of RoomPlane.updateVisibilityAndCorners + updateCorners against a fixed projection
     public updateGeometry(projection: IsoProjection): void {
-        if (projection.cosAngleWithDirectionAxis(this.normal.x, this.normal.y, this.normal.z, this.normalLength) > -0.001) {
+        if (
+            projection.cosAngleWithDirectionAxis(
+                this.normal.x,
+                this.normal.y,
+                this.normal.z,
+                this.normalLength,
+            ) > -0.001
+        ) {
             this.projectionVisible = false;
 
             return;
         }
 
         for (const entry of this.secondaryNormals) {
-            if (projection.cosAngleWithDirectionAxis(entry.v.x, entry.v.y, entry.v.z, entry.len) > -0.001) {
+            if (
+                projection.cosAngleWithDirectionAxis(
+                    entry.v.x,
+                    entry.v.y,
+                    entry.v.z,
+                    entry.len,
+                ) > -0.001
+            ) {
                 this.projectionVisible = false;
 
                 return;
@@ -205,42 +223,79 @@ export class PlaneNode {
         const right = this.rightSide;
 
         projection.getScreenPosition(loc.x, loc.y, loc.z, this.cornerA);
-        projection.getScreenPosition(loc.x + right.x, loc.y + right.y, loc.z + right.z, this.cornerB);
-        projection.getScreenPosition(loc.x + left.x + right.x, loc.y + left.y + right.y, loc.z + left.z + right.z, this.cornerC);
-        projection.getScreenPosition(loc.x + left.x, loc.y + left.y, loc.z + left.z, this.cornerD);
+        projection.getScreenPosition(
+            loc.x + right.x,
+            loc.y + right.y,
+            loc.z + right.z,
+            this.cornerB,
+        );
+        projection.getScreenPosition(
+            loc.x + left.x + right.x,
+            loc.y + left.y + right.y,
+            loc.z + left.z + right.z,
+            this.cornerC,
+        );
+        projection.getScreenPosition(
+            loc.x + left.x,
+            loc.y + left.y,
+            loc.z + left.z,
+            this.cornerD,
+        );
 
         // origin is the room object location: (0,0,0) for the room plane set
         projection.getScreenPosition(0, 0, 0, this._scratch);
 
         const originZ = this._scratch.z;
-        let offsetX = Math.round(this._scratch.x);
-        let offsetY = Math.round(this._scratch.y);
 
-        this.cornerA.x = Math.round(this.cornerA.x); this.cornerA.y = Math.round(this.cornerA.y);
-        this.cornerB.x = Math.round(this.cornerB.x); this.cornerB.y = Math.round(this.cornerB.y);
-        this.cornerC.x = Math.round(this.cornerC.x); this.cornerC.y = Math.round(this.cornerC.y);
-        this.cornerD.x = Math.round(this.cornerD.x); this.cornerD.y = Math.round(this.cornerD.y);
+        this.cornerA.x = Math.round(this.cornerA.x);
+        this.cornerA.y = Math.round(this.cornerA.y);
+        this.cornerB.x = Math.round(this.cornerB.x);
+        this.cornerB.y = Math.round(this.cornerB.y);
+        this.cornerC.x = Math.round(this.cornerC.x);
+        this.cornerC.y = Math.round(this.cornerC.y);
+        this.cornerD.x = Math.round(this.cornerD.x);
+        this.cornerD.y = Math.round(this.cornerD.y);
 
-        const minX = Math.min(this.cornerA.x, this.cornerB.x, this.cornerC.x, this.cornerD.x);
-        const maxX = Math.max(this.cornerA.x, this.cornerB.x, this.cornerC.x, this.cornerD.x) - minX;
-        const minY = Math.min(this.cornerA.y, this.cornerB.y, this.cornerC.y, this.cornerD.y);
-        const maxY = Math.max(this.cornerA.y, this.cornerB.y, this.cornerC.y, this.cornerD.y) - minY;
+        const minX = Math.min(
+            this.cornerA.x,
+            this.cornerB.x,
+            this.cornerC.x,
+            this.cornerD.x,
+        );
+        const maxX =
+            Math.max(this.cornerA.x, this.cornerB.x, this.cornerC.x, this.cornerD.x) -
+            minX;
+        const minY = Math.min(
+            this.cornerA.y,
+            this.cornerB.y,
+            this.cornerC.y,
+            this.cornerD.y,
+        );
+        const maxY =
+            Math.max(this.cornerA.y, this.cornerB.y, this.cornerC.y, this.cornerD.y) -
+            minY;
 
-        offsetX -= minX;
-        this.cornerA.x -= minX; this.cornerB.x -= minX; this.cornerC.x -= minX; this.cornerD.x -= minX;
-        offsetY -= minY;
-        this.cornerA.y -= minY; this.cornerB.y -= minY; this.cornerC.y -= minY; this.cornerD.y -= minY;
+        this.cornerA.x -= minX;
+        this.cornerB.x -= minX;
+        this.cornerC.x -= minX;
+        this.cornerD.x -= minX;
+        this.cornerA.y -= minY;
+        this.cornerB.y -= minY;
+        this.cornerC.y -= minY;
+        this.cornerD.y -= minY;
 
         this.width = maxX;
         this.height = maxY;
         this.screenX = minX;
         this.screenY = minY;
 
-        let relativeDepth = Math.max(this.cornerA.z, this.cornerB.z, this.cornerC.z, this.cornerD.z) - originZ;
+        let relativeDepth =
+            Math.max(this.cornerA.z, this.cornerB.z, this.cornerC.z, this.cornerD.z) -
+            originZ;
 
-        if (this.type === PLANE_TYPE.FLOOR) {
-            relativeDepth -= ((loc.z + Math.min(0, left.z, right.z)) * 8);
-        } else if (this.type === PLANE_TYPE.LANDSCAPE) {
+        if (this.type === PlaneKind.FLOOR) {
+            relativeDepth -= (loc.z + Math.min(0, left.z, right.z)) * 8;
+        } else if (this.type === PlaneKind.LANDSCAPE) {
             relativeDepth += 0.02;
         }
 
@@ -248,7 +303,12 @@ export class PlaneNode {
         this.projectionVisible = true;
 
         // mask asset variant selection needs the plane normal in view space
-        projection.getCoordinatePosition(this.normal.x, this.normal.y, this.normal.z, this.maskNormal);
+        projection.getCoordinatePosition(
+            this.normal.x,
+            this.normal.y,
+            this.normal.z,
+            this.maskNormal,
+        );
 
         // corner quad + extent are the geometric raster inputs (positions are scene-side)
         this._geometrySig = `${this.cornerA.x},${this.cornerA.y};${this.cornerB.x},${this.cornerB.y};${this.cornerC.x},${this.cornerC.y};${this.cornerD.x},${this.cornerD.y};${this.width}x${this.height}`;
@@ -261,9 +321,18 @@ export class PlaneNode {
         this.refreshMaskSig();
     }
 
-    public addBitmapMask(type: string, leftSideLoc: number, rightSideLoc: number): boolean {
+    public addBitmapMask(
+        type: string,
+        leftSideLoc: number,
+        rightSideLoc: number,
+    ): boolean {
         for (const mask of this.bitmapMasks) {
-            if ((mask.type === type) && (mask.leftSideLoc === leftSideLoc) && (mask.rightSideLoc === rightSideLoc)) return false;
+            if (
+                mask.type === type &&
+                mask.leftSideLoc === leftSideLoc &&
+                mask.rightSideLoc === rightSideLoc
+            )
+                return false;
         }
 
         this.bitmapMasks.push({ type, leftSideLoc, rightSideLoc });
@@ -272,13 +341,28 @@ export class PlaneNode {
         return true;
     }
 
-    public addRectangleMask(leftSideLoc: number, rightSideLoc: number, leftSideLength: number, rightSideLength: number): boolean {
+    public addRectangleMask(
+        leftSideLoc: number,
+        rightSideLoc: number,
+        leftSideLength: number,
+        rightSideLength: number,
+    ): boolean {
         for (const mask of this.rectangleMasks) {
-            if ((mask.leftSideLoc === leftSideLoc) && (mask.rightSideLoc === rightSideLoc) &&
-                (mask.leftSideLength === leftSideLength) && (mask.rightSideLength === rightSideLength)) return false;
+            if (
+                mask.leftSideLoc === leftSideLoc &&
+                mask.rightSideLoc === rightSideLoc &&
+                mask.leftSideLength === leftSideLength &&
+                mask.rightSideLength === rightSideLength
+            )
+                return false;
         }
 
-        this.rectangleMasks.push({ leftSideLoc, rightSideLoc, leftSideLength, rightSideLength });
+        this.rectangleMasks.push({
+            leftSideLoc,
+            rightSideLoc,
+            leftSideLength,
+            rightSideLength,
+        });
         this.refreshMaskSig();
 
         return true;
@@ -288,8 +372,10 @@ export class PlaneNode {
     private refreshMaskSig(): void {
         let sig = '';
 
-        for (const mask of this.bitmapMasks) sig += `b${mask.type},${mask.leftSideLoc},${mask.rightSideLoc};`;
-        for (const mask of this.rectangleMasks) sig += `r${mask.leftSideLoc},${mask.rightSideLoc},${mask.leftSideLength},${mask.rightSideLength};`;
+        for (const mask of this.bitmapMasks)
+            sig += `b${mask.type},${mask.leftSideLoc},${mask.rightSideLoc};`;
+        for (const mask of this.rectangleMasks)
+            sig += `r${mask.leftSideLoc},${mask.rightSideLoc},${mask.leftSideLength},${mask.rightSideLength};`;
 
         this._maskSig = sig;
     }

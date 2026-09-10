@@ -7,7 +7,7 @@ import { room } from '../room.state.svelte';
 /*
  * The stacking height map. The app parses the packet and hands the grid over, keeping
  * nothing: every query against it is engine work and lives in the renderer
- * (PACKAGE-CONTRACT.md, placement question 2).
+ * (CONTRIBUTION.md, Architecture).
  *
  * Both packets arrive after RoomReadyMessage — verified against Turbo's RoomEntryGrain
  * entry sequence — so the stage already exists and there is nothing to defer.

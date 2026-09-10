@@ -1,6 +1,9 @@
-import { AvatarActionStateType, AvatarActionType, AvatarGeometryType, AvatarPartSetType } from "#api/avatar";
-import { IAssetAvatarActionParam } from "./IAssetAvatarActionParam";
-import { IAssetAvatarActionType } from "./IAssetAvatarActionType";
+import { AvatarActionStateType } from '../../../avatar/enum/AvatarActionStateType';
+import { AvatarActionType } from '../../../avatar/enum/AvatarActionType';
+import { AvatarGeometryType } from '../../../avatar/enum/AvatarGeometryType';
+import { AvatarPartSetType } from '../../../avatar/enum/AvatarPartSetType';
+import { IAssetAvatarActionParam } from './IAssetAvatarActionParam';
+import { IAssetAvatarActionType } from './IAssetAvatarActionType';
 
 export interface IAssetAvatarAction {
     readonly id: AvatarActionType;

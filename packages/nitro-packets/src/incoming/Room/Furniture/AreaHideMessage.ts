@@ -1,20 +1,22 @@
 import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
-// TODO(AreaHideData: AreaHideDataSnapshot): Unknown type 'AreaHideDataSnapshot'. Add override mapping.
+/*
+ * Not registered: the wire layout of the field(s) named below was never decoded,
+ * so this codec cannot read its payload. CONTRIBUTION.md (Reuse, contracts and
+ * packets): "No guessed headers, success responses, protocol fallbacks or silent
+ * coercion." Confirm the layout against a server/source fixture, read the field,
+ * then register it in GetIncomingPackets.
+ *
+ * Undecoded fields:
+ * - areaHideData
+ */
 
-export type AreaHideMessageType = {
-  areaHideData: any;
-};
+export type AreaHideMessageType = {};
 
-export class AreaHideMessage implements IIncomingPacket<AreaHideMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): AreaHideMessageType
-  {
+export class AreaHideMessage implements IIncomingPacket<AreaHideMessageType> {
+    public parse(wrapper: IMessageDataWrapper): AreaHideMessageType {
+        const packet: AreaHideMessageType = {};
 
-    const packet: AreaHideMessageType = {
-      areaHideData: undefined as any, // Unknown type 'AreaHideDataSnapshot'. Add override mapping.
-    };
-
-    return packet;
-  }
+        return packet;
+    }
 }

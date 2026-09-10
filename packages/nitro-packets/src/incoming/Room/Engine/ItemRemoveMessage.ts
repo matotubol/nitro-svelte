@@ -1,4 +1,5 @@
 import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import { readNumericId } from '../../../codec/readNumericId';
 
 export type ItemRemoveMessageType = {
     objectId: number;
@@ -8,7 +9,7 @@ export type ItemRemoveMessageType = {
 export class ItemRemoveMessage implements IIncomingPacket<ItemRemoveMessageType> {
     public parse(wrapper: IMessageDataWrapper): ItemRemoveMessageType {
         const packet: ItemRemoveMessageType = {
-            objectId: parseInt(wrapper.readString()),
+            objectId: readNumericId(wrapper),
             pickerId: wrapper.readInt(),
         };
 

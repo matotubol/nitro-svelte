@@ -1,6 +1,9 @@
 import type { IRoomObjectUpdateMessage } from '@nitrodevco/nitro-api';
-import { RoomObjectVariableEnum, RoomWidgetEnumItemExtradataParameter } from '@nitrodevco/nitro-api';
-import { RoomObjectFurnitureActionEvent } from '@nitrodevco/nitro-api';
+import {
+    RoomObjectFurnitureActionEvent,
+    RoomObjectVariableEnum,
+    RoomWidgetEnumItemExtradataParameter,
+} from '@nitrodevco/nitro-api';
 
 import { ObjectDataUpdateMessage } from '../../../messages';
 import { FurnitureMultiStateLogic } from './FurnitureMultiStateLogic';
@@ -53,7 +56,10 @@ export class FurnitureSoundMachineLogic extends FurnitureMultiStateLogic {
         this._disposeEventsAllowed = true;
 
         this.handleRoomObjectEvent(
-            new RoomObjectFurnitureActionEvent(RoomObjectFurnitureActionEvent.SOUND_MACHINE_INIT, this.object),
+            new RoomObjectFurnitureActionEvent(
+                RoomObjectFurnitureActionEvent.SOUND_MACHINE_INIT,
+                this.object,
+            ),
         );
 
         this._isInitialized = true;
@@ -63,19 +69,28 @@ export class FurnitureSoundMachineLogic extends FurnitureMultiStateLogic {
         this._disposeEventsAllowed = true;
 
         this.handleRoomObjectEvent(
-            new RoomObjectFurnitureActionEvent(RoomObjectFurnitureActionEvent.SOUND_MACHINE_START, this.object),
+            new RoomObjectFurnitureActionEvent(
+                RoomObjectFurnitureActionEvent.SOUND_MACHINE_START,
+                this.object,
+            ),
         );
     }
 
     private requestStopPlaying(): void {
         this.handleRoomObjectEvent(
-            new RoomObjectFurnitureActionEvent(RoomObjectFurnitureActionEvent.SOUND_MACHINE_STOP, this.object),
+            new RoomObjectFurnitureActionEvent(
+                RoomObjectFurnitureActionEvent.SOUND_MACHINE_STOP,
+                this.object,
+            ),
         );
     }
 
     private requestDispose(): void {
         this.handleRoomObjectEvent(
-            new RoomObjectFurnitureActionEvent(RoomObjectFurnitureActionEvent.SOUND_MACHINE_DISPOSE, this.object),
+            new RoomObjectFurnitureActionEvent(
+                RoomObjectFurnitureActionEvent.SOUND_MACHINE_DISPOSE,
+                this.object,
+            ),
         );
     }
 }

@@ -25,7 +25,8 @@ export class IsometricImageFurniVisualization extends FurnitureAnimatedVisualiza
     protected override updateModel(scale: RoomGeometryScaleType): boolean {
         const flag = super.updateModel(scale);
 
-        if (!this._thumbnailChanged && this._thumbnailDirection === this.direction) return flag;
+        if (!this._thumbnailChanged && this._thumbnailDirection === this.direction)
+            return flag;
 
         this.refreshThumbnail();
 
@@ -49,9 +50,13 @@ export class IsometricImageFurniVisualization extends FurnitureAnimatedVisualiza
         let layerId = 0;
 
         while (layerId < this.totalSprites) {
-            if (this.getLayerTag(scale, this.direction, layerId) === IsometricImageFurniVisualization.THUMBNAIL) {
+            if (
+                this.getLayerTag(scale, this.direction, layerId) ===
+                IsometricImageFurniVisualization.THUMBNAIL
+            ) {
                 const asset = this.getAsset(
-                    this.cacheSpriteAssetName(scale, layerId, false) + this.getFrameNumber(scale, layerId),
+                    this.cacheSpriteAssetName(scale, layerId, false) +
+                        this.getFrameNumber(scale, layerId),
                     layerId,
                 );
 
@@ -59,7 +64,16 @@ export class IsometricImageFurniVisualization extends FurnitureAnimatedVisualiza
                     const thumbnail = this.generateTransformedThumbnail(texture, asset);
                     const assetName = this.getThumbnailAssetName(scale);
 
-                    this.asset?.addAsset(assetName, thumbnail, asset.offsetX, asset.offsetY, false, false, false, true);
+                    this.asset?.addAsset(
+                        assetName,
+                        thumbnail,
+                        asset.offsetX,
+                        asset.offsetY,
+                        false,
+                        false,
+                        false,
+                        true,
+                    );
                 }
 
                 return;
@@ -69,7 +83,10 @@ export class IsometricImageFurniVisualization extends FurnitureAnimatedVisualiza
         }
     }
 
-    protected generateTransformedThumbnail(texture: Texture, asset: IGraphicAsset): Texture {
+    protected generateTransformedThumbnail(
+        texture: Texture,
+        asset: IGraphicAsset,
+    ): Texture {
         let outlined: Texture | undefined = undefined;
 
         if (this._hasOutline) {
@@ -136,18 +153,25 @@ export class IsometricImageFurniVisualization extends FurnitureAnimatedVisualiza
         return result;
     }
 
-    protected override getSpriteAssetName(scale: RoomGeometryScaleType, layerId: number): string {
+    protected override getSpriteAssetName(
+        scale: RoomGeometryScaleType,
+        layerId: number,
+    ): string {
         if (
             this._thumbnailImageNormal &&
-            this.getLayerTag(scale, this.direction, layerId) === IsometricImageFurniVisualization.THUMBNAIL
+            this.getLayerTag(scale, this.direction, layerId) ===
+                IsometricImageFurniVisualization.THUMBNAIL
         )
             return this.getThumbnailAssetName(scale);
 
         return super.getSpriteAssetName(scale, layerId);
     }
 
-    protected getThumbnailAssetName(scale: RoomGeometryScaleType): string {
-        this._thumbnailAssetNameNormal = this.getFullThumbnailAssetName(this.object.id, 64);
+    protected getThumbnailAssetName(_scale: RoomGeometryScaleType): string {
+        this._thumbnailAssetNameNormal = this.getFullThumbnailAssetName(
+            this.object.id,
+            64,
+        );
 
         return this._thumbnailAssetNameNormal;
     }

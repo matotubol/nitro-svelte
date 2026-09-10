@@ -1,6 +1,6 @@
-import { AvatarActionStateType, type IMessageDataWrapper } from "@nitrodevco/nitro-api";
+import { AvatarActionStateType, type IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
-import { IRoomAvatarUpdate } from "./IRoomAvatarUpdate";
+import { IRoomAvatarUpdate } from './IRoomAvatarUpdate';
 
 export const UserUpdateParser = (wrapper: IMessageDataWrapper): IRoomAvatarUpdate => {
     const item = {
@@ -8,15 +8,15 @@ export const UserUpdateParser = (wrapper: IMessageDataWrapper): IRoomAvatarUpdat
         sourceX: wrapper.readInt(),
         sourceY: wrapper.readInt(),
         sourceZ: parseFloat(wrapper.readString()),
-        headRotation: ((wrapper.readInt() % 8) * 45),
-        bodyRotation: ((wrapper.readInt() % 8) * 45),
+        headRotation: (wrapper.readInt() % 8) * 45,
+        bodyRotation: (wrapper.readInt() % 8) * 45,
         targetX: 0,
         targetY: 0,
         targetZ: 0,
         height: 0,
         didMove: false,
         canStandUp: false,
-        actions: []
+        actions: [],
     } as IRoomAvatarUpdate;
 
     const status = wrapper.readString();
@@ -33,17 +33,28 @@ export const UserUpdateParser = (wrapper: IMessageDataWrapper): IRoomAvatarUpdat
                 case AvatarActionStateType.Walk: {
                     const values = pieces[1].split(',');
 
-                    if (values.length >= 3) {
-                        item.targetX = parseInt(values[0]);
-                        item.targetY = parseInt(values[1]);
-                        item.targetZ = parseFloat(values[2]);
+                    // a malformed triple means no move, not a walk to NaN
+                    // (CONTRIBUTION.md: no silent coercion)
+                    const targetX = Number.parseInt(values[0], 10);
+                    const targetY = Number.parseInt(values[1], 10);
+                    const targetZ = Number.parseFloat(values[2]);
+
+                    if (
+                        values.length >= 3 &&
+                        !Number.isNaN(targetX) &&
+                        !Number.isNaN(targetY) &&
+                        !Number.isNaN(targetZ)
+                    ) {
+                        item.targetX = targetX;
+                        item.targetY = targetY;
+                        item.targetZ = targetZ;
                         item.didMove = true;
                     }
 
                     break;
                 }
                 case AvatarActionStateType.Sit: {
-                    if (pieces.length >= 3) item.canStandUp = (pieces[2] === '1');
+                    if (pieces.length >= 3) item.canStandUp = pieces[2] === '1';
 
                     item.height = parseFloat(pieces[1]);
                     break;
@@ -59,4 +70,4 @@ export const UserUpdateParser = (wrapper: IMessageDataWrapper): IRoomAvatarUpdat
     }
 
     return item;
-}
+};

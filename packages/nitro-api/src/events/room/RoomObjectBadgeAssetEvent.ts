@@ -1,4 +1,4 @@
-﻿import type { IRoomObject } from '@nitrodevco/nitro-api';
+﻿import type { IRoomObject } from '../../room/object/IRoomObject';
 
 import { RoomObjectEvent } from './RoomObjectEvent';
 
@@ -8,7 +8,12 @@ export class RoomObjectBadgeAssetEvent extends RoomObjectEvent {
     private _badgeId: string;
     private _groupBadge: boolean;
 
-    constructor(type: string, object: IRoomObject, badgeId: string, groupBadge: boolean = true) {
+    constructor(
+        type: string,
+        object: IRoomObject,
+        badgeId: string,
+        groupBadge: boolean = true,
+    ) {
         super(type, object);
 
         this._badgeId = badgeId;

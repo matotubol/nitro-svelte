@@ -21,7 +21,8 @@ import { furniData } from '#base/runtime/assets/furniData.state.svelte';
 import { socket } from '#base/runtime/net/socket.svelte';
 import { roomScope } from '#base/runtime/session/scopes';
 
-import { ROOM_POLICY_MODULES, RoomPolicy } from './policy/RoomPolicy';
+import type { RoomPolicyModule } from './policy/RoomPolicy';
+import { RoomPolicy } from './policy/RoomPolicy';
 
 /** `unknown1` on the enter composer — flash's "entered from a room list" flag. */
 const ENTER_FROM_LIST = -1;
@@ -31,7 +32,7 @@ const FORWARD_TYPE_ROOM = 2;
 const ROOM_ID_PARAM = 'roomId';
 
 /* Deliberately app-local rather than the packet shapes: these are deferral records, and
-   binding them to one emulator's field order is what PACKAGE-CONTRACT.md forbids. */
+   binding them to one emulator's field order is what CONTRIBUTION.md forbids. */
 type EntryTile = { x: number; y: number; rotation: number };
 type FloorPlan = { modelData: string; fixedWallsHeight: number };
 
@@ -79,6 +80,12 @@ export class RoomState {
     private floorPlan: FloorPlan | undefined;
     private pendingFurniture: ((stage: RoomStage) => void)[] = [];
     private policy: RoomPolicy | undefined;
+    /*
+     * Handed in by the domain entry point (handlers/register.svelte) before the
+     * lifecycle handler that opens a room is installed. Importing the list here
+     * instead would close a value cycle: every policy module imports this state.
+     */
+    private policyModules: readonly RoomPolicyModule[] = [];
     /*
      * Re-entry intent, deliberately NOT cleared by reset(). roomScope is a child of
      * connectionScope, so a reconnect disposes the room; without this the player
@@ -272,9 +279,14 @@ export class RoomState {
         this.stage = stage;
         this.phase = 'loading';
 
-        this.policy = new RoomPolicy(stage, ROOM_POLICY_MODULES);
+        this.policy = new RoomPolicy(stage, this.policyModules);
 
         this.applyFloorPlan();
+    }
+
+    /** Install the ordered policy list. Call once, before the first open(). */
+    setPolicyModules(modules: readonly RoomPolicyModule[]): void {
+        this.policyModules = modules;
     }
 
     close(): void {

@@ -1,4 +1,4 @@
-import type { IMessageDataWrapper } from '#api/communication';
+import type { IMessageDataWrapper } from '../../../../communication/IMessageDataWrapper';
 
 import type { IRoomObjectModel } from '../../IRoomObjectModel';
 import { RoomObjectVariableEnum } from '../../RoomObjectVariableEnum';
@@ -19,7 +19,9 @@ export class MapDataType extends ObjectDataBase {
 
         const totalSets = wrapper.readInt();
 
-        if (totalSets) for (let i = 0; i < totalSets; i++) this._data[wrapper.readString()] = wrapper.readString();
+        if (totalSets)
+            for (let i = 0; i < totalSets; i++)
+                this._data[wrapper.readString()] = wrapper.readString();
 
         super.parseWrapper(wrapper);
     }
@@ -27,13 +29,19 @@ export class MapDataType extends ObjectDataBase {
     public override initializeFromRoomObjectModel(model: IRoomObjectModel): void {
         super.initializeFromRoomObjectModel(model);
 
-        this._data = model.getValue<Record<string, string>>(RoomObjectVariableEnum.FurnitureData) || {};
+        this._data =
+            model.getValue<Record<string, string>>(
+                RoomObjectVariableEnum.FurnitureData,
+            ) || {};
     }
 
     public override writeRoomObjectModel(model: IRoomObjectModel): void {
         super.writeRoomObjectModel(model);
 
-        model.setValue(RoomObjectVariableEnum.FurnitureDataFormat, ObjectDataFlagsEnum.Map);
+        model.setValue(
+            RoomObjectVariableEnum.FurnitureDataFormat,
+            ObjectDataFlagsEnum.Map,
+        );
         model.setValue(RoomObjectVariableEnum.FurnitureData, this._data);
     }
 

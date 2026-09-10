@@ -12,11 +12,6 @@ import { GpuService } from '../gpu/GpuService';
 import type { SnapshotLoader } from '../services/SnapshotService';
 import { SnapshotService } from '../services/SnapshotService';
 
-// GetConfigValue reads window.NitroParsedConfig; node tests stub it empty
-(
-    globalThis as unknown as { window: { NitroParsedConfig: Record<string, unknown> } }
-).window ??= { NitroParsedConfig: {} };
-
 // minimal collection: one layer whose asset lookup misses, so nothing draws
 const makeCollection = (): IGraphicAssetCollection =>
     ({

@@ -9,9 +9,9 @@ import nitro from './eslint-local-rules.js';
 import svelteConfig from './svelte.config.js';
 
 /*
- * Rules here enforce CONTRIBUTION.md and PACKAGE-CONTRACT.md. Structural checks
+ * Rules here enforce CONTRIBUTION.md. Structural checks
  * eslint cannot express (barrels, cross-package imports) live in scripts/contract.mjs.
- * The exemption overrides at the bottom mirror CONTRIBUTION.md "Runtime integration" — extend
+ * The exemption overrides at the bottom mirror CONTRIBUTION.md "A feature's shape" — extend
  * both together or neither.
  */
 
@@ -168,7 +168,7 @@ const I = {
     pixi: {
         group: ['pixi.js', 'pixi.js/*', '@pixi/*'],
         message:
-            'Pixels and geometry live in nitro-renderer (PACKAGE-CONTRACT.md). nitro-svelte holds no pixi values or types.',
+            'Pixels and geometry live in nitro-renderer (CONTRIBUTION.md, Architecture). nitro-svelte holds no pixi values or types.',
     },
     features: {
         group: ['**/features/**', '#base/features/*'],
@@ -413,7 +413,7 @@ export default defineConfig([
         },
     },
     // the ONE sanctioned pixi import in this package: the dev-only devtools
-    // extension wiring — engine chrome, not engine use (CONTRIBUTION.md, Runtime integration)
+    // extension wiring — engine chrome, not engine use (CONTRIBUTION.md, A feature's shape)
     {
         files: ['src/runtime/diagnostics/pixiDevtools.ts'],
         rules: {

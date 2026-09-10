@@ -17,7 +17,7 @@ import { WallProtocol } from '../coords/WallProtocol';
 import type { StackingHeightUpdate } from '../interaction/StackingHeightMap';
 import type { RoomStage } from './RoomStage';
 
-// Thin verb table over RoomStage — the react packet bridge calls ONLY this surface.
+// Thin verb table over RoomStage — the host packet bridge calls ONLY this surface.
 // Floor/wall furniture family complete (M2); user/bot/pet family complete (M3).
 export class RoomUpdateFacade {
     private _room: RoomStage;

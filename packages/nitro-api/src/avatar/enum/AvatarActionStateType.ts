@@ -62,46 +62,61 @@ export enum AvatarActionStateType {
     SnowwarDieFront = 'swdiefront',
     SnowwarPick = 'swpick',
     SnowwarRun = 'swrun',
-    SnowwarThrow = 'swthrow'
+    SnowwarThrow = 'swthrow',
 }
 
 export class AvatarActionStateTypeUtilities {
-    public static GESTURE_MAP = [
-        AvatarActionStateType.None,
-        AvatarActionStateType.Smile,
-        AvatarActionStateType.Angry,
-        AvatarActionStateType.Surprised,
-        AvatarActionStateType.Sad,
-        AvatarActionStateType.PetJoy,
-        AvatarActionStateType.PetCrazy,
-        AvatarActionStateType.PetTongue,
-        AvatarActionStateType.PetBlink,
-        AvatarActionStateType.PetMiserable,
-        AvatarActionStateType.PetPuzzled,
-    ];
+    // Wire gesture ids, spelled out for the same reason as EXPRESSION_MAP below:
+    // the chat packet's gesture field indexes straight into this table.
+    public static GESTURE_MAP: Readonly<Record<number, AvatarActionStateType>> = {
+        0: AvatarActionStateType.None,
+        1: AvatarActionStateType.Smile,
+        2: AvatarActionStateType.Angry,
+        3: AvatarActionStateType.Surprised,
+        4: AvatarActionStateType.Sad,
+        5: AvatarActionStateType.PetJoy,
+        6: AvatarActionStateType.PetCrazy,
+        7: AvatarActionStateType.PetTongue,
+        8: AvatarActionStateType.PetBlink,
+        9: AvatarActionStateType.PetMiserable,
+        10: AvatarActionStateType.PetPuzzled,
+    };
 
-    public static EXPRESSION_MAP = [
-        AvatarActionStateType.None,
-        AvatarActionStateType.Wave,
-        AvatarActionStateType.BlowAKiss,
-        AvatarActionStateType.Laugh,
-        AvatarActionStateType.Cry,
-        AvatarActionStateType.Idle,
-        AvatarActionStateType.Dance,
-        AvatarActionStateType.Respect,
-        AvatarActionStateType.SnowboardOllie,
-        AvatarActionStateType.Snowboard360,
-        AvatarActionStateType.RideJump,
-    ];
+    /*
+     * Wire expression ids, spelled out. This was an array whose INDEX was the wire
+     * id, so inserting or reordering one line silently renumbered every id above it
+     * — CONTRIBUTION.md (Reuse): "Assign wire numbers explicitly; never depend on
+     * declaration order." The numbers below reproduce the previous positions exactly.
+     */
+    public static EXPRESSION_MAP: Readonly<Record<number, AvatarActionStateType>> = {
+        0: AvatarActionStateType.None,
+        1: AvatarActionStateType.Wave,
+        2: AvatarActionStateType.BlowAKiss,
+        3: AvatarActionStateType.Laugh,
+        4: AvatarActionStateType.Cry,
+        5: AvatarActionStateType.Idle,
+        6: AvatarActionStateType.Dance,
+        7: AvatarActionStateType.Respect,
+        8: AvatarActionStateType.SnowboardOllie,
+        9: AvatarActionStateType.Snowboard360,
+        10: AvatarActionStateType.RideJump,
+        67: AvatarActionStateType.SixSeven,
+    };
 
-    public static getExpression(expressionId: number): AvatarActionStateType | undefined {
-        if (expressionId === 67) return AvatarActionStateType.SixSeven;
+    public static getExpression(
+        expressionId: number,
+    ): AvatarActionStateType | undefined {
         return AvatarActionStateTypeUtilities.EXPRESSION_MAP[expressionId];
     }
 
     public static getExpressionId(expression: AvatarActionStateType): number {
-        if (expression === AvatarActionStateType.SixSeven) return 67;
-        return AvatarActionStateTypeUtilities.EXPRESSION_MAP.indexOf(expression);
+        for (const [id, state] of Object.entries(
+            AvatarActionStateTypeUtilities.EXPRESSION_MAP,
+        ))
+            if (state === expression) return Number(id);
+
+        // -1 is the legacy 'not an expression' answer indexOf used to give
+        return -1;
     }
 
     public static getExpressionTimeout(expressionId: number): number {
@@ -134,7 +149,13 @@ export class AvatarActionStateTypeUtilities {
     }
 
     public static getGestureId(gesture: AvatarActionStateType): number {
-        return AvatarActionStateTypeUtilities.GESTURE_MAP.indexOf(gesture);
+        for (const [id, state] of Object.entries(
+            AvatarActionStateTypeUtilities.GESTURE_MAP,
+        ))
+            if (state === gesture) return Number(id);
+
+        // -1 is the legacy 'not a gesture' answer indexOf used to give
+        return -1;
     }
 
     public static getGesture(gestureId: number): AvatarActionStateType | undefined {

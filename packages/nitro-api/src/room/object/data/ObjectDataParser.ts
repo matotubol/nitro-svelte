@@ -1,4 +1,4 @@
-import type { IMessageDataWrapper } from '#api/communication';
+import type { IMessageDataWrapper } from '../../../communication/IMessageDataWrapper';
 
 import { GetObjectDataForFlags } from './GetObjectDataForFlags';
 

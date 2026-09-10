@@ -1,4 +1,4 @@
-import type { IMessageDataWrapper } from '#api/communication';
+import type { IMessageDataWrapper } from '../../../../communication/IMessageDataWrapper';
 
 import type { IRoomObjectModel } from '../../IRoomObjectModel';
 import { RoomObjectVariableEnum } from '../../RoomObjectVariableEnum';
@@ -18,7 +18,10 @@ export class EmptyDataType extends ObjectDataBase implements IObjectData {
     public override writeRoomObjectModel(model: IRoomObjectModel): void {
         super.writeRoomObjectModel(model);
 
-        model.setValue(RoomObjectVariableEnum.FurnitureDataFormat, ObjectDataFlagsEnum.Empty);
+        model.setValue(
+            RoomObjectVariableEnum.FurnitureDataFormat,
+            ObjectDataFlagsEnum.Empty,
+        );
     }
 
     public override getLegacyString(): string {

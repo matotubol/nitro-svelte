@@ -1,10 +1,11 @@
-import type { IMessageDataWrapper } from "@nitrodevco/nitro-api";
+import type { IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
-import type { IRoomWallItem } from "./IRoomWallItem";
+import type { IRoomWallItem } from './IRoomWallItem';
+import { readNumericId } from '../../../../codec/readNumericId';
 
 export const WallItemParser = (wrapper: IMessageDataWrapper): IRoomWallItem => {
     const item = {
-        objectId: parseInt(wrapper.readString()),
+        objectId: readNumericId(wrapper),
         spriteId: wrapper.readInt(),
         wallPosition: wrapper.readString(),
         data: wrapper.readString(),
@@ -12,7 +13,7 @@ export const WallItemParser = (wrapper: IMessageDataWrapper): IRoomWallItem => {
         expires: wrapper.readInt(),
         usagePolicy: wrapper.readInt(),
         ownerId: wrapper.readInt(),
-        ownerName: ''
+        ownerName: '',
     };
 
     const state = parseFloat(item.data);
@@ -20,4 +21,4 @@ export const WallItemParser = (wrapper: IMessageDataWrapper): IRoomWallItem => {
     if (!isNaN(state)) item.state = state;
 
     return item;
-}
+};

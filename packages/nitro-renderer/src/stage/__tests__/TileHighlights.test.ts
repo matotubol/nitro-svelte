@@ -1,5 +1,12 @@
-import type { IRoomObjectController, IRoomObjectUpdateMessage } from '@nitrodevco/nitro-api';
-import { RoomObjectCategoryEnum, RoomObjectHighlightEnum, RoomObjectVariableEnum } from '@nitrodevco/nitro-api';
+import type {
+    IRoomObjectController,
+    IRoomObjectUpdateMessage,
+} from '@nitrodevco/nitro-api';
+import {
+    RoomObjectCategoryEnum,
+    RoomObjectHighlightEnum,
+    RoomObjectVariableEnum,
+} from '@nitrodevco/nitro-api';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ObjectTileCursorUpdateMessage } from '../../room/messages';
@@ -7,9 +14,6 @@ import { FrameDriver } from '../frame/FrameDriver';
 import { GpuService } from '../gpu/GpuService';
 import { RoomSpecialIds, RoomStage } from '../room/RoomStage';
 import { TileHighlightSet } from '../room/TileHighlights';
-
-// GetConfigValue reads window.NitroParsedConfig; node tests stub it empty
-(globalThis as unknown as { window: { NitroParsedConfig: Record<string, unknown> } }).window ??= { NitroParsedConfig: {} };
 
 const { Member, Secondary, Focused } = RoomObjectHighlightEnum;
 
@@ -27,7 +31,9 @@ describe('TileHighlightSet', () => {
             { x: 3, y: 4, level: Secondary },
         ]);
 
-        expect(first.added.map(entry => [entry.id, entry.x, entry.y, entry.level])).toEqual([
+        expect(
+            first.added.map(entry => [entry.id, entry.x, entry.y, entry.level]),
+        ).toEqual([
             [-100, 1, 2, Member],
             [-101, 3, 4, Secondary],
         ]);
@@ -39,8 +45,12 @@ describe('TileHighlightSet', () => {
             { x: 5, y: 5, level: Member },
         ]);
 
-        expect(second.added.map(entry => [entry.id, entry.x, entry.y])).toEqual([[-102, 5, 5]]);
-        expect(second.changed.map(entry => [entry.id, entry.level])).toEqual([[-101, Focused]]);
+        expect(second.added.map(entry => [entry.id, entry.x, entry.y])).toEqual([
+            [-102, 5, 5],
+        ]);
+        expect(second.changed.map(entry => [entry.id, entry.level])).toEqual([
+            [-101, Focused],
+        ]);
         expect(second.removed).toEqual([-100]);
         expect(set.size).toBe(2);
     });
@@ -91,7 +101,8 @@ const makeFakeObject = (id: number): FakeObject => {
             getValue: (key: string) => model.get(key) as never,
             setValue: (key: string, value: unknown) => model.set(key, value),
         },
-        processUpdateMessage: (message: IRoomObjectUpdateMessage) => messages.push(message),
+        processUpdateMessage: (message: IRoomObjectUpdateMessage) =>
+            messages.push(message),
     } as unknown as IRoomObjectController;
 
     return { object, messages, model };
@@ -99,23 +110,29 @@ const makeFakeObject = (id: number): FakeObject => {
 
 const makeStage = () => {
     const gpu = new GpuService();
-    const driver = new FrameDriver(gpu, () => { }, 32);
-    const stage = new RoomStage(1, { gpu, driver, unregister: () => { } });
+    const driver = new FrameDriver(gpu, () => {}, 32);
+    const stage = new RoomStage(1, { gpu, driver, unregister: () => {} });
     const fakes = new Map<number, FakeObject>();
 
     // no content loader in node: the cursor objects are stood in for by id
-    const created = vi.spyOn(stage, 'createRoomObjectAndInitialize').mockImplementation((objectId: number) => {
-        const fake = makeFakeObject(objectId);
+    const created = vi
+        .spyOn(stage, 'createRoomObjectAndInitialize')
+        .mockImplementation((objectId: number) => {
+            const fake = makeFakeObject(objectId);
 
-        fakes.set(objectId, fake);
+            fakes.set(objectId, fake);
 
-        return fake.object;
-    });
-    vi.spyOn(stage, 'getObject').mockImplementation((objectId: number) => fakes.get(objectId)?.object);
+            return fake.object;
+        });
+    vi.spyOn(stage, 'getObject').mockImplementation(
+        (objectId: number) => fakes.get(objectId)?.object,
+    );
 
-    const removed = vi.spyOn(stage, 'removeObject').mockImplementation((objectId: number) => {
-        fakes.delete(objectId);
-    });
+    const removed = vi
+        .spyOn(stage, 'removeObject')
+        .mockImplementation((objectId: number) => {
+            fakes.delete(objectId);
+        });
 
     // the floor plan makes the pointer's own cursor through the same door; only the lit tiles count
     const highlightsMade = (): number[] =>
@@ -147,7 +164,9 @@ describe('RoomStage.setTileHighlights', () => {
         expect(placed?.location).toMatchObject({ x: 2, y: 1, z: 0 });
         expect((placed as ObjectTileCursorUpdateMessage).visible).toBe(true);
         expect(first?.model.get(RoomObjectVariableEnum.ObjectHighlight)).toBe(Member);
-        expect(second?.model.get(RoomObjectVariableEnum.ObjectHighlight)).toBe(Secondary);
+        expect(second?.model.get(RoomObjectVariableEnum.ObjectHighlight)).toBe(
+            Secondary,
+        );
         expect(created).toHaveBeenCalledWith(
             RoomSpecialIds.TILE_HIGHLIGHT_FIRST,
             'tile_cursor',
@@ -165,7 +184,11 @@ describe('RoomStage.setTileHighlights', () => {
         ]);
         stage.setTileHighlights([{ x: 3, y: 2, level: Focused }]);
 
-        expect(removed).toHaveBeenCalledWith(RoomSpecialIds.TILE_HIGHLIGHT_FIRST, RoomObjectCategoryEnum.Cursor, true);
+        expect(removed).toHaveBeenCalledWith(
+            RoomSpecialIds.TILE_HIGHLIGHT_FIRST,
+            RoomObjectCategoryEnum.Cursor,
+            true,
+        );
         expect(highlightsMade()).toHaveLength(2);
 
         const kept = fakes.get(RoomSpecialIds.TILE_HIGHLIGHT_FIRST - 1);

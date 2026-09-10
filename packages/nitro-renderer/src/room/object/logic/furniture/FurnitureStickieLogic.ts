@@ -1,6 +1,9 @@
 import type { IAssetData, IRoomObjectUpdateMessage } from '@nitrodevco/nitro-api';
-import { RoomObjectVariableEnum } from '@nitrodevco/nitro-api';
-import { RoomObjectFurnitureActionEvent, RoomObjectWidgetRequestEvent } from '@nitrodevco/nitro-api';
+import {
+    RoomObjectFurnitureActionEvent,
+    RoomObjectVariableEnum,
+    RoomObjectWidgetRequestEvent,
+} from '@nitrodevco/nitro-api';
 
 import { ObjectItemDataUpdateMessage } from '../../../messages';
 import { FurnitureLogic } from './FurnitureLogic';
@@ -28,7 +31,10 @@ export class FurnitureStickieLogic extends FurnitureLogic {
 
         if (message instanceof ObjectItemDataUpdateMessage)
             this.handleRoomObjectEvent(
-                new RoomObjectWidgetRequestEvent(RoomObjectWidgetRequestEvent.STICKIE, this.object),
+                new RoomObjectWidgetRequestEvent(
+                    RoomObjectWidgetRequestEvent.STICKIE,
+                    this.object,
+                ),
             );
 
         this.updateColor();
@@ -36,17 +42,25 @@ export class FurnitureStickieLogic extends FurnitureLogic {
 
     public override useObject(): void {
         this.handleRoomObjectEvent(
-            new RoomObjectFurnitureActionEvent(RoomObjectFurnitureActionEvent.STICKIE, this.object),
+            new RoomObjectFurnitureActionEvent(
+                RoomObjectFurnitureActionEvent.STICKIE,
+                this.object,
+            ),
         );
     }
 
     protected updateColor(): void {
-        const furnitureData = this.object.model.getValue<string>(RoomObjectVariableEnum.FurnitureData);
+        const furnitureData = this.object.model.getValue<string>(
+            RoomObjectVariableEnum.FurnitureData,
+        );
 
         let colorIndex = FurnitureStickieLogic.STICKIE_COLORS.indexOf(furnitureData);
 
         if (colorIndex < 0) colorIndex = 3;
 
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureColor, colorIndex + 1);
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureColor,
+            colorIndex + 1,
+        );
     }
 }

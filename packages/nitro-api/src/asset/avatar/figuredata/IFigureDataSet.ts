@@ -1,4 +1,4 @@
-import { AvatarGenderType } from '#api/avatar/enum';
+import { AvatarGenderType } from '../../../avatar/enum/AvatarGenderType';
 import type { IFigureDataHiddenLayer } from './IFigureDataHiddenLayer';
 import type { IFigureDataPart } from './IFigureDataPart';
 

@@ -2,22 +2,27 @@ import type { Ticker } from 'pixi.js';
 import { Texture } from 'pixi.js';
 import { describe, expect, it, vi } from 'vitest';
 
+import { PlaneKind } from '../../room/object/PlaneKind';
 import { IsoProjection } from '../coords/IsoProjection';
 import { FrameDriver } from '../frame/FrameDriver';
 import { RasterQueue } from '../frame/RasterQueue';
 import { GpuService } from '../gpu/GpuService';
-import { PLANE_TYPE, PlaneNode } from '../scene/PlaneNode';
-import { PlaneRasterizer } from '../scene/PlaneRasterizer';
 import { RoomStage } from '../room/RoomStage';
-
-// GetConfigValue reads window.NitroParsedConfig; node tests stub it empty
-(globalThis as unknown as { window: { NitroParsedConfig: Record<string, unknown> } }).window ??= { NitroParsedConfig: {} };
+import { PlaneNode } from '../scene/PlaneNode';
+import { PlaneRasterizer } from '../scene/PlaneRasterizer';
 
 const FAKE_TICKER = {} as Ticker;
 
 // floor whose normal faces the scene camera, so updateGeometry keeps it visible
 const makeFloor = (): PlaneNode =>
-    new PlaneNode(PLANE_TYPE.FLOOR, { x: 0, y: 0, z: 0 }, { x: 4, y: 0, z: 0 }, { x: 0, y: 4, z: 0 }, [], 1);
+    new PlaneNode(
+        PlaneKind.FLOOR,
+        { x: 0, y: 0, z: 0 },
+        { x: 4, y: 0, z: 0 },
+        { x: 0, y: 4, z: 0 },
+        [],
+        1,
+    );
 
 const projectFloor = (node: PlaneNode, scale: number): void => {
     node.updateGeometry(IsoProjection.createSceneProjection(scale));
@@ -190,24 +195,20 @@ describe('plane raster signature model', () => {
 });
 
 // classic left-door model: door notch at (1,2), dir 90
-const MODEL = [
-    'xxxxxx',
-    'xx0000',
-    'x00000',
-    'xx0000',
-    'xx0000',
-    'xxxxxx',
-].join('\r');
+const MODEL = ['xxxxxx', 'xx0000', 'x00000', 'xx0000', 'xx0000', 'xxxxxx'].join('\r');
 
 const makeStage = () => {
     const gpu = new GpuService();
-    const driver = new FrameDriver(gpu, () => { }, 32);
-    const stage = new RoomStage(1, { gpu, driver, unregister: () => { } });
+    const driver = new FrameDriver(gpu, () => {}, 32);
+    const stage = new RoomStage(1, { gpu, driver, unregister: () => {} });
 
     return { stage, driver };
 };
 
-type StageInternals = { _planes: PlaneNode[]; planeExternals(node: PlaneNode, scale: number): string };
+type StageInternals = {
+    _planes: PlaneNode[];
+    planeExternals(node: PlaneNode, scale: number): string;
+};
 
 describe('RoomStage.invalidateGpu as a generation bump', () => {
     it('drops leases and re-rasters every plane; sealed planes are otherwise left alone', () => {
@@ -221,7 +222,11 @@ describe('RoomStage.invalidateGpu as a generation bump', () => {
         expect(visible.length).toBeGreaterThan(0);
 
         // seal each plane with the exact signature the stage's rasterizer computes
-        for (const plane of visible) plane.sealRaster(plane.rasterSignature(64, internals.planeExternals(plane, 64)), 64);
+        for (const plane of visible)
+            plane.sealRaster(
+                plane.rasterSignature(64, internals.planeExternals(plane, 64)),
+                64,
+            );
 
         // no-op frame: everything sealed, nothing enqueued
         for (const hook of driver.visualHooks) hook(driver.clock, FAKE_TICKER);

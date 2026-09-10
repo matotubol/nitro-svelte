@@ -7,24 +7,29 @@ import { DynamicTextureRegistry } from '../adapters/DynamicTextureRegistry';
 import { GpuService } from '../gpu/GpuService';
 
 const makeBase = () => {
+    // the mock is returned beside the collection so assertions never read the
+    // interface method unbound
+    const removeReference = vi.fn();
+
     const base = {
         getAsset: vi.fn(() => undefined),
         getTexture: vi.fn(() => undefined),
         addReference: vi.fn(),
-        removeReference: vi.fn(),
+        removeReference,
     } as unknown as IGraphicAssetCollection;
 
-    return base;
+    return { base, removeReference };
 };
 
 // a shared (asset-manager) texture: destroying it would throw, proving we never do
-const makeSharedTexture = (): Texture => ({ width: 8, height: 8 } as unknown as Texture);
+const makeSharedTexture = (): Texture =>
+    ({ width: 8, height: 8 }) as unknown as Texture;
 
 describe('DynamicTextureRegistry', () => {
     it('keys entries per object: same-name writes never clobber each other', () => {
         const gpu = new GpuService();
         const registry = new DynamicTextureRegistry(gpu);
-        const base = makeBase();
+        const { base } = makeBase();
         const shimA = registry.wrap(base, 1);
         const shimB = registry.wrap(base, 2);
         const texture = makeSharedTexture();
@@ -33,7 +38,9 @@ describe('DynamicTextureRegistry', () => {
         shimB.addAsset('http://x/ad.png_0', texture, 0, 0, false, false, false, true);
 
         expect(registry.size).toBe(2);
-        expect(shimA.getAsset('http://x/ad.png_0')).not.toBe(shimB.getAsset('http://x/ad.png_0'));
+        expect(shimA.getAsset('http://x/ad.png_0')).not.toBe(
+            shimB.getAsset('http://x/ad.png_0'),
+        );
 
         shimA.disposeAsset('http://x/ad.png_0');
         gpu.flushFrame();
@@ -47,7 +54,7 @@ describe('DynamicTextureRegistry', () => {
     it('owns generated RenderTextures (reclaim-destroyed) but never shared textures', () => {
         const gpu = new GpuService();
         const registry = new DynamicTextureRegistry(gpu);
-        const shim = registry.wrap(makeBase(), 1);
+        const shim = registry.wrap(makeBase().base, 1);
         const owned = RenderTexture.create({ width: 4, height: 4 });
         const shared = makeSharedTexture();
 
@@ -72,7 +79,7 @@ describe('DynamicTextureRegistry', () => {
     it('teardown releases dynamics and returns the base collection reference once', () => {
         const gpu = new GpuService();
         const registry = new DynamicTextureRegistry(gpu);
-        const base = makeBase();
+        const { base, removeReference } = makeBase();
         const shim = registry.wrap(base, 7);
 
         shim.addAsset('a_0', makeSharedTexture(), 0, 0, false, false, false, true);
@@ -82,19 +89,21 @@ describe('DynamicTextureRegistry', () => {
         shim.teardown();
 
         expect(registry.size).toBe(0);
-        expect(base.removeReference).toHaveBeenCalledTimes(1);
+        expect(removeReference).toHaveBeenCalledTimes(1);
     });
 
     it('replace=false keeps the existing entry, replace=true swaps it', () => {
         const gpu = new GpuService();
         const registry = new DynamicTextureRegistry(gpu);
-        const shim = registry.wrap(makeBase(), 1);
+        const shim = registry.wrap(makeBase().base, 1);
         const first = makeSharedTexture();
         const second = makeSharedTexture();
 
         shim.addAsset('name', first, 0, 0, false, false, false, true);
 
-        expect(shim.addAsset('name', second, 0, 0, false, false, false, false)).toBeUndefined();
+        expect(
+            shim.addAsset('name', second, 0, 0, false, false, false, false),
+        ).toBeUndefined();
         expect(shim.getTexture('name')).toBe(first);
 
         shim.addAsset('name', second, 0, 0, false, false, false, true);

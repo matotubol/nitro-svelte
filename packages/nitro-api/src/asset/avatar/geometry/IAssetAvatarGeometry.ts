@@ -1,4 +1,4 @@
-import { AvatarGeometryType } from "#api/avatar/enum";
+import { AvatarGeometryType } from '../../../avatar/enum/AvatarGeometryType';
 
 export interface IAssetAvatarGeometry {
     id: AvatarGeometryType;

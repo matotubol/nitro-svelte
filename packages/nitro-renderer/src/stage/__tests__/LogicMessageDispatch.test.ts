@@ -1,4 +1,3 @@
-import type { IRoomObjectUpdateMessage } from '@nitrodevco/nitro-api';
 import { RoomObjectVariableEnum, Vector3d } from '@nitrodevco/nitro-api';
 import { describe, expect, it } from 'vitest';
 
@@ -33,10 +32,10 @@ describe('logic message dispatch pipeline', () => {
     it('runs stages most-derived first and descends through next(), like the super chain', () => {
         const order: string[] = [];
 
-        class ProbeA extends RoomObjectLogicBase { }
-        class ProbeB extends ProbeA { }
+        class ProbeA extends RoomObjectLogicBase {}
+        class ProbeB extends ProbeA {}
         // no stage of its own — mirrors the frozen furniture subclasses
-        class ProbeC extends ProbeB { }
+        class ProbeC extends ProbeB {}
 
         registerMessageStage(ProbeA, (logic, message, next) => {
             order.push('A:pre');
@@ -52,7 +51,9 @@ describe('logic message dispatch pipeline', () => {
         const fake = new FakeRoomObject();
         const logic = attach(new ProbeC(), fake);
 
-        logic.processUpdateMessage(new RoomObjectUpdateMessage(new Vector3d(1, 2, 0), undefined));
+        logic.processUpdateMessage(
+            new RoomObjectUpdateMessage(new Vector3d(1, 2, 0), undefined),
+        );
 
         // base stage (location apply) runs innermost, between A:pre and A:post
         expect(order).toEqual(['B:pre', 'A:pre', 'A:post', 'B:post']);
@@ -69,7 +70,13 @@ describe('logic message dispatch pipeline', () => {
         fake.calls = [];
 
         // legacy: FurnitureLogic sets direction pre-super, base then applies both
-        logic.processUpdateMessage(new ObjectMoveUpdateMessage(new Vector3d(2, 3, 0), undefined, new Vector3d(90, 0, 0)));
+        logic.processUpdateMessage(
+            new ObjectMoveUpdateMessage(
+                new Vector3d(2, 3, 0),
+                undefined,
+                new Vector3d(90, 0, 0),
+            ),
+        );
 
         expect(fake.kinds()).toEqual(['setDirection', 'setLocation', 'setDirection']);
         expect(fake.location.x).toBe(2);
@@ -109,7 +116,9 @@ describe('logic message dispatch pipeline', () => {
         const kinds = fake.kinds();
 
         expect(kinds[0]).toBe('setState');
-        expect(fake.calls[kinds.length - 1].args[0]).toBe(RoomObjectVariableEnum.InfostandExtraParam);
+        expect(fake.calls[kinds.length - 1].args[0]).toBe(
+            RoomObjectVariableEnum.InfostandExtraParam,
+        );
     });
 
     it('same-tile rotate bounces: message intercepted, stored rotate replayed above the furniture level', () => {
@@ -123,7 +132,9 @@ describe('logic message dispatch pipeline', () => {
         fake.calls = [];
 
         // same tile, new direction -> intercepted, nothing reaches the base
-        logic.processUpdateMessage(new RoomObjectUpdateMessage(new Vector3d(1, 1, 0), new Vector3d(90, 0, 0)));
+        logic.processUpdateMessage(
+            new RoomObjectUpdateMessage(new Vector3d(1, 1, 0), new Vector3d(90, 0, 0)),
+        );
 
         expect(fake.kinds()).toEqual([]);
 
@@ -142,17 +153,32 @@ describe('logic message dispatch pipeline', () => {
 
         fake.calls = [];
 
-        logic.processUpdateMessage(new ObjectAvatarUpdateMessage(new Vector3d(3, 4, 0), new Vector3d(4, 4, 0), new Vector3d(180, 0, 0), 180, false, 0));
+        logic.processUpdateMessage(
+            new ObjectAvatarUpdateMessage(
+                new Vector3d(3, 4, 0),
+                new Vector3d(4, 4, 0),
+                new Vector3d(180, 0, 0),
+                180,
+                false,
+                0,
+            ),
+        );
 
         const kinds = fake.kinds();
         const locationIndex = kinds.indexOf('setLocation');
-        const headIndex = fake.calls.findIndex(call => call.kind === 'model.setValue' && call.args[0] === RoomObjectVariableEnum.HeadDirection);
+        const headIndex = fake.calls.findIndex(
+            call =>
+                call.kind === 'model.setValue' &&
+                call.args[0] === RoomObjectVariableEnum.HeadDirection,
+        );
 
         expect(locationIndex).toBeGreaterThanOrEqual(0);
         expect(headIndex).toBeGreaterThanOrEqual(0);
         // legacy super-first: base applied the location before the avatar handler ran
         expect(locationIndex).toBeLessThan(headIndex);
-        expect(fake.modelValues.get(RoomObjectVariableEnum.FigureCanStandUp)).toBe(false);
+        expect(fake.modelValues.get(RoomObjectVariableEnum.FigureCanStandUp)).toBe(
+            false,
+        );
     });
 
     it('avatar posture rides the ctor-keyed handler map', () => {
@@ -164,7 +190,9 @@ describe('logic message dispatch pipeline', () => {
         logic.processUpdateMessage(new ObjectAvatarPostureUpdateMessage('sit', '0.5'));
 
         expect(fake.modelValues.get(RoomObjectVariableEnum.FigurePosture)).toBe('sit');
-        expect(fake.modelValues.get(RoomObjectVariableEnum.FigurePostureParameter)).toBe('0.5');
+        expect(
+            fake.modelValues.get(RoomObjectVariableEnum.FigurePostureParameter),
+        ).toBe('0.5');
         expect(fake.kinds()).not.toContain('setLocation');
     });
 
@@ -175,11 +203,15 @@ describe('logic message dispatch pipeline', () => {
         fake.calls = [];
 
         // non-cursor messages never reach the base (legacy guard)
-        logic.processUpdateMessage(new RoomObjectUpdateMessage(new Vector3d(5, 5, 0), undefined));
+        logic.processUpdateMessage(
+            new RoomObjectUpdateMessage(new Vector3d(5, 5, 0), undefined),
+        );
 
         expect(fake.kinds()).toEqual([]);
 
-        logic.processUpdateMessage(new ObjectTileCursorUpdateMessage(new Vector3d(5, 5, 0), 0.5, true, 10));
+        logic.processUpdateMessage(
+            new ObjectTileCursorUpdateMessage(new Vector3d(5, 5, 0), 0.5, true, 10),
+        );
 
         expect(fake.kinds()).toEqual(['setLocation', 'model.setValue', 'setState']);
         expect(fake.state).toBe(0);
@@ -187,7 +219,9 @@ describe('logic message dispatch pipeline', () => {
         fake.calls = [];
 
         // repeat of the same source event is dropped
-        logic.processUpdateMessage(new ObjectTileCursorUpdateMessage(new Vector3d(6, 6, 0), 0.5, true, 10));
+        logic.processUpdateMessage(
+            new ObjectTileCursorUpdateMessage(new Vector3d(6, 6, 0), 0.5, true, 10),
+        );
 
         expect(fake.kinds()).toEqual([]);
     });
@@ -198,14 +232,18 @@ describe('logic message dispatch pipeline', () => {
 
         fake.calls = [];
 
-        logic.processUpdateMessage(new ObjectVisibilityUpdateMessage(ObjectVisibilityUpdateMessage.ENABLED));
+        logic.processUpdateMessage(
+            new ObjectVisibilityUpdateMessage(ObjectVisibilityUpdateMessage.ENABLED),
+        );
 
         expect(fake.kinds()).toEqual(['setState']);
         expect(fake.state).toBe(0);
 
         fake.calls = [];
 
-        logic.processUpdateMessage(new RoomObjectUpdateMessage(new Vector3d(2, 2, 0), undefined));
+        logic.processUpdateMessage(
+            new RoomObjectUpdateMessage(new Vector3d(2, 2, 0), undefined),
+        );
 
         expect(fake.kinds()).toEqual(['setLocation']);
     });
@@ -216,11 +254,18 @@ describe('logic message dispatch pipeline', () => {
 
         fake.calls = [];
 
-        logic.processUpdateMessage(new RoomObjectUpdateMessage(new Vector3d(9, 9, 0), undefined) as IRoomObjectUpdateMessage);
+        logic.processUpdateMessage(
+            new RoomObjectUpdateMessage(new Vector3d(9, 9, 0), undefined),
+        );
 
         expect(fake.kinds()).toEqual([]);
 
-        logic.processUpdateMessage(new ObjectRoomUpdateMessage(ObjectRoomUpdateMessage.ROOM_FLOOR_UPDATE, '111'));
+        logic.processUpdateMessage(
+            new ObjectRoomUpdateMessage(
+                ObjectRoomUpdateMessage.ROOM_FLOOR_UPDATE,
+                '111',
+            ),
+        );
 
         expect(fake.modelValues.get(RoomObjectVariableEnum.RoomFloorType)).toBe('111');
     });

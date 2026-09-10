@@ -1,5 +1,4 @@
 import {
-    MouseEventType,
     RoomControllerLevelEnum,
     RoomObjectCategoryEnum,
     RoomObjectFurnitureActionEvent,
@@ -9,6 +8,7 @@ import {
     RoomObjectUserTypeName,
     RoomObjectWallMouseEvent,
 } from '@nitrodevco/nitro-api';
+import { MouseEventType } from '@nitrodevco/nitro-renderer';
 
 import { room } from '../room.state.svelte';
 import { roomPick } from '../roomPick.state.svelte';

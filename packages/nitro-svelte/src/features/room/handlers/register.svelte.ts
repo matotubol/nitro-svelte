@@ -12,7 +12,13 @@ import { chatHandler } from './chat.handler.svelte';
 import { infostandHandler } from './infostand.handler.svelte';
 import { tradingHandler } from './trading.handler.svelte';
 
+import { ROOM_POLICY_MODULES } from '../policy/roomPolicyModules';
+import { room } from '../room.state.svelte';
+
 export const registerRoomSessionHandlers = (): void => {
+    // before roomLifecycleHandler: it is what calls room.open()
+    room.setPolicyModules(ROOM_POLICY_MODULES);
+
     roomLifecycleHandler();
     roomEntryHandler();
     roomRightsHandler();

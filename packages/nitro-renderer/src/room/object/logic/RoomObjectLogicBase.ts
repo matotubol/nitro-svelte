@@ -17,7 +17,7 @@ export class RoomObjectLogicBase implements IRoomObjectEventHandler {
     private _object: IRoomObjectController;
     private _time: number = 0;
 
-    public initialize(data: unknown): void {
+    public initialize(_data: unknown): void {
         return;
     }
 
@@ -64,7 +64,7 @@ export class RoomObjectLogicBase implements IRoomObjectEventHandler {
         });
     }
 
-    public mouseEvent(event: IRoomSpriteMouseEvent, geometry: IRoomGeometry): void {
+    public mouseEvent(_event: IRoomSpriteMouseEvent, _geometry: IRoomGeometry): void {
         return;
     }
 

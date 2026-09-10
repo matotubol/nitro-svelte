@@ -1,4 +1,4 @@
-import { AvatarBodyPartType } from "#api/avatar";
+import { AvatarBodyPartType } from '../../../avatar/enum/AvatarBodyPartType';
 
 export interface IAssetAvatarBodyPartOffset {
     id: AvatarBodyPartType;

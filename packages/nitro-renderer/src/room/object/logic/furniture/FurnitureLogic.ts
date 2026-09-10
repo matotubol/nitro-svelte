@@ -8,13 +8,15 @@ import type {
     IVector3D,
 } from '@nitrodevco/nitro-api';
 import {
-    MouseEventType, RoomObjectMouseEvent,
+    RoomObjectMouseEvent,
     RoomObjectRoomAdEvent,
     RoomObjectStateChangedEvent,
-    RoomObjectVariableEnum, RoomObjectWidgetRequestEvent,
+    RoomObjectVariableEnum,
+    RoomObjectWidgetRequestEvent,
     Vector3d,
 } from '@nitrodevco/nitro-api';
 
+import { MouseEventType } from '../../../../stage/interaction/MouseEventType';
 import {
     ObjectDataUpdateMessage,
     ObjectHeightUpdateMessage,
@@ -24,7 +26,11 @@ import {
     RoomObjectUpdateMessage,
 } from '../../../messages';
 import { MovingObjectLogic } from '../MovingObjectLogic';
-import { registerMessageStage, runAncestorStages, UpdateHandlerMap } from '../UpdateMessageDispatch';
+import {
+    registerMessageStage,
+    runAncestorStages,
+    UpdateHandlerMap,
+} from '../UpdateMessageDispatch';
 
 export class FurnitureLogic extends MovingObjectLogic {
     private static BOUNCING_STEPS: number = 8;
@@ -55,7 +61,10 @@ export class FurnitureLogic extends MovingObjectLogic {
         ];
 
         if (this.widget)
-            types.push(RoomObjectWidgetRequestEvent.OPEN_WIDGET, RoomObjectWidgetRequestEvent.CLOSE_WIDGET);
+            types.push(
+                RoomObjectWidgetRequestEvent.OPEN_WIDGET,
+                RoomObjectWidgetRequestEvent.CLOSE_WIDGET,
+            );
 
         if (this.contextMenu)
             types.push(
@@ -86,7 +95,8 @@ export class FurnitureLogic extends MovingObjectLogic {
                 const directions = asset.logic.model.directions;
 
                 if (directions && directions.length) {
-                    for (const direction of directions) this._directions.push(direction);
+                    for (const direction of directions)
+                        this._directions.push(direction);
 
                     this._directions.sort((a, b) => a - b);
                 }
@@ -96,7 +106,10 @@ export class FurnitureLogic extends MovingObjectLogic {
                 const variables = asset.logic.customVars.variables;
 
                 if (variables && variables.length) {
-                    this.object.model.setValue(RoomObjectVariableEnum.FurnitureCustomVariables, variables);
+                    this.object.model.setValue(
+                        RoomObjectVariableEnum.FurnitureCustomVariables,
+                        variables,
+                    );
                 }
             }
         }
@@ -104,10 +117,22 @@ export class FurnitureLogic extends MovingObjectLogic {
         this.object.model.setValue(RoomObjectVariableEnum.FurnitureSizeX, this._sizeX);
         this.object.model.setValue(RoomObjectVariableEnum.FurnitureSizeY, this._sizeY);
         this.object.model.setValue(RoomObjectVariableEnum.FurnitureSizeZ, this._sizeZ);
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureCenterX, this._centerX);
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureCenterY, this._centerY);
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureCenterZ, this._centerZ);
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureAllowedDirections, this._directions);
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureCenterX,
+            this._centerX,
+        );
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureCenterY,
+            this._centerY,
+        );
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureCenterZ,
+            this._centerZ,
+        );
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureAllowedDirections,
+            this._directions,
+        );
         this.object.model.setValue(RoomObjectVariableEnum.FurnitureAlphaMultiplier, 1);
     }
 
@@ -121,7 +146,10 @@ export class FurnitureLogic extends MovingObjectLogic {
     public override tearDown(): void {
         if (this.widget && this.isRealRoomObject())
             this.handleRoomObjectEvent(
-                new RoomObjectWidgetRequestEvent(RoomObjectWidgetRequestEvent.CLOSE_WIDGET, this.object),
+                new RoomObjectWidgetRequestEvent(
+                    RoomObjectWidgetRequestEvent.CLOSE_WIDGET,
+                    this.object,
+                ),
             );
 
         super.tearDown();
@@ -133,7 +161,8 @@ export class FurnitureLogic extends MovingObjectLogic {
         if (this._bouncingStep > 0) {
             this._bouncingStep++;
 
-            if (this._bouncingStep > FurnitureLogic.BOUNCING_STEPS) this._bouncingStep = 0;
+            if (this._bouncingStep > FurnitureLogic.BOUNCING_STEPS)
+                this._bouncingStep = 0;
         }
     }
 
@@ -142,13 +171,21 @@ export class FurnitureLogic extends MovingObjectLogic {
 
         message.data?.writeRoomObjectModel(this.object.model);
 
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureExtras, message.extra);
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureStateUpdateTime, this.lastUpdateTime);
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureExtras,
+            message.extra,
+        );
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureStateUpdateTime,
+            this.lastUpdateTime,
+        );
     }
 
     // rotation on the same tile bounces instead of snapping: the move is stored
     // and replayed at the bounce apex, and the message stops descending (null)
-    private interceptRotation(message: IRoomObjectUpdateMessage): IRoomObjectUpdateMessage | null {
+    private interceptRotation(
+        message: IRoomObjectUpdateMessage,
+    ): IRoomObjectUpdateMessage | null {
         if (!(message.location && message.direction)) return message;
 
         let remaining: IRoomObjectUpdateMessage | null = message;
@@ -165,7 +202,10 @@ export class FurnitureLogic extends MovingObjectLogic {
                 location.z === message.location.z
             ) {
                 this._bouncingStep = 1;
-                this._storedRotateMessage = new RoomObjectUpdateMessage(message.location, message.direction);
+                this._storedRotateMessage = new RoomObjectUpdateMessage(
+                    message.location,
+                    message.direction,
+                );
 
                 remaining = null;
             }
@@ -185,15 +225,29 @@ export class FurnitureLogic extends MovingObjectLogic {
             ? RoomObjectWidgetRequestEvent.OPEN_FURNI_CONTEXT_MENU
             : RoomObjectWidgetRequestEvent.CLOSE_FURNI_CONTEXT_MENU;
 
-        this.handleRoomObjectEvent(new RoomObjectWidgetRequestEvent(eventType, this.object));
+        this.handleRoomObjectEvent(
+            new RoomObjectWidgetRequestEvent(eventType, this.object),
+        );
     }
 
     static {
         // consumed at this level: these never descend to the moving/base stages
         const consumed = new UpdateHandlerMap<FurnitureLogic>()
-            .on(ObjectDataUpdateMessage, (logic, message) => logic.applyDataUpdate(message))
-            .on(ObjectHeightUpdateMessage, (logic, message) => logic.object.model.setValue(RoomObjectVariableEnum.FurnitureSizeZ, message.height))
-            .on(ObjectItemDataUpdateMessage, (logic, message) => logic.object.model.setValue(RoomObjectVariableEnum.FurnitureItemdata, message.data));
+            .on(ObjectDataUpdateMessage, (logic, message) =>
+                logic.applyDataUpdate(message),
+            )
+            .on(ObjectHeightUpdateMessage, (logic, message) =>
+                logic.object.model.setValue(
+                    RoomObjectVariableEnum.FurnitureSizeZ,
+                    message.height,
+                ),
+            )
+            .on(ObjectItemDataUpdateMessage, (logic, message) =>
+                logic.object.model.setValue(
+                    RoomObjectVariableEnum.FurnitureItemdata,
+                    message.data,
+                ),
+            );
 
         registerMessageStage(FurnitureLogic, (logic, message, next) => {
             if (!message) return;
@@ -205,14 +259,19 @@ export class FurnitureLogic extends MovingObjectLogic {
             const remaining = logic.interceptRotation(message);
 
             // selection opens/closes the context menu but still descends
-            if (remaining instanceof ObjectSelectedMessage) logic.applySelection(remaining);
+            if (remaining instanceof ObjectSelectedMessage)
+                logic.applySelection(remaining);
 
             next(remaining!);
         });
     }
 
     // shared RoomObjectMouseEvent construction for the mouse verb family
-    private buildMouseEvent(type: string, event: IRoomSpriteMouseEvent, withOffsets: boolean = true): RoomObjectMouseEvent {
+    private buildMouseEvent(
+        type: string,
+        event: IRoomSpriteMouseEvent,
+        withOffsets: boolean = true,
+    ): RoomObjectMouseEvent {
         const mouseEvent = new RoomObjectMouseEvent(
             type,
             this.object,
@@ -233,7 +292,10 @@ export class FurnitureLogic extends MovingObjectLogic {
         return mouseEvent;
     }
 
-    public override mouseEvent(event: IRoomSpriteMouseEvent, geometry: IRoomGeometry | undefined): void {
+    public override mouseEvent(
+        event: IRoomSpriteMouseEvent,
+        geometry: IRoomGeometry | undefined,
+    ): void {
         if (!event || !geometry) return;
 
         const adUrl = this.getAdClickUrl(this.object.model);
@@ -241,17 +303,24 @@ export class FurnitureLogic extends MovingObjectLogic {
 
         switch (event.type) {
             case MouseEventType.MOUSE_MOVE:
-                this.handleRoomObjectEvent(this.buildMouseEvent(RoomObjectMouseEvent.MOUSE_MOVE, event));
+                this.handleRoomObjectEvent(
+                    this.buildMouseEvent(RoomObjectMouseEvent.MOUSE_MOVE, event),
+                );
 
                 return;
             case MouseEventType.ROLL_OVER:
                 if (!this._mouseOver) {
                     if (hasAdTooltip)
                         this.handleRoomObjectEvent(
-                            new RoomObjectRoomAdEvent(RoomObjectRoomAdEvent.ROOM_AD_TOOLTIP_SHOW, this.object),
+                            new RoomObjectRoomAdEvent(
+                                RoomObjectRoomAdEvent.ROOM_AD_TOOLTIP_SHOW,
+                                this.object,
+                            ),
                         );
 
-                    this.handleRoomObjectEvent(this.buildMouseEvent(RoomObjectMouseEvent.MOUSE_ENTER, event));
+                    this.handleRoomObjectEvent(
+                        this.buildMouseEvent(RoomObjectMouseEvent.MOUSE_ENTER, event),
+                    );
 
                     this._mouseOver = true;
                 }
@@ -261,10 +330,15 @@ export class FurnitureLogic extends MovingObjectLogic {
                 if (this._mouseOver) {
                     if (hasAdTooltip)
                         this.handleRoomObjectEvent(
-                            new RoomObjectRoomAdEvent(RoomObjectRoomAdEvent.ROOM_AD_TOOLTIP_HIDE, this.object),
+                            new RoomObjectRoomAdEvent(
+                                RoomObjectRoomAdEvent.ROOM_AD_TOOLTIP_HIDE,
+                                this.object,
+                            ),
                         );
 
-                    this.handleRoomObjectEvent(this.buildMouseEvent(RoomObjectMouseEvent.MOUSE_LEAVE, event));
+                    this.handleRoomObjectEvent(
+                        this.buildMouseEvent(RoomObjectMouseEvent.MOUSE_LEAVE, event),
+                    );
 
                     this._mouseOver = false;
                 }
@@ -275,18 +349,26 @@ export class FurnitureLogic extends MovingObjectLogic {
 
                 return;
             case MouseEventType.MOUSE_CLICK:
-                this.handleRoomObjectEvent(this.buildMouseEvent(RoomObjectMouseEvent.CLICK, event));
+                this.handleRoomObjectEvent(
+                    this.buildMouseEvent(RoomObjectMouseEvent.CLICK, event),
+                );
 
                 if (hasAdTooltip)
                     this.handleRoomObjectEvent(
-                        new RoomObjectRoomAdEvent(RoomObjectRoomAdEvent.ROOM_AD_TOOLTIP_HIDE, this.object),
+                        new RoomObjectRoomAdEvent(
+                            RoomObjectRoomAdEvent.ROOM_AD_TOOLTIP_HIDE,
+                            this.object,
+                        ),
                     );
 
-                if (adUrl && adUrl.length) this.handleAdClick(this.object.id, this.object.type, adUrl);
+                if (adUrl && adUrl.length)
+                    this.handleAdClick(this.object.id, this.object.type, adUrl);
 
                 return;
             case MouseEventType.MOUSE_DOWN:
-                this.handleRoomObjectEvent(this.buildMouseEvent(RoomObjectMouseEvent.MOUSE_DOWN, event, false));
+                this.handleRoomObjectEvent(
+                    this.buildMouseEvent(RoomObjectMouseEvent.MOUSE_DOWN, event, false),
+                );
 
                 return;
         }
@@ -297,16 +379,27 @@ export class FurnitureLogic extends MovingObjectLogic {
 
         if (clickUrl && clickUrl.length)
             this.handleRoomObjectEvent(
-                new RoomObjectRoomAdEvent(RoomObjectRoomAdEvent.ROOM_AD_FURNI_DOUBLE_CLICK, this.object, '', clickUrl),
+                new RoomObjectRoomAdEvent(
+                    RoomObjectRoomAdEvent.ROOM_AD_FURNI_DOUBLE_CLICK,
+                    this.object,
+                    '',
+                    clickUrl,
+                ),
             );
 
         if (this.widget)
             this.handleRoomObjectEvent(
-                new RoomObjectWidgetRequestEvent(RoomObjectWidgetRequestEvent.OPEN_WIDGET, this.object),
+                new RoomObjectWidgetRequestEvent(
+                    RoomObjectWidgetRequestEvent.OPEN_WIDGET,
+                    this.object,
+                ),
             );
 
         this.handleRoomObjectEvent(
-            new RoomObjectStateChangedEvent(RoomObjectStateChangedEvent.STATE_CHANGE, this.object),
+            new RoomObjectStateChangedEvent(
+                RoomObjectStateChangedEvent.STATE_CHANGE,
+                this.object,
+            ),
         );
     }
 
@@ -320,13 +413,27 @@ export class FurnitureLogic extends MovingObjectLogic {
         return model.getValue<string>(RoomObjectVariableEnum.FurnitureAdUrl);
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    protected handleAdClick(objectId: number, objectType: string, clickUrl: string): void {
-        this.handleRoomObjectEvent(new RoomObjectRoomAdEvent(RoomObjectRoomAdEvent.ROOM_AD_FURNI_CLICK, this.object));
+    // the base click is the generic furni-ad event; the arguments exist for
+    // overrides (FurnitureRoomBillboardLogic) that open the configured url
+    protected handleAdClick(
+        _objectId: number,
+        _objectType: string,
+        _clickUrl: string,
+    ): void {
+        this.handleRoomObjectEvent(
+            new RoomObjectRoomAdEvent(
+                RoomObjectRoomAdEvent.ROOM_AD_FURNI_CLICK,
+                this.object,
+            ),
+        );
     }
 
     protected isRealRoomObject(): boolean {
-        return this.object.model.getValue<number>(RoomObjectVariableEnum.FurnitureRealRoomObject) === 1;
+        return (
+            this.object.model.getValue<number>(
+                RoomObjectVariableEnum.FurnitureRealRoomObject,
+            ) === 1
+        );
     }
 
     protected override getLocationOffset(): IVector3D | undefined {
@@ -345,7 +452,8 @@ export class FurnitureLogic extends MovingObjectLogic {
                 }
 
                 this._locationOffset.z =
-                    FurnitureLogic.BOUNCING_Z * (FurnitureLogic.BOUNCING_STEPS - this._bouncingStep);
+                    FurnitureLogic.BOUNCING_Z *
+                    (FurnitureLogic.BOUNCING_STEPS - this._bouncingStep);
             }
 
             return this._locationOffset;

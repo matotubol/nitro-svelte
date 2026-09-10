@@ -1,5 +1,6 @@
 import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 import { FriendNotificationCodeType } from './Data/FriendNotificationCodeType';
+import { readNumericId } from '../../codec/readNumericId';
 
 export type FriendNotificationMessageType = {
     playerId: number;
@@ -10,9 +11,9 @@ export type FriendNotificationMessageType = {
 export class FriendNotificationMessage implements IIncomingPacket<FriendNotificationMessageType> {
     public parse(wrapper: IMessageDataWrapper): FriendNotificationMessageType {
         const packet: FriendNotificationMessageType = {
-            playerId: parseInt(wrapper.readString()),
+            playerId: readNumericId(wrapper),
             typeCode: wrapper.readInt(),
-            message: wrapper.readString()
+            message: wrapper.readString(),
         };
 
         return packet;

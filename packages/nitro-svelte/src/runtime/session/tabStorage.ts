@@ -1,5 +1,5 @@
 /*
- * THE owner of browser storage (CONTRIBUTION.md "Runtime integration"): every persisted
+ * THE owner of browser storage (CONTRIBUTION.md, "A feature's shape"): every persisted
  * key is declared in the schema below with its meaning and scope, so ad-hoc
  * keys cannot accrete at call sites. Only sessionStorage is offered — per-tab
  * and reload-surviving — because nothing persisted so far may cross tabs; a

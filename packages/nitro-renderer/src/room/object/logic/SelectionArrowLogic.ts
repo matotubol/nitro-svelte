@@ -6,7 +6,7 @@ import { RoomObjectLogicBase } from './RoomObjectLogicBase';
 import { registerMessageStage, UpdateHandlerMap } from './UpdateMessageDispatch';
 
 export class SelectionArrowLogic extends RoomObjectLogicBase {
-    public override initialize(data: IAssetData): void {
+    public override initialize(_data: IAssetData): void {
         this.object.model.setValue(RoomObjectVariableEnum.FurnitureAlphaMultiplier, 1);
 
         this.object.setState(1, 0);
@@ -24,8 +24,10 @@ export class SelectionArrowLogic extends RoomObjectLogicBase {
     }
 
     static {
-        const handlers = new UpdateHandlerMap<SelectionArrowLogic>()
-            .on(ObjectVisibilityUpdateMessage, (logic, message) => logic.applyVisibility(message));
+        const handlers = new UpdateHandlerMap<SelectionArrowLogic>().on(
+            ObjectVisibilityUpdateMessage,
+            (logic, message) => logic.applyVisibility(message),
+        );
 
         registerMessageStage(SelectionArrowLogic, (logic, message, next) => {
             if (!message) return;

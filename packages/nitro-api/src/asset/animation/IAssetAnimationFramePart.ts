@@ -1,4 +1,5 @@
-import { AvatarActionType, AvatarBodyPartType } from '#api/avatar';
+import { AvatarActionType } from '../../avatar/enum/AvatarActionType';
+import { AvatarBodyPartType } from '../../avatar/enum/AvatarBodyPartType';
 import type { IAssetAnimationFramePartItem } from './IAssetAnimationFramePartItem';
 
 export interface IAssetAnimationFramePart {

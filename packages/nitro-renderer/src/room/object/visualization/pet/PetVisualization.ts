@@ -1,10 +1,21 @@
-import type { IGraphicAsset, IObjectVisualizationData, IRoomGeometry, RoomGeometryScaleType } from '@nitrodevco/nitro-api';
-import { RoomObjectVariableEnum, RoomObjectVisualizationType } from '@nitrodevco/nitro-api';
+import type {
+    IGraphicAsset,
+    IObjectVisualizationData,
+    IRoomGeometry,
+    RoomGeometryScaleType,
+} from '@nitrodevco/nitro-api';
+import {
+    RoomObjectVariableEnum,
+    RoomObjectVisualizationType,
+} from '@nitrodevco/nitro-api';
 import { Texture } from 'pixi.js';
 
 import { GetAssetManager } from '../../../../assets';
 import { AnimationData, AnimationStateData, DirectionData, LayerData } from '../data';
-import { FurnitureAnimatedVisualization, FurnitureVisualizationData } from '../furniture';
+import {
+    FurnitureAnimatedVisualization,
+    FurnitureVisualizationData,
+} from '../furniture';
 import { ExperienceData } from './ExperienceData';
 import { PetVisualizationData } from './PetVisualizationData';
 
@@ -16,7 +27,8 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
     private static HAIR: string = 'hair';
     private static ADDITIONAL_SPRITE_COUNT: number = 1;
     private static EXPERIENCE_BUBBLE_VISIBLE_IN_MS: number = 1000;
-    private static PET_EXPERIENCE_BUBBLE: string = 'avatar_addition_pet_experience_bubble';
+    private static PET_EXPERIENCE_BUBBLE: string =
+        'avatar_addition_pet_experience_bubble';
     private static POSTURE_ANIMATION_INDEX: number = 0;
     private static GESTURE_ANIMATION_INDEX: number = 1;
     private static ANIMATION_INDEX_COUNT: number = 2;
@@ -54,7 +66,9 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
     public override initialize(data: IObjectVisualizationData): boolean {
         if (!(data instanceof PetVisualizationData)) return false;
 
-        const texture = GetAssetManager().getTexture(PetVisualization.PET_EXPERIENCE_BUBBLE);
+        const texture = GetAssetManager().getTexture(
+            PetVisualization.PET_EXPERIENCE_BUBBLE,
+        );
 
         if (texture) {
             this._experienceData = new ExperienceData(texture);
@@ -86,7 +100,12 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
         return animationData.animationId;
     }
 
-    public override update(geometry: IRoomGeometry, time: number, update: boolean, skipUpdate: boolean): void {
+    public override update(
+        geometry: IRoomGeometry,
+        time: number,
+        update: boolean,
+        skipUpdate: boolean,
+    ): void {
         super.update(geometry, time, update, skipUpdate);
 
         this.updateExperienceBubble(time);
@@ -102,7 +121,11 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
 
             if (difference < PetVisualization.EXPERIENCE_BUBBLE_VISIBLE_IN_MS) {
                 this._experienceData.alpha =
-                    Math.sin((difference / PetVisualization.EXPERIENCE_BUBBLE_VISIBLE_IN_MS) * Math.PI) * 0xff;
+                    Math.sin(
+                        (difference /
+                            PetVisualization.EXPERIENCE_BUBBLE_VISIBLE_IN_MS) *
+                            Math.PI,
+                    ) * 0xff;
             } else {
                 this._experienceTimestamp = 0;
             }
@@ -131,16 +154,22 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
         }
     }
 
-    protected override updateModel(scale: RoomGeometryScaleType): boolean {
+    protected override updateModel(_scale: RoomGeometryScaleType): boolean {
         if (this.updateModelCounter === this.object.model.updateCounter) return false;
 
-        const posture = this.object.model.getValue<string>(RoomObjectVariableEnum.FigurePosture);
-        const gesture = this.object.model.getValue<string>(RoomObjectVariableEnum.FigureGesture);
+        const posture = this.object.model.getValue<string>(
+            RoomObjectVariableEnum.FigurePosture,
+        );
+        const gesture = this.object.model.getValue<string>(
+            RoomObjectVariableEnum.FigureGesture,
+        );
 
         this.setPostureAndGesture(posture, gesture);
 
         let alphaMultiplier =
-            this.object.model.getValue<number>(RoomObjectVariableEnum.FurnitureAlphaMultiplier) || null;
+            this.object.model.getValue<number>(
+                RoomObjectVariableEnum.FurnitureAlphaMultiplier,
+            ) || null;
 
         if (alphaMultiplier === null || isNaN(alphaMultiplier)) alphaMultiplier = 1;
 
@@ -150,9 +179,12 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
             this._alphaChanged = true;
         }
 
-        this._isSleeping = this.object.model.getValue<number>(RoomObjectVariableEnum.FigureSleep) > 0;
+        this._isSleeping =
+            this.object.model.getValue<number>(RoomObjectVariableEnum.FigureSleep) > 0;
 
-        const headDirection = this.object.model.getValue<number>(RoomObjectVariableEnum.HeadDirection);
+        const headDirection = this.object.model.getValue<number>(
+            RoomObjectVariableEnum.HeadDirection,
+        );
 
         if (!isNaN(headDirection) && this.data.isAllowedToTurnHead) {
             this._headDirection = headDirection;
@@ -160,18 +192,34 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
             this._headDirection = this.object.getDirection().x;
         }
 
-        this._experience = this.object.model.getValue<number>(RoomObjectVariableEnum.FigureGainedExperience);
+        this._experience = this.object.model.getValue<number>(
+            RoomObjectVariableEnum.FigureGainedExperience,
+        );
         this._experienceTimestamp = this.object.model.getValue<number>(
             RoomObjectVariableEnum.FigureExperienceTimestamp,
         );
 
-        const customPaletteIndex = this.object.model.getValue<number>(RoomObjectVariableEnum.PetPaletteIndex);
-        const customLayerIds = this.object.model.getValue<number[]>(RoomObjectVariableEnum.PetCustomLayerIds);
-        const customPartIds = this.object.model.getValue<number[]>(RoomObjectVariableEnum.PetCustomPartsIds);
-        const customPaletteIds = this.object.model.getValue<number[]>(RoomObjectVariableEnum.PetCustomPaletteIds);
-        const isRiding = this.object.model.getValue<number>(RoomObjectVariableEnum.PetIsRiding);
-        const headOnly = this.object.model.getValue<number>(RoomObjectVariableEnum.PetHeadOnly);
-        const color = this.object.model.getValue<number>(RoomObjectVariableEnum.PetColor);
+        const customPaletteIndex = this.object.model.getValue<number>(
+            RoomObjectVariableEnum.PetPaletteIndex,
+        );
+        const customLayerIds = this.object.model.getValue<number[]>(
+            RoomObjectVariableEnum.PetCustomLayerIds,
+        );
+        const customPartIds = this.object.model.getValue<number[]>(
+            RoomObjectVariableEnum.PetCustomPartsIds,
+        );
+        const customPaletteIds = this.object.model.getValue<number[]>(
+            RoomObjectVariableEnum.PetCustomPaletteIds,
+        );
+        const isRiding = this.object.model.getValue<number>(
+            RoomObjectVariableEnum.PetIsRiding,
+        );
+        const headOnly = this.object.model.getValue<number>(
+            RoomObjectVariableEnum.PetHeadOnly,
+        );
+        const color = this.object.model.getValue<number>(
+            RoomObjectVariableEnum.PetColor,
+        );
 
         if (customPaletteIndex !== this._paletteIndex) {
             this._paletteIndex = customPaletteIndex;
@@ -235,7 +283,8 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
         const animationStateData = this.getAnimationStateData(k);
 
         if (animationStateData) {
-            if (this.setSubAnimation(animationStateData, _arg_2)) this._animationOver = false;
+            if (this.setSubAnimation(animationStateData, _arg_2))
+                this._animationOver = false;
         }
     }
 
@@ -272,10 +321,15 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
                     if (!stateData.animationOver) {
                         animationOver = false;
                     } else if (
-                        AnimationData.isTransitionFromAnimation(stateData.animationId) ||
+                        AnimationData.isTransitionFromAnimation(
+                            stateData.animationId,
+                        ) ||
                         AnimationData.isTransitionToAnimation(stateData.animationId)
                     ) {
-                        this.setAnimationForIndex(index, stateData.animationAfterTransitionId);
+                        this.setAnimationForIndex(
+                            index,
+                            stateData.animationAfterTransitionId,
+                        );
 
                         animationOver = false;
                     }
@@ -290,7 +344,10 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
         return _local_3;
     }
 
-    protected override getSpriteAssetName(scale: RoomGeometryScaleType, layerId: number): string {
+    protected override getSpriteAssetName(
+        scale: RoomGeometryScaleType,
+        layerId: number,
+    ): string {
         if (this._headOnly && this.isNonHeadSprite(layerId)) return '';
 
         if (this._isRiding && this._parser3(layerId)) return '';
@@ -300,8 +357,12 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
         if (layerId < totalSprites - PetVisualization.ADDITIONAL_SPRITE_COUNT) {
             const validScale = this.getValidSize(scale);
 
-            if (layerId < totalSprites - (1 + PetVisualization.ADDITIONAL_SPRITE_COUNT)) {
-                if (layerId >= FurnitureVisualizationData.LAYER_LETTERS.length) return '';
+            if (
+                layerId <
+                totalSprites - (1 + PetVisualization.ADDITIONAL_SPRITE_COUNT)
+            ) {
+                if (layerId >= FurnitureVisualizationData.LAYER_LETTERS.length)
+                    return '';
 
                 const layerLetter = FurnitureVisualizationData.LAYER_LETTERS[layerId];
 
@@ -320,19 +381,35 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
                 );
             }
 
-            return this._type + '_' + validScale + '_sd_' + this.getDirection(scale, layerId) + '_0';
+            return (
+                this._type +
+                '_' +
+                validScale +
+                '_sd_' +
+                this.getDirection(scale, layerId) +
+                '_0'
+            );
         }
 
         return '';
     }
 
-    protected override getLayerColor(scale: RoomGeometryScaleType, layerId: number, colorId: number): number {
-        if (layerId < this.totalSprites - PetVisualization.ADDITIONAL_SPRITE_COUNT) return this._color;
+    protected override getLayerColor(
+        scale: RoomGeometryScaleType,
+        layerId: number,
+        _colorId: number,
+    ): number {
+        if (layerId < this.totalSprites - PetVisualization.ADDITIONAL_SPRITE_COUNT)
+            return this._color;
 
         return 0xffffff;
     }
 
-    protected override getLayerXOffset(scale: RoomGeometryScaleType, direction: number, layerId: number): number {
+    protected override getLayerXOffset(
+        scale: RoomGeometryScaleType,
+        direction: number,
+        layerId: number,
+    ): number {
         let offset = super.getLayerXOffset(scale, direction, layerId);
         let index = this._animationStates.length - 1;
 
@@ -351,7 +428,11 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
         return offset;
     }
 
-    protected override getLayerYOffset(scale: RoomGeometryScaleType, direction: number, layerId: number): number {
+    protected override getLayerYOffset(
+        scale: RoomGeometryScaleType,
+        direction: number,
+        layerId: number,
+    ): number {
         let offset = super.getLayerYOffset(scale, direction, layerId);
         let index = this._animationStates.length - 1;
 
@@ -370,9 +451,17 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
         return offset;
     }
 
-    protected override getLayerZOffset(scale: RoomGeometryScaleType, direction: number, layerId: number): number {
+    protected override getLayerZOffset(
+        scale: RoomGeometryScaleType,
+        direction: number,
+        layerId: number,
+    ): number {
         return (
-            this.data?.getLayerZOffset(scale, this.getDirection(scale, layerId), layerId) ?? LayerData.DEFAULT_ZOFFSET
+            this.data?.getLayerZOffset(
+                scale,
+                this.getDirection(scale, layerId),
+                layerId,
+            ) ?? LayerData.DEFAULT_ZOFFSET
         );
     }
 
@@ -382,7 +471,10 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
         return this.data.getValidDirection(scale, this._headDirection);
     }
 
-    protected override getFrameNumber(scale: RoomGeometryScaleType, layerId: number): number {
+    protected override getFrameNumber(
+        scale: RoomGeometryScaleType,
+        layerId: number,
+    ): number {
         let index = this._animationStates.length - 1;
 
         while (index >= 0) {
@@ -403,11 +495,17 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
     private isHeadSprite(layerId: number): boolean {
         if (this._headSprites[layerId] === undefined) {
             const isHead =
-                this.data.getLayerTag(this._scale, DirectionData.USE_DEFAULT_DIRECTION, layerId) ===
-                PetVisualization.HEAD;
+                this.data.getLayerTag(
+                    this._scale,
+                    DirectionData.USE_DEFAULT_DIRECTION,
+                    layerId,
+                ) === PetVisualization.HEAD;
             const isHair =
-                this.data.getLayerTag(this._scale, DirectionData.USE_DEFAULT_DIRECTION, layerId) ===
-                PetVisualization.HAIR;
+                this.data.getLayerTag(
+                    this._scale,
+                    DirectionData.USE_DEFAULT_DIRECTION,
+                    layerId,
+                ) === PetVisualization.HAIR;
 
             if (isHead || isHair) this._headSprites[layerId] = true;
             else this._headSprites[layerId] = false;
@@ -418,10 +516,22 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
 
     private isNonHeadSprite(layerId: number): boolean {
         if (this._nonHeadSprites[layerId] === undefined) {
-            if (layerId < this.totalSprites - (1 + PetVisualization.ADDITIONAL_SPRITE_COUNT)) {
-                const tag = this.data.getLayerTag(this._scale, DirectionData.USE_DEFAULT_DIRECTION, layerId);
+            if (
+                layerId <
+                this.totalSprites - (1 + PetVisualization.ADDITIONAL_SPRITE_COUNT)
+            ) {
+                const tag = this.data.getLayerTag(
+                    this._scale,
+                    DirectionData.USE_DEFAULT_DIRECTION,
+                    layerId,
+                );
 
-                if (tag && tag.length > 0 && tag !== PetVisualization.HEAD && tag !== PetVisualization.HAIR) {
+                if (
+                    tag &&
+                    tag.length > 0 &&
+                    tag !== PetVisualization.HEAD &&
+                    tag !== PetVisualization.HAIR
+                ) {
                     this._nonHeadSprites[layerId] = true;
                 } else {
                     this._nonHeadSprites[layerId] = false;
@@ -437,8 +547,11 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
     private _parser3(layerId: number): boolean {
         if (this._saddleSprites[layerId] === undefined) {
             if (
-                this.data.getLayerTag(this._scale, DirectionData.USE_DEFAULT_DIRECTION, layerId) ===
-                PetVisualization.SADDLE
+                this.data.getLayerTag(
+                    this._scale,
+                    DirectionData.USE_DEFAULT_DIRECTION,
+                    layerId,
+                ) === PetVisualization.SADDLE
             ) {
                 this._saddleSprites[layerId] = true;
             } else {
@@ -449,7 +562,10 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
         return this._saddleSprites[layerId];
     }
 
-    public override getAsset(name: string, layerId: number = -1): IGraphicAsset | undefined {
+    public override getAsset(
+        name: string,
+        layerId: number = -1,
+    ): IGraphicAsset | undefined {
         const layerIndex = this._customLayerIds.indexOf(layerId);
         let paletteName = this._paletteName;
         let partId = -1;
@@ -467,7 +583,9 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
     }
 
     protected override getAdditionalLayerCount(): number {
-        return super.getAdditionalLayerCount() + PetVisualization.ADDITIONAL_SPRITE_COUNT;
+        return (
+            super.getAdditionalLayerCount() + PetVisualization.ADDITIONAL_SPRITE_COUNT
+        );
     }
 
     protected override setLayerCount(count: number): void {
@@ -476,7 +594,10 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
         this._headSprites = [];
     }
 
-    protected override getPostureForAsset(scale: RoomGeometryScaleType, name: string): string | undefined {
+    protected override getPostureForAsset(
+        scale: RoomGeometryScaleType,
+        name: string,
+    ): string | undefined {
         if (!name) return undefined;
 
         const parts = name.split('_');
@@ -502,7 +623,11 @@ export class PetVisualization extends FurnitureAnimatedVisualization {
 
             posture = this.data.animationToPosture(scale, parseInt(part) / 100, false);
 
-            if (!posture) posture = this.data.getGestureForAnimationId(scale, parseInt(part) / 100);
+            if (!posture)
+                posture = this.data.getGestureForAnimationId(
+                    scale,
+                    parseInt(part) / 100,
+                );
         }
 
         return posture;

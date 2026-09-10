@@ -42,7 +42,7 @@ describe('patched BindGroupSystem._hash pruning', () => {
         const system = makeSystem();
 
         // failures here mean the installed pixi.js lost the patch — see
-        // patches/pixi.js@8.20.1.patch and the CLAUDE.md upgrade procedure
+        // patches/pixi.js@8.20.1.patch
         expect(typeof system.postrender).toBe('function');
         expect(system.cacheStats).toEqual({ size: 0, pruned: 0 });
     });

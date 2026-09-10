@@ -1,4 +1,4 @@
-import { AvatarActionStateType } from "#api/avatar/enum";
+import { AvatarActionStateType } from '../../../avatar/enum/AvatarActionStateType';
 
 export interface IAssetAvatarActionType {
     id: number;

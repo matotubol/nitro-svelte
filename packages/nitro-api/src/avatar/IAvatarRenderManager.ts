@@ -13,8 +13,8 @@ import type { IAvatarStructure, IStructureData } from './structure';
 
 export interface IAvatarRenderManager {
     init(): void;
-    processFigureMap(data: IFigureMapLibrary[], assetUrl: string);
-    processEffectMap(data: IEffectMapLibrary[], assetUrl: string);
+    processFigureMap(data: IFigureMapLibrary[], assetUrl: string): void;
+    processEffectMap(data: IEffectMapLibrary[], assetUrl: string): void;
     createFigureContainer(figure: string): IAvatarFigureContainer;
     isFigureContainerReady(container: IAvatarFigureContainer): boolean;
     createAvatarImage(

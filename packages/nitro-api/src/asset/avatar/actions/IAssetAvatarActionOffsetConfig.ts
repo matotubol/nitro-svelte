@@ -1,4 +1,4 @@
-import { AvatarScaleType } from "#api/avatar/enum";
+import { AvatarScaleType } from '../../../avatar/enum/AvatarScaleType';
 
 export interface IAssetAvatarActionOffsetConfig {
     size: AvatarScaleType;

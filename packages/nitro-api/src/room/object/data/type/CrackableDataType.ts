@@ -1,4 +1,4 @@
-import type { IMessageDataWrapper } from '#api/communication';
+import type { IMessageDataWrapper } from '../../../../communication/IMessageDataWrapper';
 
 import type { IRoomObjectModel } from '../../IRoomObjectModel';
 import { RoomObjectVariableEnum } from '../../RoomObjectVariableEnum';
@@ -22,15 +22,24 @@ export class CrackableDataType extends ObjectDataBase implements IObjectData {
     public override initializeFromRoomObjectModel(model: IRoomObjectModel): void {
         super.initializeFromRoomObjectModel(model);
 
-        this._state = model.getValue<string>(RoomObjectVariableEnum.FurnitureCrackableState);
-        this._hits = model.getValue<number>(RoomObjectVariableEnum.FurnitureCrackableHits);
-        this._target = model.getValue<number>(RoomObjectVariableEnum.FurnitureCrackableTarget);
+        this._state = model.getValue<string>(
+            RoomObjectVariableEnum.FurnitureCrackableState,
+        );
+        this._hits = model.getValue<number>(
+            RoomObjectVariableEnum.FurnitureCrackableHits,
+        );
+        this._target = model.getValue<number>(
+            RoomObjectVariableEnum.FurnitureCrackableTarget,
+        );
     }
 
     public override writeRoomObjectModel(model: IRoomObjectModel): void {
         super.writeRoomObjectModel(model);
 
-        model.setValue(RoomObjectVariableEnum.FurnitureDataFormat, ObjectDataFlagsEnum.Crackable);
+        model.setValue(
+            RoomObjectVariableEnum.FurnitureDataFormat,
+            ObjectDataFlagsEnum.Crackable,
+        );
         model.setValue(RoomObjectVariableEnum.FurnitureCrackableState, this._state);
         model.setValue(RoomObjectVariableEnum.FurnitureCrackableHits, this._hits);
         model.setValue(RoomObjectVariableEnum.FurnitureCrackableTarget, this._target);

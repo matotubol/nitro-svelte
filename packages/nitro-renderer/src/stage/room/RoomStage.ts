@@ -16,7 +16,6 @@ import type {
 import {
     EventDispatcher,
     FurnitureUsagePolicyEnum,
-    GetConfigValue,
     GetObjectDataForFlags,
     LegacyDataType,
     NitroLogger,
@@ -67,12 +66,13 @@ import {
     RoomObjectUpdateMessage,
 } from '../../room/messages';
 import { RoomObject } from '../../room/object';
+import { PlaneKind } from '../../room/object/PlaneKind';
 import type { RoomMapData } from '../../room/object/RoomMapData';
-import { RoomPlaneData } from '../../room/object/RoomPlaneData';
 import { RoomPlaneParser } from '../../room/object/RoomPlaneParser';
 import { GetTickerTime } from '../../utils';
 import type { DynamicAssetCollection } from '../adapters/DynamicTextureRegistry';
 import { DynamicTextureRegistry } from '../adapters/DynamicTextureRegistry';
+import { getRendererConfig } from '../config/RendererConfig';
 import { IsoProjection, type IsoVec2, type IsoVec3 } from '../coords/IsoProjection';
 import { WallProtocol } from '../coords/WallProtocol';
 import { FrameClock } from '../frame/FrameClock';
@@ -88,7 +88,7 @@ import { setHitRef } from '../scene/HitRef';
 import { landscapeAnimationTime } from '../scene/LandscapeAnimation';
 import { ObjectNode } from '../scene/ObjectNode';
 import { PlaneMaterialAdapter } from '../scene/PlaneMaterialAdapter';
-import { PLANE_TYPE, PlaneNode, type PlaneType } from '../scene/PlaneNode';
+import { PlaneNode } from '../scene/PlaneNode';
 import { GpuPlaneRasterBackend, PlaneRasterizer } from '../scene/PlaneRasterizer';
 import { SceneRoot } from '../scene/SceneRoot';
 import { RoomCamera } from './RoomCamera';
@@ -221,7 +221,7 @@ class StageRoomEventHandler implements IRoomEventHandler {
     }
 }
 
-// public read surface over the object registry; react only ever sees handles
+// public read surface over the object registry; hosts only ever see handles
 export type RoomObjectApi = {
     get(
         category: RoomObjectCategoryEnum,
@@ -277,10 +277,10 @@ export class RoomStage {
     private _floorThickness = 1;
     private _wallThickness = 1;
     private _typeVisibility: Record<number, boolean> = {
-        [PLANE_TYPE.UNDEFINED]: false,
-        [PLANE_TYPE.FLOOR]: true,
-        [PLANE_TYPE.WALL]: true,
-        [PLANE_TYPE.LANDSCAPE]: true,
+        [PlaneKind.UNDEFINED]: false,
+        [PlaneKind.FLOOR]: true,
+        [PlaneKind.WALL]: true,
+        [PlaneKind.LANDSCAPE]: true,
     };
     private _bgColor = 0xffffff;
     private _bgColorOnly = true;
@@ -376,7 +376,9 @@ export class RoomStage {
         this.objects = {
             get: (category, objectId) => this._registry.get(category, objectId)?.handle,
             all: () => [...this._registry.all()].map(entry => entry.handle),
-            categoryForObject: object => this._registry.categoryForObject(object) ?? RoomObjectCategoryEnum.Minimum,
+            categoryForObject: object =>
+                this._registry.categoryForObject(object) ??
+                RoomObjectCategoryEnum.Minimum,
         };
 
         // content-ready swaps buffer through the room's own dispatcher
@@ -449,7 +451,7 @@ export class RoomStage {
         return this._eventHandler;
     }
 
-    // react policy gates drag behavior (isPlayingGame / isDecorating) through this
+    // host policy gates drag behavior (isPlayingGame / isDecorating) through this
     public get pointer(): Picker {
         return this._picker;
     }
@@ -782,7 +784,7 @@ export class RoomStage {
         object.setLogic(logic);
         logic.initialize(mapData);
 
-        // legacy applyRoomMap camera bounds; the react camera reads them off the handle
+        // legacy applyRoomMap camera bounds; the host camera reads them off the handle
         object.model.setValue(RoomObjectVariableEnum.RoomMinX, mapData.dimensions.minX);
         object.model.setValue(RoomObjectVariableEnum.RoomMaxX, mapData.dimensions.maxX);
         object.model.setValue(RoomObjectVariableEnum.RoomMinY, mapData.dimensions.minY);
@@ -822,7 +824,7 @@ export class RoomStage {
             RoomObjectCategoryEnum.Cursor,
         );
 
-        if (GetConfigValue<boolean>('renderer.avatarArrowEnabled') ?? false) {
+        if (getRendererConfig<boolean>('renderer.avatarArrowEnabled') ?? false) {
             this.createRoomObjectAndInitialize(
                 RoomSpecialIds.ARROW,
                 ARROW_OBJECT_TYPE,
@@ -863,9 +865,9 @@ export class RoomStage {
         wallsVisible: boolean,
         floorVisible: boolean = true,
     ): void {
-        this._typeVisibility[PLANE_TYPE.WALL] = wallsVisible;
-        this._typeVisibility[PLANE_TYPE.LANDSCAPE] = wallsVisible;
-        this._typeVisibility[PLANE_TYPE.FLOOR] = floorVisible;
+        this._typeVisibility[PlaneKind.WALL] = wallsVisible;
+        this._typeVisibility[PlaneKind.LANDSCAPE] = wallsVisible;
+        this._typeVisibility[PlaneKind.FLOOR] = floorVisible;
 
         this.applySpriteStates();
     }
@@ -2259,9 +2261,9 @@ export class RoomStage {
         if (index !== -1) hooks.splice(index, 1);
     }
 
-    private planeIdForType(type: PlaneType): string {
-        if (type === PLANE_TYPE.FLOOR) return this._floorType;
-        if (type === PLANE_TYPE.WALL) return this._wallType;
+    private planeIdForType(type: PlaneKind): string {
+        if (type === PlaneKind.FLOOR) return this._floorType;
+        if (type === PlaneKind.WALL) return this._wallType;
 
         return this._landscapeType;
     }
@@ -2271,7 +2273,7 @@ export class RoomStage {
     private planeExternals(node: PlaneNode, scale: number): string {
         const material = this._adapter.getMaterial(node.id, node.type, scale);
         const animation =
-            node.type === PLANE_TYPE.LANDSCAPE &&
+            node.type === PlaneKind.LANDSCAPE &&
             this._adapter.isLandscapeAnimated(node.id, scale)
                 ? this.landscapeTime
                 : 0;
@@ -2385,7 +2387,7 @@ export class RoomStage {
 
             let plane: PlaneNode | undefined = undefined;
 
-            if (planeType === RoomPlaneData.PLANE_FLOOR) {
+            if (planeType === PlaneKind.FLOOR) {
                 // world-grid texture anchor: the FULL -(minCorner + 0.5), not just its
                 // fractional part — the raster wraps it by the texture's real period, so
                 // patterns spanning 2+ tiles stay world-aligned on quarter-tile stair
@@ -2395,7 +2397,7 @@ export class RoomStage {
                 const textureOffsetY = -(location.y + rightSide.y + 0.5);
 
                 plane = new PlaneNode(
-                    PLANE_TYPE.FLOOR,
+                    PlaneKind.FLOOR,
                     location,
                     leftSide,
                     rightSide,
@@ -2410,9 +2412,9 @@ export class RoomStage {
                         : cross.x !== 0
                           ? FLOOR_COLOR_RIGHT
                           : FLOOR_COLOR_LEFT;
-            } else if (planeType === RoomPlaneData.PLANE_WALL) {
+            } else if (planeType === PlaneKind.WALL) {
                 plane = new PlaneNode(
-                    PLANE_TYPE.WALL,
+                    PlaneKind.WALL,
                     location,
                     leftSide,
                     rightSide,
@@ -2427,9 +2429,9 @@ export class RoomStage {
                           : cross.y === 0
                             ? WALL_COLOR_SIDE
                             : WALL_COLOR_BOTTOM;
-            } else if (planeType === RoomPlaneData.PLANE_LANDSCAPE) {
+            } else if (planeType === PlaneKind.LANDSCAPE) {
                 plane = new PlaneNode(
-                    PLANE_TYPE.LANDSCAPE,
+                    PlaneKind.LANDSCAPE,
                     location,
                     leftSide,
                     rightSide,
@@ -2558,17 +2560,14 @@ export class RoomStage {
 
             plane.resetBitmapMasks();
 
-            if (plane.type === PLANE_TYPE.LANDSCAPE) landscapeIndexes.push(i);
+            if (plane.type === PlaneKind.LANDSCAPE) landscapeIndexes.push(i);
         }
 
         for (const mask of masks) {
             for (let i = 0; i < this._planes.length; i++) {
                 const plane = this._planes[i];
 
-                if (
-                    plane.type !== PLANE_TYPE.WALL &&
-                    plane.type !== PLANE_TYPE.LANDSCAPE
-                )
+                if (plane.type !== PlaneKind.WALL && plane.type !== PlaneKind.LANDSCAPE)
                     continue;
 
                 const dif = new Vector3d(
@@ -2599,11 +2598,11 @@ export class RoomStage {
                 );
 
                 if (
-                    plane.type === PLANE_TYPE.WALL ||
-                    (plane.type === PLANE_TYPE.LANDSCAPE && mask.category === 'hole')
+                    plane.type === PlaneKind.WALL ||
+                    (plane.type === PlaneKind.LANDSCAPE && mask.category === 'hole')
                 ) {
                     plane.addBitmapMask(mask.type, leftSideLoc, rightSideLoc);
-                } else if (plane.type === PLANE_TYPE.LANDSCAPE) {
+                } else if (plane.type === PlaneKind.LANDSCAPE) {
                     plane.canBeVisible = true;
 
                     visibleLandscapes.push(i);
@@ -2637,13 +2636,13 @@ export class RoomStage {
 
             let depth =
                 plane.relativeDepth +
-                (plane.type === PLANE_TYPE.FLOOR
+                (plane.type === PlaneKind.FLOOR
                     ? FLOOR_RELATIVE_DEPTH
                     : WALL_RELATIVE_DEPTH) +
                 index / 1000;
 
             if (
-                plane.type !== PLANE_TYPE.FLOOR &&
+                plane.type !== PlaneKind.FLOOR &&
                 (plane.leftSideLength < 1 || plane.rightSideLength < 1)
             ) {
                 depth = depth + ROOM_DEPTH_OFFSET * 0.5;
@@ -2672,7 +2671,7 @@ export class RoomStage {
                 plane.canBeVisible &&
                 this._typeVisibility[plane.type];
 
-            if (plane.type !== PLANE_TYPE.LANDSCAPE && this._bgColorOnly) {
+            if (plane.type !== PlaneKind.LANDSCAPE && this._bgColorOnly) {
                 const r = ((plane.shadeColor & 0xff) * red) / 0xff;
                 const g = (((plane.shadeColor >> 8) & 0xff) * green) / 0xff;
                 const b = (((plane.shadeColor >> 16) & 0xff) * blue) / 0xff;
@@ -2689,8 +2688,7 @@ export class RoomStage {
         let length = 0;
 
         for (let index = 0; index < this._planeParser.planeCount; index++) {
-            if (this._planeParser.getPlaneType(index) !== RoomPlaneData.PLANE_LANDSCAPE)
-                continue;
+            if (this._planeParser.getPlaneType(index) !== PlaneKind.LANDSCAPE) continue;
 
             const vector = this._planeParser.getPlaneLeftSide(index);
 
@@ -2704,8 +2702,7 @@ export class RoomStage {
         let length = 0;
 
         for (let index = 0; index < this._planeParser.planeCount; index++) {
-            if (this._planeParser.getPlaneType(index) !== RoomPlaneData.PLANE_LANDSCAPE)
-                continue;
+            if (this._planeParser.getPlaneType(index) !== PlaneKind.LANDSCAPE) continue;
 
             const vector = this._planeParser.getPlaneRightSide(index);
 

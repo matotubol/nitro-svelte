@@ -6,7 +6,6 @@ import {
     type IRoomObjectSprite,
     type IRoomObjectSpriteVisualization,
     RoomGeometryScaleType,
-    type RoomObjectSpriteData,
 } from '@nitrodevco/nitro-api';
 import { Point, Rectangle } from 'pixi.js';
 
@@ -32,11 +31,16 @@ export class RoomObjectSpriteVisualization implements IRoomObjectSpriteVisualiza
         this._spriteVersion++;
     };
 
-    public initialize(data: IObjectVisualizationData): boolean {
+    public initialize(_data: IObjectVisualizationData): boolean {
         return false;
     }
 
-    public update(geometry: IRoomGeometry, time: number, update: boolean, skipUpdate: boolean): void {
+    public update(
+        _geometry: IRoomGeometry,
+        _time: number,
+        _update: boolean,
+        _skipUpdate: boolean,
+    ): void {
         return;
     }
 
@@ -59,10 +63,6 @@ export class RoomObjectSpriteVisualization implements IRoomObjectSpriteVisualiza
 
     public getSprite(index: number): IRoomObjectSprite | undefined {
         return this._sprites[index];
-    }
-
-    public getSpriteList(): RoomObjectSpriteData[] {
-        return [];
     }
 
     public createSprite(): IRoomObjectSprite {
@@ -115,8 +115,12 @@ export class RoomObjectSpriteVisualization implements IRoomObjectSpriteVisualiza
             const sprite = this.getSprite(iterator);
 
             if (sprite && sprite.texture && sprite.visible) {
-                const offsetX = sprite.flipH ? -sprite.width + sprite.offsetX : sprite.offsetX;
-                const offsetY = sprite.flipV ? -sprite.height + sprite.offsetY : sprite.offsetY;
+                const offsetX = sprite.flipH
+                    ? -sprite.width + sprite.offsetX
+                    : sprite.offsetX;
+                const offsetY = sprite.flipV
+                    ? -sprite.height + sprite.offsetY
+                    : sprite.offsetY;
                 const point = new Point(offsetX, offsetY);
 
                 if (iterator === 0) {

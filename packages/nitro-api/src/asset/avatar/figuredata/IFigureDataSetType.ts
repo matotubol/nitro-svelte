@@ -1,4 +1,4 @@
-import { AvatarFigurePartType } from '#api/avatar/enum';
+import { AvatarFigurePartType } from '../../../avatar/enum/AvatarFigurePartType';
 import type { IFigureDataSet } from './IFigureDataSet';
 
 export interface IFigureDataSetType {

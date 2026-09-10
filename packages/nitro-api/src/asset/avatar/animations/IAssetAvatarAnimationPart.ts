@@ -1,5 +1,5 @@
-import { AvatarFigurePartType } from "#api/avatar";
-import { IAssetAvatarAnimationFrame } from "./IAssetAvatarAnimationFrame";
+import { AvatarFigurePartType } from '../../../avatar/enum/AvatarFigurePartType';
+import { IAssetAvatarAnimationFrame } from './IAssetAvatarAnimationFrame';
 
 export interface IAssetAvatarAnimationPart {
     setType: AvatarFigurePartType;

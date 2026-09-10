@@ -10,6 +10,7 @@ import {
     GetNitroStage,
     GetRoomContentLoader,
     RoomContentLoader,
+    setRendererConfig,
 } from '@nitrodevco/nitro-renderer';
 
 import { config } from '#base/runtime/config/config.state.svelte';
@@ -38,8 +39,8 @@ const fetchJson = async <T>(
 
 /*
  * Fetches and merges the config JSON(s), overlays window.NitroConfig and URL
- * query params, then publishes to BOTH consumers: window.NitroParsedConfig
- * (read by the engine via GetConfigValue) and config (reactive UI).
+ * query params, then publishes to BOTH consumers: the renderer (through its
+ * setRendererConfig sink) and config (reactive UI).
  */
 export const loadConfig = async (): Promise<void> => {
     if (!window.NitroConfig) throw new Error('NitroConfig is not defined!');
@@ -65,7 +66,7 @@ export const loadConfig = async (): Promise<void> => {
 
     urlParams.forEach((value, key) => (merged[key] = value));
 
-    window.NitroParsedConfig = { ...merged };
+    setRendererConfig(merged);
 
     config.set(merged);
 
@@ -211,8 +212,8 @@ export const loadAvatarAssets = async (signal?: AbortSignal): Promise<boolean> =
 
 /*
  * Boots the stage core and downloads the base room content. Config must be
- * loaded first — stage init reads renderer.debug.hud / fps.limit through
- * window.NitroParsedConfig.
+ * loaded first — stage init reads renderer.debug.hud / fps.limit from the
+ * config loadConfig handed the renderer.
  */
 export const initEngine = async (
     width: number,

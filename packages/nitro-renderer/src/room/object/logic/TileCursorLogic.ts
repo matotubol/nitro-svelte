@@ -12,7 +12,7 @@ export class TileCursorLogic extends RoomObjectLogicBase {
     private _lastEventId: number = -1;
     private _isHidden: boolean = false;
 
-    public override initialize(data: IAssetData): void {
+    public override initialize(_data: IAssetData): void {
         this.object.model.setValue(RoomObjectVariableEnum.FurnitureAlphaMultiplier, 1);
 
         this.object.setState(TileCursorLogic.CURSOR_HIDDEN_STATE, 0);
@@ -24,10 +24,15 @@ export class TileCursorLogic extends RoomObjectLogicBase {
         } else if (!message.visible) {
             this.object.setState(TileCursorLogic.CURSOR_HIDDEN_STATE, 0);
         } else {
-            this.object.model.setValue(RoomObjectVariableEnum.TileCursorHeight, message.height);
+            this.object.model.setValue(
+                RoomObjectVariableEnum.TileCursorHeight,
+                message.height,
+            );
 
             this.object.setState(
-                message.height > 0.8 ? TileCursorLogic.CURSOR_HEIGHT_STATE : TileCursorLogic.CURSOR_VISIBLE_STATE,
+                message.height > 0.8
+                    ? TileCursorLogic.CURSOR_HEIGHT_STATE
+                    : TileCursorLogic.CURSOR_VISIBLE_STATE,
             );
         }
 

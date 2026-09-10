@@ -1,0 +1,9 @@
+# CONTRIBUTION.md, Code style and checks: "Prettier owns formatting: ... and LF".
+# Without this, core.autocrlf=true checkouts hand prettier CRLF files and every
+# `prettier --check` reports the whole tree, so the rule can never be enforced.
+* text=auto eol=lf
+
+bun.lock -text
+*.png binary
+*.zip binary
+*.swf binary

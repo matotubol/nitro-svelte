@@ -1,5 +1,4 @@
 import {
-    GetConfigValue,
     type IAssetData,
     type IAssetManager,
     type IGraphicAsset,
@@ -10,6 +9,7 @@ import type { Texture } from 'pixi.js';
 import { Spritesheet } from 'pixi.js';
 import { GifSource } from 'pixi.js/gif';
 
+import { getRendererConfig } from '../stage/config/RendererConfig';
 import { TextureUtils } from '../utils/TextureUtils';
 import { GraphicAssetCollection } from './GraphicAssetCollection';
 import { mergeAtlasDocuments, parseNitroAtlasManifest } from './NitroAtlasManifest';
@@ -313,16 +313,11 @@ export class AssetManager implements IAssetManager {
     private ensureSweeper(): void {
         if (this._sweepTimer !== null || typeof setInterval === 'undefined') return;
 
-        try {
-            const configured = GetConfigValue<number>(
-                'renderer.asset.cacheBudgetBytes',
-            );
+        // unset in headless hosts (imager, tests), where the default stands
+        const configured = getRendererConfig<number>('renderer.asset.cacheBudgetBytes');
 
-            if (Number.isFinite(configured) && (configured as number) > 0)
-                this._budgetBytes = configured as number;
-        } catch {
-            // headless callers (imager) have no config surface; the default stands
-        }
+        if (configured !== undefined && Number.isFinite(configured) && configured > 0)
+            this._budgetBytes = configured;
 
         this._sweepTimer = setInterval(
             () => this.evictColdCollections(),
@@ -362,7 +357,8 @@ export class AssetManager implements IAssetManager {
         if (collectionName && this.getCollection(collectionName)) return true;
 
         const promise = this.downloadAssetInternal(url).finally(() =>
-            this._downloadPromises.delete(url),);
+            this._downloadPromises.delete(url),
+        );
 
         this._downloadPromises.set(url, promise);
 
@@ -394,7 +390,8 @@ export class AssetManager implements IAssetManager {
                         loading = this.processAtlasManifest(manifest, url).finally(() =>
                             this._libraryPromises.delete(
                                 manifest.collection ?? manifest.library,
-                            ),);
+                            ),
+                        );
                         this._libraryPromises.set(
                             manifest.collection ?? manifest.library,
                             loading,

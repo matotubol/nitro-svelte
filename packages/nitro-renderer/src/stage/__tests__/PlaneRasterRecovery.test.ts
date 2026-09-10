@@ -1,35 +1,27 @@
 import type { Ticker } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 
+import { PlaneKind } from '../../room/object/PlaneKind';
 import { FrameDriver } from '../frame/FrameDriver';
 import { GpuService } from '../gpu/GpuService';
-import { PLANE_TYPE, type PlaneNode } from '../scene/PlaneNode';
 import { RoomStage } from '../room/RoomStage';
-
-// GetConfigValue reads window.NitroParsedConfig; node tests stub it empty
-(globalThis as unknown as { window: { NitroParsedConfig: Record<string, unknown> } }).window ??= { NitroParsedConfig: {} };
+import type { PlaneNode } from '../scene/PlaneNode';
 
 const FAKE_TICKER = {} as Ticker;
 
 // classic left-door model: door notch at (1,2), dir 90
-const MODEL = [
-    'xxxxxx',
-    'xx0000',
-    'x00000',
-    'xx0000',
-    'xx0000',
-    'xxxxxx',
-].join('\r');
+const MODEL = ['xxxxxx', 'xx0000', 'x00000', 'xx0000', 'xx0000', 'xxxxxx'].join('\r');
 
 const makeStage = () => {
     const gpu = new GpuService();
-    const driver = new FrameDriver(gpu, () => { }, 32);
-    const stage = new RoomStage(1, { gpu, driver, unregister: () => { } });
+    const driver = new FrameDriver(gpu, () => {}, 32);
+    const stage = new RoomStage(1, { gpu, driver, unregister: () => {} });
 
     return { stage, driver };
 };
 
-const planesOf = (stage: RoomStage): PlaneNode[] => (stage as unknown as { _planes: PlaneNode[] })._planes;
+const planesOf = (stage: RoomStage): PlaneNode[] =>
+    (stage as unknown as { _planes: PlaneNode[] })._planes;
 
 describe('plane raster recovery (room-entry seal regression)', () => {
     it('a raster pass that cannot draw must not seal planes clean and blank', () => {
@@ -37,7 +29,9 @@ describe('plane raster recovery (room-entry seal regression)', () => {
 
         stage.parseFloorPlan(MODEL, -1);
 
-        const visible = planesOf(stage).filter(plane => plane.projectionVisible && plane.canBeVisible);
+        const visible = planesOf(stage).filter(
+            plane => plane.projectionVisible && plane.canBeVisible,
+        );
 
         expect(visible.length).toBeGreaterThan(0);
 
@@ -66,7 +60,7 @@ describe('plane raster recovery (room-entry seal regression)', () => {
         stage.parseFloorPlan(MODEL, -1);
 
         for (const plane of planesOf(stage)) {
-            if ((plane.type !== PLANE_TYPE.WALL) || !plane.projectionVisible) continue;
+            if (plane.type !== PlaneKind.WALL || !plane.projectionVisible) continue;
 
             const a = plane.cornerD.x - plane.cornerC.x;
             const b = plane.cornerD.y - plane.cornerC.y;
@@ -74,8 +68,10 @@ describe('plane raster recovery (room-entry seal regression)', () => {
             const d = plane.cornerB.y - plane.cornerC.y;
 
             // a wall with real extents must never collapse to a sliver on either axis
-            if (plane.width > 4) expect(Math.abs(c) + Math.abs(d)).toBeGreaterThanOrEqual(2);
-            if (plane.height > 4) expect(Math.abs(a) + Math.abs(b)).toBeGreaterThanOrEqual(2);
+            if (plane.width > 4)
+                expect(Math.abs(c) + Math.abs(d)).toBeGreaterThanOrEqual(2);
+            if (plane.height > 4)
+                expect(Math.abs(a) + Math.abs(b)).toBeGreaterThanOrEqual(2);
 
             expect(plane.width).toBeGreaterThan(0);
             expect(plane.height).toBeGreaterThan(0);

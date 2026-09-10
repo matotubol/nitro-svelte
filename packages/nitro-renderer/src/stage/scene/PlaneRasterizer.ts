@@ -1,6 +1,7 @@
 import type { IMaskEntry } from '@nitrodevco/nitro-api';
 import { Container, Graphics, Matrix, Sprite, Texture, TilingSprite } from 'pixi.js';
 
+import { PlaneKind } from '../../room/object/PlaneKind';
 import { SubmitTally } from '../../utils/SubmitTally';
 import { IsoProjection, type IsoVec3 } from '../coords/IsoProjection';
 import type { RasterQueue } from '../frame/RasterQueue';
@@ -8,7 +9,7 @@ import type { GpuService } from '../gpu/GpuService';
 import type { TextureLease } from '../gpu/TextureLease';
 import { landscapeItemPosition } from './LandscapeAnimation';
 import type { PlaneMaterialAdapter } from './PlaneMaterialAdapter';
-import { PLANE_TYPE, type PlaneNode } from './PlaneNode';
+import type { PlaneNode } from './PlaneNode';
 
 export type PlaneRasterBackend = {
     // false = nothing was drawn (no renderer/device); the plane keeps its old signature
@@ -132,7 +133,7 @@ export class GpuPlaneRasterBackend implements PlaneRasterBackend {
         let tileY = 0;
 
         switch (node.type) {
-            case PLANE_TYPE.FLOOR: {
+            case PlaneKind.FLOOR: {
                 const origin = projection.getScreenPosition(0, 0, 0, this._p0);
                 const pixelsPerUnit = Math.abs(
                     origin.x - projection.getScreenPosition(1, 0, 0, this._p3).x,
@@ -154,7 +155,7 @@ export class GpuPlaneRasterBackend implements PlaneRasterBackend {
                 break;
             }
 
-            case PLANE_TYPE.WALL: {
+            case PlaneKind.WALL: {
                 const origin = projection.getScreenPosition(0, 0, 0, this._p0);
                 const yEnd = projection.getScreenPosition(0, 0, height, this._p1);
                 const xEnd = projection.getScreenPosition(0, width, 0, this._p2);
@@ -167,7 +168,7 @@ export class GpuPlaneRasterBackend implements PlaneRasterBackend {
                 break;
             }
 
-            case PLANE_TYPE.LANDSCAPE: {
+            case PlaneKind.LANDSCAPE: {
                 const origin = projection.getScreenPosition(0, 0, 0, this._p0);
                 const yEnd = projection.getScreenPosition(0, 0, 1, this._p1);
                 const xEnd = projection.getScreenPosition(0, 1, 0, this._p2);
@@ -201,7 +202,7 @@ export class GpuPlaneRasterBackend implements PlaneRasterBackend {
             });
 
             container.addChild(planeSprite);
-            if (node.type === PLANE_TYPE.LANDSCAPE) {
+            if (node.type === PlaneKind.LANDSCAPE) {
                 const clip = new Graphics().rect(0, 0, width, height).fill(0xffffff);
                 container.addChild(clip);
                 container.mask = clip;
@@ -428,7 +429,7 @@ export class GpuPlaneRasterBackend implements PlaneRasterBackend {
         let c = node.cornerB.x - node.cornerC.x;
         let d = node.cornerB.y - node.cornerC.y;
 
-        if (node.type === PLANE_TYPE.WALL || node.type === PLANE_TYPE.LANDSCAPE) {
+        if (node.type === PlaneKind.WALL || node.type === PlaneKind.LANDSCAPE) {
             if (Math.abs(c - width) <= 1) c = width;
             if (Math.abs(d - width) <= 1) d = width;
             if (Math.abs(a - height) <= 1) a = height;

@@ -1,4 +1,9 @@
-﻿import { type IGraphicAsset, type IVector3D, RoomGeometryScaleType, Vector3d } from '@nitrodevco/nitro-api';
+﻿import {
+    type IGraphicAsset,
+    type IVector3D,
+    RoomGeometryScaleType,
+    Vector3d,
+} from '@nitrodevco/nitro-api';
 
 import type { ParticleSystemParticle } from '../data';
 import { FurnitureParticleSystemParticle } from './FurnitureParticleSystemParticle';
@@ -75,10 +80,22 @@ export class FurnitureParticleSystemEmitter extends FurnitureParticleSystemParti
         this._emittedParticles = 0;
         this._hasIgnited = false;
 
-        this.init(0, 0, 0, this._emitterDirection, this._force, this._timeStep, this._fuseTime, true);
+        this.init(
+            0,
+            0,
+            0,
+            this._emitterDirection,
+            this._force,
+            this._timeStep,
+            this._fuseTime,
+            true,
+        );
     }
 
-    public copyStateFrom(emitter: FurnitureParticleSystemEmitter, scale: RoomGeometryScaleType): void {
+    public copyStateFrom(
+        emitter: FurnitureParticleSystemEmitter,
+        scale: RoomGeometryScaleType,
+    ): void {
         super.copy(emitter, scale);
 
         this._force = emitter._force;
@@ -93,7 +110,12 @@ export class FurnitureParticleSystemEmitter extends FurnitureParticleSystemParti
         this._hasIgnited = emitter._hasIgnited;
     }
 
-    public configureParticle(lifeTIme: number, isEmitter: boolean, frames: IGraphicAsset[], fade: boolean): void {
+    public configureParticle(
+        lifeTIme: number,
+        isEmitter: boolean,
+        frames: IGraphicAsset[],
+        fade: boolean,
+    ): void {
         const particle: ParticleSystemParticle = {};
 
         particle.lifeTime = lifeTIme;
@@ -112,7 +134,10 @@ export class FurnitureParticleSystemEmitter extends FurnitureParticleSystemParti
         }
     }
 
-    private releaseParticles(particle: FurnitureParticleSystemParticle, direction: IVector3D): void {
+    private releaseParticles(
+        particle: FurnitureParticleSystemParticle,
+        direction: IVector3D,
+    ): void {
         if (!direction) direction = new Vector3d();
 
         const newDirection = new Vector3d();
@@ -123,19 +148,33 @@ export class FurnitureParticleSystemEmitter extends FurnitureParticleSystemParti
         while (i < this._particlesPerFrame) {
             switch (this._explosionShape) {
                 case FurnitureParticleSystemEmitter.CONE:
-                    newDirection.x = this.randomBoolean(0.5) ? Math.random() : -Math.random();
+                    newDirection.x = this.randomBoolean(0.5)
+                        ? Math.random()
+                        : -Math.random();
                     newDirection.y = -(Math.random() + 1);
-                    newDirection.z = this.randomBoolean(0.5) ? Math.random() : -Math.random();
+                    newDirection.z = this.randomBoolean(0.5)
+                        ? Math.random()
+                        : -Math.random();
                     break;
                 case FurnitureParticleSystemEmitter.PLANE:
-                    newDirection.x = this.randomBoolean(0.5) ? Math.random() : -Math.random();
+                    newDirection.x = this.randomBoolean(0.5)
+                        ? Math.random()
+                        : -Math.random();
                     newDirection.y = 0;
-                    newDirection.z = this.randomBoolean(0.5) ? Math.random() : -Math.random();
+                    newDirection.z = this.randomBoolean(0.5)
+                        ? Math.random()
+                        : -Math.random();
                     break;
                 case FurnitureParticleSystemEmitter.SPHERE:
-                    newDirection.x = this.randomBoolean(0.5) ? Math.random() : -Math.random();
-                    newDirection.y = this.randomBoolean(0.5) ? Math.random() : -Math.random();
-                    newDirection.z = this.randomBoolean(0.5) ? Math.random() : -Math.random();
+                    newDirection.x = this.randomBoolean(0.5)
+                        ? Math.random()
+                        : -Math.random();
+                    newDirection.y = this.randomBoolean(0.5)
+                        ? Math.random()
+                        : -Math.random();
+                    newDirection.z = this.randomBoolean(0.5)
+                        ? Math.random()
+                        : -Math.random();
                     break;
             }
 
@@ -149,7 +188,9 @@ export class FurnitureParticleSystemEmitter extends FurnitureParticleSystemParti
             let frames: IGraphicAsset[] = [];
 
             if (randomParticle !== undefined) {
-                lifeTime = Math.floor(Math.random() * (randomParticle.lifeTime ?? 0) + 10);
+                lifeTime = Math.floor(
+                    Math.random() * (randomParticle.lifeTime ?? 0) + 10,
+                );
                 isEmitter = randomParticle.isEmitter ?? false;
                 frames = randomParticle.frames ?? [];
                 fade = randomParticle.fade ?? false;
@@ -188,11 +229,13 @@ export class FurnitureParticleSystemEmitter extends FurnitureParticleSystemParti
     public override update(): void {
         super.update();
 
-        this.accumulateForces();
         this.verlet();
-        this.satisfyConstraints();
 
-        if (!this.isAlive && this._emittedParticles < this._maxNumberOfParticles && this.age % this._burstPulse === 0)
+        if (
+            !this.isAlive &&
+            this._emittedParticles < this._maxNumberOfParticles &&
+            this.age % this._burstPulse === 0
+        )
             this.releaseParticles(this, this.direction);
     }
 
@@ -202,12 +245,14 @@ export class FurnitureParticleSystemEmitter extends FurnitureParticleSystemParti
             const y = this.y;
             const z = this.z;
 
-            this.x = (2 - this._airFriction) * this.x - (1 - this._airFriction) * this.lastX;
+            this.x =
+                (2 - this._airFriction) * this.x - (1 - this._airFriction) * this.lastX;
             this.y =
                 (2 - this._airFriction) * this.y -
                 (1 - this._airFriction) * this.lastY +
                 this._gravity * this._timeStep * this._timeStep;
-            this.z = (2 - this._airFriction) * this.z - (1 - this._airFriction) * this.lastZ;
+            this.z =
+                (2 - this._airFriction) * this.z - (1 - this._airFriction) * this.lastZ;
             this.lastX = x;
             this.lastY = y;
             this.lastZ = z;
@@ -221,12 +266,16 @@ export class FurnitureParticleSystemEmitter extends FurnitureParticleSystemParti
             const x = particle.x;
             const y = particle.y;
             const z = particle.z;
-            particle.x = (2 - this._airFriction) * particle.x - (1 - this._airFriction) * particle.lastX;
+            particle.x =
+                (2 - this._airFriction) * particle.x -
+                (1 - this._airFriction) * particle.lastX;
             particle.y =
                 (2 - this._airFriction) * particle.y -
                 (1 - this._airFriction) * particle.lastY +
                 this._gravity * this._timeStep * this._timeStep;
-            particle.z = (2 - this._airFriction) * particle.z - (1 - this._airFriction) * particle.lastZ;
+            particle.z =
+                (2 - this._airFriction) * particle.z -
+                (1 - this._airFriction) * particle.lastZ;
             particle.lastX = x;
             particle.lastY = y;
             particle.lastZ = z;
@@ -242,14 +291,6 @@ export class FurnitureParticleSystemEmitter extends FurnitureParticleSystemParti
             this._particles.splice(this._particles.indexOf(particle), 1);
 
             particle.dispose();
-        }
-    }
-
-    private satisfyConstraints(): void { }
-
-    private accumulateForces(): void {
-        for (const k of this._particles) {
-            //
         }
     }
 

@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { PlaneKind } from '../../room/object/PlaneKind';
 import { RasterQueue } from '../frame/RasterQueue';
-import { PLANE_TYPE, PlaneNode } from '../scene/PlaneNode';
+import { PlaneNode } from '../scene/PlaneNode';
 import { PlaneRasterizer } from '../scene/PlaneRasterizer';
 
 // no GPU here: the backend is a recorder, textures never leave Texture.EMPTY
 const makePlane = (): PlaneNode => {
     const node = new PlaneNode(
-        PLANE_TYPE.WALL,
+        PlaneKind.WALL,
         { x: 1, y: 0, z: 0 },
         { x: 0, y: 0, z: 3.6 },
         { x: 0, y: 8, z: 0 },

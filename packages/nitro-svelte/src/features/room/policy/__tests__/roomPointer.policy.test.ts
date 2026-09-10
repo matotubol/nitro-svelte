@@ -1,6 +1,6 @@
 import type { IRoomSpriteMouseEvent } from '@nitrodevco/nitro-api';
+import { MouseEventType } from '@nitrodevco/nitro-renderer';
 import {
-    MouseEventType,
     RoomControllerLevelEnum,
     RoomObjectCategoryEnum,
     RoomObjectFurnitureActionEvent,

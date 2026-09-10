@@ -4,12 +4,6 @@ import { RoomPlaneMaskData } from './RoomPlaneMaskData';
 
 // One emitted plane: location plus the two side vectors spanning it, with derived normals.
 export class RoomPlaneData {
-    public static PLANE_UNDEFINED: number = 0;
-    public static PLANE_FLOOR: number = 1;
-    public static PLANE_WALL: number = 2;
-    public static PLANE_LANDSCAPE: number = 3;
-    public static PLANE_BILLBOARD: number = 4;
-
     private _type: number;
     private _loc: Vector3d = new Vector3d();
     private _leftSide: Vector3d = new Vector3d();
@@ -33,7 +27,9 @@ export class RoomPlaneData {
 
         if (leftSideLoc && rightSideLoc) {
             this._normal = Vector3d.crossProduct(leftSideLoc, rightSideLoc);
-            this._normalDirection = RoomPlaneData.calculateNormalDirection(this._normal);
+            this._normalDirection = RoomPlaneData.calculateNormalDirection(
+                this._normal,
+            );
         }
 
         if (secondaryNormals) {
@@ -110,13 +106,26 @@ export class RoomPlaneData {
     public getSecondaryNormal(index: number): IVector3D {
         const loc = new Vector3d();
 
-        if (index >= 0 && index < this.secondaryNormalCount) loc.assign(this._secondaryNormals[index]);
+        if (index >= 0 && index < this.secondaryNormalCount)
+            loc.assign(this._secondaryNormals[index]);
 
         return loc;
     }
 
-    public addMask(leftSideLoc: number, rightSideLoc: number, leftSideLength: number, rightSideLength: number): void {
-        this._masks.push(new RoomPlaneMaskData(leftSideLoc, rightSideLoc, leftSideLength, rightSideLength));
+    public addMask(
+        leftSideLoc: number,
+        rightSideLoc: number,
+        leftSideLength: number,
+        rightSideLength: number,
+    ): void {
+        this._masks.push(
+            new RoomPlaneMaskData(
+                leftSideLoc,
+                rightSideLoc,
+                leftSideLength,
+                rightSideLength,
+            ),
+        );
     }
 
     private getMask(k: number): RoomPlaneMaskData | undefined {

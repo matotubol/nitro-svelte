@@ -1,4 +1,4 @@
-import type { IPetCustomPart } from '#api/session';
+import type { IPetCustomPart } from '../../session/pet/IPetCustomPart';
 
 export interface IPetFigureData {
     readonly typeId: number;

@@ -94,7 +94,7 @@ describe('patched getTextureBatchBindGroup (TextureBatchGroupCache)', () => {
 
     it('drift pin: the control surface exists on the installed pixi module', () => {
         // undefined here means the installed pixi.js lost the patch — see
-        // patches/pixi.js@8.20.1.patch and the CLAUDE.md upgrade procedure
+        // patches/pixi.js@8.20.1.patch
         expect(surface).toBeDefined();
         expect(BatchGroupCacheControl.stats()).toEqual({
             size: 0,

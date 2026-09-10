@@ -1,4 +1,4 @@
-import type { IVector3D } from '#api/utils';
+import type { IVector3D } from '../../utils/IVector3D';
 
 export interface IRoomObjectUpdateMessage {
     readonly location: IVector3D | undefined;

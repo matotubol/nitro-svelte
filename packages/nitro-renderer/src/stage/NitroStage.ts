@@ -1,4 +1,4 @@
-import { GetConfigValue, NitroLogger } from '@nitrodevco/nitro-api';
+import { NitroLogger } from '@nitrodevco/nitro-api';
 import type { AutoDetectOptions, Renderer } from 'pixi.js';
 import { Container } from 'pixi.js';
 
@@ -11,6 +11,7 @@ import { IS_DEV } from '../utils/IsDev';
 import { SubmitTally } from '../utils/SubmitTally';
 import { TextureDeathAudit } from '../utils/TextureDeathAudit';
 import { StageAvatarRasterHost } from './adapters/StageAvatarRasterHost';
+import { getRendererConfig } from './config/RendererConfig';
 import type { StageConfig, StageInitOptions } from './config/StageConfig';
 import { DEFAULT_STAGE_CONFIG, resolveMaxFPS } from './config/StageConfig';
 import { FrameDriver } from './frame/FrameDriver';
@@ -195,7 +196,7 @@ export class NitroStage {
         // 'fps.limit' config: absent/0 = uncapped (display refresh, 120Hz+ smooth pan);
         // N caps the shared ticker. Animations keep their own 24fps visualization gates.
         this._config.maxFPS = resolveMaxFPS(
-            GetConfigValue<number>('fps.limit'),
+            getRendererConfig<number>('fps.limit'),
             maxFPS,
         );
         if (rasterBudgetPerFrame !== undefined)
@@ -312,7 +313,7 @@ export class NitroStage {
             for (const room of this._rooms.values()) room.invalidateGpu();
         });
 
-        const hud = GetConfigValue<boolean | string>('renderer.debug.hud');
+        const hud = getRendererConfig<boolean | string>('renderer.debug.hud');
         const hudEnabled = hud === true || hud === 'true';
 
         // a silently-failed GPU submission (WebGPU validation/OOM, no JS throw) can leave

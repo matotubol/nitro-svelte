@@ -4,7 +4,6 @@ import type {
     IRoomSpriteMouseEvent,
 } from '@nitrodevco/nitro-api';
 import {
-    MouseEventType,
     NitroLogger,
     RoomObjectCategoryEnum,
     RoomObjectFurnitureActionEvent,
@@ -19,6 +18,7 @@ import type {
 } from 'pixi.js';
 import { RenderTexture, Texture } from 'pixi.js';
 
+import { PlaneKind } from '../../room/object/PlaneKind';
 import { IS_DEV } from '../../utils/IsDev';
 import type { AlphaHitmapCache } from '../gpu/AlphaHitmapCache';
 import type { RoomCamera } from '../room/RoomCamera';
@@ -26,7 +26,6 @@ import type { RoomEventBus } from '../room/RoomEventBus';
 import { getHitRef } from '../scene/HitRef';
 import type { ObjectNode } from '../scene/ObjectNode';
 import type { PlaneNode } from '../scene/PlaneNode';
-import { PLANE_TYPE } from '../scene/PlaneNode';
 import type { SceneRoot } from '../scene/SceneRoot';
 import {
     type AvatarHitmaskRegistry,
@@ -34,6 +33,7 @@ import {
     GetAvatarHitmasks,
 } from './AvatarHitmask';
 import type { CoordResolver, PlaneHit } from './CoordResolver';
+import { MouseEventType } from './MouseEventType';
 import type { RoomPointerEvent, RoomPointerKind } from './PointerEvents';
 
 const DRAG_THRESHOLD = 15;
@@ -937,7 +937,7 @@ export class Picker {
 
         // legacy RoomVisualization marked sub-tile walls MATCH_NOTHING
         if (
-            plane.type === PLANE_TYPE.WALL &&
+            plane.type === PlaneKind.WALL &&
             (plane.leftSideLength < 1 || plane.rightSideLength < 1)
         )
             return null;
@@ -952,9 +952,9 @@ export class Picker {
 
         // tag format from legacy RoomVisualization.defineSprites; RoomLogic parses '@N'
         const tag =
-            plane.type === PLANE_TYPE.WALL
+            plane.type === PlaneKind.WALL
                 ? `plane.wall@${index + 1}`
-                : plane.type === PLANE_TYPE.FLOOR
+                : plane.type === PlaneKind.FLOOR
                   ? `plane.floor@${index + 1}`
                   : `plane@${index + 1}`;
 
@@ -1063,7 +1063,7 @@ export class Picker {
 
         const top = this._topHit;
         const planeHit = top?.planeHit ?? null;
-        const isFloor = !!planeHit && planeHit.plane.type === PLANE_TYPE.FLOOR;
+        const isFloor = !!planeHit && planeHit.plane.type === PlaneKind.FLOOR;
 
         const payload: RoomPointerEvent = {
             kind,

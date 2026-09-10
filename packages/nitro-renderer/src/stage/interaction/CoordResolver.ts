@@ -1,6 +1,6 @@
+import { PlaneKind } from '../../room/object/PlaneKind';
 import type { IsoProjection, IsoVec2, IsoVec3 } from '../coords/IsoProjection';
 import type { PlaneNode } from '../scene/PlaneNode';
-import { PLANE_TYPE } from '../scene/PlaneNode';
 
 // one plane probed at a projection-space point; tile math is the RoomLogic port
 export type PlaneHit = {
@@ -35,13 +35,24 @@ export class CoordResolver {
     }
 
     // RoomLogic.mouseEvent tile math against PlaneNode data (same parser source)
-    public resolvePlane(plane: PlaneNode, screenX: number, screenY: number): PlaneHit | undefined {
+    public resolvePlane(
+        plane: PlaneNode,
+        screenX: number,
+        screenY: number,
+    ): PlaneHit | undefined {
         const leftLen = plane.leftSideLength;
         const rightLen = plane.rightSideLength;
 
         if (!leftLen || !rightLen) return undefined;
 
-        const pos = this._getProjection().getPlanePosition(screenX, screenY, plane.location, plane.leftSide, plane.rightSide, this._scratch);
+        const pos = this._getProjection().getPlanePosition(
+            screenX,
+            screenY,
+            plane.location,
+            plane.leftSide,
+            plane.rightSide,
+            this._scratch,
+        );
         const planeX = pos.x;
         const planeY = pos.y;
 
@@ -49,10 +60,20 @@ export class CoordResolver {
             plane,
             planeX,
             planeY,
-            tileX: (plane.leftSide.x * (planeX / leftLen)) + (plane.rightSide.x * (planeY / rightLen)) + plane.location.x,
-            tileY: (plane.leftSide.y * (planeX / leftLen)) + (plane.rightSide.y * (planeY / rightLen)) + plane.location.y,
-            tileZ: (plane.leftSide.z * (planeX / leftLen)) + (plane.rightSide.z * (planeY / rightLen)) + plane.location.z,
-            inBounds: (planeX >= 0) && (planeX < leftLen) && (planeY >= 0) && (planeY < rightLen),
+            tileX:
+                plane.leftSide.x * (planeX / leftLen) +
+                plane.rightSide.x * (planeY / rightLen) +
+                plane.location.x,
+            tileY:
+                plane.leftSide.y * (planeX / leftLen) +
+                plane.rightSide.y * (planeY / rightLen) +
+                plane.location.y,
+            tileZ:
+                plane.leftSide.z * (planeX / leftLen) +
+                plane.rightSide.z * (planeY / rightLen) +
+                plane.location.z,
+            inBounds:
+                planeX >= 0 && planeX < leftLen && planeY >= 0 && planeY < rightLen,
         };
     }
 
@@ -85,14 +106,20 @@ export class CoordResolver {
         let best: PlaneHit | undefined = undefined;
 
         for (const plane of this._getPlanes()) {
-            if (plane.type !== PLANE_TYPE.FLOOR || plane.disposed || !plane.projectionVisible || !plane.canBeVisible) continue;
+            if (
+                plane.type !== PlaneKind.FLOOR ||
+                plane.disposed ||
+                !plane.projectionVisible ||
+                !plane.canBeVisible
+            )
+                continue;
 
             const hit = this.resolvePlane(plane, screenX, screenY);
 
             if (!hit?.inBounds) continue;
 
             // smaller sortDepth = closer to the viewer
-            if (!best || (hit.plane.sortDepth < best.plane.sortDepth)) best = hit;
+            if (!best || hit.plane.sortDepth < best.plane.sortDepth) best = hit;
         }
 
         if (!best) return undefined;
@@ -101,22 +128,30 @@ export class CoordResolver {
     }
 
     // front-most in-bounds wall/landscape plane under a projection-space point
-    public screenToWall(screenX: number, screenY: number): (WallHit & { tile: IsoVec3 }) | undefined {
+    public screenToWall(
+        screenX: number,
+        screenY: number,
+    ): (WallHit & { tile: IsoVec3 }) | undefined {
         let best: PlaneHit | undefined = undefined;
 
         for (const plane of this._getPlanes()) {
-            if ((plane.type !== PLANE_TYPE.WALL) && (plane.type !== PLANE_TYPE.LANDSCAPE)) continue;
-            if (plane.disposed || !plane.projectionVisible || !plane.canBeVisible) continue;
+            if (plane.type !== PlaneKind.WALL && plane.type !== PlaneKind.LANDSCAPE)
+                continue;
+            if (plane.disposed || !plane.projectionVisible || !plane.canBeVisible)
+                continue;
 
             const hit = this.resolvePlane(plane, screenX, screenY);
 
             if (!hit?.inBounds) continue;
 
-            if (!best || (hit.plane.sortDepth < best.plane.sortDepth)) best = hit;
+            if (!best || hit.plane.sortDepth < best.plane.sortDepth) best = hit;
         }
 
         if (!best) return undefined;
 
-        return { ...this.wallHit(best), tile: { x: best.tileX, y: best.tileY, z: best.tileZ } };
+        return {
+            ...this.wallHit(best),
+            tile: { x: best.tileX, y: best.tileY, z: best.tileZ },
+        };
     }
 }

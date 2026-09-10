@@ -4,7 +4,7 @@ import { WallProtocol } from '../coords/WallProtocol';
 import golden from './fixtures/wall-geometry.golden.json';
 
 // frozen legacy LegacyWallGeometry outputs (dumped before its deletion)
-const HEIGHTS = golden.heights as number[][];
+const HEIGHTS = golden.heights;
 
 const initProtocol = (): WallProtocol => {
     const protocol = new WallProtocol();
@@ -30,7 +30,13 @@ describe('WallProtocol', () => {
         ];
 
         for (const [wallX, wallY, localX, localY, direction] of cases) {
-            const serialized = WallProtocol.serialize(wallX, wallY, localX, localY, direction);
+            const serialized = WallProtocol.serialize(
+                wallX,
+                wallY,
+                localX,
+                localY,
+                direction,
+            );
             const parsed = WallProtocol.parse(serialized);
 
             expect(parsed).toEqual({ wallX, wallY, localX, localY, direction });
@@ -45,7 +51,9 @@ describe('WallProtocol', () => {
             expect(actual.wallY, `${frozen.input} wallY`).toBe(frozen.height);
             expect(actual.localX, `${frozen.input} localX`).toBe(frozen.localX);
             expect(actual.localY, `${frozen.input} localY`).toBe(frozen.localY);
-            expect(actual.direction, `${frozen.input} direction`).toBe(frozen.direction);
+            expect(actual.direction, `${frozen.input} direction`).toBe(
+                frozen.direction,
+            );
         }
     });
 
@@ -54,8 +62,20 @@ describe('WallProtocol', () => {
 
         // includes (0,0) cases that trigger the edge-scan anchor path
         for (const frozen of golden.resolve) {
-            const [wallX, wallY, localX, localY, direction] = frozen.args as [number, number, number, number, string];
-            const actual = protocol.resolvePosition(wallX, wallY, localX, localY, direction);
+            const [wallX, wallY, localX, localY, direction] = frozen.args as [
+                number,
+                number,
+                number,
+                number,
+                string,
+            ];
+            const actual = protocol.resolvePosition(
+                wallX,
+                wallY,
+                localX,
+                localY,
+                direction,
+            );
 
             expect(actual.x).toBe(frozen.x);
             expect(actual.y).toBe(frozen.y);
@@ -78,12 +98,16 @@ describe('WallProtocol', () => {
 
         for (let y = -1; y <= 4; y++) {
             for (let x = -1; x <= 5; x++) {
-                expect(protocol.getFloorAltitude(x, y), `altitude(${x},${y})`).toBe(golden.floorAltitude[y + 1][x + 1]);
+                expect(protocol.getFloorAltitude(x, y), `altitude(${x},${y})`).toBe(
+                    golden.floorAltitude[y + 1][x + 1],
+                );
 
                 const frozenTile = golden.isRoomTile[y + 1][x + 1];
 
                 if (frozenTile !== null) {
-                    expect(protocol.isRoomTile(x, y), `isRoomTile(${x},${y})`).toBe(frozenTile);
+                    expect(protocol.isRoomTile(x, y), `isRoomTile(${x},${y})`).toBe(
+                        frozenTile,
+                    );
                 }
             }
         }

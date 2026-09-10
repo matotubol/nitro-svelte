@@ -10,11 +10,6 @@ import { RoomSpecialIds, RoomStage } from '../room/RoomStage';
 import type { PreviewBlitBackend } from '../services/PreviewerService';
 import { PreviewerService } from '../services/PreviewerService';
 
-// GetConfigValue reads window.NitroParsedConfig; node tests stub it empty
-(
-    globalThis as unknown as { window: { NitroParsedConfig: Record<string, unknown> } }
-).window ??= { NitroParsedConfig: {} };
-
 const FAKE_TICKER = {} as Ticker;
 
 const makeHarness = () => {

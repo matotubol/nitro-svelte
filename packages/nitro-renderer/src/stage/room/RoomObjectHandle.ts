@@ -9,7 +9,7 @@ import { NitroLogger, RoomObjectVariableEnum } from '@nitrodevco/nitro-api';
 
 import type { ObjectNode } from '../scene/ObjectNode';
 
-// the only model keys react legitimately writes (select/place/validation policy)
+// the only model keys a host legitimately writes (select/place/validation policy)
 const WRITABLE_KEYS: ReadonlySet<RoomObjectVariableEnum> = new Set([
     RoomObjectVariableEnum.FurnitureAlphaMultiplier,
     RoomObjectVariableEnum.FurnitureInvisibleLayer,
@@ -26,7 +26,7 @@ export type RoomObjectHandleDeps = {
 export type ScreenBounds = { x: number; y: number; width: number; height: number };
 
 // Public per-object handle: typed model reads, whitelisted writes, DTO escape hatch,
-// screen queries off the retained node. React never touches RoomObject directly.
+// screen queries off the retained node. Hosts never touch RoomObject directly.
 export class RoomObjectHandle {
     private _object: IRoomObjectController;
     private _node: ObjectNode;

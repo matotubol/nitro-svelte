@@ -1,7 +1,14 @@
-import type { IAssetData, IRoomGeometry, IRoomSpriteMouseEvent } from '@nitrodevco/nitro-api';
-import { MouseEventType, RoomObjectVariableEnum } from '@nitrodevco/nitro-api';
-import { RoomObjectWidgetRequestEvent } from '@nitrodevco/nitro-api';
+import type {
+    IAssetData,
+    IRoomGeometry,
+    IRoomSpriteMouseEvent,
+} from '@nitrodevco/nitro-api';
+import {
+    RoomObjectVariableEnum,
+    RoomObjectWidgetRequestEvent,
+} from '@nitrodevco/nitro-api';
 
+import { MouseEventType } from '../../../../stage/interaction/MouseEventType';
 import { FurnitureLogic } from './FurnitureLogic';
 
 export class FurnitureInternalLinkLogic extends FurnitureLogic {
@@ -9,7 +16,9 @@ export class FurnitureInternalLinkLogic extends FurnitureLogic {
     private _updateCount: number = 0;
 
     public override getEventTypes(): string[] {
-        return this.mergeTypes(super.getEventTypes(), [RoomObjectWidgetRequestEvent.INERNAL_LINK]);
+        return this.mergeTypes(super.getEventTypes(), [
+            RoomObjectWidgetRequestEvent.INERNAL_LINK,
+        ]);
     }
 
     public override initialize(asset: IAssetData | undefined): void {
@@ -39,7 +48,10 @@ export class FurnitureInternalLinkLogic extends FurnitureLogic {
         }
     }
 
-    public override mouseEvent(event: IRoomSpriteMouseEvent, geometry: IRoomGeometry | undefined): void {
+    public override mouseEvent(
+        event: IRoomSpriteMouseEvent,
+        geometry: IRoomGeometry | undefined,
+    ): void {
         if (!event || !geometry) return;
 
         if (event.type === MouseEventType.DOUBLE_CLICK && this._showStateOnceRendered) {
@@ -51,11 +63,17 @@ export class FurnitureInternalLinkLogic extends FurnitureLogic {
 
     public override useObject(): void {
         this.handleRoomObjectEvent(
-            new RoomObjectWidgetRequestEvent(RoomObjectWidgetRequestEvent.INERNAL_LINK, this.object),
+            new RoomObjectWidgetRequestEvent(
+                RoomObjectWidgetRequestEvent.INERNAL_LINK,
+                this.object,
+            ),
         );
     }
 
     private setAutomaticStateIndex(state: number): void {
-        this.object.model.setValue<number>(RoomObjectVariableEnum.FurnitureAutomaticStateIndex, state);
+        this.object.model.setValue<number>(
+            RoomObjectVariableEnum.FurnitureAutomaticStateIndex,
+            state,
+        );
     }
 }

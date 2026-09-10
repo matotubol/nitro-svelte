@@ -1,6 +1,10 @@
-﻿import type { IVector3D } from '#api/utils';
+﻿import type { IVector3D } from '../../utils/IVector3D';
 
-import type { IObjectData, RoomObjectCategoryEnum, RoomObjectOperationType } from '../object';
+import type {
+    IObjectData,
+    RoomObjectCategoryEnum,
+    RoomObjectOperationType,
+} from '../object';
 
 export interface ISelectedRoomObjectData {
     objectId: number;

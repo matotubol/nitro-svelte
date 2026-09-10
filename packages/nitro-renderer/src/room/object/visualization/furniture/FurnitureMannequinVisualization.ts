@@ -109,7 +109,7 @@ export class FurnitureMannequinVisualization
 
     // download-settle callbacks: without the guard a mannequin removed mid-download
     // gets a fresh AvatarImage (and a new download listener) built on a dead object
-    public resetFigure(figure: string): void {
+    public resetFigure(_figure: string): void {
         if (this._disposed) return;
 
         this.updateAvatar();
@@ -117,7 +117,7 @@ export class FurnitureMannequinVisualization
         this._needsUpdate = true;
     }
 
-    public resetEffect(effect: number): void {
+    public resetEffect(_effect: number): void {
         if (this._disposed) return;
 
         this.updateAvatar();

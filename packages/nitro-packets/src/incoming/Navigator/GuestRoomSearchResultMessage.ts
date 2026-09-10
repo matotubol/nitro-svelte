@@ -1,20 +1,22 @@
 import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
-// TODO(Data: object?): Unknown type 'object'. Add override mapping.
+/*
+ * Not registered: the wire layout of the field(s) named below was never decoded,
+ * so this codec cannot read its payload. CONTRIBUTION.md (Reuse, contracts and
+ * packets): "No guessed headers, success responses, protocol fallbacks or silent
+ * coercion." Confirm the layout against a server/source fixture, read the field,
+ * then register it in GetIncomingPackets.
+ *
+ * Undecoded fields:
+ * - data
+ */
 
-export type GuestRoomSearchResultMessageType = {
-  data: any;
-};
+export type GuestRoomSearchResultMessageType = {};
 
-export class GuestRoomSearchResultMessage implements IIncomingPacket<GuestRoomSearchResultMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): GuestRoomSearchResultMessageType
-  {
+export class GuestRoomSearchResultMessage implements IIncomingPacket<GuestRoomSearchResultMessageType> {
+    public parse(wrapper: IMessageDataWrapper): GuestRoomSearchResultMessageType {
+        const packet: GuestRoomSearchResultMessageType = {};
 
-    const packet: GuestRoomSearchResultMessageType = {
-      data: undefined as any, // Unknown type 'object'. Add override mapping.
-    };
-
-    return packet;
-  }
+        return packet;
+    }
 }

@@ -1,9 +1,22 @@
-import type { IRoomGeometry, IRoomObjectUpdateMessage, IRoomSpriteMouseEvent } from '@nitrodevco/nitro-api';
-import { MouseEventType, RoomObjectVariableEnum, StringDataType } from '@nitrodevco/nitro-api';
-import { RoomObjectBadgeAssetEvent, RoomObjectWidgetRequestEvent } from '@nitrodevco/nitro-api';
+import type {
+    IRoomGeometry,
+    IRoomObjectUpdateMessage,
+    IRoomSpriteMouseEvent,
+} from '@nitrodevco/nitro-api';
+import {
+    RoomObjectBadgeAssetEvent,
+    RoomObjectVariableEnum,
+    RoomObjectWidgetRequestEvent,
+    StringDataType,
+} from '@nitrodevco/nitro-api';
 
+import { MouseEventType } from '../../../../stage/interaction/MouseEventType';
 import { GetTickerTime } from '../../../../utils';
-import { ObjectDataUpdateMessage, ObjectGroupBadgeUpdateMessage, ObjectSelectedMessage } from '../../../messages';
+import {
+    ObjectDataUpdateMessage,
+    ObjectGroupBadgeUpdateMessage,
+    ObjectSelectedMessage,
+} from '../../../messages';
 import { FurnitureMultiStateLogic } from './FurnitureMultiStateLogic';
 
 export class FurnitureGuildCustomizedLogic extends FurnitureMultiStateLogic {
@@ -27,8 +40,12 @@ export class FurnitureGuildCustomizedLogic extends FurnitureMultiStateLogic {
             const data = message.data;
 
             if (data instanceof StringDataType) {
-                this.updateGroupId(data.getValue(FurnitureGuildCustomizedLogic.GROUPID_KEY));
-                this.updateBadge(data.getValue(FurnitureGuildCustomizedLogic.BADGE_KEY));
+                this.updateGroupId(
+                    data.getValue(FurnitureGuildCustomizedLogic.GROUPID_KEY),
+                );
+                this.updateBadge(
+                    data.getValue(FurnitureGuildCustomizedLogic.BADGE_KEY),
+                );
                 this.updateColors(
                     data.getValue(FurnitureGuildCustomizedLogic.COLOR1_KEY),
                     data.getValue(FurnitureGuildCustomizedLogic.COLOR2_KEY),
@@ -40,7 +57,10 @@ export class FurnitureGuildCustomizedLogic extends FurnitureMultiStateLogic {
 
         if (message instanceof ObjectGroupBadgeUpdateMessage) {
             if (message.assetName !== 'loading_icon') {
-                this.object.model.setValue(RoomObjectVariableEnum.FurnitureGuildCustomizedAssetName, message.assetName);
+                this.object.model.setValue(
+                    RoomObjectVariableEnum.FurnitureGuildCustomizedAssetName,
+                    message.assetName,
+                );
 
                 this.update(GetTickerTime());
             }
@@ -61,7 +81,10 @@ export class FurnitureGuildCustomizedLogic extends FurnitureMultiStateLogic {
         }
     }
 
-    public override mouseEvent(event: IRoomSpriteMouseEvent, geometry: IRoomGeometry | undefined): void {
+    public override mouseEvent(
+        event: IRoomSpriteMouseEvent,
+        geometry: IRoomGeometry | undefined,
+    ): void {
         if (!event || !geometry) return;
 
         switch (event.type) {
@@ -73,23 +96,40 @@ export class FurnitureGuildCustomizedLogic extends FurnitureMultiStateLogic {
     }
 
     protected updateGroupId(id: string): void {
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureGuildCustomizedGuildId, parseInt(id));
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureGuildCustomizedGuildId,
+            parseInt(id),
+        );
     }
 
     private updateBadge(badge: string): void {
         this.handleRoomObjectEvent(
-            new RoomObjectBadgeAssetEvent(RoomObjectBadgeAssetEvent.LOAD_BADGE, this.object, badge, true),
+            new RoomObjectBadgeAssetEvent(
+                RoomObjectBadgeAssetEvent.LOAD_BADGE,
+                this.object,
+                badge,
+                true,
+            ),
         );
     }
 
     public updateColors(color1: string, color2: string): void {
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureGuildCustomizedColor1, parseInt(color1, 16));
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureGuildCustomizedColor2, parseInt(color2, 16));
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureGuildCustomizedColor1,
+            parseInt(color1, 16),
+        );
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureGuildCustomizedColor2,
+            parseInt(color2, 16),
+        );
     }
 
     private openContextMenu(): void {
         this.handleRoomObjectEvent(
-            new RoomObjectWidgetRequestEvent(RoomObjectWidgetRequestEvent.GUILD_FURNI_CONTEXT_MENU, this.object),
+            new RoomObjectWidgetRequestEvent(
+                RoomObjectWidgetRequestEvent.GUILD_FURNI_CONTEXT_MENU,
+                this.object,
+            ),
         );
     }
 }

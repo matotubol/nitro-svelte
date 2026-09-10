@@ -6,7 +6,6 @@ import type {
 } from '@nitrodevco/nitro-api';
 import {
     AvatarActionStateTypeUtilities,
-    MouseEventType,
     RoomObjectFurnitureActionEvent,
     RoomObjectMouseEvent,
     RoomObjectMoveEvent,
@@ -14,6 +13,7 @@ import {
     Vector3d,
 } from '@nitrodevco/nitro-api';
 
+import { MouseEventType } from '../../../stage/interaction/MouseEventType';
 import { GetTickerTime } from '../../../utils';
 import {
     ObjectAvatarCarryObjectUpdateMessage,
@@ -61,7 +61,8 @@ export class AvatarLogic extends MovingObjectLogic {
     private _reportedLocation: IVector3D = new Vector3d();
     private _effectChangeTimeStamp: number = 0;
     private _newEffect: number = 0;
-    private _blinkingStartTimestamp: number = GetTickerTime() + this.randomBlinkStartTimestamp();
+    private _blinkingStartTimestamp: number =
+        GetTickerTime() + this.randomBlinkStartTimestamp();
     private _blinkingEndTimestamp: number = 0;
     private _talkingEndTimestamp: number = 0;
     private _talkingPauseStartTimestamp: number = 0;
@@ -88,7 +89,12 @@ export class AvatarLogic extends MovingObjectLogic {
 
     public override dispose(): void {
         if (this._selected)
-            this.handleRoomObjectEvent(new RoomObjectMoveEvent(RoomObjectMoveEvent.OBJECT_REMOVED, this.object));
+            this.handleRoomObjectEvent(
+                new RoomObjectMoveEvent(
+                    RoomObjectMoveEvent.OBJECT_REMOVED,
+                    this.object,
+                ),
+            );
 
         super.dispose();
 
@@ -119,11 +125,16 @@ export class AvatarLogic extends MovingObjectLogic {
 
         this._reportedLocation.assign(location);
 
-        this.handleRoomObjectEvent(new RoomObjectMoveEvent(RoomObjectMoveEvent.POSITION_CHANGED, this.object));
+        this.handleRoomObjectEvent(
+            new RoomObjectMoveEvent(RoomObjectMoveEvent.POSITION_CHANGED, this.object),
+        );
     }
 
     private applyCarriedObject(message: ObjectAvatarCarryObjectUpdateMessage): void {
-        this.object.model.setValue(RoomObjectVariableEnum.FigureCarryObject, message.itemType);
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FigureCarryObject,
+            message.itemType,
+        );
         this.object.model.setValue(RoomObjectVariableEnum.FigureUseObject, 0);
 
         if (message.itemType === 0) {
@@ -141,7 +152,8 @@ export class AvatarLogic extends MovingObjectLogic {
             this._carryObjectEndTimestamp = 0;
             this._allowUseCarryObject = message.itemType <= AvatarLogic.MAX_HAND_USE_ID;
         } else {
-            this._carryObjectEndTimestamp = this._carryObjectStartTimestamp + AvatarLogic.CARRY_DURATION;
+            this._carryObjectEndTimestamp =
+                this._carryObjectStartTimestamp + AvatarLogic.CARRY_DURATION;
             this._allowUseCarryObject = false;
         }
     }
@@ -151,8 +163,14 @@ export class AvatarLogic extends MovingObjectLogic {
 
         const handlers = new UpdateHandlerMap<AvatarLogic>()
             .on(ObjectAvatarPostureUpdateMessage, (logic, message) => {
-                model(logic).setValue(RoomObjectVariableEnum.FigurePosture, message.postureType);
-                model(logic).setValue(RoomObjectVariableEnum.FigurePostureParameter, message.parameter);
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigurePosture,
+                    message.postureType,
+                );
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigurePostureParameter,
+                    message.parameter,
+                );
             })
             .on(ObjectAvatarChatUpdateMessage, (logic, message) => {
                 model(logic).setValue(RoomObjectVariableEnum.FigureTalk, 1);
@@ -160,57 +178,123 @@ export class AvatarLogic extends MovingObjectLogic {
                 logic._talkingEndTimestamp = logic.time + message.numberOfWords * 1000;
             })
             .on(ObjectAvatarTypingUpdateMessage, (logic, message) =>
-                model(logic).setValue(RoomObjectVariableEnum.FigureIsTyping, message.isTyping ? 1 : 0))
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigureIsTyping,
+                    message.isTyping ? 1 : 0,
+                ),
+            )
             .on(ObjectAvatarMutedUpdateMessage, (logic, message) =>
-                model(logic).setValue(RoomObjectVariableEnum.FigureIsMuted, message.isMuted ? 1 : 0))
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigureIsMuted,
+                    message.isMuted ? 1 : 0,
+                ),
+            )
             .on(ObjectAvatarPlayingGameUpdateMessage, (logic, message) =>
-                model(logic).setValue(RoomObjectVariableEnum.FigureIsPlayingGame, message.isPlayingGame ? 1 : 0))
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigureIsPlayingGame,
+                    message.isPlayingGame ? 1 : 0,
+                ),
+            )
             .on(ObjectAvatarUpdateMessage, (logic, message) => {
-                model(logic).setValue(RoomObjectVariableEnum.HeadDirection, message.headDirection);
-                model(logic).setValue(RoomObjectVariableEnum.FigureCanStandUp, message.canStandUp);
-                model(logic).setValue(RoomObjectVariableEnum.FigureVerticalOffset, message.baseY);
+                model(logic).setValue(
+                    RoomObjectVariableEnum.HeadDirection,
+                    message.headDirection,
+                );
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigureCanStandUp,
+                    message.canStandUp,
+                );
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigureVerticalOffset,
+                    message.baseY,
+                );
             })
             .on(ObjectAvatarDirectionUpdateMessage, (logic, message) =>
-                model(logic).setValue(RoomObjectVariableEnum.HeadDirection, message.headDirction))
+                model(logic).setValue(
+                    RoomObjectVariableEnum.HeadDirection,
+                    message.headDirction,
+                ),
+            )
             .on(ObjectAvatarGestureUpdateMessage, (logic, message) => {
-                model(logic).setValue(RoomObjectVariableEnum.FigureGesture, message.gesture);
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigureGesture,
+                    message.gesture,
+                );
 
                 logic._gestureEndTimestamp = logic.time + AvatarLogic.GESTURE_DURATION;
             })
             .on(ObjectAvatarExpressionUpdateMessage, (logic, message) => {
-                model(logic).setValue(RoomObjectVariableEnum.FigureExpression, message.expressionType);
-
-                logic._animationEndTimestamp = AvatarActionStateTypeUtilities.getExpressionTimeout(
-                    model(logic).getValue<number>(RoomObjectVariableEnum.FigureExpression),
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigureExpression,
+                    message.expressionType,
                 );
 
-                if (logic._animationEndTimestamp > -1) logic._animationEndTimestamp += logic.time;
+                logic._animationEndTimestamp =
+                    AvatarActionStateTypeUtilities.getExpressionTimeout(
+                        model(logic).getValue<number>(
+                            RoomObjectVariableEnum.FigureExpression,
+                        ),
+                    );
+
+                if (logic._animationEndTimestamp > -1)
+                    logic._animationEndTimestamp += logic.time;
             })
             .on(ObjectAvatarDanceUpdateMessage, (logic, message) =>
-                model(logic).setValue(RoomObjectVariableEnum.FigureDance, message.danceStyle))
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigureDance,
+                    message.danceStyle,
+                ),
+            )
             .on(ObjectAvatarSleepUpdateMessage, (logic, message) => {
-                model(logic).setValue(RoomObjectVariableEnum.FigureSleep, message.isSleeping ? 1 : 0);
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigureSleep,
+                    message.isSleeping ? 1 : 0,
+                );
 
                 if (message.isSleeping) logic._blinkingStartTimestamp = -1;
-                else logic._blinkingStartTimestamp = logic.time + logic.randomBlinkStartTimestamp();
+                else
+                    logic._blinkingStartTimestamp =
+                        logic.time + logic.randomBlinkStartTimestamp();
             })
             .on(ObjectAvatarPlayerValueUpdateMessage, (logic, message) => {
-                model(logic).setValue(RoomObjectVariableEnum.FigureNumberValue, message.value);
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigureNumberValue,
+                    message.value,
+                );
 
-                logic._numberValueEndTimestamp = logic.time + AvatarLogic.NUMBER_VALUE_DURATION;
+                logic._numberValueEndTimestamp =
+                    logic.time + AvatarLogic.NUMBER_VALUE_DURATION;
             })
             .on(ObjectAvatarEffectUpdateMessage, (logic, message) =>
-                logic.updateAvatarEffect(message.effect, message.delayMilliseconds, model(logic)))
-            .on(ObjectAvatarCarryObjectUpdateMessage, (logic, message) => logic.applyCarriedObject(message))
+                logic.updateAvatarEffect(
+                    message.effect,
+                    message.delayMilliseconds,
+                    model(logic),
+                ),
+            )
+            .on(ObjectAvatarCarryObjectUpdateMessage, (logic, message) =>
+                logic.applyCarriedObject(message),
+            )
             .on(ObjectAvatarUseObjectUpdateMessage, (logic, message) =>
-                model(logic).setValue(RoomObjectVariableEnum.FigureUseObject, message.itemType))
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigureUseObject,
+                    message.itemType,
+                ),
+            )
             .on(ObjectAvatarSignUpdateMessage, (logic, message) => {
-                model(logic).setValue(RoomObjectVariableEnum.FigureSign, message.signType);
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigureSign,
+                    message.signType,
+                );
 
                 logic._signEndTimestamp = logic.time + AvatarLogic.SIGN_DURATION;
             })
             .on(ObjectAvatarFlatControlUpdateMessage, (logic, message) =>
-                model(logic).setValue(RoomObjectVariableEnum.FigureFlatControl, message.level))
+                model(logic).setValue(
+                    RoomObjectVariableEnum.FigureFlatControl,
+                    message.level,
+                ),
+            )
             .on(ObjectAvatarFigureUpdateMessage, (logic, message) => {
                 model(logic).setValue(RoomObjectVariableEnum.Figure, message.figure);
                 model(logic).setValue(RoomObjectVariableEnum.Gender, message.gender);
@@ -219,7 +303,9 @@ export class AvatarLogic extends MovingObjectLogic {
                 logic._selected = message.selected;
                 logic._reportedLocation = new Vector3d();
             })
-            .on(ObjectAvatarOwnMessage, logic => model(logic).setValue(RoomObjectVariableEnum.OwnUser, 1));
+            .on(ObjectAvatarOwnMessage, logic =>
+                model(logic).setValue(RoomObjectVariableEnum.OwnUser, 1),
+            );
 
         registerMessageStage(AvatarLogic, (logic, message, next) => {
             if (!message) return;
@@ -231,7 +317,10 @@ export class AvatarLogic extends MovingObjectLogic {
         });
     }
 
-    public override mouseEvent(event: IRoomSpriteMouseEvent, geometry: IRoomGeometry | undefined): void {
+    public override mouseEvent(
+        event: IRoomSpriteMouseEvent,
+        geometry: IRoomGeometry | undefined,
+    ): void {
         if (!event || !geometry) return;
 
         let eventType = event.type;
@@ -249,7 +338,10 @@ export class AvatarLogic extends MovingObjectLogic {
                 this.object.model.setValue(RoomObjectVariableEnum.FigureHighlight, 1);
 
                 this.handleRoomObjectEvent(
-                    new RoomObjectFurnitureActionEvent(RoomObjectFurnitureActionEvent.MOUSE_BUTTON, this.object), // this is used to change cursor
+                    new RoomObjectFurnitureActionEvent(
+                        RoomObjectFurnitureActionEvent.MOUSE_BUTTON,
+                        this.object,
+                    ), // this is used to change cursor
                 );
                 break;
             case MouseEventType.ROLL_OUT:
@@ -258,7 +350,10 @@ export class AvatarLogic extends MovingObjectLogic {
                 this.object.model.setValue(RoomObjectVariableEnum.FigureHighlight, 0);
 
                 this.handleRoomObjectEvent(
-                    new RoomObjectFurnitureActionEvent(RoomObjectFurnitureActionEvent.MOUSE_ARROW, this.object), // this is used to change cursor
+                    new RoomObjectFurnitureActionEvent(
+                        RoomObjectFurnitureActionEvent.MOUSE_ARROW,
+                        this.object,
+                    ), // this is used to change cursor
                 );
                 break;
         }
@@ -323,15 +418,26 @@ export class AvatarLogic extends MovingObjectLogic {
             this._talkingEndTimestamp = 0;
             this._talkingPauseStartTimestamp = 0;
             this._talkingPauseEndTimestamp = 0;
-        } else if (!this._talkingPauseEndTimestamp && !this._talkingPauseStartTimestamp) {
-            this._talkingPauseStartTimestamp = time + this.randomTalkingPauseStartTimestamp();
+        } else if (
+            !this._talkingPauseEndTimestamp &&
+            !this._talkingPauseStartTimestamp
+        ) {
+            this._talkingPauseStartTimestamp =
+                time + this.randomTalkingPauseStartTimestamp();
             this._talkingPauseEndTimestamp =
-                this._talkingPauseStartTimestamp + this.randomTalkingPauseEndTimestamp();
-        } else if (this._talkingPauseStartTimestamp > 0 && time > this._talkingPauseStartTimestamp) {
+                this._talkingPauseStartTimestamp +
+                this.randomTalkingPauseEndTimestamp();
+        } else if (
+            this._talkingPauseStartTimestamp > 0 &&
+            time > this._talkingPauseStartTimestamp
+        ) {
             model.setValue(RoomObjectVariableEnum.FigureTalk, 0);
 
             this._talkingPauseStartTimestamp = 0;
-        } else if (this._talkingPauseEndTimestamp > 0 && time > this._talkingPauseEndTimestamp) {
+        } else if (
+            this._talkingPauseEndTimestamp > 0 &&
+            time > this._talkingPauseEndTimestamp
+        ) {
             model.setValue(RoomObjectVariableEnum.FigureTalk, 1);
 
             this._talkingPauseEndTimestamp = 0;
@@ -351,7 +457,11 @@ export class AvatarLogic extends MovingObjectLogic {
 
         if (this._allowUseCarryObject) {
             if (time - this._carryObjectStartTimestamp > AvatarLogic.CARRY_USE_DELAY) {
-                if ((time - this._carryObjectStartTimestamp) % AvatarLogic.CARRY_USE_PERIOD < AvatarLogic.CARRY_USE_PULSE) {
+                if (
+                    (time - this._carryObjectStartTimestamp) %
+                        AvatarLogic.CARRY_USE_PERIOD <
+                    AvatarLogic.CARRY_USE_PULSE
+                ) {
                     model.setValue(RoomObjectVariableEnum.FigureUseObject, 1);
                 } else {
                     model.setValue(RoomObjectVariableEnum.FigureUseObject, 0);
@@ -375,20 +485,34 @@ export class AvatarLogic extends MovingObjectLogic {
         }
     }
 
-    private updateAvatarEffect(effect: number, delay: number, model: IRoomObjectModel): void {
+    private updateAvatarEffect(
+        effect: number,
+        delay: number,
+        model: IRoomObjectModel,
+    ): void {
         if (effect === AvatarLogic.EFFECT_TYPE_SPLASH) {
-            this._effectChangeTimeStamp = GetTickerTime() + AvatarLogic.EFFECT_SPLASH_LENGTH;
+            this._effectChangeTimeStamp =
+                GetTickerTime() + AvatarLogic.EFFECT_SPLASH_LENGTH;
             this._newEffect = AvatarLogic.EFFECT_TYPE_SWIM;
         } else if (effect === AvatarLogic.EFFECT_TYPE_SPLASH_DARK) {
-            this._effectChangeTimeStamp = GetTickerTime() + AvatarLogic.EFFECT_SPLASH_LENGTH;
+            this._effectChangeTimeStamp =
+                GetTickerTime() + AvatarLogic.EFFECT_SPLASH_LENGTH;
             this._newEffect = AvatarLogic.EFFECT_TYPE_SWIM_DARK;
-        } else if (model.getValue<number>(RoomObjectVariableEnum.FigureEffect) === AvatarLogic.EFFECT_TYPE_SWIM) {
-            this._effectChangeTimeStamp = GetTickerTime() + AvatarLogic.EFFECT_SPLASH_LENGTH;
+        } else if (
+            model.getValue<number>(RoomObjectVariableEnum.FigureEffect) ===
+            AvatarLogic.EFFECT_TYPE_SWIM
+        ) {
+            this._effectChangeTimeStamp =
+                GetTickerTime() + AvatarLogic.EFFECT_SPLASH_LENGTH;
             this._newEffect = effect;
 
             effect = AvatarLogic.EFFECT_TYPE_SPLASH;
-        } else if (model.getValue<number>(RoomObjectVariableEnum.FigureEffect) === AvatarLogic.EFFECT_TYPE_SWIM_DARK) {
-            this._effectChangeTimeStamp = GetTickerTime() + AvatarLogic.EFFECT_SPLASH_LENGTH;
+        } else if (
+            model.getValue<number>(RoomObjectVariableEnum.FigureEffect) ===
+            AvatarLogic.EFFECT_TYPE_SWIM_DARK
+        ) {
+            this._effectChangeTimeStamp =
+                GetTickerTime() + AvatarLogic.EFFECT_SPLASH_LENGTH;
             this._newEffect = effect;
 
             effect = AvatarLogic.EFFECT_TYPE_SPLASH_DARK;

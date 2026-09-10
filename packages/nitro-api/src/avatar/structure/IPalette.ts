@@ -1,4 +1,4 @@
-import { IFigureDataPalette } from '#api/asset/avatar';
+import { IFigureDataPalette } from '../../asset/avatar/figuredata/IFigureDataPalette';
 import type { IPartColor } from './IPartColor';
 
 export interface IPalette {

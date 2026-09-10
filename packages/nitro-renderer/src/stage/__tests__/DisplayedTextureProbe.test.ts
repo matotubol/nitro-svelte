@@ -10,11 +10,6 @@ import type { RoomObjectEntry } from '../room/RoomObjectRegistry';
 import { RoomStage } from '../room/RoomStage';
 import type { PlaneNode } from '../scene/PlaneNode';
 
-// GetConfigValue reads window.NitroParsedConfig; node tests stub it empty
-(
-    globalThis as unknown as { window: { NitroParsedConfig: Record<string, unknown> } }
-).window ??= { NitroParsedConfig: {} };
-
 const MODEL = ['xxxx', 'x000', 'x000', 'xxxx'].join('\r');
 
 const makeStage = () => {

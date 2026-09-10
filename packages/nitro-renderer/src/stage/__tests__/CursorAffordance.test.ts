@@ -1,5 +1,8 @@
 import type { IRoomGeometry, IRoomSpriteMouseEvent } from '@nitrodevco/nitro-api';
-import { MouseEventType, RoomObjectFurnitureActionEvent, RoomSpriteMouseEvent } from '@nitrodevco/nitro-api';
+import {
+    RoomObjectFurnitureActionEvent,
+    RoomSpriteMouseEvent,
+} from '@nitrodevco/nitro-api';
 import { describe, expect, it } from 'vitest';
 
 import { AvatarLogic } from '../../room/object/logic/AvatarLogic';
@@ -8,6 +11,7 @@ import { FurnitureMultiStateLogic } from '../../room/object/logic/furniture/Furn
 import { PetLogic } from '../../room/object/logic/PetLogic';
 import { RoomLogic } from '../../room/object/logic/RoomLogic';
 import type { RoomObjectLogicBase } from '../../room/object/logic/RoomObjectLogicBase';
+import { MouseEventType } from '../interaction/MouseEventType';
 import { FakeRoomObject, makeFakeEventHandler } from './FakeRoomObject';
 
 const GEOMETRY = {} as IRoomGeometry;
@@ -24,9 +28,14 @@ const harness = <L extends RoomObjectLogicBase>(logic: L) => {
     logic.eventHandler = handler;
     logic.setObject(fake.asController());
 
-    const claims = () => (events as { type?: string }[])
-        .map(event => event.type)
-        .filter(type => (type === RoomObjectFurnitureActionEvent.MOUSE_BUTTON) || (type === RoomObjectFurnitureActionEvent.MOUSE_ARROW));
+    const claims = () =>
+        (events as { type?: string }[])
+            .map(event => event.type)
+            .filter(
+                type =>
+                    type === RoomObjectFurnitureActionEvent.MOUSE_BUTTON ||
+                    type === RoomObjectFurnitureActionEvent.MOUSE_ARROW,
+            );
 
     return { logic, claims };
 };
@@ -39,7 +48,10 @@ describe('cursor affordance policy', () => {
         expect(claims()).toEqual([RoomObjectFurnitureActionEvent.MOUSE_BUTTON]);
 
         logic.mouseEvent(roll(MouseEventType.ROLL_OUT), GEOMETRY);
-        expect(claims()).toEqual([RoomObjectFurnitureActionEvent.MOUSE_BUTTON, RoomObjectFurnitureActionEvent.MOUSE_ARROW]);
+        expect(claims()).toEqual([
+            RoomObjectFurnitureActionEvent.MOUSE_BUTTON,
+            RoomObjectFurnitureActionEvent.MOUSE_ARROW,
+        ]);
     });
 
     it('plain deco furniture never claims the pointer', () => {
@@ -57,7 +69,10 @@ describe('cursor affordance policy', () => {
         logic.mouseEvent(roll(MouseEventType.ROLL_OVER), GEOMETRY);
         logic.mouseEvent(roll(MouseEventType.ROLL_OUT), GEOMETRY);
 
-        expect(claims()).toEqual([RoomObjectFurnitureActionEvent.MOUSE_BUTTON, RoomObjectFurnitureActionEvent.MOUSE_ARROW]);
+        expect(claims()).toEqual([
+            RoomObjectFurnitureActionEvent.MOUSE_BUTTON,
+            RoomObjectFurnitureActionEvent.MOUSE_ARROW,
+        ]);
     });
 
     it('pets claim and release the pointer', () => {
@@ -66,7 +81,10 @@ describe('cursor affordance policy', () => {
         logic.mouseEvent(roll(MouseEventType.ROLL_OVER), GEOMETRY);
         logic.mouseEvent(roll(MouseEventType.ROLL_OUT), GEOMETRY);
 
-        expect(claims()).toEqual([RoomObjectFurnitureActionEvent.MOUSE_BUTTON, RoomObjectFurnitureActionEvent.MOUSE_ARROW]);
+        expect(claims()).toEqual([
+            RoomObjectFurnitureActionEvent.MOUSE_BUTTON,
+            RoomObjectFurnitureActionEvent.MOUSE_ARROW,
+        ]);
     });
 
     it('the room object (tiles and planes) never claims the pointer', () => {

@@ -1,5 +1,5 @@
-import { IFigureDataSetType } from '#api/asset/index';
-import type { IAdvancedMap } from '#api/utils';
+import { IFigureDataSetType } from '../../asset/avatar/figuredata/IFigureDataSetType';
+import type { IAdvancedMap } from '../../utils/IAdvancedMap';
 import { AvatarFigurePartType, AvatarGenderType } from '../enum';
 
 import type { IFigurePartSet } from './IFigurePartSet';

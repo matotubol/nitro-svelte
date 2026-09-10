@@ -14,7 +14,11 @@ vi.mock('pixi-filters', () => ({
 
 import { AvatarDataContainer } from '../../avatar/animation/AvatarDataContainer';
 
-const DATA: IAssetAnimationAvatar = { ink: 37, background: '#112233', foreground: '#445566' } as IAssetAnimationAvatar;
+const DATA: IAssetAnimationAvatar = {
+    ink: 37,
+    background: '#112233',
+    foreground: '#445566',
+};
 
 describe('AvatarDataContainer lazy colorTransform', () => {
     it('parses headless without constructing the filter', () => {

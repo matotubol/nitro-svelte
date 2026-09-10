@@ -1,6 +1,16 @@
-import type { IRoomGeometry, IRoomObjectUpdateMessage, IRoomSpriteMouseEvent } from '@nitrodevco/nitro-api';
-import { MouseEventType, NumberDataType, RoomObjectHSLColorEnableEvent, RoomObjectVariableEnum, RoomObjectWidgetRequestEvent } from '@nitrodevco/nitro-api';
+import type {
+    IRoomGeometry,
+    IRoomObjectUpdateMessage,
+    IRoomSpriteMouseEvent,
+} from '@nitrodevco/nitro-api';
+import {
+    NumberDataType,
+    RoomObjectHSLColorEnableEvent,
+    RoomObjectVariableEnum,
+    RoomObjectWidgetRequestEvent,
+} from '@nitrodevco/nitro-api';
 
+import { MouseEventType } from '../../../../stage/interaction/MouseEventType';
 import { ObjectDataUpdateMessage } from '../../../messages';
 import { FurnitureMultiStateLogic } from './FurnitureMultiStateLogic';
 
@@ -44,13 +54,19 @@ export class FurnitureRoomBackgroundColorLogic extends FurnitureMultiStateLogic 
         }
     }
 
-    public override mouseEvent(event: IRoomSpriteMouseEvent, geometry: IRoomGeometry | undefined): void {
+    public override mouseEvent(
+        event: IRoomSpriteMouseEvent,
+        geometry: IRoomGeometry | undefined,
+    ): void {
         if (!event || !geometry) return;
 
         switch (event.type) {
             case MouseEventType.DOUBLE_CLICK:
                 this.handleRoomObjectEvent(
-                    new RoomObjectWidgetRequestEvent(RoomObjectWidgetRequestEvent.BACKGROUND_COLOR, this.object),
+                    new RoomObjectWidgetRequestEvent(
+                        RoomObjectWidgetRequestEvent.BACKGROUND_COLOR,
+                        this.object,
+                    ),
                 );
 
                 return;
@@ -70,9 +86,18 @@ export class FurnitureRoomBackgroundColorLogic extends FurnitureMultiStateLogic 
         const lightness = numberData.getValue(3);
 
         if (state > -1 && hue > -1 && saturation > -1 && lightness > -1) {
-            this.object.model.setValue(RoomObjectVariableEnum.FurnitureRoomBackgroundColorHue, hue);
-            this.object.model.setValue(RoomObjectVariableEnum.FurnitureRoomBackgroundColorSaturation, saturation);
-            this.object.model.setValue(RoomObjectVariableEnum.FurnitureRoomBackgroundColorLightness, lightness);
+            this.object.model.setValue(
+                RoomObjectVariableEnum.FurnitureRoomBackgroundColorHue,
+                hue,
+            );
+            this.object.model.setValue(
+                RoomObjectVariableEnum.FurnitureRoomBackgroundColorSaturation,
+                saturation,
+            );
+            this.object.model.setValue(
+                RoomObjectVariableEnum.FurnitureRoomBackgroundColorLightness,
+                lightness,
+            );
 
             this.object.setState(state, 0);
 

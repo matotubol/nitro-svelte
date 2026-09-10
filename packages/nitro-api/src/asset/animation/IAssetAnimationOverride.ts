@@ -1,4 +1,4 @@
-import { AvatarActionStateType } from '#api/avatar/enum';
+import { AvatarActionStateType } from '../../avatar/enum/AvatarActionStateType';
 import type { IAssetAnimationFrame } from './IAssetAnimationFrame';
 
 export interface IAssetAnimationOverride {

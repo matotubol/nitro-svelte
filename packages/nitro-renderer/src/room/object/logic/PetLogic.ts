@@ -6,7 +6,6 @@ import type {
     IVector3D,
 } from '@nitrodevco/nitro-api';
 import {
-    MouseEventType,
     PetType,
     RoomObjectFurnitureActionEvent,
     RoomObjectMouseEvent,
@@ -16,6 +15,7 @@ import {
 } from '@nitrodevco/nitro-api';
 
 import { PetFigureData } from '../../../session';
+import { MouseEventType } from '../../../stage/interaction/MouseEventType';
 import {
     ObjectAvatarChatUpdateMessage,
     ObjectAvatarDirectionUpdateMessage,
@@ -149,19 +149,23 @@ export class PetLogic extends MovingObjectLogic {
                 model(logic).setValue(
                     RoomObjectVariableEnum.HeadDirection,
                     message.headDirection,
-                ),)
+                ),
+            )
             .on(ObjectAvatarDirectionUpdateMessage, (logic, message) =>
                 model(logic).setValue(
                     RoomObjectVariableEnum.HeadDirection,
                     message.headDirction,
-                ),)
+                ),
+            )
             .on(ObjectAvatarFigureUpdateMessage, (logic, message) =>
-                logic.applyFigure(message),)
+                logic.applyFigure(message),
+            )
             .on(ObjectAvatarPostureUpdateMessage, (logic, message) =>
                 model(logic).setValue(
                     RoomObjectVariableEnum.FigurePosture,
                     message.postureType,
-                ),)
+                ),
+            )
             .on(ObjectAvatarChatUpdateMessage, (logic, message) => {
                 model(logic).setValue(RoomObjectVariableEnum.FigureTalk, 1);
 
@@ -171,7 +175,8 @@ export class PetLogic extends MovingObjectLogic {
                 model(logic).setValue(
                     RoomObjectVariableEnum.FigureSleep,
                     message.isSleeping ? 1 : 0,
-                ),)
+                ),
+            )
             .on(ObjectAvatarPetGestureUpdateMessage, (logic, message) => {
                 model(logic).setValue(
                     RoomObjectVariableEnum.FigureGesture,

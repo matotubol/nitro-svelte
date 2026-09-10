@@ -6,11 +6,6 @@ import { AssetManager } from '../../assets/AssetManager';
 import { GraphicAssetCollection } from '../../assets/GraphicAssetCollection';
 import { createFakeTexture, type FakeTexture } from './FakeTexture';
 
-// GetConfigValue reads window.NitroParsedConfig; node tests stub it empty
-(
-    globalThis as unknown as { window: { NitroParsedConfig: Record<string, unknown> } }
-).window ??= { NitroParsedConfig: {} };
-
 // node has no canvas 2d, so the gif decode is faked; each test wires the frame set
 const gifSourceFrom = vi.hoisted(() => vi.fn());
 
@@ -284,7 +279,8 @@ describe('AssetManager gif download', () => {
                 Promise.resolve({
                     ok: true,
                     arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)),
-                }),),
+                }),
+            ),
         );
 
         try {
@@ -310,7 +306,8 @@ describe('AssetManager gif download', () => {
                 Promise.resolve({
                     ok: true,
                     arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)),
-                }),),
+                }),
+            ),
         );
 
         try {

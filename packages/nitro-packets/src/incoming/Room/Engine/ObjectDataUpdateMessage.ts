@@ -1,4 +1,10 @@
-import { GetObjectDataFromWrapper, type IIncomingPacket, type IMessageDataWrapper, type IObjectData } from '@nitrodevco/nitro-api';
+import {
+    GetObjectDataFromWrapper,
+    type IIncomingPacket,
+    type IMessageDataWrapper,
+    type IObjectData,
+} from '@nitrodevco/nitro-api';
+import { readNumericId } from '../../../codec/readNumericId';
 
 export type ObjectDataUpdateMessageType = {
     objectId: number;
@@ -8,8 +14,8 @@ export type ObjectDataUpdateMessageType = {
 export class ObjectDataUpdateMessage implements IIncomingPacket<ObjectDataUpdateMessageType> {
     public parse(wrapper: IMessageDataWrapper): ObjectDataUpdateMessageType {
         const packet: ObjectDataUpdateMessageType = {
-            objectId: parseInt(wrapper.readString()),
-            stuffData: GetObjectDataFromWrapper(wrapper)
+            objectId: readNumericId(wrapper),
+            stuffData: GetObjectDataFromWrapper(wrapper),
         };
 
         return packet;

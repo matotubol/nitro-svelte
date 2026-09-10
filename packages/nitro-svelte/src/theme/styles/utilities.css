@@ -173,7 +173,7 @@
  * Form vocabulary shared by every dialog and panel (navigator creator + settings,
  * catalog purchase, door prompts). Styling only, so it belongs to theme/ rather than a
  * ui/ component: there is no behaviour here, and eight local copies of the same border
- * radius is exactly the drift PACKAGE-CONTRACT.md warns about.
+ * radius is exactly the drift CONTRIBUTION.md's theme/ ownership rule prevents.
  */
 @utility nitro-button {
     @apply cursor-pointer rounded border border-black/40 bg-white/10 px-3 py-1 text-[11px] font-bold text-white;

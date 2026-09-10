@@ -5,9 +5,18 @@ import type {
     IRoomObjectUpdateMessage,
     IRoomSpriteMouseEvent,
 } from '@nitrodevco/nitro-api';
-import { MapDataType, MouseEventType, RoomObjectFurnitureActionEvent, RoomObjectVariableEnum, RoomObjectWidgetRequestEvent } from '@nitrodevco/nitro-api';
+import {
+    MapDataType,
+    RoomObjectFurnitureActionEvent,
+    RoomObjectVariableEnum,
+    RoomObjectWidgetRequestEvent,
+} from '@nitrodevco/nitro-api';
 
-import { ObjectDataUpdateMessage, ObjectModelDataUpdateMessage } from '../../../messages';
+import { MouseEventType } from '../../../../stage/interaction/MouseEventType';
+import {
+    ObjectDataUpdateMessage,
+    ObjectModelDataUpdateMessage,
+} from '../../../messages';
 import { FurnitureLogic } from './FurnitureLogic';
 
 export class FurniturePresentLogic extends FurnitureLogic {
@@ -18,16 +27,19 @@ export class FurniturePresentLogic extends FurnitureLogic {
     private static PURCHASER_FIGURE: string = 'PURCHASER_FIGURE';
 
     public override getEventTypes(): string[] {
-        return this.mergeTypes(super.getEventTypes(), [RoomObjectWidgetRequestEvent.PRESENT]);
+        return this.mergeTypes(super.getEventTypes(), [
+            RoomObjectWidgetRequestEvent.PRESENT,
+        ]);
     }
 
     public override initialize(asset: IAssetData | undefined): void {
         super.initialize(asset);
 
-        if (asset?.logic?.particleSystems) this.object.model.setValue<IParticleSystem[]>(
-            RoomObjectVariableEnum.FurnitureFireworksData,
-            asset.logic.particleSystems
-        );
+        if (asset?.logic?.particleSystems)
+            this.object.model.setValue<IParticleSystem[]>(
+                RoomObjectVariableEnum.FurnitureFireworksData,
+                asset.logic.particleSystems,
+            );
     }
 
     public override processUpdateMessage(message: IRoomObjectUpdateMessage): void {
@@ -41,10 +53,15 @@ export class FurniturePresentLogic extends FurnitureLogic {
             stuffData.initializeFromRoomObjectModel(this.object.model);
 
             const presentMessage = stuffData.getValue(FurniturePresentLogic.MESSAGE);
-            const data = this.object.model.getValue<string>(RoomObjectVariableEnum.FurnitureData);
+            const data = this.object.model.getValue<string>(
+                RoomObjectVariableEnum.FurnitureData,
+            );
 
             if (!presentMessage && typeof data === 'string') {
-                this.object.model.setValue(RoomObjectVariableEnum.FurnitureData, data.substr(1));
+                this.object.model.setValue(
+                    RoomObjectVariableEnum.FurnitureData,
+                    data.substr(1),
+                );
             } else {
                 this.object.model.setValue(
                     RoomObjectVariableEnum.FurnitureData,
@@ -67,7 +84,10 @@ export class FurniturePresentLogic extends FurnitureLogic {
         }
 
         if (message instanceof ObjectModelDataUpdateMessage) {
-            if (message.numberKey === RoomObjectVariableEnum.FurnitureDisablePickingAnimation.toString()) {
+            if (
+                message.numberKey ===
+                RoomObjectVariableEnum.FurnitureDisablePickingAnimation.toString()
+            ) {
                 this.object.model.setValue(
                     RoomObjectVariableEnum.FurnitureDisablePickingAnimation,
                     message.numberValue,
@@ -76,18 +96,27 @@ export class FurniturePresentLogic extends FurnitureLogic {
         }
     }
 
-    public override mouseEvent(event: IRoomSpriteMouseEvent, geometry: IRoomGeometry | undefined): void {
+    public override mouseEvent(
+        event: IRoomSpriteMouseEvent,
+        geometry: IRoomGeometry | undefined,
+    ): void {
         if (!event || !geometry) return;
 
         switch (event.type) {
             case MouseEventType.ROLL_OVER:
                 this.handleRoomObjectEvent(
-                    new RoomObjectFurnitureActionEvent(RoomObjectFurnitureActionEvent.MOUSE_BUTTON, this.object),
+                    new RoomObjectFurnitureActionEvent(
+                        RoomObjectFurnitureActionEvent.MOUSE_BUTTON,
+                        this.object,
+                    ),
                 );
                 break;
             case MouseEventType.ROLL_OUT:
                 this.handleRoomObjectEvent(
-                    new RoomObjectFurnitureActionEvent(RoomObjectFurnitureActionEvent.MOUSE_ARROW, this.object),
+                    new RoomObjectFurnitureActionEvent(
+                        RoomObjectFurnitureActionEvent.MOUSE_ARROW,
+                        this.object,
+                    ),
                 );
                 break;
         }
@@ -96,6 +125,11 @@ export class FurniturePresentLogic extends FurnitureLogic {
     }
 
     public override useObject(): void {
-        this.handleRoomObjectEvent(new RoomObjectWidgetRequestEvent(RoomObjectWidgetRequestEvent.PRESENT, this.object));
+        this.handleRoomObjectEvent(
+            new RoomObjectWidgetRequestEvent(
+                RoomObjectWidgetRequestEvent.PRESENT,
+                this.object,
+            ),
+        );
     }
 }

@@ -12,11 +12,11 @@ import {
 import { GetAvatarRenderManager } from '#renderer/avatar';
 
 export class AvatarVisualizationData implements IObjectVisualizationData {
-    public initialize(asset: IAssetData | undefined): boolean {
+    public initialize(_asset: IAssetData | undefined): boolean {
         return true;
     }
 
-    public dispose(): void { }
+    public dispose(): void {}
 
     public createAvatarImage(
         figure: string,

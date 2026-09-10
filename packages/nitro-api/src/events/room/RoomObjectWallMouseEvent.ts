@@ -1,5 +1,6 @@
-﻿import type { IRoomObject, IVector3D } from '@nitrodevco/nitro-api';
-import { Vector3d } from '@nitrodevco/nitro-api';
+﻿import type { IRoomObject } from '../../room/object/IRoomObject';
+import type { IVector3D } from '../../utils/IVector3D';
+import { Vector3d } from '../../utils/Vector3d';
 
 import { RoomObjectMouseEvent } from './RoomObjectMouseEvent';
 
