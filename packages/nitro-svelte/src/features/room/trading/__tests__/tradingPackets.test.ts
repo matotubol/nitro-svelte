@@ -1,45 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
     FurnitureTypeEnum,
+    TradeAction,
+    TradeActionResult,
+    TradeStage,
     TradingLimits,
-    TradingOpenFailureReason,
 } from '@nitrodevco/nitro-api';
-import type { IncomingPacketConstructor } from '@nitrodevco/nitro-api';
 import {
-    AddItemToTradeComposer,
-    AcceptTradingComposer,
-    UnacceptTradingComposer,
-    ConfirmAcceptTradingComposer,
-    ConfirmDeclineTradingComposer,
-    CloseTradingComposer,
-    AddItemsToTradeComposer,
-    RemoveItemFromTradeComposer,
-    SilverFeeComposer,
-    TradingOpenEventMessage,
-    TradingAcceptEventMessage,
-    TradingItemListEventMessage,
+    OpenTradingComposer,
+    TradeActionComposer,
+    TradeStateMessage,
     TradingOpenFailedEventMessage,
-    TradingCloseEventMessage,
-    TradeSilverFeeMessage,
-    TradeSilverSetMessage,
 } from '@nitrodevco/nitro-packets';
 import { incomingHeaderOf, outgoingHeaderOf } from '#base/runtime/net/packetRegistry';
 import { decodePackets, encodePacket } from '#base/runtime/net/wireCodec';
 import type { WireValue } from '#base/runtime/net/wireCodec';
 
-const parse = <T extends object>(
-    type: IncomingPacketConstructor<T>,
-    fields: WireValue[],
-): T => {
-    const header = incomingHeaderOf(type);
-    expect(header).toBeDefined();
-    const wrapper = decodePackets(encodePacket(header!, fields)).wrappers[0];
-    const data = new type().parse(wrapper);
-    expect(wrapper.bytesAvailable).toBe(false);
-    return data;
-};
-// AS3 X12: ID, type, room reference, sprite, category, groupable, stuff-data,
-// creation day/month/year, and the extra int ONLY for floor furniture.
+const id = 'd01f1f30-ec96-482a-8588-62d23a0746a1';
+const req = 'd01f1f30-ec96-482a-8588-62d23a0746a2';
 const floor: WireValue[] = [11, 'S', 111, 100, 1, true, 0, '0', 7, 9, 2026, 42];
 const wall: WireValue[] = [
     -22,
@@ -54,154 +32,142 @@ const wall: WireValue[] = [
     9,
     2026,
 ];
+const header: WireValue[] = [
+    id,
+    99,
+    5,
+    9,
+    TradeStage.Offering,
+    req,
+    TradeActionResult.Applied,
+];
+const first: WireValue[] = [10, 'Alice', true, false, 1, ...floor];
+const second: WireValue[] = [20, 'Bob', false, false, 1, ...wall];
+const read = (fields: WireValue[]) => {
+    const wrapper = decodePackets(encodePacket(4301, fields)).wrappers[0];
+    return new TradeStateMessage().parse(wrapper);
+};
+const action = {
+    tradeId: id,
+    peerId: 20,
+    reviewRevision: 5,
+    requestId: req,
+    action: TradeAction.Add,
+    itemIds: [11, -22],
+};
 
-describe('AS3 trading wire contract', () => {
-    it('reads permission/acceptance flags as integers, not byte booleans', () => {
-        expect(parse(TradingOpenEventMessage, [10, 1, 20, 0])).toEqual({
-            userId: 10,
-            userCanTrade: true,
-            otherUserId: 20,
-            otherUserCanTrade: false,
-        });
-        expect(parse(TradingAcceptEventMessage, [10, 1])).toEqual({
-            userId: 10,
-            userAccepts: true,
+describe('furniture trade wire', () => {
+    it('binds all mutations to one trade and review and preserves signed item IDs', () => {
+        expect(outgoingHeaderOf(OpenTradingComposer)).toBe(4302);
+        expect(outgoingHeaderOf(TradeActionComposer)).toBe(4301);
+        expect(incomingHeaderOf(TradeStateMessage)).toBe(4301);
+        expect(new TradeActionComposer(action).compose()).toEqual([
+            id,
+            20,
+            5,
+            req,
+            0,
+            2,
+            11,
+            -22,
+        ]);
+        expect(
+            new TradeActionComposer({
+                ...action,
+                action: TradeAction.Confirm,
+                itemIds: [],
+            }).compose(),
+        ).toEqual([id, 20, 5, req, 4, 0]);
+        expect(
+            new OpenTradingComposer({
+                roomId: 99,
+                roomObjectId: 0,
+                peerId: 20,
+                requestId: req,
+            }).compose(),
+        ).toEqual([99, 0, 20, req]);
+        const body = decodePackets(encodePacket(2675, [req, 7, 'Peer'])).wrappers[0];
+        expect(new TradingOpenFailedEventMessage().parse(body)).toEqual({
+            requestId: req,
+            reason: 7,
+            otherUserName: 'Peer',
         });
     });
-    it('reads both furniture records and totals without consuming the next offer', () => {
-        const result = parse(TradingItemListEventMessage, [
-            10,
-            1,
-            ...floor,
-            1,
-            5,
-            20,
-            1,
-            ...wall,
-            1,
-            0,
-        ]);
-        expect(result.first.items[0]).toMatchObject({
-            itemId: 11,
-            roomItemId: 111,
-            type: FurnitureTypeEnum.Floor,
-            extra: 42,
-            creationYear: 2026,
-        });
-        expect(result.first.credits).toBe(5);
-        expect(result.second.items[0]).toMatchObject({
-            itemId: -22,
-            roomItemId: 222,
-            type: FurnitureTypeEnum.Wall,
-            extra: -1,
+    it('reads both complete sides, locks, identities and the floor/wall variant records', () => {
+        const result = read([...header, ...first, ...second]);
+        expect(result).toMatchObject({
+            tradeId: id,
+            roomId: 99,
+            revision: 5,
+            stateVersion: 9,
+            stage: 1,
+            requestId: req,
+            first: {
+                playerId: 10,
+                accepted: true,
+                confirmed: false,
+                items: [
+                    {
+                        itemId: 11,
+                        type: FurnitureTypeEnum.Floor,
+                        extra: 42,
+                        creationYear: 2026,
+                    },
+                ],
+            },
+            second: {
+                playerId: 20,
+                accepted: false,
+                items: [{ itemId: -22, type: FurnitureTypeEnum.Wall, extra: -1 }],
+            },
         });
         expect(result.second.items[0].stuffData.getLegacyString()).toBe(
             'poster-variant',
         );
     });
-    it('decodes all 200 floor items and 100 wall items without truncation', () => {
-        const ownRecords = Array.from({ length: 200 }, (_, i) => [
-            1001 + i,
-            ...floor.slice(1),
-        ]).flat();
-        const peerRecords = Array.from({ length: 100 }, (_, i) => [
-            -2001 - i,
-            ...wall.slice(1),
-        ]).flat();
-        const result = parse(TradingItemListEventMessage, [
+    it('preserves entire large offers', () => {
+        const copies = (n: number, idBase: number): WireValue[] =>
+            Array.from({ length: n }, (_, i) => [idBase + i, ...floor.slice(1)]).flat();
+        const result = read([
+            ...header,
             10,
+            'Alice',
+            false,
+            false,
             200,
-            ...ownRecords,
-            200,
-            0,
+            ...copies(200, 1000),
             20,
+            'Bob',
+            false,
+            false,
             100,
-            ...peerRecords,
-            100,
-            5,
+            ...copies(100, 2000),
         ]);
-        expect(result.first.items.map(item => item.itemId)).toEqual(
-            Array.from({ length: 200 }, (_, i) => 1001 + i),
-        );
-        expect(result.second.items.map(item => item.itemId)).toEqual(
-            Array.from({ length: 100 }, (_, i) => -2001 - i),
-        );
-        expect(result.first.itemCount).toBe(200);
-        expect(result.second.itemCount).toBe(100);
-        const ids = result.first.items.map(item => item.itemId);
-        expect(new AddItemsToTradeComposer({ itemIds: ids }).compose()).toEqual([
-            200,
-            ...ids,
-        ]);
+        expect(result.first.items).toHaveLength(200);
+        expect(result.second.items).toHaveLength(100);
     });
-    it('reads failure reason, close reason and fee payloads', () => {
-        expect(parse(TradingOpenFailedEventMessage, [7, 'Peer'])).toEqual({
-            reason: TradingOpenFailureReason.AlreadyTrading,
-            otherUserName: 'Peer',
-        });
-        expect(parse(TradingCloseEventMessage, [10, 1])).toEqual({
-            userId: 10,
-            reason: 1,
-        });
-        expect(parse(TradeSilverFeeMessage, [10])).toEqual({ silverFee: 10 });
-        expect(parse(TradeSilverSetMessage, [3, 7])).toEqual({
-            playerSilver: 3,
-            otherPlayerSilver: 7,
-        });
-    });
-    it('rejects oversized counts, duplicates, invalid types and truncated item records', () => {
-        expect(() =>
-            parse(TradingItemListEventMessage, [10, TradingLimits.MaxItems + 1]),
-        ).toThrow();
-        expect(() =>
-            parse(TradingItemListEventMessage, [
-                10,
-                2,
-                ...floor,
-                ...floor,
-                2,
-                0,
-                20,
-                0,
-                0,
-                0,
-            ]),
-        ).toThrow();
-        expect(() =>
-            parse(TradingItemListEventMessage, [10, 1, 11, 'invalid']),
-        ).toThrow();
-        expect(() =>
-            parse(TradingItemListEventMessage, [10, 1, ...floor.slice(0, -1)]),
-        ).toThrow();
-    });
-    it('preserves signed inventory IDs and snapshots bulk command inputs', () => {
-        expect(new AddItemToTradeComposer({ itemId: -22 }).compose()).toEqual([-22]);
-        expect(new RemoveItemFromTradeComposer({ itemId: -22 }).compose()).toEqual([
-            -22,
-        ]);
-        const ids = [11, -22];
-        const composer = new AddItemsToTradeComposer({ itemIds: ids });
-        ids.push(33);
-        expect(composer.compose()).toEqual([2, 11, -22]);
-        composer.compose()[1] = 99;
-        expect(composer.compose()).toEqual([2, 11, -22]);
-        expect(new SilverFeeComposer({ increase: true }).compose()).toEqual([true]);
-    });
-    it('rejects malformed outgoing IDs and keeps every command registered', () => {
-        for (const itemId of [0, NaN, 1.5, 0x80000000])
-            expect(() => new AddItemToTradeComposer({ itemId })).toThrow();
-        expect(() => new AddItemsToTradeComposer({ itemIds: [1, 1] })).toThrow();
-        expect(() => new AddItemsToTradeComposer({ itemIds: [] })).toThrow();
-        for (const type of [
-            AcceptTradingComposer,
-            UnacceptTradingComposer,
-            ConfirmAcceptTradingComposer,
-            ConfirmDeclineTradingComposer,
-            CloseTradingComposer,
+    it('rejects malformed envelopes, counts, duplicate items, truncated and trailing data', () => {
+        for (const fields of [
+            [...header, 10, 'Alice', false, false, TradingLimits.MaxItems + 1],
+            [...header, ...first, 10, 'Bob', false, false, 0],
+            [...header, ...first, 20, 'Bob', false, false, 1, ...floor],
+            [...header, ...first, ...second.slice(0, -1)],
+            [...header, ...first, ...second, 0],
+            ['bad-id', ...header.slice(1), ...first, ...second],
         ])
-            expect(new type().compose()).toEqual([]);
-        expect(outgoingHeaderOf(AddItemToTradeComposer)).toBe(1608);
-        expect(outgoingHeaderOf(AddItemsToTradeComposer)).toBe(3211);
-        expect(outgoingHeaderOf(RemoveItemFromTradeComposer)).toBe(395);
+            expect(() => read(fields)).toThrow();
+        for (const change of [
+            { peerId: 0 },
+            { tradeId: '' },
+            { requestId: '' },
+            { reviewRevision: -1 },
+            { itemIds: [0] },
+            { itemIds: [1, 1] },
+            { itemIds: [-0x80000000] },
+            { action: TradeAction.Confirm },
+        ])
+            expect(() =>
+                new TradeActionComposer({ ...action, ...change }).compose(),
+            ).toThrow();
     });
 });

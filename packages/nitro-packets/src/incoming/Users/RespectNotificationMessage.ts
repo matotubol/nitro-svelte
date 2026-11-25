@@ -1,18 +1,8 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
-export type RespectNotificationMessageType = {
-  // no fields
-
-};
-
-export class RespectNotificationMessage implements IIncomingPacket<RespectNotificationMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): RespectNotificationMessageType
-  {
-
-    const packet: RespectNotificationMessageType = {
-    };
-
-    return packet;
-  }
+export type RespectNotificationMessageType = { userId: number; respectTotal: number };
+export class RespectNotificationMessage implements IIncomingPacket<RespectNotificationMessageType> {
+    parse(wrapper: IMessageDataWrapper): RespectNotificationMessageType {
+        return { userId: wrapper.readInt(), respectTotal: wrapper.readInt() };
+    }
 }

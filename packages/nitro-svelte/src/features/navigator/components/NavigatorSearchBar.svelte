@@ -4,7 +4,10 @@
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import Button from '#base/ui/controls/Button.svelte';
     import SearchInput from '#base/ui/controls/SearchInput.svelte';
+    import Select from '#base/ui/controls/Select.svelte';
+    import { regionStyle } from '#base/ui/layout/layout';
 
+    import { navigatorLayout } from '../layouts/navigatorLayout';
     import { navigator } from '../navigator.state.svelte';
 
     /** The `item_array` on `filter_type_drop_menu`, in the order flash lists it. */
@@ -15,6 +18,15 @@
         [NavigatorSearchFilterType.Tag, 'navigator.filter.tag', 'Tag'],
         [NavigatorSearchFilterType.Group, 'navigator.filter.group', 'Group'],
     ];
+
+    const options = $derived(
+        FILTER_OPTIONS.map(([value, key, fallback]) => ({
+            value,
+            label: i18n.t(key, fallback),
+        })),
+    );
+    const { search } = navigatorLayout;
+    const bounds = navigatorLayout.regions.search;
 
     // Local control state: the box is edited per keystroke and only reaches the domain on
     // submit. Seeded from state, then resynced below whenever the server answers with a
@@ -39,28 +51,25 @@
 
     const submit = () => navigator.searchWithFilter(type, text);
 
-    const changeType = (event: Event) => {
-        type = Number((event.currentTarget as HTMLSelectElement).value);
-
+    const changeType = (value: NavigatorSearchFilterType) => {
+        type = value;
         navigator.searchWithFilter(type, text);
     };
 </script>
 
 <div class="relative h-full">
-    <select
-        class="text-style-u-regular absolute top-[10px] left-1 h-6 w-[116px] shrink-0 rounded border border-[#999] bg-white py-0 pr-5 pl-1 text-black"
-        aria-label={i18n.t('navigator.filter.anything', 'Anything')}
-        value={type}
-        onchange={changeType}
-    >
-        {#each FILTER_OPTIONS as [value, key, fallback] (value)}
-            <option {value}>{i18n.t(key, fallback)}</option>
-        {/each}
-    </select>
+    <div style={regionStyle(bounds, search.filter)}>
+        <Select
+            {options}
+            label={i18n.t('navigator.tooltip.filter.type', 'Search filter')}
+            value={type}
+            onchange={changeType}
+        />
+    </div>
 
-    <div class="absolute top-[10px] left-[133px] w-[235px]">
+    <div style={regionStyle(bounds, search.input)}>
         <SearchInput
-            variant={4}
+            variant={search.input.skin}
             bind:value={text}
             placeholder={i18n.t(
                 'navigator.filter.input.placeholder',
@@ -75,10 +84,11 @@
          something to re-run -->
     {#if navigator.filterText.length}
         <Button
-            variant={5}
-            tint="#7cc561"
+            variant={search.refresh.skin}
+            tint={search.refresh.tint}
             type="button"
-            class="absolute top-[10px] left-[375px] flex h-[23px] w-[25px] shrink-0 cursor-pointer items-center justify-center"
+            class="flex shrink-0 cursor-pointer items-center justify-center"
+            style={regionStyle(bounds, search.refresh)}
             aria-label={i18n.t('navigator.refresh', 'Refresh')}
             onclick={() => navigator.refresh()}
         >

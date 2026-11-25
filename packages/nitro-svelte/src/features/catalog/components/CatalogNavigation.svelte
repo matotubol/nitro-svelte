@@ -1,4 +1,5 @@
 <script lang="ts">
+    import CatalogText from './CatalogText.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import Border from '#base/ui/surfaces/Border.svelte';
     import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
@@ -38,7 +39,11 @@
                         type="button"
                         class="p-1 text-left text-[11px] text-[#666] hover:bg-[#82d1ed]"
                         onclick={() => catalog.openPageById(node.pageId)}
-                        >{node.title}</button
+                        ><CatalogText
+                            text={node.title}
+                            color="#666666"
+                            truncate
+                        /></button
                     >
                 {:else}
                     <span role="status" class="p-1 text-[11px] text-[#666]"

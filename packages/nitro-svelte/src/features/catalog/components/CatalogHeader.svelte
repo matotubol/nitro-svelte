@@ -1,6 +1,8 @@
 <script lang="ts">
     import { config } from '#base/runtime/config/config.state.svelte';
 
+    import CatalogText from './CatalogText.svelte';
+    import { pageText, pageImage } from '../layouts/pageLocalization';
     import { catalog } from '../catalog.state.svelte';
 
     /*
@@ -17,7 +19,7 @@
 
         if (!template) return undefined;
 
-        const name = catalog.activePage?.imageDatas[0] ?? '';
+        const name = pageImage(catalog.activePage, 'catalog.header.image') ?? '';
 
         return template.replace('%name%', name.length ? name : DEFAULT_HEADER_IMAGE);
     });
@@ -30,7 +32,9 @@
         return template.replace('%name%', String(node.iconId));
     });
 
-    const description = $derived(catalog.activePage?.textDatas[0] ?? '');
+    const description = $derived(
+        pageText(catalog.activePage, 'catalog.header.description') ?? '',
+    );
 </script>
 
 <div class="relative h-full w-full overflow-hidden bg-[#376275]">
@@ -49,14 +53,19 @@
             <img class="pixel-art max-w-none scale-200" src={iconUrl} alt="" />
         </div>
     {/if}
-    <span class="absolute top-[11px] left-20 text-[20px] font-bold text-white">
-        {node?.title ?? ''}
-    </span>
+    <div class="absolute top-[11px] right-2 left-20 text-white">
+        <CatalogText
+            text={node?.title ?? ''}
+            textStyle="u_headline_big"
+            color="#ffffff"
+            wrap={24}
+        />
+    </div>
     {#if description.length}
-        <span
+        <div
             class="absolute top-[34px] left-20 w-[475px] text-[11px] leading-[17px] text-white"
         >
-            {description}
-        </span>
+            <CatalogText rich wrap={17} text={description} color="#ffffff" />
+        </div>
     {/if}
 </div>

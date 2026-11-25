@@ -1,11 +1,12 @@
 <script lang="ts">
-    import { NAVIGATOR_SKIN } from './navigatorSkin';
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { windows } from '#base/runtime/windows/windows.state.svelte';
-    import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
-    import { regionStyle } from '#base/ui/layout/layout';
-    import { navigatorLayout } from './layouts/navigatorLayout';
     import TabStrip from '#base/ui/controls/TabStrip.svelte';
+    import { regionStyle } from '#base/ui/layout/layout';
+    import Border from '#base/ui/surfaces/Border.svelte';
+    import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
 
     import NavigatorAction from './components/NavigatorAction.svelte';
     import NavigatorQuickLinks from './components/NavigatorQuickLinks.svelte';
@@ -13,15 +14,16 @@
     import NavigatorRoomCreator from './components/NavigatorRoomCreator.svelte';
     import NavigatorRoomInfo from './components/NavigatorRoomInfo.svelte';
     import NavigatorSearchBar from './components/NavigatorSearchBar.svelte';
-    import { navigator } from './navigator.state.svelte';
     import { registerNavigatorWindowHandlers } from './handlers/register.svelte';
+    import { navigatorLayout } from './layouts/navigatorLayout';
+    import { navigator } from './navigator.state.svelte';
     import {
         NAVIGATOR_FALLBACK_SEARCH_CODES,
         isNavigatorPromoteView,
         navigatorSearchCodeFallback,
     } from './navigatorSearchCode';
+    import { NAVIGATOR_SKIN } from './navigatorSkin';
 
-    // Register only the window group; app/session owns the session group.
     registerNavigatorWindowHandlers();
 
     const searchCodes = $derived(
@@ -40,60 +42,108 @@
         })),
     );
 
-    const rects = navigatorLayout.regions;
-    // NavigatorView.setLeftPaneVisibility: 159 - 6 + 7 = 160; window shrinks by 153.
-    const paneShift = rects.right_pane.x - rects.left_pane.x;
+    const { content, frame, links, margins, regions, tab } = navigatorLayout;
+    // NavigatorView.arrange shifts the tabs by half the pane width plus the 7px gap.
+    const collapsedRightX = 7;
+    const paneShift = regions.rightPane.x - regions.leftPane.x;
     const panelWidth = $derived(
         navigatorLayout.width - (navigator.isLeftPaneHidden ? paneShift : 0),
     );
-    const contentSize = { width: 572, height: 589 };
+    const tabsX = $derived(
+        navigator.isLeftPaneHidden
+            ? Math.trunc(regions.tabs.x - (paneShift + collapsedRightX) / 2)
+            : regions.tabs.x,
+    );
+    const title = $derived(i18n.t('navigator.title', 'Navigator'));
+    let panelHeight = $state<number>(navigatorLayout.height);
 </script>
 
 <FloatingPanel
     id="navigator"
     clipContent={false}
-    variant={3}
-    contentHorizontalInset={navigatorLayout.margins.left}
-    contentTopInset={navigatorLayout.margins.top}
-    contentBottomInset={navigatorLayout.margins.bottom}
-    skins={{ tabButton: 3, button: 1 }}
+    variant={frame.skin}
+    frameTint={frame.tint}
+    contentHorizontalInset={margins.left}
+    contentTopInset={margins.top}
+    contentBottomInset={margins.bottom}
+    skins={{ tabButton: tab.skin, button: 1 }}
     width={panelWidth}
-    height={navigatorLayout.height}
+    height={panelHeight}
     resizable
     resizeDirection="y"
     minWidth={panelWidth}
-    minHeight={500}
-    title={i18n.t('navigator.title', 'Navigator')}
+    minHeight={frame.minHeight}
+    onresize={(_, height) => (panelHeight = height)}
+    {title}
     initialX={140}
     initialY={80}
 >
     <div class="relative h-full min-h-0 {NAVIGATOR_SKIN.text}">
-        <div class="absolute -top-[5px] -right-0.5 -left-0.5 h-[33px] bg-white"></div>
         <div
-            style={regionStyle(contentSize, {
-                ...rects.top_view_select_tab_context,
-                x: navigator.isLeftPaneHidden
-                    ? 35
-                    : rects.top_view_select_tab_context.x,
-                width: navigator.isLeftPaneHidden
-                    ? panelWidth - 41
-                    : rects.top_view_select_tab_context.width,
+            class="pointer-events-none"
+            style={regionStyle(content, {
+                ...regions.background,
+                // Keep the frame's one-pixel outline outside the fill.
+                x: regions.whiteBackground.x,
+                width: regions.whiteBackground.width,
+                horizontal: 'stretch',
+                vertical: 'stretch',
             })}
+        >
+            <Border
+                variant={regions.background.skin}
+                tint={regions.background.tint}
+                class="size-full"
+            />
+        </div>
+        <div
+            style={regionStyle(content, {
+                ...regions.whiteBackground,
+                horizontal: 'stretch',
+            })}
+            style:background-color={regions.whiteBackground.color}
+        ></div>
+        <div
+            class="pointer-events-none"
+            style={regionStyle(content, {
+                ...regions.tabDivider,
+                width: Math.min(
+                    regions.tabDivider.width,
+                    regions.whiteBackground.width,
+                ),
+                horizontal: 'stretch',
+            })}
+            style:background-color={NAVIGATOR_SKIN.tabDivider}
+        ></div>
+        <div
+            class="navigator-tabs overflow-hidden"
+            style={regionStyle(content, { ...regions.tabs, x: tabsX })}
         >
             <TabStrip
                 {tabs}
-                inset={8}
+                inset={0}
                 gap={0}
-                itemWidth={88}
+                itemWidth={tab.width}
+                itemHeight={tab.height}
                 selected={navigator.searchCode}
-                label={i18n.t('navigator.title', 'Navigator')}
+                label={title}
                 onselect={(code: string) => navigator.searchTopLevel(code)}
-            />
+            >
+                {#snippet tabLabel(item)}
+                    <FlashLabel
+                        text={item.label}
+                        textStyle="u_regular"
+                        onloadfont={loadFlashFont}
+                        center
+                        truncate
+                    />
+                {/snippet}
+            </TabStrip>
         </div>
         <button
             type="button"
-            class="absolute flex cursor-pointer items-center justify-center border-0 bg-transparent"
-            style={regionStyle(contentSize, rects.temp_back)}
+            class="cursor-pointer border-0 bg-transparent"
+            style={regionStyle(content, links.toggle)}
             title={i18n.t(
                 'navigator.tooltip.left.show.hide',
                 'Show or hide quick links',
@@ -101,12 +151,17 @@
             aria-expanded={!navigator.isLeftPaneHidden}
             onclick={() => navigator.setLeftPaneHidden(!navigator.isLeftPaneHidden)}
         >
-            <span class="habbo-icon icon-search_save"></span>
+            <span
+                class="grid place-items-center"
+                style={regionStyle(links.toggle, links.toggle.image)}
+            >
+                <img class="pixel-art max-w-none" src={links.toggle.image.src} alt="" />
+            </span>
         </button>
         {#if !navigator.isLeftPaneHidden}
             <div
-                style={regionStyle(contentSize, {
-                    ...rects.left_pane,
+                style={regionStyle(content, {
+                    ...regions.leftPane,
                     vertical: 'stretch',
                 })}
             >
@@ -114,63 +169,57 @@
             </div>
         {/if}
         <div
-            style={regionStyle(contentSize, {
-                ...rects.right_pane,
-                x: navigator.isLeftPaneHidden ? 7 : rects.right_pane.x,
+            style={regionStyle(content, {
+                ...regions.rightPane,
+                x: navigator.isLeftPaneHidden ? collapsedRightX : regions.rightPane.x,
                 vertical: 'stretch',
             })}
         >
-            <div style={regionStyle(rects.right_pane, rects.search_tools)}>
+            <div style={regionStyle(regions.rightPane, regions.search)}>
                 <NavigatorSearchBar />
             </div>
             <div
-                style={regionStyle(rects.right_pane, {
-                    ...rects.block_results,
+                style={regionStyle(regions.rightPane, {
+                    ...regions.results,
                     vertical: 'stretch',
                 })}
             >
                 <NavigatorResults />
             </div>
-            <div class="absolute right-4 bottom-0 left-0 flex h-[60px] gap-4">
+            <NavigatorAction
+                action="create"
+                label={i18n.t('navigator.create.room', 'Create a room')}
+                title={i18n.t('navigator.tooltip.create.room', 'Create a room')}
+                onclick={() => navigator.openCreator()}
+            />
+            {#if isNavigatorPromoteView(navigator.searchCode)}
                 <NavigatorAction
-                    variant={4}
-                    image="/assets/images/layouts/newnavigator_create_room.png"
-                    label={i18n.t('navigator.create.room', 'Create a room')}
-                    title={i18n.t('navigator.tooltip.create.room', 'Create a room')}
-                    onclick={() => navigator.openCreator()}
+                    action="promote"
+                    label={i18n.t('navigator.promote.room', 'Promote a room')}
+                    title={i18n.t('navigator.tooltip.promote.room', 'Promote a room')}
+                    onclick={() => windows.show('catalog')}
                 />
-                {#if isNavigatorPromoteView(navigator.searchCode)}
-                    <NavigatorAction
-                        variant={5}
-                        image="/assets/images/layouts/newnavigator_promote_room.png"
-                        label={i18n.t('navigator.promote.room', 'Promote a room')}
-                        title={i18n.t(
-                            'navigator.tooltip.promote.room',
-                            'Promote a room',
-                        )}
-                        onclick={() => windows.show('catalog')}
-                    />
-                {:else}
-                    <NavigatorAction
-                        variant={5}
-                        image="/assets/images/layouts/newnavigator_random_room.png"
-                        label={i18n.t('navigator.random.room', 'Take me somewhere')}
-                        title={i18n.t(
-                            'navigator.tooltip.random.room',
-                            'Take me somewhere',
-                        )}
-                        onclick={() => navigator.goToRandomRoom()}
-                    />
-                {/if}
-            </div>
+            {:else}
+                <NavigatorAction
+                    action="random"
+                    label={i18n.t('navigator.random.room', 'Take me somewhere')}
+                    title={i18n.t('navigator.tooltip.random.room', 'Take me somewhere')}
+                    onclick={() => navigator.goToRandomRoom()}
+                />
+            {/if}
         </div>
     </div>
 </FloatingPanel>
 
-<!-- Siblings of the panel, not children: the bubble hangs off the window's right edge
-     and the dialogs cover it, so neither can live inside its clipped content box. -->
+<!-- The room info can extend past the frame. -->
 <NavigatorRoomInfo />
 
 {#if navigator.isCreatorOpen}
     <NavigatorRoomCreator />
 {/if}
+
+<style>
+    .navigator-tabs :global([role='tab']) {
+        font-weight: normal;
+    }
+</style>

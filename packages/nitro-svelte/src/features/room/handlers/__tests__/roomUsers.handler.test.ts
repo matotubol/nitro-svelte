@@ -10,6 +10,7 @@ import {
     AvatarEffectMessage,
     DanceMessage,
     IncomingHeader,
+    UserChangeMessage,
     UsersMessage,
     YouArePlayingGameMessage,
 } from '@nitrodevco/nitro-packets';
@@ -124,6 +125,7 @@ const fakeStage = {
     update: {
         addUser: record('addUser'),
         updateUserOwn: record('updateUserOwn'),
+        updateUserFigure: record('updateUserFigure'),
         updateUserAction: record('updateUserAction'),
         updateUserEffect: record('updateUserEffect'),
     },
@@ -145,6 +147,29 @@ afterEach(() => {
 });
 
 describe('room users handler', () => {
+    it.each([-1, 84])('applies a live achievement score to room object %i', id => {
+        const own = id === -1;
+        const objectId = own ? OWN_OBJECT_ID : id;
+        packetBus.deliver(
+            UsersMessage,
+            usersFrame({ webId: own ? OWN_WEB_ID : 8, objectId }),
+        );
+        const frame = new BinaryWriter()
+            .writeInt(id)
+            .writeString('hd-180-1', true)
+            .writeString('m', true)
+            .writeString('', true)
+            .writeInt(20);
+        packetBus.deliver(
+            UserChangeMessage,
+            new EvaWireDataWrapper(
+                IncomingHeader.UserChangeMessage,
+                new BinaryReader(frame.getBuffer()),
+            ),
+        );
+        expect(roomUnits.unit(objectId)?.activityPoints).toBe(20);
+    });
+
     it('turns a dance packet into the avatar action that drives the animation', () => {
         packetBus.deliver(
             DanceMessage,

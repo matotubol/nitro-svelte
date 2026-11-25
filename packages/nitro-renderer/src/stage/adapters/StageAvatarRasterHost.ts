@@ -166,8 +166,11 @@ export class StageAvatarRasterHost implements AvatarRasterHost {
         this._gpu.reclaimTree(tree);
     }
 
-    public extract(source: Container | Texture): Promise<ExtractedImage> {
-        return extractHostImage(this, this.renderer, source);
+    public extract(
+        source: Container | Texture,
+        reductionScale?: number,
+    ): Promise<ExtractedImage> {
+        return extractHostImage(this, this.renderer, source, reductionScale);
     }
 
     public now(): number {

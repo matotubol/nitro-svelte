@@ -92,8 +92,11 @@ export class DirectAvatarRasterHost implements AvatarRasterHost {
         tree.destroy({ children: true });
     }
 
-    public extract(source: Container | Texture): Promise<ExtractedImage> {
-        return extractHostImage(this, RequireRenderer(), source);
+    public extract(
+        source: Container | Texture,
+        reductionScale?: number,
+    ): Promise<ExtractedImage> {
+        return extractHostImage(this, RequireRenderer(), source, reductionScale);
     }
 
     public now(): number {

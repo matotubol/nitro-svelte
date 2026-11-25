@@ -12,10 +12,12 @@ import type {
  * See CONTRIBUTION.md "A feature's shape" for the folder layout each one needs.
  */
 export const FEATURES = {
+    achievements: () => import('#base/features/achievements'),
     roomSettings: () => import('#base/features/navigator/RoomSettingsView.svelte'),
     clothing: () => import('#base/features/clothing'),
     avatarEditor: () => import('#base/features/avatarEditor'),
     catalog: () => import('#base/features/catalog'),
+    hcCenter: () => import('#base/features/user/HabboClubCenterView.svelte'),
     inventory: () => import('./InventoryFeature.svelte'),
     navigator: () => import('#base/features/navigator'),
     wired: () => import('#base/features/wired'),

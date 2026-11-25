@@ -221,6 +221,30 @@ describe('avatar lease routing: sampled intermediates never take a frame lease',
         expect(readback).toHaveBeenCalledWith({}, target);
     });
 
+    it('reduces a cropped head after compositing the visible parts at full size', async () => {
+        const host = new FakeAvatarRasterHost();
+        const readback = vi
+            .spyOn(TextureReadback, 'readTextureImage')
+            .mockResolvedValue(EXTRACTED);
+        const placeholder = new Sprite(PixiTexture.EMPTY);
+        placeholder.width = 90;
+        placeholder.height = 130;
+        const head = new Sprite(
+            new PixiTexture({
+                source: new TextureSource({ width: 41, height: 43 }),
+            }),
+        );
+        const source = new Container({ children: [placeholder, head] });
+
+        await extractHostImage(host, {} as never, source, 0.5);
+
+        const target = host.renderTargets[0];
+        expect(host.kindOf(target)).toBe('scratch');
+        expect([target.width, target.height]).toEqual([41, 43]);
+        expect(readback).toHaveBeenCalledWith({}, target, 0.5);
+        expect(placeholder.measurable).toBe(true);
+    });
+
     /**
      * `AvatarImageView.createTexture` — the face/imager viewport. `avatar.getImage`
      * above it IS the composed frame, i.e. possibly an atlas slot, and it is sprited

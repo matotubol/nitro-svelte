@@ -62,6 +62,7 @@
                 own={unit.webId === user.userId}
                 friendship={friends.status(unit.webId)}
                 respectLeft={user.info.respectLeft}
+                respectUnlimited={user.respect.unlimited}
                 relationshipType={friends.relationships[unit.webId] ?? 0}
                 {permissions}
                 moderation={avatarModeration.permissions()}
@@ -77,7 +78,10 @@
                     if (
                         avatarMenu.act(action, target) &&
                         action !== 'friend' &&
-                        !(action === 'respect' && user.info.respectLeft > 0)
+                        !(
+                            action === 'respect' &&
+                            (user.respect.unlimited || user.info.respectLeft > 0)
+                        )
                     )
                         opened = undefined;
                 }}

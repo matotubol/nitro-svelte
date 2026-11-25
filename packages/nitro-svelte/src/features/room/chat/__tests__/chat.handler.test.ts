@@ -17,6 +17,7 @@ import {
     WhisperMessage,
     GetGuestRoomResultMessage,
     IncomingHeader,
+    RespectNotificationMessage,
     UserRemoveMessage,
     UsersMessage,
 } from '@nitrodevco/nitro-packets';
@@ -27,10 +28,12 @@ import { room } from '#base/features/room/room.state.svelte';
 import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
 import { user } from '#base/features/user/user.state.svelte';
 import { roomUsersHandler } from '#base/features/room/handlers/roomUsers.handler.svelte';
+import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 import { roomScope } from '#base/runtime/session/scopes';
 
 import { chatHandler } from '../../handlers/chat.handler.svelte';
 import { chat } from '../chat.state.svelte';
+import { chatStyleFor } from '../chatStyles';
 
 /*
  * `listen()` is an $effect, and vitest transforms this package through Vite's SSR
@@ -223,6 +226,34 @@ afterEach(() => {
 });
 
 describe('chat handler', () => {
+    it('shows the localized respect line using the generic bubble for the recipient', () => {
+        i18n.merge({ 'widgets.chatbubble.respect': 'Respect for %username%!' });
+        deliver(
+            UsersMessage,
+            usersFrame({
+                webId: 7,
+                name: 'Frank',
+                figure: 'hd-180-1',
+                objectId: 42,
+                gender: 'm',
+            }),
+        );
+
+        const frame = new BinaryWriter().writeInt(7).writeInt(1).getBuffer();
+        deliver(
+            RespectNotificationMessage,
+            new EvaWireDataWrapper(
+                IncomingHeader.RespectNotificationMessage,
+                new BinaryReader(frame),
+            ),
+        );
+
+        expect(chat.entries).toMatchObject([
+            { objectId: 42, kind: 'respect', text: 'Respect for Frank!', styleId: 1 },
+        ]);
+        expect(chatStyleFor(1)).toMatchObject({ anonymous: true, hasFace: false });
+    });
+
     it.each([ChatMessage, ShoutMessage, WhisperMessage])(
         'filters ignored account ids before adding chat or animating and resumes after unignore (%s)',
         packet => {

@@ -1,11 +1,13 @@
 import type {
     ICatalogOffer,
+    ICatalogFrontPageItem,
     ICatalogPage,
     ICatalogProduct,
     IFurnitureData,
 } from '@nitrodevco/nitro-api';
 import { FurnitureTypeEnum } from '@nitrodevco/nitro-api';
 
+import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 import { furniData } from '#base/runtime/assets/furniData.state.svelte';
 
 /*
@@ -51,27 +53,22 @@ export type CatalogPage = {
     readonly imageDatas: readonly string[];
     readonly textDatas: readonly string[];
     readonly offers: readonly CatalogOffer[];
+    readonly frontPageItems: readonly ICatalogFrontPageItem[];
     readonly acceptSeasonCurrencyAsCredits: boolean;
 };
 
-/*
- * `stripAddonProducts` — a bundle's badge, effect and the shared "club sofa" sprite ride
- * along with the thing being sold and must never become the tile's artwork. A single
- * product offer keeps whatever it is, addon or not.
- */
-const ADDON_CLASS_ID = 108;
-
+// Badge add-ons and the ninja-disappear effect do not replace a bundle's furniture icon.
 const isAddonProduct = (product: CatalogProduct): boolean =>
     product.productType === FurnitureTypeEnum.Badge ||
-    product.productType === FurnitureTypeEnum.Effect ||
-    product.classId === ADDON_CLASS_ID;
+    product.productType === FurnitureTypeEnum.ChatStyle ||
+    (product.productType === FurnitureTypeEnum.Effect && product.classId === 108);
 
 const headlineProduct = (
     products: readonly CatalogProduct[],
 ): CatalogProduct | undefined => {
     if (products.length === 1) return products[0];
 
-    return products.find(product => !isAddonProduct(product));
+    return products.find(product => !isAddonProduct(product)) ?? products[0];
 };
 
 const furnitureDataFor = (
@@ -88,27 +85,22 @@ const furnitureDataFor = (
     }
 };
 
-const toProduct = (
-    product: ICatalogProduct,
-    localizedName: string,
-): CatalogProduct | undefined => {
+const toProduct = (product: ICatalogProduct, fallbackName: string): CatalogProduct => {
     const furnitureData = furnitureDataFor(product.spriteId, product.productType);
 
-    if (!furnitureData && product.productType !== FurnitureTypeEnum.Effect)
-        return undefined;
+    const fallback =
+        product.productType === FurnitureTypeEnum.Badge
+            ? i18n.t(`badge_name_${product.extraParam}`, product.extraParam)
+            : product.productType === FurnitureTypeEnum.Effect
+              ? i18n.t(`fx_${product.spriteId}`, `Effect ${product.spriteId}`)
+              : fallbackName;
 
     return {
         productType: product.productType,
         classId: product.spriteId,
         extraParam: product.extraParam,
         productCount: product.quantity,
-        name:
-            localizedName ||
-            furnitureData?.localizedName ||
-            (furnitureData
-                ? `${furnitureData.className} ${product.extraParam}`.trim()
-                : '') ||
-            `Effect ${product.spriteId}`,
+        name: furnitureData?.localizedName || furnitureData?.className || fallback,
         furnitureData,
         isUnique: product.isUnique,
         uniqueSize: product.uniqueSize,
@@ -116,21 +108,11 @@ const toProduct = (
     };
 };
 
-/*
- * The seam: called by the handlers, never by a view. Undefined for an offer this client
- * cannot draw — a badge-only offer, or one whose sprites are missing from furnidata.
- * Nitro-react keeps those and renders an empty cell where they land.
- */
 export const toCatalogOffer = (offer: ICatalogOffer): CatalogOffer | undefined => {
     const localizedName = furniData.getProductData(offer.localizationId)?.name ?? '';
-    const products: CatalogProduct[] = [];
-
-    for (const source of offer.products) {
-        const product = toProduct(source, localizedName);
-
-        if (product) products.push(product);
-    }
-
+    const products = offer.products.map(source =>
+        toProduct(source, localizedName || offer.localizationId),
+    );
     const product = headlineProduct(products);
 
     if (!product) return undefined;
@@ -138,7 +120,7 @@ export const toCatalogOffer = (offer: ICatalogOffer): CatalogOffer | undefined =
     return {
         offerId: offer.id,
         localizationId: offer.localizationId,
-        name: product.name || offer.localizationId,
+        name: localizedName || product.name || offer.localizationId,
         priceInCredits: offer.costCredits,
         priceInActivityPoints: offer.costCurrency,
         priceInSilver: offer.costSilver,
@@ -167,6 +149,7 @@ export const toCatalogPage = (page: ICatalogPage): CatalogPage => {
         imageDatas: [...page.localization.imageDatas],
         textDatas: [...page.localization.textDatas],
         offers,
+        frontPageItems: page.frontPageItems,
         acceptSeasonCurrencyAsCredits: page.acceptSeasonCurrencyAsCredits,
     };
 };

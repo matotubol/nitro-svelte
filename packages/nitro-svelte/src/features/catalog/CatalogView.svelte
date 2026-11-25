@@ -1,9 +1,11 @@
 <script lang="ts">
+    import CatalogText from './components/CatalogText.svelte';
     import { untrack } from 'svelte';
     import { catalogNavigation } from '#base/features/catalog/catalogNavigation.state.svelte';
     import { furniData } from '#base/runtime/assets/furniData.state.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { regionStyle } from '#base/ui/layout/layout';
+    import { resolveCatalogLayout } from './layouts/catalogPageLayouts';
     import { catalogShell } from './layouts/catalogShell';
     import FloatingPanel from '#base/ui/windows/FloatingPanel.svelte';
     import CatalogSearch from './components/CatalogSearch.svelte';
@@ -15,12 +17,29 @@
     import CatalogNavigation from './components/CatalogNavigation.svelte';
     import CatalogPage from './components/CatalogPage.svelte';
     import CatalogPurchaseConfirm from './components/CatalogPurchaseConfirm.svelte';
+    import CatalogGiftConfirmation from './components/CatalogGiftConfirmation.svelte';
 
     $effect(() => {
         if (catalog.tree && catalogNavigation.request)
             untrack(() => catalog.navigateToRequestedPage());
     });
 
+    const featured = $derived(
+        resolveCatalogLayout(catalog.activePage?.layoutCode ?? '')?.template ===
+            'frontpage_featured',
+    );
+    const pageRegion = $derived(
+        featured
+            ? {
+                  ...catalogShell.regions.page,
+                  x: catalogShell.regions.search.x,
+                  width:
+                      catalogShell.regions.page.width +
+                      catalogShell.regions.page.x -
+                      catalogShell.regions.search.x,
+              }
+            : catalogShell.regions.page,
+    );
     const tabs = $derived(
         catalog.tree?.topLevel
             .filter(node => node.visible)
@@ -66,21 +85,30 @@
                 selected={catalog.activeTab?.key}
                 label={i18n.t('catalog.title', 'Shop')}
                 onselect={selectTab}
-            />
+            >
+                {#snippet tabLabel(item)}
+                    <CatalogText
+                        text={item.label}
+                        textStyle="button_shiny_regular"
+                        color="#000000"
+                        center
+                        truncate
+                    />
+                {/snippet}
+            </TabStrip>
         </div>
         <div style={regionStyle(catalogShell, catalogShell.regions.header)}>
             <CatalogHeader />
         </div>
-        <div style={regionStyle(catalogShell, catalogShell.regions.search)}>
-            <CatalogSearch />
-        </div>
-        <div style={regionStyle(catalogShell, catalogShell.regions.navigation)}>
-            <CatalogNavigation />
-        </div>
-        <div
-            class="overflow-hidden"
-            style={regionStyle(catalogShell, catalogShell.regions.page)}
-        >
+        {#if !featured}
+            <div style={regionStyle(catalogShell, catalogShell.regions.search)}>
+                <CatalogSearch />
+            </div>
+            <div style={regionStyle(catalogShell, catalogShell.regions.navigation)}>
+                <CatalogNavigation />
+            </div>
+        {/if}
+        <div class="overflow-hidden" style={regionStyle(catalogShell, pageRegion)}>
             <CatalogPage />
         </div>
     </div>
@@ -91,6 +119,7 @@
 {#if catalog.confirmation}
     <CatalogPurchaseConfirm purchase={catalog.confirmation} />
 {/if}
+<CatalogGiftConfirmation />
 
 {#if catalog.alert}
     <CatalogAlert alert={catalog.alert} />

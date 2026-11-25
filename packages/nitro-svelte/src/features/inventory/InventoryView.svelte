@@ -1,10 +1,14 @@
 <script lang="ts">
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import type { Snippet } from 'svelte';
-    import { trading } from '#base/features/room/api';
     const {
         extension,
         extensionHeight = 0,
-    }: { extension?: Snippet; extensionHeight?: number } = $props();
+    }: {
+        extension?: Snippet<[minimized: boolean, resume: () => void]>;
+        extensionHeight?: number;
+    } = $props();
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { windows } from '#base/runtime/windows/windows.state.svelte';
     import Button from '#base/ui/controls/Button.svelte';
@@ -20,11 +24,12 @@
     import InventoryFurniPreview from './components/InventoryFurniPreview.svelte';
     import InventoryBadges from './components/InventoryBadges.svelte';
     let selectedTab = $state<'furni' | 'badges'>('furni');
-    const activeTab = $derived(trading.active ? 'furni' : selectedTab);
-    // InventoryMainView.disableScaling resets to the source frame minimum before
-    // inserting the trading subview. Stretching content loses the same height.
+    // The full trade contracts the furniture page to the source frame minimum.
+    // The fixed Badges layout needs its normal height above the minimized strip.
     const baseHeight = $derived(
-        extensionHeight > 0 ? layout.minimumHeight : layout.height,
+        extensionHeight > 0 && selectedTab === 'furni'
+            ? layout.minimumHeight
+            : layout.height,
     );
     const contraction = $derived(layout.height - baseHeight);
     const stretchRegion = (region: LayoutRegion) =>
@@ -36,7 +41,7 @@
      * the reload is immediate rather than waiting for the next open.
      */
     $effect(() => {
-        if (activeTab !== 'furni' || inventory.isLoaded) return;
+        if (selectedTab !== 'furni' || inventory.isLoaded) return;
 
         inventory.requestFurniture();
     });
@@ -58,11 +63,6 @@
     variant={3}
     width={layout.width}
     height={baseHeight + extensionHeight}
-    onclose={() => {
-        if (trading.active) trading.cancel();
-        else trading.reset();
-        windows.hide('inventory');
-    }}
     contentHorizontalInset={layout.margins.left}
     contentTopInset={layout.margins.top}
     contentBottomInset={layout.margins.bottom}
@@ -73,22 +73,30 @@
         style:height="{baseHeight - layout.margins.top - layout.margins.bottom}px"
     >
         <TabStrip
-            tabs={trading.active
-                ? [{ id: 'furni', label: i18n.t('inventory.furni', 'Furniture') }]
-                : [
-                      { id: 'furni', label: i18n.t('inventory.furni', 'Furniture') },
-                      { id: 'badges', label: i18n.t('inventory.badges', 'Badges') },
-                  ]}
-            selected={activeTab}
+            tabs={[
+                { id: 'furni', label: i18n.t('inventory.furni', 'Furniture') },
+                { id: 'badges', label: i18n.t('inventory.badges', 'Badges') },
+            ]}
+            selected={selectedTab}
             onselect={tab => (selectedTab = tab)}
             label={i18n.t('inventory.title', 'Inventory')}
             variant={3}
             inset={8}
             gap={0}
             itemWidth={107}
-        />
-        {#if activeTab === 'badges'}
-            <div style={regionStyle(layout, layout.regions.contentArea)}>
+        >
+            {#snippet tabLabel(item, active)}
+                <FlashLabel
+                    text={item.label}
+                    textStyle={active ? 'u_bold' : 'u_regular'}
+                    onloadfont={loadFlashFont}
+                    center
+                    truncate
+                />
+            {/snippet}
+        </TabStrip>
+        {#if selectedTab === 'badges'}
+            <div style={stretchRegion(layout.regions.contentArea)}>
                 <InventoryBadges />
             </div>
         {:else if !inventory.isLoaded}
@@ -116,25 +124,40 @@
                 <div
                     class="absolute top-[64px] left-[287px] flex w-[176px] flex-col gap-[5px]"
                 >
-                    <strong class="text-[#dd0000]"
-                        >{i18n.t(
-                            'inventory.empty.title',
-                            'Your inventory is empty',
-                        )}</strong
-                    >
-                    <span
-                        >{i18n.t(
+                    <strong class="text-[#dd0000]">
+                        <FlashLabel
+                            text={i18n.t(
+                                'inventory.empty.title',
+                                'Your inventory is empty',
+                            )}
+                            textStyle="il_heading_2"
+                            onloadfont={loadFlashFont}
+                            color={0xdd0000}
+                            wrap={17}
+                        />
+                    </strong>
+                    <FlashLabel
+                        text={i18n.t(
                             'inventory.empty.desc',
                             'Visit the shop to find furniture for your room.',
-                        )}</span
-                    >
+                        )}
+                        textStyle="u_regular"
+                        onloadfont={loadFlashFont}
+                        wrap={16}
+                    />
                 </div>
                 <Button
                     variant={3}
                     class="absolute top-[225px] left-[241px] h-[51px] w-[149px]"
                     onclick={() => windows.show('catalog')}
                 >
-                    {i18n.t('inventory.open.catalog', 'Open shop')}
+                    <FlashLabel
+                        text={i18n.t('inventory.open.catalog', 'Open shop')}
+                        textStyle="u_regular"
+                        onloadfont={loadFlashFont}
+                        wrap={15}
+                        center
+                    />
                 </Button>
             </div>
         {:else}
@@ -151,5 +174,5 @@
             </div>
         {/if}
     </div>
-    {@render extension?.()}
+    {@render extension?.(selectedTab !== 'furni', () => (selectedTab = 'furni'))}
 </FloatingPanel>

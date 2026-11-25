@@ -20,6 +20,7 @@ export const BORDER_SKINS = {
     4: border(4, 6),
     5: border(5, 5),
     6: border(6, 8),
+    7: { ...border(7, 8), slice: '8 8 9 8 fill', width: '8px 8px 9px 8px' },
     9: { ...border(9, 7), slice: '7 7 8 7 fill', width: '7px 7px 8px 7px' },
     10: { ...border(10, 6), slice: '6 6 8 6 fill', width: '6px 6px 8px 6px' },
     105: { ...border(105, 5), overlay: 'var(--border-105-default-shine-src)' },

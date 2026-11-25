@@ -1,4 +1,5 @@
 <script lang="ts" generics="Id extends string | number">
+    import type { Snippet } from 'svelte';
     import {
         skinBindings,
         type SkinVariant,
@@ -32,6 +33,7 @@
         gap?: number;
         itemWidth?: number;
         itemHeight?: number;
+        tabLabel?: Snippet<[Tab, boolean]>;
     };
 
     const {
@@ -44,6 +46,7 @@
         gap = 2,
         itemWidth,
         itemHeight,
+        tabLabel,
     }: Props = $props();
 
     const skinStyle = $derived(
@@ -96,6 +99,8 @@
                     />
                 {/if}
                 <span class="sr-only">{tab.label}</span>
+            {:else if tabLabel}
+                {@render tabLabel(tab, tab.id === selected)}
             {:else}
                 <span class="block truncate">{tab.label}</span>
             {/if}

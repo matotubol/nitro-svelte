@@ -119,6 +119,48 @@ export const unpremultiplyInPlace = (pixels: Uint8ClampedArray): Uint8ClampedArr
     return pixels;
 };
 
+/** Flash's 3 × 3 sharpen at strength 8. Keep the coverage from the smooth reduction. */
+export const sharpenReducedPixels = ({
+    pixels,
+    width,
+    height,
+}: ReadbackPixels): ReadbackPixels => {
+    const sharpened = new Uint8ClampedArray(pixels.length);
+    const neighborWeight = -0.08;
+    const centerWeight = 1 - 8 * neighborWeight;
+    const sample = (x: number, y: number, channel: number) => {
+        const cx = Math.max(0, Math.min(width - 1, x));
+        const cy = Math.max(0, Math.min(height - 1, y));
+        return pixels[(cy * width + cx) * 4 + channel];
+    };
+
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const index = (y * width + x) * 4;
+            for (let channel = 0; channel < 3; channel++) {
+                const top =
+                    sample(x - 1, y - 1, channel) +
+                    sample(x, y - 1, channel) +
+                    sample(x + 1, y - 1, channel);
+                const sides = sample(x - 1, y, channel) + sample(x + 1, y, channel);
+                const bottom =
+                    sample(x - 1, y + 1, channel) +
+                    sample(x, y + 1, channel) +
+                    sample(x + 1, y + 1, channel);
+                const value =
+                    pixels[index + channel] * centerWeight +
+                    top * neighborWeight +
+                    sides * neighborWeight +
+                    bottom * neighborWeight;
+                sharpened[index + channel] = Math.round(value);
+            }
+            sharpened[index + 3] = pixels[index + 3];
+        }
+    }
+
+    return { pixels: sharpened, width, height };
+};
+
 export class TextureReadback {
     // frame-rect readback matching GL semantics (WebGPU pixi copies the whole source;
     // the GL path is the correct one and both backends follow it here). The backend
@@ -227,8 +269,47 @@ export class TextureReadback {
     public static async readTextureImage(
         renderer: Renderer,
         texture: Texture,
+        reductionScale?: number,
     ): Promise<ExtractedImage> {
-        return this.encodeImageUrl(await this.readTexturePixels(renderer, texture));
+        const read = await this.readTexturePixels(renderer, texture);
+
+        return this.encodeImageUrl(
+            reductionScale === undefined
+                ? read
+                : this.reduceImage(read, reductionScale),
+        );
+    }
+
+    private static _reductionSource: HTMLCanvasElement | OffscreenCanvas | undefined;
+
+    private static reduceImage(read: ReadbackPixels, scale: number): ReadbackPixels {
+        const source = (this._reductionSource ??=
+            typeof document === 'undefined'
+                ? new OffscreenCanvas(read.width, read.height)
+                : document.createElement('canvas'));
+        if (source.width !== read.width) source.width = read.width;
+        if (source.height !== read.height) source.height = read.height;
+
+        const original = source.getContext('2d');
+        if (!original)
+            throw new Error('TextureReadback: 2d reduction context unavailable');
+        const image = original.createImageData(read.width, read.height);
+        image.data.set(read.pixels);
+        original.putImageData(image, 0, 0);
+
+        const width = Math.max(1, Math.ceil(read.width * scale));
+        const height = Math.max(1, Math.ceil(read.height * scale));
+        const { context } = this.encodeSurface(width, height);
+        context.clearRect(0, 0, width, height);
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(source, 0, 0, width, height);
+
+        return sharpenReducedPixels({
+            pixels: context.getImageData(0, 0, width, height).data,
+            width,
+            height,
+        });
     }
 
     // ONE reusable encode canvas for the page: resized per call, never abandoned. The

@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import { roomEntry } from '#base/features/room/api';
     import { NAVIGATOR_SKIN } from '../navigatorSkin';
     import Border from '#base/ui/surfaces/Border.svelte';
@@ -29,7 +31,13 @@
             )}
     >
         <NavigatorUserCount population={room.population} playersMax={room.playersMax} />
-        <span class="min-w-0 flex-1 truncate leading-4">{room.name}</span>
+        <FlashLabel
+            text={room.name}
+            textStyle="u_regular"
+            onloadfont={loadFlashFont}
+            class="min-w-0 flex-1 leading-4"
+            truncate
+        />
         <span class="flex w-[33px] shrink-0 items-center gap-px">
             <span class="grid size-4 place-items-center">
                 {#if doorIcon}<span class="habbo-icon {doorIcon}"></span>{/if}

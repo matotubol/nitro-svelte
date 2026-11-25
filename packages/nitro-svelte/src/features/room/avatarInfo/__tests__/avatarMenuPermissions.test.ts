@@ -37,6 +37,24 @@ describe('AS3 avatar action permissions', () => {
                 .visible,
         ).toBe(false);
     });
+    it('exposes the appropriate respect row only for an eligible peer', () => {
+        const peer = { ...own, self: false, respectLeft: 0, respectCanRefill: true };
+        expect(avatarMenuPermissions(peer).replenish_respect.enabled).toBe(true);
+        expect(
+            avatarMenuPermissions({ ...peer, ignored: true }).replenish_respect.visible,
+        ).toBe(false);
+        expect(
+            avatarMenuPermissions({ ...peer, respectUnlimited: true }).respect.enabled,
+        ).toBe(true);
+        expect(
+            avatarMenuPermissions({ ...peer, respectUnlimited: true }).replenish_respect
+                .visible,
+        ).toBe(false);
+        expect(
+            avatarMenuPermissions({ ...peer, respectBusy: true }).replenish_respect
+                .enabled,
+        ).toBe(false);
+    });
     it('separates own expressions from peer whisper', () => {
         expect(avatarMenuPermissions(own).whisper.visible).toBe(false);
         const peer = avatarMenuPermissions({ ...own, self: false });

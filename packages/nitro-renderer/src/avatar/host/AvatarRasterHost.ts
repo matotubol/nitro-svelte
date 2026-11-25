@@ -42,6 +42,9 @@ export interface AvatarRasterHost {
     // destroy a detached throwaway scene tree; shared textures are never destroyed by this
     reclaimTree(tree: Container): void;
     // GPU -> data URL through TextureReadback; never pixi's extract surface
-    extract(source: Container | Texture): Promise<ExtractedImage>;
+    extract(
+        source: Container | Texture,
+        reductionScale?: number,
+    ): Promise<ExtractedImage>;
     now(): number;
 }

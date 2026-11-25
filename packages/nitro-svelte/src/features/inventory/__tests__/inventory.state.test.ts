@@ -2,6 +2,7 @@ import {
     FurniturePlacementError,
     FurnitureSpecialType,
     InventoryMainFilterEnum,
+    RoomObjectCategoryEnum,
 } from '@nitrodevco/nitro-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApplyRoomDecorationComposer } from '@nitrodevco/nitro-packets';
@@ -18,7 +19,7 @@ import { windows } from '#base/runtime/windows/windows.state.svelte';
 import { connectionScope } from '#base/runtime/session/scopes';
 
 import { inventory } from '../inventory.state.svelte';
-import { item } from './inventoryFixtures';
+import { item, stuff } from './inventoryFixtures';
 
 /*
  * A build session that accepts every insert and records it. The real one needs a
@@ -185,6 +186,52 @@ describe('filtering', () => {
 });
 
 describe('placing', () => {
+    it('places matching unplaced floor copies and keeps the ordinary placement run', () => {
+        const session = enterOwnedRoom();
+        const target = {
+            typeId: 10,
+            category: RoomObjectCategoryEnum.Floor,
+            objectId: 77,
+        };
+        inventory.loadStrip([
+            item(1),
+            item(2),
+            item(3, { isWallItem: true }),
+            item(4, { spriteId: 11 }),
+            item(5, { flatId: 123 }),
+        ]);
+        expect(inventory.canPlaceCopy(target)).toBe(true);
+        expect(inventory.placeCopy(target)).toBe(true);
+        inventory.continuePlacementRun(lastPlaced(session), true);
+        expect(session.inserts.map(insert => insert.objectId)).toEqual([2, 1]);
+        inventory.continuePlacementRun(lastPlaced(session), true);
+        expect(inventory.placementRun).toBeUndefined();
+    });
+
+    it('places only the selected poster variant and ignores stale inventory', () => {
+        const session = enterOwnedRoom();
+        const poster = { isWallItem: true, category: FurnitureSpecialType.Poster };
+        const target = {
+            typeId: 10,
+            category: RoomObjectCategoryEnum.Wall,
+            objectId: 77,
+            objectData: stuff({ legacy: '12' }),
+        };
+        inventory.loadStrip([
+            item(1, { ...poster, stuffData: stuff({ legacy: '11' }) }),
+            item(2, { ...poster, stuffData: stuff({ legacy: '12' }) }),
+        ]);
+        inventory.invalidate();
+        expect(inventory.placeCopy(target)).toBe(false);
+        inventory.loadStrip([
+            item(1, { ...poster, stuffData: stuff({ legacy: '11' }) }),
+            item(2, { ...poster, stuffData: stuff({ legacy: '12' }) }),
+        ]);
+        expect(inventory.placeCopy(target)).toBe(true);
+        inventory.continuePlacementRun(lastPlaced(session), true);
+        expect(session.inserts.map(insert => insert.objectId)).toEqual([2]);
+    });
+
     it('refuses outside a room and says why', () => {
         inventory.loadStrip([item(1)]);
 
@@ -321,23 +368,63 @@ describe('trading from inventory', () => {
             item(5, { flatId: 10 }),
         ]);
         const send = vi.fn(() => true);
-        const detach = trading.attachTransport(send);
+        const detach = trading.attachTransport(send, () => ({
+            playerId: 1,
+            roomId: 10,
+            epoch: 1,
+            server: 'test',
+        }));
         try {
-            trading.applyOpen(
-                trading.visitToken,
-                { userId: 1, name: 'Me', canTrade: true },
-                { userId: 2, name: 'Peer', canTrade: true },
-            );
-            trading.applyOffers(
-                trading.visitToken,
-                { userId: 1, items: [item(1)], itemCount: 1, credits: 0 },
-                { userId: 2, items: [], itemCount: 0, credits: 0 },
-            );
+            const tradeId = crypto.randomUUID();
+            const first = {
+                playerId: 1,
+                name: 'Me',
+                accepted: false,
+                confirmed: false,
+                items: [],
+            };
+            const start = {
+                tradeId,
+                roomId: 10,
+                revision: 0,
+                stateVersion: 1,
+                requestId: '',
+                result: 0,
+                stage: 1,
+                first,
+                second: { ...first, playerId: 2, name: 'Peer' },
+            };
+            trading.apply(start);
+            trading.apply({
+                ...start,
+                revision: 1,
+                stateVersion: 2,
+                first: {
+                    ...first,
+                    items: [
+                        {
+                            ...item(1),
+                            roomItemId: 1,
+                            creationDay: 0,
+                            creationMonth: 0,
+                            creationYear: 0,
+                        },
+                    ],
+                },
+            });
             expect(inventory.tradeableSelection.map(item => item.itemId)).toEqual([2]);
             expect(inventory.offerSelected(2)).toBe(false);
             expect(inventory.offerSelected(1.5)).toBe(false);
             expect(inventory.offerSelected()).toBe(true);
-            expect(send).toHaveBeenLastCalledWith({ type: 'add', itemIds: [2] });
+            expect(send).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    type: 'action',
+                    action: 0,
+                    tradeId,
+                    reviewRevision: 1,
+                    itemIds: [2],
+                }),
+            );
             expect(inventory.strip.groups.flatMap(group => group.items)).toHaveLength(
                 5,
             );

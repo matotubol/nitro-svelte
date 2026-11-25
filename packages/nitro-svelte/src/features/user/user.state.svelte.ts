@@ -1,13 +1,14 @@
 import type { IUserInfo } from '@nitrodevco/nitro-api';
-import { AvatarGenderType } from '@nitrodevco/nitro-api';
+import { AvatarGenderType, ClubLevelEnum } from '@nitrodevco/nitro-api';
 import {
     InfoRetrieveComposer,
     GetIgnoredUsersComposer,
     IgnoreUserComposer,
     UnignoreUserComposer,
-    RespectUserComposer,
 } from '@nitrodevco/nitro-packets';
 
+import { PlayerRespectState } from './respect.state.svelte';
+import { TimerBag } from '#base/lib/TimerBag';
 import { connectionScope } from '#base/runtime/session/scopes';
 import { socket } from '#base/runtime/net/socket.svelte';
 
@@ -53,22 +54,21 @@ export class UserState {
         socket.send(new UnignoreUserComposer({ name }));
     }
 
+    readonly respect = new PlayerRespectState(
+        () => this.userId,
+        () => this.info.respectLeft,
+        (respectTotal, respectLeft) => {
+            this.info = { ...this.info, respectTotal, respectLeft };
+        },
+    );
     giveRespect(playerId: number): boolean {
-        if (
-            !Number.isInteger(playerId) ||
-            playerId <= 0 ||
-            playerId > 0x7fffffff ||
-            playerId === this.userId ||
-            this.info.respectLeft <= 0
-        )
-            return false;
-        socket.send(new RespectUserComposer({ playerId }));
-        // SessionDataManager consumes the daily allowance on send.
-        this.info = { ...this.info, respectLeft: this.info.respectLeft - 1 };
-        return true;
+        return this.respect.give(playerId);
     }
     info: IUserInfo = $state.raw(INITIAL_INFO);
     clubLevel = $state(0);
+    clubDaysRemaining = $state(0);
+    wasClubMember = $state(false);
+    private readonly clubTimer = new TimerBag();
     securityLevel = $state(0);
     isAmbassador = $state(false);
     noobnessLevel = $state(0);
@@ -88,16 +88,27 @@ export class UserState {
     }
 
     reset(): void {
+        this.respect.reset();
         this.ignoredUserIds = [];
         this.info = INITIAL_INFO;
         this.clubLevel = 0;
+        this.clubTimer.disposeAll();
+        this.clubDaysRemaining = 0;
+        this.wasClubMember = false;
         this.securityLevel = 0;
         this.isAmbassador = false;
         this.noobnessLevel = 0;
     }
 
     setUserInfo(info: IUserInfo): void {
-        this.info = { ...info };
+        this.info =
+            this.respect.day && this.info.userId === info.userId
+                ? {
+                      ...info,
+                      respectTotal: this.info.respectTotal,
+                      respectLeft: this.info.respectLeft,
+                  }
+                : { ...info };
     }
 
     setName(name: string, nameChangeAllowed: boolean): void {
@@ -120,6 +131,33 @@ export class UserState {
         this.clubLevel = clubLevel;
         this.securityLevel = securityLevel;
         this.isAmbassador = isAmbassador;
+    }
+
+    setClubSubscription(
+        vip: boolean,
+        minutes: number,
+        hasEverBeenMember: boolean,
+    ): void {
+        this.wasClubMember = hasEverBeenMember;
+        this.clubTimer.disposeAll();
+        const day = 86_400_000;
+        const expires = Date.now() + Math.max(0, minutes) * 60_000;
+        const update = () => {
+            const remaining = Math.max(0, expires - Date.now());
+            this.clubLevel =
+                remaining === 0
+                    ? ClubLevelEnum.None
+                    : vip
+                      ? ClubLevelEnum.Vip
+                      : ClubLevelEnum.Club;
+            this.clubDaysRemaining = Math.ceil(remaining / day);
+            if (remaining > 0)
+                this.clubTimer.timeout(
+                    update,
+                    remaining - (this.clubDaysRemaining - 1) * day,
+                );
+        };
+        update();
     }
 
     setNoobnessLevel(noobnessLevel: number): void {

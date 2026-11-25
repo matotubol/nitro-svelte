@@ -92,6 +92,7 @@ import { PlaneNode } from '../scene/PlaneNode';
 import { GpuPlaneRasterBackend, PlaneRasterizer } from '../scene/PlaneRasterizer';
 import { SceneRoot } from '../scene/SceneRoot';
 import { RoomCamera } from './RoomCamera';
+import { registerRoomBadgeAssets } from './roomBadgeAssets';
 import {
     resolveObjectEventKind,
     RoomEventBus,
@@ -157,6 +158,7 @@ const CONTENT_RETRY_LIMIT = 3;
 export type RoomStageDeps = {
     gpu: GpuService;
     driver: FrameDriver;
+    badgeImageUrl?: string;
     // registry callback: remove from the room map and detach from the stage root
     unregister: (room: RoomStage) => void;
 };
@@ -333,6 +335,8 @@ export class RoomStage {
             (node, scale) => this.planeExternals(node, scale),
         );
         this._dynamicTextures = new DynamicTextureRegistry(deps.gpu);
+        if (deps.badgeImageUrl)
+            registerRoomBadgeAssets(this.events, this._registry, deps.badgeImageUrl);
         this._geometry = new StageGeometry(
             () => this.sceneProjection(this._scale),
             () => this._scale,

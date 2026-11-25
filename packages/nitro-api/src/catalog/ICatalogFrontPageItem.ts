@@ -1,10 +1,14 @@
-import { CatalogFrontPageItemType } from "./CatalogFrontPageItemType";
+import type { CatalogFrontPageItemType } from './CatalogFrontPageItemType';
 
-export interface ICatalogFrontPageItem {
+export type ICatalogFrontPageItem = {
     position: number;
     itemName: string;
     itemPromoImage: string;
-    type: CatalogFrontPageItemType;
-    value: string | number;
     expiresInSeconds: number;
-}
+} & (
+    | {
+          type: CatalogFrontPageItemType.Page | CatalogFrontPageItemType.Iap;
+          value: string;
+      }
+    | { type: CatalogFrontPageItemType.ProductOffer; value: number }
+);

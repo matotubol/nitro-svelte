@@ -1,10 +1,12 @@
 <script lang="ts">
+    import CatalogText from './CatalogText.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
-    import { furnitureIconUrl } from '#base/runtime/stage/furnitureIcon';
+    import CatalogProductIcon from './CatalogProductIcon.svelte';
     import ModalDialog from '#base/ui/windows/ModalDialog.svelte';
 
     import type { CatalogPurchase } from '../catalog.state.svelte';
     import { catalog } from '../catalog.state.svelte';
+    import { clubDuration, isClubOffer } from '../layouts/clubOffer';
     import {
         catalogCurrencyIcon,
         catalogCurrencyKey,
@@ -24,15 +26,6 @@
 
     const prices = $derived(catalogOfferPrices(purchase.offer, purchase.quantity));
 
-    const iconUrl = $derived(
-        furnitureIconUrl(
-            purchase.offer.product.productType,
-            purchase.offer.product.classId,
-            purchase.offer.product.extraParam,
-            purchase.offer.product.furnitureData,
-        ),
-    );
-
     const confirmLabel = $derived(
         catalog.isPurchasePending
             ? i18n.t('generic.wait', 'Please wait...')
@@ -50,15 +43,16 @@
 >
     <div class="product">
         <span class="artwork">
-            {#if iconUrl}
-                <img src={iconUrl} alt="" />
-            {/if}
+            <CatalogProductIcon product={purchase.offer.product} size={50} />
         </span>
 
         <div class="details">
             <span class="name">
-                {purchase.quantity > 1 ? `${purchase.quantity}x ` : ''}{purchase.offer
-                    .name}
+                {purchase.quantity > 1 ? `${purchase.quantity}x ` : ''}{isClubOffer(
+                    purchase.offer,
+                )
+                    ? `Habbo Club · ${clubDuration(purchase.offer.product.productCount)}`
+                    : purchase.offer.name}
             </span>
 
             <span class="cost">
@@ -68,7 +62,11 @@
                 {#each prices as price, index (catalogCurrencyKey(price.currency))}
                     <span class="price">
                         {#if index > 0}<span class="plus">+</span>{/if}
-                        <span class="amount">{price.amount}</span>
+                        <CatalogText
+                            text={String(price.amount)}
+                            textStyle="u_bold"
+                            color="#ffffff"
+                        />
                         <span
                             class="habbo-icon {catalogCurrencyIcon(
                                 price.currency,
@@ -97,7 +95,12 @@
             disabled={catalog.isPurchasePending}
             onclick={() => catalog.confirmPurchase()}
         >
-            {confirmLabel}
+            <CatalogText
+                text={confirmLabel}
+                textStyle="u_bold"
+                center
+                color="#ffffff"
+            />
         </button>
     {/snippet}
 </ModalDialog>
@@ -118,12 +121,6 @@
         border: 1px solid rgb(0 0 0 / 0.35);
         border-radius: 3px;
         background: rgb(0 0 0 / 0.3);
-    }
-
-    .artwork img {
-        max-width: 100%;
-        max-height: 100%;
-        image-rendering: pixelated;
     }
 
     .details {
@@ -155,7 +152,6 @@
         gap: 2px;
     }
 
-    .amount,
     .plus {
         font-size: 13px;
         font-weight: 700;

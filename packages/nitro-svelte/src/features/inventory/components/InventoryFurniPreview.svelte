@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import Button from '#base/ui/controls/Button.svelte';
     import { furniData } from '#base/runtime/assets/furniData.state.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
@@ -63,19 +65,42 @@
     {#if group}
         <!-- The AS3 list removes unavailable actions and keeps its bottom edge at y235. -->
         <div class="absolute bottom-[2px] left-0 flex w-[180px] flex-col gap-px">
-            <strong class="min-h-[17px] leading-[17px]">{groupName(group)}</strong>
-            {#if description}<span class="max-h-[45px] overflow-hidden leading-[15px]"
-                    >{description}</span
-                >{/if}
-            {#if rarity}<span class="leading-[17px]">{rarity}</span>{/if}
+            <strong class="min-h-[17px]"
+                ><FlashLabel
+                    text={groupName(group)}
+                    textStyle="u_bold"
+                    onloadfont={loadFlashFont}
+                    wrap={17}
+                /></strong
+            >
+            {#if description}<FlashLabel
+                    text={description}
+                    textStyle="u_regular"
+                    onloadfont={loadFlashFont}
+                    wrap={15}
+                    maxLines={3}
+                />{/if}
+            {#if rarity}<FlashLabel
+                    text={rarity}
+                    textStyle="u_regular"
+                    onloadfont={loadFlashFont}
+                    wrap={17}
+                />{/if}
             <div class="h-[12px]"></div>
             {#if canStepPhotos}
                 <Button
                     variant={3}
                     class="h-[23px]"
                     onclick={() => inventory.showNextItem()}
-                    >{i18n.t('inventory.furni.next', 'Next photo')}</Button
                 >
+                    <FlashLabel
+                        text={i18n.t('inventory.furni.next', 'Next photo')}
+                        textStyle="u_regular"
+                        onloadfont={loadFlashFont}
+                        center
+                        truncate
+                    />
+                </Button>
             {/if}
             {#if trading.active}
                 <div class="flex flex-col items-start gap-px">
@@ -106,24 +131,55 @@
                                     candidate => candidate.itemId === item?.itemId,
                                 ))}
                         onclick={() => inventory.offerSelected(quantity)}
-                        >{i18n.t('inventory.trading.offer', 'Offer')}</Button
                     >
+                        <FlashLabel
+                            text={i18n.t('inventory.trading.offer', 'Offer')}
+                            textStyle="u_regular"
+                            onloadfont={loadFlashFont}
+                            center
+                            truncate
+                        />
+                    </Button>
                 </div>
             {:else}
-                {#if hint}<span class="text-[10px] leading-[13px]">{hint}</span>{/if}
+                {#if hint}<FlashLabel
+                        text={hint}
+                        textStyle="u_regular"
+                        onloadfont={loadFlashFont}
+                        class="text-[10px]"
+                        size={10}
+                        wrap={13}
+                    />{/if}
                 <Button
                     variant={3}
                     class="h-[22px] w-[180px]"
                     disabled={!inventory.canPlace}
                     onclick={() => inventory.place()}
                 >
-                    {i18n.t('inventory.furni.placetoroom', 'Place in room')}
+                    <FlashLabel
+                        text={i18n.t('inventory.furni.placetoroom', 'Place in room')}
+                        textStyle="u_regular"
+                        onloadfont={loadFlashFont}
+                        center
+                        truncate
+                    />
                 </Button>
             {/if}
         </div>
     {:else}
         <div class="grid h-full place-items-center text-center text-[11px]">
-            {i18n.t('inventory.furni.select.info', 'Select an item to see it here')}
+            <FlashLabel
+                text={i18n.t(
+                    'inventory.furni.select.info',
+                    'Select an item to see it here',
+                )}
+                textStyle="u_regular"
+                onloadfont={loadFlashFont}
+                class="w-full"
+                size={11}
+                wrap={14}
+                center
+            />
         </div>
     {/if}
 </div>

@@ -1,6 +1,8 @@
 <script lang="ts">
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
     import { furniData } from '#base/runtime/assets/furniData.state.svelte';
     import { furnitureIconUrl } from '#base/runtime/stage/furnitureIcon';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import ItemTile from '#base/ui/surfaces/ItemTile.svelte';
     import Tooltip from '#base/ui/overlays/Tooltip.svelte';
 
@@ -56,6 +58,16 @@
             count={group.items.length}
             selected={isSelected}
             tint={group.hasUnseenItems ? '#9ccb65' : '#cacaca'}
-        />
+        >
+            {#snippet countLabel(count)}
+                <FlashLabel
+                    text={String(count)}
+                    textStyle="regular_advanced"
+                    onloadfont={loadFlashFont}
+                    color={0x2f6982}
+                    center
+                />
+            {/snippet}
+        </ItemTile>
     </button>
 </Tooltip>

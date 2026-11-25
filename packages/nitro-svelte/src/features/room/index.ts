@@ -7,6 +7,7 @@
  */
 export { default as RoomDoorbellView } from './entry/RoomDoorbellView.svelte';
 export { default as TradingView } from './trading/TradingView.svelte';
+export { default as TradingMinimizedView } from './trading/TradingMinimizedView.svelte';
 export { default as TradingNoticeView } from './trading/TradingNoticeView.svelte';
 export { default as RoomDoorView } from './entry/RoomDoorView.svelte';
 export { default as RoomOverlaysView } from './RoomOverlaysView.svelte';

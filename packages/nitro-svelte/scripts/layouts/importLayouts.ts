@@ -56,7 +56,7 @@ function numberAttribute(node: XmlNode, key: string, label: string): number {
     return value;
 }
 
-function rectangle(node: XmlNode, label: string): Rectangle {
+export function rectangle(node: XmlNode, label: string): Rectangle {
     return {
         x: numberAttribute(node, 'x', label),
         y: numberAttribute(node, 'y', label),

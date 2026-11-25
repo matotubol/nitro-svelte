@@ -2,12 +2,14 @@
     import type { Snippet } from 'svelte';
     import { on } from 'svelte/events';
     import { startPanelDrag } from '#base/lib/panelDrag';
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
 
     import type { WindowName } from '#base/runtime/windows/windows.state.svelte';
     import { windows } from '#base/runtime/windows/windows.state.svelte';
     import { type SkinSelection, themeVariables } from '#base/theme/selection';
     import { FRAME_SKINS } from '#base/theme/skins/surface';
     import NineSlice from '#base/ui/surfaces/NineSlice.svelte';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
 
     /*
      * The one window chrome: a draggable header, a close button, the stack order from the
@@ -20,6 +22,7 @@
         /** Skin defaults inherited by themed controls inside this panel. */
         skins?: SkinSelection;
         variant?: 3;
+        frameTint?: string;
         contentClass?: string;
         /** Allow full-width artwork; the feature then owns its content insets. */
         edgeToEdge?: boolean;
@@ -57,6 +60,7 @@
         id,
         skins = {},
         variant,
+        frameTint = '#418db0',
         contentClass = '',
         edgeToEdge = false,
         contentBottomInset = 9,
@@ -178,7 +182,7 @@
     onpointerdowncapture={activate}
 >
     {#if variant === 3}
-        <NineSlice {...FRAME_SKINS[3]} tint="#418db0" />
+        <NineSlice {...FRAME_SKINS[3]} tint={frameTint} />
         <NineSlice
             image={FRAME_SKINS[3].overlay}
             slice={FRAME_SKINS[3].slice}
@@ -195,12 +199,20 @@
         style:height={variant === 3 ? `${contentTopInset}px` : undefined}
         onpointerdown={startDrag}
     >
-        <span
-            class={[
-                'min-w-0 flex-1 truncate font-bold',
-                variant === 3 ? 'px-6 text-center text-xs' : 'text-sm',
-            ]}>{title}</span
-        >
+        {#if variant === 3}
+            <span class="min-w-0 flex-1 px-6 text-center text-xs font-bold">
+                <FlashLabel
+                    text={title}
+                    textStyle="u_frame_title"
+                    onloadfont={loadFlashFont}
+                    color={0xffffff}
+                    center
+                    truncate
+                />
+            </span>
+        {:else}
+            <span class="min-w-0 flex-1 truncate text-sm font-bold">{title}</span>
+        {/if}
         {#if controls}
             {@render controls()}
         {/if}

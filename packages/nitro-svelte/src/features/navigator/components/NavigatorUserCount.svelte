@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import Border from '#base/ui/surfaces/Border.svelte';
     import { NAVIGATOR_SKIN } from '../navigatorSkin';
     import { navigatorUserCountColor } from '../navigatorRoom';
@@ -23,5 +25,12 @@
     class="inline-flex h-[18px] min-w-10 shrink-0 items-center gap-px px-[3px] leading-[17px] {NAVIGATOR_SKIN.population}"
 >
     <span class="habbo-icon icon-navigator-usercount"></span>
-    <span class="min-w-[17px] whitespace-nowrap">{population}</span>
+    <span class="min-w-[17px] whitespace-nowrap"
+        ><FlashLabel
+            text={String(population)}
+            textStyle="u_bold"
+            onloadfont={loadFlashFont}
+            color={0xffffff}
+        /></span
+    >
 </Border>

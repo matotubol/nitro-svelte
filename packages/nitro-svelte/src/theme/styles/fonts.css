@@ -4,6 +4,25 @@
 }
 
 @font-face {
+    font-family: Ubuntu;
+    font-weight: 700;
+    src: url('/assets/webfonts/Ubuntu-b.ttf');
+}
+
+@font-face {
+    font-family: Ubuntu;
+    font-style: italic;
+    src: url('/assets/webfonts/Ubuntu-i.ttf');
+}
+
+@font-face {
+    font-family: Ubuntu;
+    font-weight: 700;
+    font-style: italic;
+    src: url('/assets/webfonts/Ubuntu-ib.ttf');
+}
+
+@font-face {
     font-family: GameUbuntu;
     src: url('/assets/webfonts/Ubuntu-C.ttf');
 }

@@ -1,0 +1,1062 @@
+{
+  "Achievements": {
+    "name": "Achievements",
+    "width": 389,
+    "height": 297,
+    "elements": [
+      {
+        "tag": "frame",
+        "x": 0,
+        "y": 0,
+        "width": 389,
+        "height": 297,
+        "vars": {
+          "margin_left": 0,
+          "margin_top": 33,
+          "margin_right": 0,
+          "margin_bottom": 3
+        },
+        "children": [
+          {
+            "tag": "container",
+            "x": 19,
+            "y": 0,
+            "width": 371,
+            "height": 10,
+            "vars": {},
+            "children": [],
+            "name": "categories_cont",
+            "params": {
+              "parentGraphics": true,
+              "scale": [
+                "stretch",
+                "fixed"
+              ]
+            }
+          },
+          {
+            "tag": "container",
+            "x": 0,
+            "y": 0,
+            "width": 389,
+            "height": 37,
+            "vars": {},
+            "children": [
+              {
+                "tag": "text",
+                "x": 5,
+                "y": 23,
+                "width": 379,
+                "height": 18,
+                "vars": {
+                  "antialias_type": "advanced",
+                  "auto_size": "center",
+                  "font_face": "Ubuntu",
+                  "font_size": 13,
+                  "text_color": 4473924,
+                  "mouse_wheel_enabled": false,
+                  "multiline": true,
+                  "sharpness": 0,
+                  "thickness": 0,
+                  "bold": true,
+                  "kerning": false,
+                  "spacing": 0,
+                  "leading": 0
+                },
+                "children": [],
+                "name": "achievement_score_txt",
+                "params": {
+                  "events": [
+                    "input"
+                  ],
+                  "scale": [
+                    "stretch",
+                    "fixed"
+                  ]
+                },
+                "caption": "${achievements.categories.score}"
+              }
+            ],
+            "name": "categories_footer_cont",
+            "params": {
+              "parentGraphics": true,
+              "scale": [
+                "stretch",
+                "fixed"
+              ]
+            }
+          },
+          {
+            "tag": "container",
+            "x": 0,
+            "y": 0,
+            "width": 389,
+            "height": 75,
+            "vars": {},
+            "children": [
+              {
+                "tag": "background",
+                "x": 1,
+                "y": 0,
+                "width": 387,
+                "height": 75,
+                "vars": {},
+                "children": [],
+                "params": {
+                  "parentGraphics": true,
+                  "scale": [
+                    "stretch",
+                    "stretch"
+                  ]
+                },
+                "color": 4287142306,
+                "background": true
+              },
+              {
+                "tag": "background",
+                "x": 0,
+                "y": 74,
+                "width": 387,
+                "height": 1,
+                "vars": {},
+                "children": [],
+                "style": "3",
+                "params": {
+                  "parentGraphics": true
+                },
+                "color": 4278190080,
+                "background": true
+              },
+              {
+                "tag": "static_bitmap",
+                "x": 297,
+                "y": 3,
+                "width": 84,
+                "height": 72,
+                "vars": {
+                  "pivot_point": "center",
+                  "stretched_x": false,
+                  "stretched_y": false
+                },
+                "children": [],
+                "name": "category_pic_bitmap",
+                "params": {
+                  "parentGraphics": true
+                }
+              },
+              {
+                "tag": "html",
+                "x": 78,
+                "y": 13,
+                "width": 286,
+                "height": 24,
+                "vars": {
+                  "antialias_type": "advanced",
+                  "font_face": "Ubuntu",
+                  "font_size": 20,
+                  "text_color": 16777215,
+                  "multiline": true,
+                  "sharpness": 0,
+                  "thickness": 0,
+                  "bold": true,
+                  "kerning": false,
+                  "spacing": 0,
+                  "leading": 0,
+                  "editable": false,
+                  "selectable": false
+                },
+                "children": [],
+                "name": "category_name_txt",
+                "params": {
+                  "events": [
+                    "input"
+                  ],
+                  "scale": [
+                    "stretch",
+                    "fixed"
+                  ]
+                },
+                "caption": "Category Name Placeholder"
+              },
+              {
+                "tag": "text",
+                "x": 78,
+                "y": 40,
+                "width": 245,
+                "height": 24,
+                "vars": {
+                  "antialias_type": "advanced",
+                  "font_face": "Ubuntu",
+                  "font_size": 13,
+                  "text_color": 16777215,
+                  "mouse_wheel_enabled": false,
+                  "multiline": true,
+                  "sharpness": 0,
+                  "thickness": 0,
+                  "bold": true,
+                  "kerning": false,
+                  "spacing": 0,
+                  "leading": 0
+                },
+                "children": [],
+                "name": "category_progress_txt",
+                "params": {
+                  "events": [
+                    "input"
+                  ],
+                  "scale": [
+                    "stretch",
+                    "fixed"
+                  ]
+                },
+                "caption": "${achievements.details.categoryprogress}"
+              },
+              {
+                "tag": "region",
+                "x": 14,
+                "y": 21,
+                "width": 33,
+                "height": 34,
+                "vars": {},
+                "children": [
+                  {
+                    "tag": "static_bitmap",
+                    "x": 0,
+                    "y": 0,
+                    "width": 33,
+                    "height": 34,
+                    "vars": {
+                      "asset_uri": "habbo-window-manager-com-icons_back",
+                      "fit_size_to_contents": true
+                    },
+                    "children": [],
+                    "style": "100",
+                    "params": {
+                      "parentGraphics": true
+                    }
+                  }
+                ],
+                "name": "back_button",
+                "style": "100",
+                "params": {
+                  "events": [
+                    "input"
+                  ],
+                  "parentGraphics": true,
+                  "accommodate": "resize"
+                },
+                "mouseThreshold": 0
+              }
+            ],
+            "name": "achievements_header_cont",
+            "params": {
+              "parentGraphics": true,
+              "scale": [
+                "stretch",
+                "fixed"
+              ]
+            }
+          },
+          {
+            "tag": "container",
+            "x": 10,
+            "y": 0,
+            "width": 367,
+            "height": 100,
+            "vars": {},
+            "children": [
+              {
+                "tag": "itemlist_vertical",
+                "x": 0,
+                "y": 0,
+                "width": 367,
+                "height": 10,
+                "vars": {},
+                "children": [
+                  {
+                    "tag": "container",
+                    "x": 0,
+                    "y": 0,
+                    "width": 367,
+                    "height": 10,
+                    "vars": {},
+                    "children": [],
+                    "name": "achievements_cont",
+                    "params": {
+                      "parentGraphics": true
+                    }
+                  }
+                ],
+                "name": "achievements_scrollarea",
+                "limits": [
+                  null,
+                  null,
+                  null,
+                  245
+                ],
+                "style": "100",
+                "params": {
+                  "parentGraphics": true
+                }
+              },
+              {
+                "tag": "scrollbar_vertical",
+                "x": 350,
+                "y": 0,
+                "width": 18,
+                "height": 50,
+                "vars": {
+                  "scrollable": "achievements_scrollarea"
+                },
+                "children": [],
+                "name": "achievements_scrollbar",
+                "style": "3",
+                "params": {
+                  "events": [
+                    "input"
+                  ],
+                  "parentGraphics": true
+                }
+              }
+            ],
+            "name": "achievements_list",
+            "limits": [
+              367,
+              null,
+              null,
+              245
+            ],
+            "style": "3",
+            "params": {
+              "parentGraphics": true
+            }
+          },
+          {
+            "tag": "border",
+            "x": 15,
+            "y": 0,
+            "width": 360,
+            "height": 129,
+            "vars": {},
+            "children": [
+              {
+                "tag": "html",
+                "x": 114,
+                "y": 18,
+                "width": 238,
+                "height": 17,
+                "vars": {
+                  "antialias_type": "advanced",
+                  "font_face": "Ubuntu",
+                  "font_size": 12,
+                  "multiline": true,
+                  "sharpness": 0,
+                  "thickness": 0,
+                  "bold": true,
+                  "kerning": false,
+                  "spacing": 0,
+                  "leading": 0,
+                  "editable": false,
+                  "selectable": false
+                },
+                "children": [],
+                "name": "achievement_name_txt",
+                "params": {
+                  "events": [
+                    "input"
+                  ],
+                  "scale": [
+                    "stretch",
+                    "fixed"
+                  ]
+                },
+                "caption": "Achievement Name Placeholder"
+              },
+              {
+                "tag": "widget",
+                "x": 10,
+                "y": 12,
+                "width": 85,
+                "height": 85,
+                "vars": {
+                  "widget_type": "badge_image",
+                  "badge_image:pivot_point": "center",
+                  "badge_image:stretched_x": false,
+                  "badge_image:stretched_y": false,
+                  "badge_image:zoom_x": 2,
+                  "badge_image:zoom_y": 2
+                },
+                "children": [],
+                "name": "achievement_pic_bitmap",
+                "params": {
+                  "parentGraphics": true
+                }
+              },
+              {
+                "tag": "html",
+                "x": 114,
+                "y": 34,
+                "width": 238,
+                "height": 47,
+                "vars": {
+                  "antialias_type": "advanced",
+                  "font_face": "Ubuntu",
+                  "font_size": 12,
+                  "multiline": true,
+                  "sharpness": 0,
+                  "thickness": 0,
+                  "word_wrap": true,
+                  "kerning": false,
+                  "spacing": 0,
+                  "leading": 0,
+                  "editable": false,
+                  "selectable": false
+                },
+                "children": [],
+                "name": "achievement_desc_txt",
+                "params": {
+                  "events": [
+                    "input"
+                  ],
+                  "scale": [
+                    "stretch",
+                    "fixed"
+                  ]
+                },
+                "caption": "Achievement Desc: pasdsad sadaddsad sadsa as dasd sad asd sada sdas das dsad sad asd asd ad ada sdas dsa das dsa dsad jhg jhg jh gjh gjh g"
+              },
+              {
+                "tag": "text",
+                "x": 113,
+                "y": 74,
+                "width": 162,
+                "height": 17,
+                "vars": {
+                  "antialias_type": "advanced",
+                  "auto_size": "left",
+                  "font_face": "Ubuntu",
+                  "font_size": 12,
+                  "mouse_wheel_enabled": false,
+                  "sharpness": 0,
+                  "thickness": 0,
+                  "kerning": false,
+                  "spacing": 0,
+                  "leading": 0
+                },
+                "children": [],
+                "name": "reward_caption_txt",
+                "params": {
+                  "parentGraphics": true,
+                  "scale": [
+                    "fixed",
+                    "move"
+                  ]
+                },
+                "caption": "${achievements.details.reward}"
+              },
+              {
+                "tag": "text",
+                "x": 164,
+                "y": 74,
+                "width": 23,
+                "height": 17,
+                "vars": {
+                  "antialias_type": "advanced",
+                  "auto_size": "left",
+                  "font_face": "Ubuntu",
+                  "font_size": 12,
+                  "mouse_wheel_enabled": false,
+                  "sharpness": 0,
+                  "thickness": 0,
+                  "bold": true,
+                  "kerning": false,
+                  "spacing": 0,
+                  "leading": 0
+                },
+                "children": [],
+                "name": "reward_amount_txt",
+                "params": {
+                  "parentGraphics": true,
+                  "scale": [
+                    "fixed",
+                    "move"
+                  ]
+                },
+                "caption": "200"
+              },
+              {
+                "tag": "icon",
+                "x": 183,
+                "y": 70,
+                "width": 23,
+                "height": 26,
+                "vars": {},
+                "children": [],
+                "name": "currency_icon",
+                "params": {
+                  "parentGraphics": true,
+                  "scale": [
+                    "fixed",
+                    "move"
+                  ]
+                }
+              },
+              {
+                "tag": "text",
+                "x": 4,
+                "y": 97,
+                "width": 95,
+                "height": 17,
+                "vars": {
+                  "antialias_type": "advanced",
+                  "auto_size": "center",
+                  "font_face": "Ubuntu",
+                  "font_size": 12,
+                  "mouse_wheel_enabled": false,
+                  "sharpness": 0,
+                  "thickness": 0,
+                  "bold": true,
+                  "kerning": false,
+                  "spacing": 0,
+                  "leading": 0
+                },
+                "children": [],
+                "name": "level_txt",
+                "params": {
+                  "parentGraphics": true
+                },
+                "caption": "${achievements.details.level}"
+              }
+            ],
+            "name": "achievement_cont",
+            "params": {
+              "parentGraphics": true,
+              "scale": [
+                "stretch",
+                "fixed"
+              ]
+            },
+            "color": 13421772
+          }
+        ],
+        "name": "quest_main_window",
+        "style": "3",
+        "params": {
+          "events": [
+            "input",
+            "dragTarget"
+          ]
+        },
+        "caption": "${inventory.achievements}",
+        "color": 4282486192,
+        "tags": [
+          "FIT:achievements"
+        ],
+        "dropShadow": {
+          "distance": 4,
+          "angle": 45,
+          "color": 0,
+          "alpha": 0.34901960784313724,
+          "blur": 4
+        },
+        "margins": [
+          0,
+          33,
+          0,
+          3
+        ]
+      }
+    ]
+  },
+  "AchievementCategory": {
+    "name": "AchievementCategory",
+    "width": 112,
+    "height": 105,
+    "elements": [
+      {
+        "tag": "container",
+        "x": 0,
+        "y": 0,
+        "width": 112,
+        "height": 105,
+        "vars": {},
+        "children": [
+          {
+            "tag": "static_bitmap",
+            "x": 0,
+            "y": 0,
+            "width": 112,
+            "height": 105,
+            "vars": {
+              "asset_uri": "${image.library.questing.url}achievement_background_active_1.png"
+            },
+            "children": [],
+            "name": "category_bg_act",
+            "params": {
+              "events": [
+                "input"
+              ],
+              "parentGraphics": true,
+              "scale": [
+                "fixed",
+                "center"
+              ]
+            },
+            "hidden": true
+          },
+          {
+            "tag": "static_bitmap",
+            "x": 0,
+            "y": 0,
+            "width": 112,
+            "height": 105,
+            "vars": {
+              "asset_uri": "${image.library.questing.url}achievement_background_active_2.png"
+            },
+            "children": [],
+            "name": "category_bg_act_hover",
+            "params": {
+              "events": [
+                "input"
+              ],
+              "parentGraphics": true,
+              "scale": [
+                "fixed",
+                "center"
+              ]
+            },
+            "hidden": true
+          },
+          {
+            "tag": "static_bitmap",
+            "x": 0,
+            "y": 1,
+            "width": 110,
+            "height": 103,
+            "vars": {
+              "asset_uri": "${image.library.questing.url}achievement_category_bkg_empty_3.png"
+            },
+            "children": [],
+            "name": "category_bg_inact",
+            "params": {
+              "parentGraphics": true,
+              "scale": [
+                "fixed",
+                "center"
+              ]
+            },
+            "hidden": true
+          },
+          {
+            "tag": "container",
+            "x": 1,
+            "y": 1,
+            "width": 115,
+            "height": 104,
+            "vars": {},
+            "children": [
+              {
+                "tag": "text",
+                "x": 23,
+                "y": 7,
+                "width": 65,
+                "height": 17,
+                "vars": {
+                  "antialias_type": "advanced",
+                  "auto_size": "left",
+                  "font_face": "Ubuntu",
+                  "font_size": 12,
+                  "mouse_wheel_enabled": false,
+                  "sharpness": 0,
+                  "thickness": 0,
+                  "bold": true,
+                  "kerning": false,
+                  "spacing": 0,
+                  "leading": 0
+                },
+                "children": [],
+                "name": "header_txt",
+                "params": {
+                  "parentGraphics": true,
+                  "scale": [
+                    "center",
+                    "fixed"
+                  ]
+                },
+                "caption": "Decoration"
+              },
+              {
+                "tag": "static_bitmap",
+                "x": 12,
+                "y": 27,
+                "width": 86,
+                "height": 72,
+                "vars": {
+                  "pivot_point": "center",
+                  "stretched_x": false,
+                  "stretched_y": false
+                },
+                "children": [],
+                "name": "category_pic_bitmap",
+                "params": {
+                  "parentGraphics": true
+                }
+              },
+              {
+                "tag": "text",
+                "x": 40,
+                "y": 70,
+                "width": 30,
+                "height": 14,
+                "vars": {
+                  "antialias_type": "advanced",
+                  "auto_size": "left",
+                  "font_face": "Ubuntu",
+                  "font_size": 12,
+                  "text_color": 16777215,
+                  "mouse_wheel_enabled": false,
+                  "sharpness": 0,
+                  "thickness": 0,
+                  "bold": true,
+                  "kerning": false,
+                  "spacing": 0,
+                  "leading": 0
+                },
+                "children": [],
+                "name": "completion_txt",
+                "params": {
+                  "parentGraphics": true,
+                  "scale": [
+                    "center",
+                    "fixed"
+                  ]
+                },
+                "caption": "1/10"
+              }
+            ],
+            "name": "hover_container",
+            "params": {
+              "parentGraphics": true
+            }
+          },
+          {
+            "tag": "region",
+            "x": 0,
+            "y": 0,
+            "width": 110,
+            "height": 103,
+            "vars": {},
+            "children": [],
+            "name": "category_region",
+            "params": {
+              "events": [
+                "input"
+              ],
+              "parentGraphics": true
+            },
+            "mouseThreshold": 0,
+            "tags": [
+              "FIT:achievementsSelectCategory"
+            ]
+          },
+          {
+            "tag": "border",
+            "x": 71,
+            "y": 27,
+            "width": 18,
+            "height": 20,
+            "vars": {},
+            "children": [
+              {
+                "tag": "text",
+                "x": 0,
+                "y": 0,
+                "width": 18,
+                "height": 20,
+                "vars": {
+                  "auto_size": "left",
+                  "text_color": 16777215,
+                  "text_style": "u_bold",
+                  "margin_left": 3,
+                  "margin_top": 1,
+                  "margin_right": 5,
+                  "margin_bottom": 2,
+                  "mouse_wheel_enabled": false,
+                  "spacing": 0,
+                  "leading": 0
+                },
+                "children": [],
+                "name": "unseen_count",
+                "style": "3",
+                "params": {
+                  "parentGraphics": true
+                },
+                "caption": "0"
+              }
+            ],
+            "name": "unseen_count_border",
+            "style": "7",
+            "params": {
+              "parentGraphics": true,
+              "accommodate": "resize",
+              "align": [
+                "right",
+                "top"
+              ]
+            },
+            "color": 14566711
+          }
+        ],
+        "name": "achievement_category_container",
+        "params": {
+          "parentGraphics": true
+        }
+      }
+    ]
+  },
+  "Achievement": {
+    "name": "Achievement",
+    "width": 62,
+    "height": 60,
+    "elements": [
+      {
+        "tag": "container",
+        "x": 0,
+        "y": 0,
+        "width": 62,
+        "height": 60,
+        "vars": {},
+        "children": [
+          {
+            "tag": "static_bitmap",
+            "x": 0,
+            "y": 0,
+            "width": 62,
+            "height": 60,
+            "vars": {
+              "asset_uri": "${image.library.questing.url}achievement_inactive.png"
+            },
+            "children": [],
+            "name": "bg_unselected_bitmap",
+            "params": {
+              "events": [
+                "input"
+              ],
+              "parentGraphics": true
+            }
+          },
+          {
+            "tag": "static_bitmap",
+            "x": 0,
+            "y": 0,
+            "width": 62,
+            "height": 60,
+            "vars": {
+              "asset_uri": "${image.library.questing.url}achievement_active.png"
+            },
+            "children": [],
+            "name": "bg_selected_bitmap",
+            "params": {
+              "parentGraphics": true
+            },
+            "hidden": true
+          },
+          {
+            "tag": "widget",
+            "x": 11,
+            "y": 10,
+            "width": 40,
+            "height": 40,
+            "vars": {
+              "widget_type": "badge_image",
+              "badge_image:pivot_point": "center",
+              "badge_image:stretched_x": false,
+              "badge_image:stretched_y": false
+            },
+            "children": [],
+            "name": "achievement_pic_bitmap",
+            "params": {
+              "parentGraphics": true
+            }
+          },
+          {
+            "tag": "region",
+            "x": 0,
+            "y": 0,
+            "width": 62,
+            "height": 60,
+            "vars": {},
+            "children": [],
+            "name": "bg_region",
+            "params": {
+              "events": [
+                "input"
+              ],
+              "parentGraphics": true
+            },
+            "mouseThreshold": 0,
+            "tags": [
+              "FIT:achievementsSelectSpecific"
+            ]
+          }
+        ],
+        "name": "achievement_container",
+        "params": {
+          "parentGraphics": true
+        },
+        "color": 13224393
+      }
+    ]
+  },
+  "ProgressBar": {
+    "name": "ProgressBar",
+    "width": 300,
+    "height": 23,
+    "elements": [
+      {
+        "tag": "container",
+        "x": 0,
+        "y": 0,
+        "width": 300,
+        "height": 23,
+        "vars": {},
+        "children": [
+          {
+            "tag": "static_bitmap",
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 23,
+            "vars": {
+              "asset_uri": "habbo-window-manager-com-achievement_ach_progressbar1"
+            },
+            "children": [],
+            "name": "bar_l",
+            "params": {
+              "parentGraphics": true
+            }
+          },
+          {
+            "tag": "static_bitmap",
+            "x": 4,
+            "y": 0,
+            "width": 1,
+            "height": 23,
+            "vars": {
+              "asset_uri": "habbo-window-manager-com-achievement_ach_progressbar2"
+            },
+            "children": [],
+            "name": "bar_c",
+            "params": {
+              "parentGraphics": true
+            }
+          },
+          {
+            "tag": "static_bitmap",
+            "x": 5,
+            "y": 0,
+            "width": 4,
+            "height": 23,
+            "vars": {
+              "asset_uri": "habbo-window-manager-com-achievement_ach_progressbar3"
+            },
+            "children": [],
+            "name": "bar_r",
+            "params": {
+              "parentGraphics": true
+            }
+          },
+          {
+            "tag": "background",
+            "x": 4,
+            "y": 3,
+            "width": 1,
+            "height": 17,
+            "vars": {},
+            "children": [],
+            "name": "bar_a_bkg",
+            "style": "100",
+            "params": {
+              "parentGraphics": true
+            },
+            "color": 4294967040,
+            "background": true
+          },
+          {
+            "tag": "static_bitmap",
+            "x": 4,
+            "y": 3,
+            "width": 1,
+            "height": 17,
+            "vars": {
+              "asset_uri": "habbo-window-manager-com-achievement_ach_progressbar4"
+            },
+            "children": [],
+            "name": "bar_a_c",
+            "params": {
+              "parentGraphics": true
+            }
+          },
+          {
+            "tag": "static_bitmap",
+            "x": 5,
+            "y": 3,
+            "width": 1,
+            "height": 17,
+            "vars": {
+              "asset_uri": "habbo-window-manager-com-achievement_ach_progressbar5"
+            },
+            "children": [],
+            "name": "bar_a_r",
+            "params": {
+              "parentGraphics": true
+            }
+          },
+          {
+            "tag": "text",
+            "x": 7,
+            "y": 3,
+            "width": 82,
+            "height": 17,
+            "vars": {
+              "antialias_type": "advanced",
+              "auto_size": "left",
+              "font_face": "Ubuntu",
+              "font_size": 12,
+              "text_color": 16777215,
+              "mouse_wheel_enabled": false,
+              "multiline": true,
+              "sharpness": 0,
+              "thickness": 0,
+              "bold": true,
+              "kerning": false,
+              "spacing": 0,
+              "leading": 0
+            },
+            "children": [],
+            "name": "progress_txt",
+            "params": {
+              "events": [
+                "input"
+              ],
+              "parentGraphics": true,
+              "scale": [
+                "stretch",
+                "fixed"
+              ]
+            },
+            "caption": "Progress text"
+          }
+        ],
+        "name": "progress_bar_cont",
+        "params": {
+          "parentGraphics": true,
+          "scale": [
+            "stretch",
+            "fixed"
+          ]
+        }
+      }
+    ]
+  }
+}

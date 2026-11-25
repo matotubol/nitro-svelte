@@ -83,6 +83,7 @@ export class OutgoingHeader {
     public static MarkCatalogNewAdditionsPageOpenedComposer = 1826;
     public static PurchaseBasicMembershipExtensionComposer = 3352;
     public static PurchaseFromCatalogAsGiftComposer = 342;
+    public static PurchaseFromCatalogV2Composer = 4300;
     public static PurchaseFromCatalogComposer = 2697;
     public static PurchaseRoomAdComposer = 897;
     public static PurchaseSnowWarGameTokensOfferComposer = 2110;
@@ -242,16 +243,8 @@ export class OutgoingHeader {
     public static WithdrawCreditVaultComposer = 890;
     public static OpenCampaignCalendarDoorAsStaffComposer = 2725;
     public static OpenCampaignCalendarDoorComposer = 2558;
-    public static AcceptTradingComposer = 2921;
-    public static AddItemsToTradeComposer = 3211;
-    public static AddItemToTradeComposer = 1608;
-    public static CloseTradingComposer = 333;
-    public static ConfirmAcceptTradingComposer = 1781;
-    public static ConfirmDeclineTradingComposer = 450;
-    public static OpenTradingComposer = 3123;
-    public static RemoveItemFromTradeComposer = 395;
-    public static SilverFeeComposer = 1288;
-    public static UnacceptTradingComposer = 2563;
+    public static TradeActionComposer = 4301;
+    public static OpenTradingComposer = 4302;
     public static UpdateFigureDataComposer = 119;
     public static AvatarExpressionComposer = 3447;
     public static ChangeMottoComposer = 3706;
@@ -510,6 +503,7 @@ export class OutgoingHeader {
     public static BlockUserComposer = 2371;
     public static ReplenishRespectComposer = 3323;
     public static RespectUserComposer = 3377;
+    public static RespectActionComposer = 4303;
     public static UnblockUserComposer = 1231;
     public static AddNftToTradeComposer = 1543;
     public static GetNftTradeInventoryComposer = 469;

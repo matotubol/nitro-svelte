@@ -6,5 +6,9 @@ export enum FurnitureTypeEnum {
     Robot = 'r',
     HabboClub = 'h',
     Pet = 'p',
-    GameToken = 'game_token',
+    Nft = 'n',
+    GameToken = 'GAME_TOKEN',
+    MintToken = 'MINT_TOKEN',
+    ChatStyle = 'chat_style',
+    Habbicon = 'habbicon',
 }

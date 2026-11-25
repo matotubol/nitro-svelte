@@ -1,27 +1,37 @@
-import { CatalogFrontPageItemType, ICatalogFrontPageItem, IMessageDataWrapper } from "@nitrodevco/nitro-api";
+import {
+    CatalogFrontPageItemType,
+    type ICatalogFrontPageItem,
+    type IMessageDataWrapper,
+} from '@nitrodevco/nitro-api';
 
-export const CatalogFrontPageItemParser = (wrapper: IMessageDataWrapper) => {
-    const result = {
-        position: wrapper.readInt(),
-        itemName: wrapper.readString(),
-        itemPromoImage: wrapper.readString(),
-        type: wrapper.readInt(),
-        expiresInSeconds: -1
-    } as ICatalogFrontPageItem;
-
-    switch (result.type) {
-        case CatalogFrontPageItemType.Default:
-            result.value = wrapper.readString();
-            break;
-        case CatalogFrontPageItemType.One:
-            result.value = wrapper.readInt();
-            break;
-        case CatalogFrontPageItemType.Two:
-            result.value = wrapper.readString();
-            break;
+export const CatalogFrontPageItemParser = (
+    wrapper: IMessageDataWrapper,
+): ICatalogFrontPageItem => {
+    const position = wrapper.readInt();
+    const itemName = wrapper.readString();
+    const itemPromoImage = wrapper.readString();
+    const type = wrapper.readInt();
+    switch (type) {
+        case CatalogFrontPageItemType.Page:
+        case CatalogFrontPageItemType.Iap:
+            return {
+                position,
+                itemName,
+                itemPromoImage,
+                type,
+                value: wrapper.readString(),
+                expiresInSeconds: wrapper.readInt(),
+            };
+        case CatalogFrontPageItemType.ProductOffer:
+            return {
+                position,
+                itemName,
+                itemPromoImage,
+                type,
+                value: wrapper.readInt(),
+                expiresInSeconds: wrapper.readInt(),
+            };
+        default:
+            throw new RangeError('Unknown catalog front-page target type ' + type);
     }
-
-    result.expiresInSeconds = wrapper.readInt();
-
-    return result;
-}
+};

@@ -4,6 +4,11 @@ import {
     TradingLimits,
 } from '@nitrodevco/nitro-api';
 import type { ITradingItem } from '@nitrodevco/nitro-api';
+import type { AvatarGenderType } from '@nitrodevco/nitro-api';
+import type {
+    OpenTradingComposerType,
+    TradeActionComposerType,
+} from '@nitrodevco/nitro-packets';
 
 export const TRADE_CONFIRM_SECONDS = 3;
 
@@ -25,13 +30,10 @@ export type TradeFurniture = Pick<
 export type TradeParticipant = {
     readonly userId: number;
     readonly name: string;
-    readonly canTrade: boolean;
 };
 export type TradeOffer = {
     readonly userId: number;
     readonly items: readonly TradeFurniture[];
-    readonly credits: number;
-    readonly itemCount: number;
 };
 export type TradePhase =
     | 'idle'
@@ -40,19 +42,36 @@ export type TradePhase =
     | 'countdown'
     | 'confirming'
     | 'waiting'
+    | 'settling'
     | 'cancelling'
     | 'completed'
     | 'closed'
     | 'unavailable';
 
-/** Commands describe intent only. The future Room session adapter owns wire mapping. */
+export type TradeNotice = {
+    readonly kind: 'alert' | 'openFailure' | 'gift';
+    readonly message: string;
+    readonly title?: string;
+};
+
+export type TradeNameWarning = {
+    readonly name: string;
+    readonly avatar?: { figure: string; gender: AvatarGenderType };
+    readonly roomMatches: readonly string[];
+    readonly friendMatches: readonly string[];
+    readonly unlockAt: number;
+};
+
 export type TradeCommand =
-    | { type: 'open'; roomObjectId: number }
-    | { type: 'add'; itemIds: readonly number[] }
-    | { type: 'remove'; itemId: number }
-    | { type: 'accept' | 'unaccept' | 'confirm' | 'decline' | 'cancel' }
-    | { type: 'silver'; increase: boolean };
+    | ({ type: 'open' } & OpenTradingComposerType)
+    | ({ type: 'action' } & TradeActionComposerType);
 export type TradeTransport = (command: TradeCommand) => boolean;
+export type TradeContext = {
+    readonly playerId: number;
+    readonly roomId: number;
+    readonly epoch: number;
+    readonly server: string;
+};
 
 /** TradingModel.canAddItemToTrade: posters and guild furniture keep their variants. */
 export const sameTradeGroup = (a: TradeFurniture, b: TradeFurniture): boolean => {

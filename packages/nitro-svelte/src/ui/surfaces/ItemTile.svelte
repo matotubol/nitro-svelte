@@ -13,6 +13,7 @@
         tint = ITEM_TILE.tint,
         fallback = '',
         children,
+        countLabel,
     }: {
         size?: 40 | 42;
         iconUrl?: string;
@@ -22,6 +23,7 @@
         tint?: string;
         fallback?: string;
         children?: Snippet;
+        countLabel?: Snippet<[number]>;
     } = $props();
     const inset = $derived((size - ITEM_TILE.imageSize) / 2);
 </script>
@@ -43,7 +45,7 @@
             {/if}
         </Border>
     </span>
-    <ItemCounter {count} />
+    <ItemCounter {count} label={countLabel} />
     {#if selected}
         <img
             src={ITEM_TILE.selectionImage}

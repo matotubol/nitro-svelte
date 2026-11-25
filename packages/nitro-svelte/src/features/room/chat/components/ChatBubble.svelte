@@ -7,16 +7,28 @@
     import type { BubbleElements } from '../ChatBubbleFlow';
     import type { ChatEntry } from '../chat.state.svelte';
     import { chatStyleFor } from '../chatStyles';
+    import ChatBubbleText from './ChatBubbleText.svelte';
 
     type Props = {
         entry: ChatEntry;
         history?: boolean;
+        maxWidth?: number;
+        fontScale?: number;
+        onresize?: () => void;
         /** Hands the element to the flow, which owns its position from here on. */
         onattach?: (entry: ChatEntry, elements: BubbleElements) => void;
         ondetach?: (entry: ChatEntry) => void;
     };
 
-    const { entry, history = false, onattach, ondetach }: Props = $props();
+    const {
+        entry,
+        history = false,
+        maxWidth = 350,
+        fontScale = 1,
+        onresize,
+        onattach,
+        ondetach,
+    }: Props = $props();
 
     const style = $derived(chatStyleFor(entry.styleId));
     const showHead = $derived(
@@ -25,6 +37,8 @@
 
     let root = $state<HTMLDivElement>();
     let tail = $state<HTMLDivElement>();
+    let faceWidth = $state(0);
+    let faceHeight = $state(0);
 
     /*
      * The line mounts hidden at the origin; the flow warps it into place on the next
@@ -53,17 +67,22 @@
 >
     <div class="chat-bubble">
         <div class="chat-bubble-skin"></div>
-        <div class="chat-bubble-head">
+        <div
+            class="chat-bubble-head"
+            bind:clientWidth={faceWidth}
+            bind:clientHeight={faceHeight}
+            style:--chat-head-half-width="{Math.floor(faceWidth / 2)}px"
+            style:--chat-head-half-height="{Math.floor(faceHeight / 2)}px"
+        >
             {#if showHead}
-                <!-- the fixed 50x50 face viewport, halved by CSS: 'avatar' would resize
-                     per figure and break the style's faceXY -->
+                <!-- Flash and Nitro React rasterize the cropped large head at half scale. -->
                 <AvatarImage
                     figure={entry.figure}
                     gender={entry.gender}
                     headOnly
                     direction={2}
+                    scale={0.5}
                     offsetY={0}
-                    crop="face"
                 />
             {/if}
         </div>
@@ -72,9 +91,14 @@
             class:shout={entry.kind === 'shout'}
             class:whisper={entry.kind === 'whisper'}
         >
-            <!-- eslint-disable-next-line svelte/no-useless-mustaches -- an expression, not literal text: Svelte trims the trailing space inside <b> and the name runs into the line -->
-            {#if entry.name && !style.anonymous}<b>{entry.name}:{' '}</b
-                >{/if}{entry.text}
+            <ChatBubbleText
+                name={style.anonymous || entry.kind === 'respect' ? '' : entry.name}
+                text={entry.text}
+                kind={entry.kind}
+                {maxWidth}
+                {fontScale}
+                {onresize}
+            />
         </div>
     </div>
     {#if !style.anonymous && !history}
@@ -93,6 +117,7 @@
 
     .history .chat-bubble-text {
         max-height: none;
+        opacity: 1;
     }
 
     /* Position is written by ChatBubbleFlow as a transform, so top/left stay at 0. */
@@ -109,8 +134,14 @@
         position: relative;
         /* the nine-slice cannot draw smaller than its own caps: below (baseW - 1) x
            (baseH - 1) they squash into each other and the art tears */
-        min-width: calc(var(--chat-bubble-min-w, 50) * 1px);
-        min-height: calc(var(--chat-bubble-min-h, 23) * 1px);
+        min-width: max(
+            calc(var(--chat-bubble-min-w, 50) * 1px),
+            var(--chat-bubble-w, 51px)
+        );
+        min-height: max(
+            calc(var(--chat-bubble-min-h, 23) * 1px),
+            var(--chat-bubble-h, 24px)
+        );
         max-width: var(--chat-bubble-width, 350px);
         /* `textFieldMargins` = left, top, right, bottom */
         padding: calc(var(--chat-bubble-pad-t, 4) * 1px)
@@ -142,35 +173,21 @@
     }
 
     /*
-     * `faceXY` names the slot's CENTRE and flash floors the top at 1px. The 50x50 crop is
-     * kept and halved by CSS rather than rasterised at 25x25, which drops every other
-     * pixel — hence no `pixelated` here either. A face taller than the bubble is cropped
-     * from the top, keeping the chin, which is what flash does.
+     * `faceXY` is the center of the actual cropped head. Clip an over-tall head
+     * from the top so the chin stays visible.
      */
     .chat-bubble-head {
         position: absolute;
+        display: flex;
+        align-items: flex-end;
         overflow: hidden;
         top: max(
             1px,
-            calc(
-                (var(--chat-bubble-face-y, 12) * 1px) -
-                    (var(--chat-bubble-face-size, 25) * 0.5px)
-            )
+            calc((var(--chat-bubble-face-y, 12) * 1px) - var(--chat-head-half-height))
         );
-        left: calc(var(--chat-bubble-face-x, 13) * 1px);
-        width: calc(var(--chat-bubble-face-size, 25) * 1px);
-        height: calc(var(--chat-bubble-face-size, 25) * 1px);
+        left: calc((var(--chat-bubble-face-x, 13) * 1px) - var(--chat-head-half-width));
+        width: max-content;
         max-height: 100%;
-        transform: translateX(-50%);
-    }
-
-    .chat-bubble-head :global(.avatar-image) {
-        position: absolute;
-        bottom: 0;
-        left: 0;
-        transform: scale(var(--chat-bubble-face-render-scale, 0.5));
-        transform-origin: bottom left;
-        image-rendering: auto;
     }
 
     /* regPoints names Ubuntu at 12 for every style but the two large notification
@@ -199,14 +216,22 @@
         max-height: none;
     }
 
+    .chat-bubble-text:has(:global(.message-text.painted)) {
+        /* The AIR field has a two-pixel gutter around its measured text. */
+        overflow: clip;
+        overflow-clip-margin: 4px;
+    }
+
     /* flash wraps a shout's body in <b>, and anything else in <i> at 0.6 alpha */
-    .chat-bubble-text.shout,
-    .chat-bubble-text b {
+    .chat-bubble-text.shout {
         font-family: UbuntuBold;
     }
 
     .chat-bubble-text.whisper {
         font-family: UbuntuItalics;
+    }
+
+    .chat-bubble-container:not(.history) .chat-bubble-text.whisper {
         opacity: 0.6;
     }
 

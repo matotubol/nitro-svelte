@@ -13,6 +13,7 @@ export type RoomUnit = {
     readonly gender: AvatarGenderType;
     readonly userType: RoomObjectUserType;
     readonly activityPoints?: number;
+    readonly ownerName?: string;
     readonly carryItem?: number;
     /** Server-requested effect; rendering may apply it after a visual delay. */
     readonly effectId?: number;
@@ -65,8 +66,13 @@ export class RoomUnitsState {
         this.units = next;
     }
 
-    /** Figure/motto change for a unit already in the room. */
-    changeUnit(objectId: number, figure: string, gender: string, motto: string): void {
+    changeUnit(
+        objectId: number,
+        figure: string,
+        gender: string,
+        motto: string,
+        achievementScore: number,
+    ): void {
         const previous = this.units[objectId];
 
         if (!previous) return;
@@ -77,6 +83,7 @@ export class RoomUnitsState {
                 ...previous,
                 figure,
                 motto,
+                activityPoints: achievementScore,
                 gender: gender ? (gender as AvatarGenderType) : previous.gender,
             },
         };

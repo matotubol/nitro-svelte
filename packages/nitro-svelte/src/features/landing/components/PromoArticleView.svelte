@@ -1,10 +1,14 @@
 <script lang="ts">
     import { fade } from 'svelte/transition';
+
     import { config } from '#base/runtime/config/config.state.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
-    import Button from '#base/ui/controls/Button.svelte';
+    import IlluminaButton from '#base/ui/controls/IlluminaButton.svelte';
+
+    import { followLink } from '#base/features/navigation/api';
     import { landing } from '../landing.state.svelte';
     import { landingImage, landingLink } from '../landingLinks';
+    import LandingSectionTitle from './LandingSectionTitle.svelte';
 
     const article = $derived(landing.articles.at(landing.selected));
     const link = $derived(
@@ -16,12 +20,14 @@
             config.getString('image.library.url') ?? '',
         ),
     );
+    const title = $derived(i18n.t('landing.view.promo.article.header', 'Latest news'));
 </script>
 
 {#if article}
-    <section aria-label={i18n.t('landing.view.promo.article.header', 'Latest news')}>
-        <h2>{i18n.t('landing.view.promo.article.header', 'Latest news')}</h2>
+    <section class="relative min-w-0" aria-label={title}>
+        <LandingSectionTitle {title} />
         <nav
+            class="disks"
             aria-label={i18n.t(
                 'promo.article.widget.tooltip.go.to.article',
                 'Choose an article',
@@ -30,7 +36,7 @@
             {#each landing.articles as item, index (index)}
                 <button
                     type="button"
-                    class:active={landing.selected === index}
+                    class="disk"
                     aria-label={item.title}
                     aria-pressed={landing.selected === index}
                     onclick={() => landing.selectArticle(index)}
@@ -39,21 +45,28 @@
         </nav>
         {#key article}
             <div class="article" in:fade={{ duration: 500 }}>
-                {#if image}<img src={image} alt="" />{/if}
-                <div class="copy">
-                    <h3>{article.title}</h3>
-                    <p>{article.bodyText}</p>
-                    {#if link?.kind === 'external'}
-                        <a href={link.url} target="_blank" rel="noopener noreferrer"
-                            >{article.buttonText}</a
-                        >
-                    {:else if link}
-                        <Button
-                            variant={1}
-                            class="min-h-6 px-3"
-                            onclick={() => landing.follow(link)}
-                            >{article.buttonText}</Button
-                        >
+                <div class="article-image">
+                    {#if image}<img class="pixel-art" src={image} alt="" />{/if}
+                </div>
+                <div class="min-w-0">
+                    <h3 class="text-style-headline-big leading-6 break-words">
+                        {article.title}
+                    </h3>
+                    <p class="mt-1.5 text-xs leading-4 break-words whitespace-pre-line">
+                        {article.bodyText}
+                    </p>
+                    {#if link && article.buttonText}
+                        <div class="mt-1 -ml-[10px]">
+                            {#if link.kind === 'external'}
+                                <IlluminaButton href={link.url}
+                                    >{article.buttonText}</IlluminaButton
+                                >
+                            {:else}
+                                <IlluminaButton onclick={() => followLink(link)}
+                                    >{article.buttonText}</IlluminaButton
+                                >
+                            {/if}
+                        </div>
                     {/if}
                 </div>
             </div>
@@ -62,80 +75,63 @@
 {/if}
 
 <style>
-    section {
-        min-width: 0;
-    }
-    h2 {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        font-size: 9px;
-        text-transform: uppercase;
-        margin: 0 0 5px;
-    }
-    h2::before,
-    h2::after {
-        content: '';
-        height: 3px;
-        border-top: 1px solid #fff9;
-        border-bottom: 1px solid #45657566;
-    }
-    h2::before {
-        width: 12px;
-    }
-    h2::after {
-        flex: 1;
-    }
-    nav {
+    .disks {
+        position: absolute;
+        z-index: 1;
+        top: 23px;
+        left: 10px;
         display: flex;
         gap: 2px;
-        margin-left: 10px;
-        height: 16px;
     }
-    nav button {
-        cursor: pointer;
+
+    .disk {
         width: 8px;
         height: 8px;
-        padding: 0;
-        border-radius: 50%;
-        background: #7192a1;
-        border: 1px solid #39535e;
-    }
-    nav button.active,
-    nav button:hover {
-        background: white;
-    }
-    .article {
-        display: flex;
-        gap: 15px;
-        padding: 5px 10px;
-        align-items: flex-start;
-    }
-    img {
-        width: 120px;
-        max-height: 150px;
-        object-fit: contain;
+        background: url('/assets/landing/progress_disk_flat_off.png') no-repeat;
         image-rendering: pixelated;
+        cursor: pointer;
     }
-    .copy {
-        flex: 1;
-        min-width: 0;
+
+    .disk:is(:hover, [aria-pressed='true']) {
+        background-image: url('/assets/landing/progress_disk_flat_on.png');
     }
-    h3 {
-        font-size: 16px;
-        font-weight: bold;
-        margin: 0 0 8px;
+
+    .disk:focus-visible {
+        outline: 1px solid currentColor;
     }
-    p {
-        white-space: pre-line;
-        overflow-wrap: anywhere;
-        margin: 0 0 10px;
-        font-size: 12px;
+
+    .article {
+        display: grid;
+        grid-template-columns: minmax(0, 150px) minmax(0, 1fr);
+        gap: 10px;
+        padding-left: 10px;
     }
-    a {
-        display: inline-block;
-        font-size: 12px;
-        text-decoration: underline;
-        font-weight: bold;
+
+    .article-image {
+        padding-top: 18px;
+    }
+
+    .article-image img {
+        max-width: 100%;
+    }
+
+    @media (max-width: 520px) {
+        .disks {
+            position: static;
+            margin: 5px 0 8px 10px;
+        }
+
+        .article {
+            grid-template-columns: minmax(0, 1fr);
+            padding-right: 10px;
+        }
+
+        .article-image {
+            padding-top: 0;
+        }
+
+        .article-image:empty {
+            display: none;
+        }
     }
 </style>

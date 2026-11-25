@@ -27,9 +27,11 @@ const style = (id: number, flags: Partial<Omit<ChatStyle, 'id'>> = {}): ChatStyl
     ...flags,
 });
 
+export const GENERIC_CHAT_STYLE_ID = 1;
+
 export const CHAT_STYLES: readonly ChatStyle[] = [
     style(0),
-    style(1, { system: true, hasFace: false, anonymous: true }), // generic
+    style(GENERIC_CHAT_STYLE_ID, { system: true, hasFace: false, anonymous: true }),
     style(2, { system: true, hasFace: false }), // bot
     style(3),
     style(4),

@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import { roomEntry } from '#base/features/room/api';
     import Border from '#base/ui/surfaces/Border.svelte';
     import RegionButton from '#base/ui/controls/RegionButton.svelte';
@@ -60,9 +62,17 @@
             />
         </span>
         <span
-            class="absolute top-[116px] left-0 line-clamp-2 w-[100px] px-1.5 pt-0.5 leading-[12px] {NAVIGATOR_SKIN.tileName}"
-            >{room.name}</span
+            class="absolute top-[116px] left-0 w-[100px] px-1.5 pt-0.5 {NAVIGATOR_SKIN.tileName}"
         >
+            <FlashLabel
+                text={room.name}
+                textStyle="u_bold"
+                onloadfont={loadFlashFont}
+                size={10}
+                wrap={12}
+                maxLines={2}
+            />
+        </span>
     </RegionButton>
 
     <span class="pointer-events-none absolute top-[93px] left-10">

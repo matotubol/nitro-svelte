@@ -94,7 +94,7 @@
 {#if enabled && stats}
     {@const worst = worstAtlasClass(stats)}
     <div
-        class="pointer-events-none absolute top-1 right-1 z-50 bg-black/70 p-2 font-mono text-[11px] leading-tight text-green-400"
+        class="pointer-events-none absolute top-[calc(var(--purse-clearance,0px)+0.25rem)] right-1 z-50 bg-black/70 p-2 font-mono text-[11px] leading-tight text-green-400"
     >
         <div>submits {stats.submits} ({submitRate}/s)</div>
         <div>composes {stats.composes} ({composeRate}/s)</div>

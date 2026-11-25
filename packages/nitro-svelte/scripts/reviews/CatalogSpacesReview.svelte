@@ -6,7 +6,7 @@
         toCatalogOffer,
         type CatalogPage,
     } from '../../src/features/catalog/catalogOffer';
-    import CatalogSpacesPage from '../../src/features/catalog/components/CatalogSpacesPage.svelte';
+    import CatalogSpacesPage from '../../src/features/catalog/layouts/CatalogSpacesPage.svelte';
     const offers = ['wallpaper', 'floor', 'landscape'].flatMap((name, group) => {
         const data = Object.values(furniData.wallItems).find(
             item => item.className === name,
@@ -46,6 +46,7 @@
         imageDatas: [],
         textDatas: ['', 'Choose decorations for your room.'],
         offers,
+        frontPageItems: [],
         acceptSeasonCurrencyAsCredits: false,
     };
     catalog.activePage = page;

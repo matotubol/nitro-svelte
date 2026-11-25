@@ -67,56 +67,40 @@
             own ? 'are offering' : 'is offering',
         )}
     </div>
-    {#if participant.canTrade}
-        <div
-            class="absolute top-[22px] left-[32px] grid size-[136px] grid-cols-[repeat(3,40px)] grid-rows-[repeat(3,40px)] gap-1 p-1"
-        >
-            {#each Array.from({ length: TradingLimits.MaxGroups }, (_, index) => index) as index (index)}
-                {@const group = groups.at(index) ?? []}
-                {@const item = group.at(-1)}
-                {@const label = item ? name(item) : ''}
-                {@const url = item ? icon(item) : undefined}
-                <ItemTooltip text={label}>
-                    {#snippet content()}
-                        {#if item}<TradingItemPreview {item} icon={url} />{/if}
-                    {/snippet}
-                    <button
-                        type="button"
-                        class="relative size-10 p-0 focus-visible:outline-2"
-                        disabled={!item}
-                        aria-disabled={!own || !trading.canEdit}
-                        aria-label={item
-                            ? `${own ? i18n.t('inventory.trading.remove', 'Remove') + ': ' : ''}${label} (${group.length})`
-                            : i18n.t('inventory.trading.empty_slot', 'Empty slot')}
-                        onclick={() =>
-                            own &&
-                            trading.canEdit &&
-                            item &&
-                            trading.remove(item.itemId)}
-                    >
-                        <ItemTile
-                            size={40}
-                            iconUrl={url}
-                            count={group.length}
-                            filled={!!item}
-                            fallback={item ? String(item.spriteId) : ''}
-                        />
-                    </button>
-                </ItemTooltip>
-            {/each}
-        </div>
-    {:else}
-        <p
-            class="absolute top-[22px] grid h-[136px] w-full place-items-center px-4 text-center"
-        >
-            {i18n.t(
-                own
-                    ? 'inventory.trading.warning.own_account_disabled'
-                    : 'inventory.trading.warning.others_account_disabled',
-                'This account cannot trade.',
-            )}
-        </p>
-    {/if}
+    <div
+        class="absolute top-[22px] left-[32px] grid size-[136px] grid-cols-[repeat(3,40px)] grid-rows-[repeat(3,40px)] gap-1 p-1"
+    >
+        {#each Array.from({ length: TradingLimits.MaxGroups }, (_, index) => index) as index (index)}
+            {@const group = groups.at(index) ?? []}
+            {@const item = group.at(-1)}
+            {@const label = item ? name(item) : ''}
+            {@const url = item ? icon(item) : undefined}
+            <ItemTooltip text={label}>
+                {#snippet content()}
+                    {#if item}<TradingItemPreview {item} icon={url} />{/if}
+                {/snippet}
+                <button
+                    type="button"
+                    class="relative size-10 p-0 focus-visible:outline-2"
+                    disabled={!item}
+                    aria-disabled={!own || !trading.canEdit}
+                    aria-label={item
+                        ? `${own ? i18n.t('inventory.trading.remove', 'Remove') + ': ' : ''}${label} (${group.length})`
+                        : i18n.t('inventory.trading.empty_slot', 'Empty slot')}
+                    onclick={() =>
+                        own && trading.canEdit && item && trading.remove(item.itemId)}
+                >
+                    <ItemTile
+                        size={40}
+                        iconUrl={url}
+                        count={group.length}
+                        filled={!!item}
+                        fallback={item ? String(item.spriteId) : ''}
+                    />
+                </button>
+            </ItemTooltip>
+        {/each}
+    </div>
     <img
         class="absolute max-w-none"
         style:left="{45 + Math.floor((32 - (accepted ? 16 : 22)) / 2)}px"
@@ -133,14 +117,9 @@
         <div>
             {i18n.t(
                 'inventory.trading.info.itemcount',
-                `%value% ${offer.itemCount === 1 ? 'item' : 'items'}`,
-                { value: String(offer.itemCount) },
+                `%value% ${offer.items.length === 1 ? 'item' : 'items'}`,
+                { value: String(offer.items.length) },
             )}
-        </div>
-        <div>
-            {i18n.t('inventory.trading.info.creditvalue', '%value% credits', {
-                value: String(offer.credits),
-            })}
         </div>
     </div>
 </div>

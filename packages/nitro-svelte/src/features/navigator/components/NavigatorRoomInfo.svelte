@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import {
         NavigatorSearchFilterType,
         RoomTradeModeEnum,
@@ -147,14 +149,23 @@
                 />
             </span>
             <span class="flex min-w-0 flex-1 flex-col pl-[5px]">
-                <span
-                    class="text-style-u-bold line-clamp-2 min-h-[33px] leading-4 break-words"
-                    >{room.name}</span
-                >
+                <span class="text-style-u-bold min-h-[33px]">
+                    <FlashLabel
+                        text={room.name}
+                        textStyle="u_bold"
+                        onloadfont={loadFlashFont}
+                        wrap={16}
+                        maxLines={2}
+                    />
+                </span>
                 {#if room.description.length}
-                    <span class="line-clamp-5 leading-4 break-words"
-                        >{room.description}</span
-                    >
+                    <FlashLabel
+                        text={room.description}
+                        textStyle="u_regular"
+                        onloadfont={loadFlashFont}
+                        wrap={16}
+                        maxLines={5}
+                    />
                 {/if}
             </span>
             {#if badgeUrl && !badgeFailed}
@@ -176,7 +187,14 @@
                         class="inline-flex min-w-0 flex-1 items-start gap-1 break-words"
                     >
                         <span class="habbo-icon icon-nav-owner"></span>
-                        {room.ownerName}
+                        <FlashLabel
+                            text={room.ownerName}
+                            textStyle="u_bold"
+                            onloadfont={loadFlashFont}
+                            class="min-w-0 flex-1"
+                            wrap={16}
+                            maxLines={2}
+                        />
                     </span>
                 {/if}
                 {#if room.groupName.length}
@@ -184,7 +202,14 @@
                         class="inline-flex min-w-0 flex-1 items-start gap-1 break-words"
                     >
                         <span class="habbo-icon icon-navigator-room-group"></span>
-                        {room.groupName}
+                        <FlashLabel
+                            text={room.groupName}
+                            textStyle="u_bold"
+                            onloadfont={loadFlashFont}
+                            class="min-w-0 flex-1"
+                            wrap={16}
+                            maxLines={2}
+                        />
                     </span>
                 {/if}
             </div>
@@ -283,8 +308,22 @@
             >
                 <span class="habbo-icon icon-nav-event"></span>
                 <span class="flex min-w-0 flex-col break-words">
-                    <strong>{room.eventName}</strong>
-                    <span>{room.eventDescription}</span>
+                    <strong
+                        ><FlashLabel
+                            text={room.eventName}
+                            textStyle="u_bold"
+                            onloadfont={loadFlashFont}
+                            color={0xffffff}
+                            truncate
+                        /></strong
+                    >
+                    <FlashLabel
+                        text={room.eventDescription}
+                        textStyle="u_regular"
+                        onloadfont={loadFlashFont}
+                        color={0xffffff}
+                        wrap={15}
+                    />
                 </span>
             </Border>
         {/if}

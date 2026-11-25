@@ -1,11 +1,7 @@
 import { GetPromoArticlesComposer } from '@nitrodevco/nitro-packets';
 import type { PromoArticle } from '@nitrodevco/nitro-packets';
-import { catalogNavigation } from '#base/features/catalog/api';
-import { room } from '#base/features/room/api';
 import { socket } from '#base/runtime/net/socket.svelte';
 import { connectionScope } from '#base/runtime/session/scopes';
-import { windows } from '#base/runtime/windows/windows.state.svelte';
-import type { LandingLink } from './landingLinks';
 
 export class LandingState {
     articles: readonly PromoArticle[] = $state.raw([]);
@@ -41,12 +37,6 @@ export class LandingState {
         this.selected =
             ((index % this.articles.length) + this.articles.length) %
             this.articles.length;
-    }
-
-    follow(link: LandingLink): void {
-        if (link.kind === 'catalog') catalogNavigation.open(link.page);
-        else if (link.kind === 'navigator') windows.show('navigator');
-        else if (link.kind === 'room') room.enter(link.id);
     }
 }
 

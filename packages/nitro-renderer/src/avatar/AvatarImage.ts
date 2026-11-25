@@ -386,12 +386,21 @@ export class AvatarImage implements IAvatarImage, IAvatarEffectListener {
         hightlight: boolean,
         _scale: number = 1,
     ): Promise<ExtractedImage | undefined> {
-        const composed = this.composeCropped(setType, _scale);
+        // Flash downsamples the assembled head and sharpens it. Scaling the
+        // individual parts drops different pixels in each layer.
+        const reduction =
+            setType === AvatarSetType.Head && _scale > 0 && _scale < 1
+                ? _scale
+                : undefined;
+        const composed = this.composeCropped(
+            setType,
+            reduction === undefined ? _scale : 1,
+        );
 
         if (!composed) return undefined;
 
         try {
-            return await this._host.extract(composed.container);
+            return await this._host.extract(composed.container, reduction);
         } finally {
             this.disposeComposed(composed);
         }

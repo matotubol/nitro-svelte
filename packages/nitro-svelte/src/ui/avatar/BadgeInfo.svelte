@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import { config } from '#base/runtime/config/config.state.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { badgeRaritySkin } from '#base/theme/skins/badgeRarity';
@@ -49,10 +51,30 @@
             variant={0}
             class="flex w-[263px] max-w-[calc(100vw-8px)] flex-col items-start gap-[3px] py-[6px] pr-[5px] pl-[8px] text-[9px] leading-[13px] text-black"
         >
-            <strong class="badge-name w-full break-words">{name}</strong>
-            {#if description}<span class="w-full break-words">{description}</span>{/if}
+            <strong class="badge-name w-full"
+                ><FlashLabel
+                    text={name}
+                    textStyle="bold_advanced"
+                    onloadfont={loadFlashFont}
+                    wrap={13}
+                /></strong
+            >
+            {#if description}<FlashLabel
+                    text={description}
+                    textStyle="regular_advanced"
+                    onloadfont={loadFlashFont}
+                    class="font-goldfish w-full"
+                    wrap={13}
+                />{/if}
             <BadgeRarityTag {rarity} {uncommon} />
-            {#if owners}<span class="w-full text-[#555555]">{owners}</span>{/if}
+            {#if owners}<FlashLabel
+                    text={owners}
+                    textStyle="regular_advanced"
+                    onloadfont={loadFlashFont}
+                    class="font-goldfish w-full text-[#555555]"
+                    wrap={13}
+                    color={0x555555}
+                />{/if}
         </Border>
     {/snippet}
     <button

@@ -400,6 +400,7 @@ export class NitroStage {
         const room = new RoomStage(roomId, {
             gpu: this._gpu,
             driver: this._driver,
+            badgeImageUrl: getRendererConfig<string>('badge.asset.url'),
             unregister: r => this.unregisterRoom(r),
         });
 

@@ -1,8 +1,16 @@
 import type { IRoomObjectUpdateMessage } from '@nitrodevco/nitro-api';
-import { RoomObjectBadgeAssetEvent, RoomObjectVariableEnum, RoomObjectWidgetRequestEvent, StringDataType } from '@nitrodevco/nitro-api';
+import {
+    RoomObjectBadgeAssetEvent,
+    RoomObjectVariableEnum,
+    RoomObjectWidgetRequestEvent,
+    StringDataType,
+} from '@nitrodevco/nitro-api';
 
 import { GetTickerTime } from '../../../../utils';
-import { ObjectDataUpdateMessage, ObjectGroupBadgeUpdateMessage } from '../../../messages';
+import {
+    ObjectDataUpdateMessage,
+    ObjectGroupBadgeUpdateMessage,
+} from '../../../messages';
 import { FurnitureLogic } from './FurnitureLogic';
 
 export class FurnitureBadgeDisplayLogic extends FurnitureLogic {
@@ -26,8 +34,14 @@ export class FurnitureBadgeDisplayLogic extends FurnitureLogic {
 
         if (message instanceof ObjectGroupBadgeUpdateMessage) {
             if (message.assetName !== 'loading_icon') {
-                this.object.model.setValue(RoomObjectVariableEnum.FurnitureBadgeAssetName, message.assetName);
-                this.object.model.setValue(RoomObjectVariableEnum.FurnitureBadgeImageStatus, 1);
+                this.object.model.setValue(
+                    RoomObjectVariableEnum.FurnitureBadgeAssetName,
+                    message.assetName,
+                );
+                this.object.model.setValue(
+                    RoomObjectVariableEnum.FurnitureBadgeImageStatus,
+                    1,
+                );
 
                 this.update(GetTickerTime());
             }
@@ -38,17 +52,26 @@ export class FurnitureBadgeDisplayLogic extends FurnitureLogic {
 
     public override useObject(): void {
         this.handleRoomObjectEvent(
-            new RoomObjectWidgetRequestEvent(RoomObjectWidgetRequestEvent.BADGE_DISPLAY_ENGRAVING, this.object),
+            new RoomObjectWidgetRequestEvent(
+                RoomObjectWidgetRequestEvent.BADGE_DISPLAY_ENGRAVING,
+                this.object,
+            ),
         );
     }
 
     protected updateBadge(badgeId: string): void {
-        if (badgeId === '') return;
-
-        this.object.model.setValue(RoomObjectVariableEnum.FurnitureBadgeImageStatus, -1);
+        this.object.model.setValue(
+            RoomObjectVariableEnum.FurnitureBadgeImageStatus,
+            -1,
+        );
 
         this.handleRoomObjectEvent(
-            new RoomObjectBadgeAssetEvent(RoomObjectBadgeAssetEvent.LOAD_BADGE, this.object, badgeId, false),
+            new RoomObjectBadgeAssetEvent(
+                RoomObjectBadgeAssetEvent.LOAD_BADGE,
+                this.object,
+                badgeId,
+                false,
+            ),
         );
     }
 }

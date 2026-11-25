@@ -2,10 +2,18 @@
     import LandingView from '../../src/features/landing/LandingView.svelte';
     import ToolbarView from '../../src/app/toolbar/ToolbarView.svelte';
     import { config } from '../../src/runtime/config/config.state.svelte';
+    import { i18n } from '../../src/runtime/localization/i18n.state.svelte';
     import { user } from '../../src/features/user/api';
     import { landing } from '../../src/features/landing/landing.state.svelte';
-    import defaults from '../../public/config/nitro-config.json';
-    config.set(defaults);
+    config.set({
+        ...config.values,
+        'landing.view.catalog.promo.target': 'frontpage',
+        'landing.view.catalog.promo.image.uri': '/assets/landing/right.png',
+    });
+    i18n.merge({
+        'landing.view.catalogpromo.caption': 'From the catalog',
+        'landing.view.catalogpromo.info': 'Explore furniture for your room.',
+    });
     user.setUserInfo({ ...user.info, name: 'Nitro' });
     landing.receiveArticles([
         {

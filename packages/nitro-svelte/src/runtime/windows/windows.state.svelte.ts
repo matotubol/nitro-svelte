@@ -2,10 +2,12 @@ const BASE_FRAME_Z_INDEX = 100;
 
 /** Windows FeatureHost mounts from the registry — app/features/registry.ts must cover exactly these. */
 export type FeatureWindowName =
+    | 'achievements'
     | 'roomSettings'
     | 'clothing'
     | 'avatarEditor'
     | 'catalog'
+    | 'hcCenter'
     | 'inventory'
     | 'navigator'
     | 'wired';

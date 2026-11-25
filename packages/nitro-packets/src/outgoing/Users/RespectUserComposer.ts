@@ -9,6 +9,6 @@ export class RespectUserComposer implements IOutgoingPacket<RespectUserComposerT
         const { playerId } = this.params;
         if (!Number.isInteger(playerId) || playerId <= 0 || playerId > 0x7fffffff)
             throw new RangeError('Respect target must be a positive int32 player ID');
-        return [playerId];
+        return [this.params.playerId];
     }
 }

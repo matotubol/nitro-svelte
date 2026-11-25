@@ -23,10 +23,9 @@ header and bottom-left; 2/4 and 3/5 form columns. Original landing.view backgrou
 pane width, separator, title and catalog promotion config keys are supported.
 Image URIs expand ${image.library.url}; catalog text supports target-specific keys.
 
-The decompile references externally hosted art. Bundled defaults are copied from
-the existing local Nitro web/images/reception collection (US.png, US_right.png,
-drape.png), configurable through nitro-config.json. These are existing reception
-artwork, not embedded images from the supplied SWF.
+The bundled defaults use the artwork configured by the React reception, including its
+October backdrop and logo. The reception and article geometry follow the friend-bar
+bundle. Hotel-specific layers and widget colors are configurable through nitro-config.json.
 
 This ports the default landing shell, not every campaign feature: community goals,
 quests, rare countdowns, arbitrary generic/container widgets, moving backgrounds,

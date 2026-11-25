@@ -1,8 +1,11 @@
 <script lang="ts">
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { TimerBag } from '#base/lib/TimerBag';
     import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
 
+    import { navigatorLayout } from '../layouts/navigatorLayout';
     import { navigator } from '../navigator.state.svelte';
     import NavigatorResultBlock from './NavigatorResultBlock.svelte';
 
@@ -11,11 +14,7 @@
 
     const timers = new TimerBag();
 
-    /*
-     * A search the server never answers must not leave the list masked forever. The
-     * effect acquires the timer and returns its release (rule 3); the bag is the owner
-     * the leak rule wants (rule 4).
-     */
+    // Clear the results' busy state if the server never replies.
     $effect(() => {
         if (!navigator.isSearching) return;
 
@@ -25,21 +24,28 @@
     });
 </script>
 
-<div class="relative h-full min-h-0">
-    <ScrollArea class="flex h-full flex-col gap-0.5 pr-0.5">
+<div class="h-full min-h-0" aria-busy={navigator.isSearching}>
+    <ScrollArea
+        variant={navigatorLayout.results.skin}
+        class="flex h-full flex-col overflow-y-scroll pr-0.5"
+        style="gap: {navigatorLayout.results.spacing}px"
+    >
         {#each navigator.blocks as block, index (`${block.searchCode}-${index}`)}
             <NavigatorResultBlock {block} />
         {/each}
 
         {#if navigator.hasSearched && !navigator.blocks.length}
-            <p class="m-0 px-1 py-4 text-center text-[11px] text-[#666]">
-                {i18n.t('navigator.search.returned.no.results', 'No rooms found')}
+            <p class="text-style-u-headline-medium pl-[51px]" role="status">
+                <FlashLabel
+                    text={i18n.t(
+                        'navigator.search.returned.no.results',
+                        'No rooms found',
+                    )}
+                    textStyle="u_headline_medium"
+                    onloadfont={loadFlashFont}
+                    wrap={20}
+                />
             </p>
         {/if}
     </ScrollArea>
-
-    {#if navigator.isSearching}
-        <!-- `search_waiting_for_results_mask`: the previous list stays readable underneath -->
-        <div class="absolute inset-0 cursor-progress bg-[#eceae0]/75"></div>
-    {/if}
 </div>

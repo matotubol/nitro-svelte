@@ -37,7 +37,7 @@
 {#if friends.error}
     <div
         role="alert"
-        class="pointer-events-auto absolute top-3 right-3 max-w-[280px] rounded border border-black bg-[#333] p-3 text-xs text-white"
+        class="pointer-events-auto absolute top-[calc(var(--purse-clearance,0px)+0.75rem)] right-3 max-w-[280px] rounded border border-black bg-[#333] p-3 text-xs text-white"
     >
         {friends.error}
         <button

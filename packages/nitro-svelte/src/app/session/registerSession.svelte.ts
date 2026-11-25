@@ -1,5 +1,7 @@
+import { registerAchievementSessionHandlers } from '#base/features/achievements/handlers/register.svelte';
 import { untrack } from 'svelte';
 import { registerLandingSessionHandlers } from '#base/features/landing/handlers/register.svelte';
+import { registerNotificationSessionHandlers } from '#base/features/notifications/handlers/register.svelte';
 import { socket } from '#base/runtime/net/socket.svelte';
 import { user, wallet } from '#base/features/user/api';
 import { registerUserSessionHandlers } from '#base/features/user/handlers/register.svelte';
@@ -15,6 +17,8 @@ import { registerWiredSessionHandlers } from '#base/features/wired/handlers/regi
 /** Register all session domains before the authentication effect releases buffered packets. */
 export const registerSession = (): void => {
     registerUserSessionHandlers();
+    registerNotificationSessionHandlers();
+    registerAchievementSessionHandlers();
     registerLandingSessionHandlers();
     registerFriendsSessionHandlers();
     registerRoomSessionHandlers();

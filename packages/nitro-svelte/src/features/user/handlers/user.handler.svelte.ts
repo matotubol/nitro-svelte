@@ -6,6 +6,8 @@ import {
     FigureUpdateEventMessage,
     NoobnessLevelMessage,
     PetRespectFailedMessage,
+    RespectStateMessage,
+    ScrSendUserInfoMessage,
     UserNameChangedMessage,
     UserObjectMessage,
     UserRightsMessage,
@@ -36,7 +38,16 @@ export const userHandler = (): void => {
     listen(UserRightsMessage, data =>
         user.setRights(data.clubLevel, data.securityLevel, data.isAmbassador),
     );
+    listen(ScrSendUserInfoMessage, data => {
+        if (data.productName === 'club_habbo')
+            user.setClubSubscription(
+                data.isVIP,
+                data.minutesUntilExpiration,
+                data.hasEverBeenMember,
+            );
+    });
 
+    listen(RespectStateMessage, data => user.respect.apply(data));
     listen(PetRespectFailedMessage, () => user.decreasePetRespects());
 
     listen(ChangeUserNameResultMessage, data => {

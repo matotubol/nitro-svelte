@@ -1,39 +1,23 @@
-export type LandingLink =
-    | { kind: 'external'; url: string }
-    | { kind: 'catalog'; page: string }
-    | { kind: 'room'; id: number }
-    | { kind: 'navigator' };
+import {
+    externalLink,
+    internalLink,
+    type ClientLink,
+} from '#base/features/navigation/api';
 
-export function landingLink(type: number, content: string): LandingLink | undefined {
-    if (type === 0) {
-        try {
-            const url = new URL(content);
-            if (url.protocol === 'https:' || url.protocol === 'http:')
-                return { kind: 'external', url: url.href };
-        } catch {
-            /* Empty or malformed external destination. */
-        }
-        return undefined;
-    }
-    if (type !== 1) return undefined;
-    const [domain, action, ...parts] = content.split('/');
-    if (domain === 'catalog' && action === 'open')
-        return { kind: 'catalog', page: parts.join('/') };
-    if (domain === 'navigator' && (action === 'goto' || action === 'open')) {
-        if (action === 'open') return { kind: 'navigator' };
-        const id = Number(parts[0]);
-        if (Number.isInteger(id) && id > 0 && id <= 0x7fffffff)
-            return { kind: 'room', id };
-    }
+export function landingLink(type: number, content: string): ClientLink | undefined {
+    if (type === 0) return externalLink(content);
+    if (type === 1) return internalLink(content);
     return undefined;
 }
 
 export function landingImage(value: string, library: string): string | undefined {
     if (!value) return undefined;
-    const expanded = value.replaceAll('${image.library.url}', library);
+    const base = library.startsWith('//') ? `https:${library}` : library;
+    const expanded = value.replaceAll('${image.library.url}', base);
     if (expanded.startsWith('/') && !expanded.startsWith('//')) return expanded;
     try {
-        const url = new URL(expanded, library || undefined);
+        const uri = expanded.startsWith('//') ? `https:${expanded}` : expanded;
+        const url = new URL(uri, base || undefined);
         if (url.protocol === 'https:' || url.protocol === 'http:') return url.href;
     } catch {
         /* An unconfigured library must not become a broken relative request. */

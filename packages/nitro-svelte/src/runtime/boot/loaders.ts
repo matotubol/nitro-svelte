@@ -37,6 +37,28 @@ const fetchJson = async <T>(
     return await (response.json() as Promise<T>);
 };
 
+export const loadCompressedJson = async (url: string): Promise<unknown> => {
+    const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+
+    if (!response.ok) {
+        throw new Error(`Could not load ${url} (${response.status})`);
+    }
+
+    const bytes = new Uint8Array(await response.arrayBuffer());
+
+    // Vite sends .gz assets with Content-Encoding, while some static hosts serve
+    // the original bytes. Decompress only when gzip is still present in the body.
+    if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) {
+        return JSON.parse(new TextDecoder().decode(bytes));
+    }
+
+    const stream = new Blob([bytes])
+        .stream()
+        .pipeThrough(new DecompressionStream('gzip'));
+
+    return await new Response(stream).json();
+};
+
 /*
  * Fetches and merges the config JSON(s), overlays window.NitroConfig and URL
  * query params, then publishes to BOTH consumers: the renderer (through its

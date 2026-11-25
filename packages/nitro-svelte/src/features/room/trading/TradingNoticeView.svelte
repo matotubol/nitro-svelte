@@ -1,18 +1,26 @@
 <script lang="ts">
-    import { trading } from './trading.state.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
-    import ModalDialog from '#base/ui/windows/ModalDialog.svelte';
-    import Button from '#base/ui/controls/Button.svelte';
+    import AlertDialog from '#base/ui/windows/AlertDialog.svelte';
+    import TradingNameWarningView from './TradingNameWarningView.svelte';
+    import { trading } from './trading.state.svelte';
+
+    const notice = $derived(trading.noticeDialog);
+    const openFailure = $derived(notice?.kind === 'openFailure');
 </script>
 
-{#if trading.notice}
-    <ModalDialog
-        title={i18n.t('inventory.trading.title', 'Trading')}
+{#if trading.nameWarning}
+    <TradingNameWarningView />
+{:else if notice}
+    <AlertDialog
+        title={notice.title ??
+            (openFailure
+                ? i18n.t('inventory.trading.openfail.title', 'Trade unavailable')
+                : i18n.t('inventory.trading.notification.title', 'Trading'))}
+        subtitle={openFailure
+            ? i18n.t('inventory.trading.openfail.caption', 'The trade could not start')
+            : undefined}
+        message={notice.message}
+        appearance={openFailure ? 'simple' : 'standard'}
         onclose={() => trading.dismissNotice()}
-    >
-        <p role="alert">{trading.notice}</p>
-        {#snippet actions()}<Button onclick={() => trading.dismissNotice()}
-                >{i18n.t('generic.ok', 'OK')}</Button
-            >{/snippet}
-    </ModalDialog>
+    />
 {/if}

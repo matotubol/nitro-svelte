@@ -356,9 +356,11 @@ export class AssetManager implements IAssetManager {
         const collectionName = this._manifestCollections.get(url);
         if (collectionName && this.getCollection(collectionName)) return true;
 
-        const promise = this.downloadAssetInternal(url).finally(() =>
-            this._downloadPromises.delete(url),
-        );
+        const isImage = /\.(?:gif|png)(?:[?#]|$)/i.test(url);
+        const load = isImage
+            ? this.withImageSlot(() => this.downloadAssetInternal(url))
+            : this.downloadAssetInternal(url);
+        const promise = load.finally(() => this._downloadPromises.delete(url));
 
         this._downloadPromises.set(url, promise);
 
@@ -514,22 +516,25 @@ export class AssetManager implements IAssetManager {
 
     // Cap fetch + decode work across libraries; a room with hundreds of libraries
     // must not decode hundreds of images into temporary CPU buffers at once.
-    private async loadAtlasImage(url: string, mime: string): Promise<Texture> {
+    private async withImageSlot<T>(load: () => Promise<T>): Promise<T> {
         if (this._activeImages >= 8)
             await new Promise<void>(resolve => this._imageWaiters.push(resolve));
         else this._activeImages++;
         try {
-            const response = await this.fetchWithRetry(url);
-            if (!response) throw new Error(`Atlas download failed: ${url}`);
-            return await TextureUtils.createImageTexture(
-                await response.arrayBuffer(),
-                mime,
-            );
+            return await load();
         } finally {
             const next = this._imageWaiters.shift();
             if (next) next();
             else this._activeImages--;
         }
+    }
+
+    private loadAtlasImage(url: string, mime: string): Promise<Texture> {
+        return this.withImageSlot(async () => {
+            const response = await this.fetchWithRetry(url);
+            if (!response) throw new Error(`Atlas download failed: ${url}`);
+            return TextureUtils.createImageTexture(await response.arrayBuffer(), mime);
+        });
     }
 
     private async processAtlasManifest(

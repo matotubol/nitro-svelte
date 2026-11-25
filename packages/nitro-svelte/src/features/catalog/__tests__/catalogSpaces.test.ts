@@ -10,6 +10,7 @@ const page = (offers: CatalogOffer[]): CatalogPage => ({
     layoutCode: 'spaces_new',
     imageDatas: [],
     textDatas: [],
+    frontPageItems: [],
     acceptSeasonCurrencyAsCredits: false,
 });
 

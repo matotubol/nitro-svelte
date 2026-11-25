@@ -1,22 +1,16 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
 
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
     import { windows } from '#base/runtime/windows/windows.state.svelte';
     import { startPanelDrag } from '#base/lib/panelDrag';
     import { onDismiss } from '#base/lib/onDismiss.svelte';
     import NineSlice from '#base/ui/surfaces/NineSlice.svelte';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import { FRAME_SKINS } from '#base/theme/skins/surface';
     import { type SkinSelection, themeVariables } from '#base/theme/selection';
 
-    /*
-     * A centred prompt over a dim layer: door prompts, purchase confirmations, the room
-     * creator and room settings. Shared chrome, so it is ui/ rather than a copy in each
-     * feature — the three behaviours a dialog owes the keyboard (Escape closes, the
-     * backdrop closes, focus starts inside) are written once here.
-     *
-     * Not a FloatingPanel: a modal is not a window. It never enters windows.visible, is
-     * always draws above the whole stack.
-     */
+    /** Shared dialog chrome. The backdrop and outside dismissal apply to modal prompts. */
     type Props = {
         title: string;
         onclose: () => void;
@@ -26,6 +20,14 @@
         width?: number;
         height?: number;
         variant?: 3;
+        frameTint?: string;
+        contentInsets?: { top: number; horizontal: number; bottom: number };
+        hideClose?: boolean;
+        dismissOnOutside?: boolean;
+        /** Floating prompts let players keep interacting with the room. */
+        modal?: boolean;
+        /** Design position in the UI container. Omit to center the dialog. */
+        position?: { x: number; y: number };
         skins?: SkinSelection;
         draggable?: boolean;
         /** an in-flight request holds the dialog open until the server answers */
@@ -42,6 +44,12 @@
         width = 260,
         height,
         variant,
+        frameTint = '#418db0',
+        contentInsets = { top: 25, horizontal: 6, bottom: 7 },
+        hideClose = false,
+        dismissOnOutside = true,
+        modal = true,
+        position,
         skins = {},
         draggable = false,
         busy = false,
@@ -61,28 +69,51 @@
         });
     };
 
-    // a modal is always open while mounted; the owner unmounts it to close
     onDismiss(
-        () => !busy,
+        () => modal && !busy,
         () => [dialog],
-        () => onclose(),
+        reason => {
+            if (dismissOnOutside || reason === 'escape') onclose();
+        },
     );
 </script>
 
-<div class="modal-layer" style:z-index={windows.modalZIndex}>
+<div
+    class="modal-layer"
+    class:modal-backdrop={modal}
+    style:z-index={windows.modalZIndex}
+>
     <div
         bind:this={dialog}
         style={themeVariables(skins)}
-        class={variant === 3 ? 'relative isolate text-black drop-shadow-lg' : 'modal'}
+        class={[
+            'pointer-events-auto',
+            position ? 'absolute' : 'relative',
+            variant === 3 ? 'isolate text-black' : 'modal',
+            variant === 3 &&
+                (modal ? 'drop-shadow-lg' : 'drop-shadow-[3px_3px_2px_#0006]'),
+        ]}
         style:width="{width}px"
+        style:left={position
+            ? `min(${position.x}px, max(0px, calc(100% - ${width}px)))`
+            : undefined}
+        style:top={position
+            ? height === undefined
+                ? `${position.y}px`
+                : `min(${position.y}px, max(0px, calc(100% - ${height}px)))`
+            : undefined}
         style:height={height === undefined ? undefined : `${height}px`}
         style:translate="{offsetX}px {offsetY}px"
         role="dialog"
-        aria-modal="true"
+        tabindex="-1"
+        aria-modal={modal || undefined}
         aria-label={title}
+        onkeydown={event => {
+            if (!modal && !busy && event.key === 'Escape') onclose();
+        }}
     >
         {#if variant === 3}
-            <NineSlice {...FRAME_SKINS[3]} tint="#418db0" />
+            <NineSlice {...FRAME_SKINS[3]} tint={frameTint} />
             <NineSlice
                 image={FRAME_SKINS[3].overlay}
                 slice={FRAME_SKINS[3].slice}
@@ -98,23 +129,39 @@
                 : 'modal-header'}
             style:border-left={accent ? `4px solid ${accent}` : undefined}
         >
-            <span class={variant === 3 ? '' : 'modal-title'}>{title}</span>
-            <button
-                type="button"
-                class={variant === 3
-                    ? 'nitro-close-button absolute top-[6px] right-[9px]'
-                    : 'modal-close'}
-                aria-label="Close"
-                disabled={busy}
-                onclick={onclose}
-            >
-                {#if variant !== 3}✕{/if}
-            </button>
+            {#if variant === 3}
+                <FlashLabel
+                    text={title}
+                    textStyle="u_frame_title"
+                    onloadfont={loadFlashFont}
+                    color={0xffffff}
+                    class="w-full text-center"
+                    center
+                    truncate
+                />
+            {:else}
+                <span class="modal-title">{title}</span>
+            {/if}
+            {#if !hideClose}
+                <button
+                    type="button"
+                    class={variant === 3
+                        ? 'nitro-close-button absolute top-[6px] right-[9px] disabled:cursor-default disabled:opacity-35'
+                        : 'modal-close'}
+                    aria-label="Close"
+                    disabled={busy}
+                    onclick={onclose}
+                >
+                    {#if variant !== 3}✕{/if}
+                </button>
+            {/if}
         </header>
         <div
-            class={variant === 3
-                ? 'absolute top-[25px] right-[6px] bottom-[7px] left-[6px]'
-                : 'modal-body'}
+            class={variant === 3 ? 'themed-body' : 'modal-body'}
+            class:themed-body-flow={variant === 3 && height === undefined}
+            style:--body-top="{contentInsets.top}px"
+            style:--body-inline="{contentInsets.horizontal}px"
+            style:--body-bottom="{contentInsets.bottom}px"
         >
             {@render children()}
         </div>
@@ -133,6 +180,10 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        pointer-events: none;
+    }
+
+    .modal-backdrop {
         background: rgb(0 0 0 / 0.45);
         pointer-events: auto;
     }
@@ -188,6 +239,17 @@
         padding: 8px;
         font-size: 12px;
         line-height: 1.45;
+    }
+
+    .themed-body {
+        position: absolute;
+        inset: var(--body-top) var(--body-inline) var(--body-bottom);
+    }
+
+    .themed-body-flow {
+        position: relative;
+        inset: auto;
+        margin: calc(var(--body-top) - 25px) var(--body-inline) var(--body-bottom);
     }
 
     .modal-actions {

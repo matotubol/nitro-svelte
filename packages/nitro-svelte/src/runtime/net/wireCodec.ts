@@ -8,22 +8,9 @@ import {
     Short,
 } from '@nitrodevco/nitro-api';
 
-/*
- * Ceiling for one EvaWire packet body: past this the four bytes we read are
- * garbage and the stream is desynced, not mid-packet.
- *
- * Taken from the emulator's own framing bounds (turbo-cloud,
- * Turbo.Networking/Configuration/NetworkingConfig.cs): it refuses any inbound
- * frame over 256 KiB and holds at most 1 MiB of unframed data per connection.
- * Its outbound side declares no cap, but server -> client sizes are known:
- * inventory arrives in 100-item fragments (Turbo.Inventory FurniPerFragment),
- * catalog pages, heightmaps and user lists are tens of KiB, and the only large
- * one is a room's floor item list — ~60 bytes minimum per item, so this leaves
- * headroom for ~16k items in a single room. Raise it against a measured packet,
- * not a guess: too high is not free, since the receive buffer recopies itself
- * per frame while a packet this size reassembles.
- *
- * Inclusive, matching the server's own `> _maxFrameBytes` check.
+/** Inclusive server-to-client EvaWire frame length, shared with Turbo.Networking.
+ * Counts the two-byte header and payload after the four-byte length prefix.
+ * A WebSocket message may carry multiple frames or only part of one.
  */
 export const MAX_PACKET_BYTES = 1_048_576;
 

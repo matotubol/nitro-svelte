@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
     alignedBytesPerRow,
+    sharpenReducedPixels,
     TextureReadback,
     unpackReadbackRows,
     unpremultiplyInPlace,
@@ -63,13 +64,26 @@ describe('unpackReadbackRows', () => {
 
 describe('unpremultiplyInPlace', () => {
     it('straightens partially transparent pixels and leaves opaque ones alone', () => {
-        const pixels = new Uint8ClampedArray([64, 32, 16, 128, 10, 20, 30, 255, 0, 0, 0, 0]);
+        const pixels = new Uint8ClampedArray([
+            64, 32, 16, 128, 10, 20, 30, 255, 0, 0, 0, 0,
+        ]);
 
         unpremultiplyInPlace(pixels);
 
         expect([...pixels.slice(0, 4)]).toEqual([128, 64, 32, 128]);
         expect([...pixels.slice(4, 8)]).toEqual([10, 20, 30, 255]);
         expect([...pixels.slice(8, 12)]).toEqual([0, 0, 0, 0]);
+    });
+});
+
+describe('sharpenReducedPixels', () => {
+    it('sharpens across an edge while preserving soft alpha', () => {
+        const pixels = new Uint8ClampedArray([100, 100, 100, 96, 200, 200, 200, 192]);
+
+        const result = sharpenReducedPixels({ pixels, width: 2, height: 1 });
+
+        expect(Array.from(result.pixels)).toEqual([76, 76, 76, 96, 224, 224, 224, 192]);
+        expect(Array.from(pixels)).toEqual([100, 100, 100, 96, 200, 200, 200, 192]);
     });
 });
 
@@ -98,7 +112,11 @@ const makeGpuRenderer = (fill: (mapped: Uint8Array, bytesPerRow: number) => void
             return buffer;
         },
         createCommandEncoder: () => ({
-            copyTextureToBuffer: (source: CopyCall['source'], destination: CopyCall['destination'], size: CopyCall['size']) => {
+            copyTextureToBuffer: (
+                source: CopyCall['source'],
+                destination: CopyCall['destination'],
+                size: CopyCall['size'],
+            ) => {
                 calls.push({ source, destination, size });
                 fill(new Uint8Array(mapped!), destination.bytesPerRow);
             },
@@ -163,6 +181,8 @@ describe('TextureReadback.readTexturePixels', () => {
 
         const { renderer } = makeGpuRenderer(() => undefined);
 
-        await expect(TextureReadback.readTexturePixels(renderer, texture)).rejects.toThrow();
+        await expect(
+            TextureReadback.readTexturePixels(renderer, texture),
+        ).rejects.toThrow();
     });
 });

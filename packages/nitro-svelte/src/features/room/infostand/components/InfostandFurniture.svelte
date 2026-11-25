@@ -1,8 +1,12 @@
 <script lang="ts">
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import { NitroLogger, SecurityLevelEnum } from '@nitrodevco/nitro-api';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { user } from '#base/features/user/api';
     import Button from '#base/ui/controls/Button.svelte';
+    import InfostandActions from './InfostandActions.svelte';
+    import InfostandDivider from './InfostandDivider.svelte';
     import InfostandPanel from './InfostandPanel.svelte';
     import type { RoomFurniInfo } from '../infostandFurnitureInfo';
     import type { infostandFurniturePermissions } from '../infostandPermissions';
@@ -13,17 +17,72 @@
         permissions,
         onclose,
         onaction,
+        onbuy,
+        onplacemore,
         previewImage,
     }: {
         info: RoomFurniInfo;
         permissions: Permissions;
         onclose: () => void;
         onaction: (action: 'move' | 'rotate' | 'pickup' | 'use') => void;
+        onbuy: (offerId: number) => void;
+        onplacemore?: () => void;
         previewImage?: string;
     } = $props();
     let image = $state<string>();
     let imageHeight = $state(45);
     let loading = $state(false);
+    const buyOffer = $derived.by(() => {
+        const offer = info.purchaseOfferId;
+        if (offer === undefined || !Number.isSafeInteger(offer) || offer < 0)
+            return undefined;
+        if (info.ownerId === user.userId && (info.expirySeconds ?? -1) >= 0)
+            return undefined;
+        return offer;
+    });
+    const buy = () => {
+        if (buyOffer !== undefined) onbuy(buyOffer);
+    };
+    const actions = $derived([
+        ...(permissions.move
+            ? [
+                  {
+                      id: 'move',
+                      label: i18n.t('infostand.button.move', 'Move'),
+                      run: () => onaction('move'),
+                  },
+              ]
+            : []),
+        ...(permissions.rotate
+            ? [
+                  {
+                      id: 'rotate',
+                      label: i18n.t('infostand.button.rotate', 'Rotate'),
+                      run: () => onaction('rotate'),
+                  },
+              ]
+            : []),
+        ...(permissions.pickup
+            ? [
+                  {
+                      id: 'pickup',
+                      label: permissions.eject
+                          ? i18n.t('infostand.button.eject', 'Eject')
+                          : i18n.t('infostand.button.pickup', 'Pick up'),
+                      run: () => onaction('pickup'),
+                  },
+              ]
+            : []),
+        ...(permissions.use
+            ? [
+                  {
+                      id: 'use',
+                      label: i18n.t('infostand.button.use', 'Use'),
+                      run: () => onaction('use'),
+                  },
+              ]
+            : []),
+    ]);
     $effect(() => {
         const current = info;
         if (previewImage) {
@@ -57,13 +116,13 @@
 <div class="flex max-w-full flex-col items-end gap-[10px]">
     <InfostandPanel title={info.name} {onclose}>
         <div class="flex flex-col gap-[5px]">
-            <div class="h-px bg-[#333333]"></div>
+            <InfostandDivider />
             <div class="w-[170px] py-[5px]" aria-busy={loading}>
                 <div
                     class="ml-[5px] flex w-[140px] items-center justify-center overflow-hidden"
                     style:height="{imageHeight}px"
                 >
-                    {#if image && !loading}<img
+                    {#if image}<img
                             src={image}
                             alt={info.name}
                             class="pixel-art max-h-none max-w-none shrink-0"
@@ -84,50 +143,87 @@
                 </div>
             </div>
             {#if info.ownerName}
-                <div class="h-px bg-[#333333]"></div>
+                <InfostandDivider />
                 <div class="flex min-h-[17px] items-start">
-                    <img
-                        src="/assets/flash/friends/icon-profile-sm.png"
-                        class="mt-[2px] h-[15px] w-[20px] shrink-0 object-contain"
-                        alt=""
-                    />
-                    <span class="w-[150px] min-w-0 break-words">{info.ownerName}</span>
+                    <span class="mt-0.5 h-[15px] w-5 shrink-0">
+                        <img
+                            src="/assets/flash/infostand/owner-profile.png"
+                            class="pixel-art"
+                            width="13"
+                            height="11"
+                            alt=""
+                        />
+                    </span>
+                    <span class="w-[150px] min-w-0 pt-px pl-0.5">
+                        <FlashLabel
+                            text={info.ownerName}
+                            textStyle="regular_advanced"
+                            onloadfont={loadFlashFont}
+                            color={0xffffff}
+                            wrap={13}
+                        />
+                    </span>
+                </div>
+            {/if}
+            {#if onplacemore || buyOffer !== undefined}
+                <div class="flex flex-wrap gap-[5px]">
+                    {#if onplacemore}
+                        <Button
+                            family="containerButton"
+                            variant={0}
+                            class="text-style-button-regular flex h-[23px] items-center gap-1 px-1.5"
+                            onclick={onplacemore}
+                        >
+                            <img
+                                class="pixel-art"
+                                src="/assets/flash/infostand/place-more.png"
+                                alt=""
+                            />
+                            <FlashLabel
+                                text={i18n.t(
+                                    'infostand.button.place_more',
+                                    'Place More',
+                                )}
+                                textStyle="regular"
+                                onloadfont={loadFlashFont}
+                                center
+                            />
+                        </Button>
+                    {/if}
+                    {#if buyOffer !== undefined}
+                        <Button
+                            family="containerButton"
+                            variant={0}
+                            class="text-style-button-regular flex h-[23px] items-center gap-1 px-1.5"
+                            onclick={buy}
+                        >
+                            <img
+                                class="pixel-art"
+                                src="/assets/flash/infostand/buy.png"
+                                alt=""
+                            />
+                            <FlashLabel
+                                text={i18n.t('infostand.button.buy', 'Buy')}
+                                textStyle="regular"
+                                onloadfont={loadFlashFont}
+                                center
+                            />
+                        </Button>
+                    {/if}
                 </div>
             {/if}
             {#if user.securityLevel >= SecurityLevelEnum.Moderator}
-                <div class="h-px bg-[#333333]"></div>
-                <p>id: {info.objectId}</p>
+                <InfostandDivider />
+                <p>
+                    <FlashLabel
+                        text={`id: ${info.objectId}`}
+                        textStyle="regular_advanced"
+                        onloadfont={loadFlashFont}
+                        color={0xffffff}
+                    />
+                </p>
             {/if}
         </div>
     </InfostandPanel>
-    {#if permissions.move || permissions.rotate || permissions.pickup || permissions.use}
-        <div class="flex max-w-full flex-wrap justify-end gap-[10px]">
-            {#if permissions.move}<Button
-                    variant={1}
-                    class="h-[25px] px-[10px] text-xs"
-                    onclick={() => onaction('move')}
-                    >{i18n.t('infostand.button.move', 'Move')}</Button
-                >{/if}
-            {#if permissions.rotate}<Button
-                    variant={1}
-                    class="h-[25px] px-[10px] text-xs"
-                    onclick={() => onaction('rotate')}
-                    >{i18n.t('infostand.button.rotate', 'Rotate')}</Button
-                >{/if}
-            {#if permissions.pickup}<Button
-                    variant={1}
-                    class="h-[25px] px-[10px] text-xs"
-                    onclick={() => onaction('pickup')}
-                    >{permissions.eject
-                        ? i18n.t('infostand.button.eject', 'Eject')
-                        : i18n.t('infostand.button.pickup', 'Pick up')}</Button
-                >{/if}
-            {#if permissions.use}<Button
-                    variant={1}
-                    class="h-[25px] px-[10px] text-xs"
-                    onclick={() => onaction('use')}
-                    >{i18n.t('infostand.button.use', 'Use')}</Button
-                >{/if}
-        </div>
-    {/if}
+    <InfostandActions {actions} />
 </div>

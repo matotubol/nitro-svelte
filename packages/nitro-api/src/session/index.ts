@@ -28,7 +28,7 @@ export * from './enum/RoomTradeModeEnum';
 export * from './trading/ITradingItem';
 export * from './trading/TradingLimits';
 export * from './trading/TradingOpenFailureReason';
-export * from './trading/TradingCloseReason';
+export * from './trading/TradeContract';
 export * from './enum/SecurityLevelEnum';
 export * from './pet/IPetCustomPart';
 export * from './pet/PetType';

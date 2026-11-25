@@ -1,14 +1,13 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { wallet } from '../../src/features/user/api';
     import { TimerBag } from '../../src/lib/TimerBag';
     import { trading } from '../../src/features/room/trading/trading.state.svelte';
-    import type {
-        TradeCommand,
-        TradeFurniture,
-    } from '../../src/features/room/trading/tradingModel';
+    import type { TradeCommand } from '../../src/features/room/trading/tradingModel';
+    import type { TradeStateMessageType } from '@nitrodevco/nitro-packets';
+    import type { ITradingItem } from '@nitrodevco/nitro-api';
 
     import InventoryFeature from '../../src/app/features/InventoryFeature.svelte';
+    import TradingNoticeView from '../../src/features/room/trading/TradingNoticeView.svelte';
     import { inventory } from '../../src/features/inventory/inventory.state.svelte';
     import { furniData } from '../../src/runtime/assets/furniData.state.svelte';
     import { config } from '../../src/runtime/config/config.state.svelte';
@@ -19,10 +18,21 @@
         item,
         stuff,
     } from '../../src/features/inventory/__tests__/inventoryFixtures';
-    import { FurnitureTypeEnum } from '@nitrodevco/nitro-api';
+    import {
+        FurnitureTypeEnum,
+        TradeAction,
+        TradeActionResult,
+        TradeStage,
+    } from '@nitrodevco/nitro-api';
 
-    const own = { userId: 1, name: 'You', canTrade: true };
-    const peer = { userId: 2, name: 'TestTrader', canTrade: true };
+    const own = {
+        playerId: 1,
+        name: 'You',
+        accepted: false,
+        confirmed: false,
+        items: [],
+    };
+    const peer = { ...own, playerId: 2, name: 'TestTrader' };
     const samples = Array.from({ length: 12 }, (_, i) =>
         item(i + 1, {
             spriteId: i < 3 ? 1 : i,
@@ -37,118 +47,160 @@
     const bulkPeer = Array.from({ length: 100 }, (_, i) =>
         item(2001 + i, { ...samples[9], itemId: 2001 + i }),
     );
-    const inTrade = (id: number): TradeFurniture => ({
-        ...[...samples, ...bulkOwn, ...bulkPeer].find(item => item.itemId === id)!,
+    const inTrade = (id: number): ITradingItem => ({
+        ...[...samples, ...bulkOwn, ...bulkPeer].find(value => value.itemId === id)!,
+        roomItemId: id,
+        creationDay: 0,
+        creationMonth: 0,
+        creationYear: 0,
     });
     let commands = $state<string[]>([]);
     let detach: (() => void) | undefined;
-    let fee = $state(false);
     const timers = new TimerBag();
-    const receive = (command: TradeCommand, token: number) => {
-        if (token !== trading.visitToken) return;
-        switch (command.type) {
-            case 'open':
-                trading.applyOpen(token, own, peer);
-                break;
-            case 'add':
-                if (trading.ownOffer && trading.otherOffer)
-                    trading.applyOffers(
-                        token,
-                        {
-                            ...trading.ownOffer,
-                            itemCount:
-                                trading.ownOffer.itemCount + command.itemIds.length,
-                            items: [
-                                ...trading.ownOffer.items,
-                                ...command.itemIds.map(inTrade),
-                            ],
-                        },
-                        trading.otherOffer,
-                    );
-                break;
-            case 'remove':
-                if (trading.ownOffer && trading.otherOffer)
-                    trading.applyOffers(
-                        token,
-                        {
-                            ...trading.ownOffer,
-                            itemCount: trading.ownOffer.itemCount - 1,
-                            items: trading.ownOffer.items.filter(
-                                item => item.itemId !== command.itemId,
-                            ),
-                        },
-                        trading.otherOffer,
-                    );
-                break;
-            case 'accept':
-                trading.applyAccepted(token, 1, true);
-                if (trading.otherAccepted) trading.applyConfirmation(token);
-                break;
-            case 'unaccept':
-                trading.applyAccepted(token, 1, false);
-                break;
-            case 'confirm':
-                trading.applyCompleted(token);
-                break;
-            case 'decline':
-            case 'cancel':
-                trading.applyClosed(token, 'Trade cancelled.');
-                break;
-            case 'silver':
-                trading.applySilver(
-                    token,
-                    10,
-                    Math.max(0, trading.ownSilver + (command.increase ? 1 : -1)),
-                    trading.otherSilver,
-                );
-                break;
-        }
+    let simulatedTrade: TradeStateMessageType;
+    let openingId = '';
+    const patch = (change: Partial<TradeStateMessageType>, requestId = '') => {
+        simulatedTrade = {
+            ...simulatedTrade,
+            ...change,
+            requestId,
+            stateVersion: simulatedTrade.stateVersion + 1,
+        };
+        trading.apply(simulatedTrade);
     };
-    const connect = () => {
-        detach?.();
-        detach = trading.attachTransport(command => {
-            commands = [...commands.slice(-9), JSON.stringify(command)];
-            const token = trading.visitToken;
-            timers.timeout(() => receive(command, token), 250);
-            return true;
-        });
+    const receive = (command: TradeCommand) => {
+        if (command.type === 'open' || command.tradeId !== simulatedTrade.tradeId)
+            return;
+        const items = simulatedTrade.first.items;
+        switch (command.action) {
+            case TradeAction.Add:
+            case TradeAction.Remove:
+                patch(
+                    {
+                        first: {
+                            ...own,
+                            items:
+                                command.action === TradeAction.Add
+                                    ? [...items, ...command.itemIds.map(inTrade)]
+                                    : items.filter(
+                                          item =>
+                                              !command.itemIds.includes(item.itemId),
+                                      ),
+                        },
+                        second: { ...simulatedTrade.second, accepted: false },
+                        revision: simulatedTrade.revision + 1,
+                    },
+                    command.requestId,
+                );
+                return;
+            case TradeAction.Lock:
+                patch(
+                    {
+                        first: { ...simulatedTrade.first, accepted: true },
+                        stage: simulatedTrade.second.accepted
+                            ? TradeStage.Confirming
+                            : TradeStage.Offering,
+                    },
+                    command.requestId,
+                );
+                return;
+            case TradeAction.Unlock:
+                patch(
+                    {
+                        first: { ...simulatedTrade.first, accepted: false },
+                        second: { ...simulatedTrade.second, accepted: false },
+                        stage: TradeStage.Offering,
+                        revision: simulatedTrade.revision + 1,
+                    },
+                    command.requestId,
+                );
+                return;
+            case TradeAction.Confirm:
+                patch(
+                    { first: { ...simulatedTrade.first, confirmed: true } },
+                    command.requestId,
+                );
+                return;
+            case TradeAction.Cancel:
+                patch({ stage: TradeStage.Closed }, command.requestId);
+                return;
+            case TradeAction.Status:
+                patch({}, command.requestId);
+                return;
+        }
     };
     const start = (restricted = false, bulk = false) => {
         timers.disposeAll();
-        connect();
-        trading.reset();
-        trading.applyOpen(trading.visitToken, own, { ...peer, canTrade: !restricted });
+        detach?.();
+        detach = trading.attachTransport(
+            command => {
+                if (command.type === 'open') openingId = command.requestId;
+                commands = [...commands.slice(-9), JSON.stringify(command)];
+                timers.timeout(() => receive(command), 250);
+                return true;
+            },
+            () => ({ roomId: 1, playerId: 1, epoch: 1, server: 'review' }),
+        );
+        trading.requestOpen(42, 2);
+        if (restricted) {
+            trading.openFailed(openingId, 'This account cannot trade.');
+            return;
+        }
+        simulatedTrade = {
+            tradeId: crypto.randomUUID(),
+            roomId: 1,
+            revision: 0,
+            stateVersion: 1,
+            stage: TradeStage.Offering,
+            requestId: openingId,
+            result: 0,
+            first: own,
+            second: peer,
+        };
+        trading.apply(simulatedTrade);
         inventory.loadStrip(bulk ? bulkOwn : samples);
         inventory.select(inventory.strip.groups[0].groupId);
-
-        trading.applyOffers(
-            trading.visitToken,
-            {
-                userId: 1,
-                items: bulk ? bulkOwn : [inTrade(1), inTrade(2)],
-                itemCount: bulk ? 200 : 2,
-                credits: 0,
+        patch({
+            revision: 1,
+            first: {
+                ...own,
+                items: (bulk ? bulkOwn : [samples[0]]).map(i => inTrade(i.itemId)),
             },
-            {
-                userId: 2,
-                items: bulk ? bulkPeer : [inTrade(10)],
-                itemCount: bulk ? 100 : 1,
-                credits: 5,
+            second: {
+                ...peer,
+                items: (bulk ? bulkPeer : [samples[9]]).map(i => inTrade(i.itemId)),
             },
-        );
-        if (fee) trading.applySilver(trading.visitToken, 10, 5, 5);
+        });
     };
-    const acceptPeer = () => {
-        trading.applyAccepted(trading.visitToken, 2, true);
-        if (trading.ownAccepted) trading.applyConfirmation(trading.visitToken);
+    const acceptPeer = () =>
+        patch({
+            second: { ...simulatedTrade.second, accepted: true },
+            stage: simulatedTrade.first.accepted
+                ? TradeStage.Confirming
+                : TradeStage.Offering,
+        });
+    const confirmPeer = () => {
+        if (simulatedTrade.first.confirmed) patch({ stage: TradeStage.Completed });
     };
     const unavailable = () => {
         detach?.();
         detach = undefined;
-        trading.requestOpen(42);
+        trading.requestOpen(42, 2);
     };
+    const makeGift = () =>
+        patch({
+            stage: TradeStage.Offering,
+            revision: simulatedTrade.revision + 1,
+            first: { ...simulatedTrade.first, accepted: false, confirmed: false },
+            second: peer,
+        });
+    const warnAboutName = () =>
+        trading.showNameWarning({
+            name: peer.name,
+            roomMatches: ['Test.Trader'],
+            friendMatches: ['TestTrader.'],
+        });
     onMount(() => {
-        wallet.setSilver(100);
         config.set({
             'asset.urls.catalog.thumbnails':
                 '/assets/flash/inventory/trading/review-item.svg',
@@ -177,21 +229,25 @@
         <button onclick={() => start()}>Restart trade</button>
         <button onclick={() => start(false, true)}>200 vs 100 stacked copies</button>
         <button onclick={acceptPeer}>Peer accepts</button>
+        <button onclick={confirmPeer}>Peer confirms</button>
         <button onclick={() => start(true)}>Restricted account</button>
+        <button onclick={makeGift}>One-sided gift</button>
+        <button onclick={warnAboutName}>Similar name</button>
+        <button onclick={() => patch({ stage: TradeStage.Settling })}
+            >Check settlement</button
+        >
         <button
             onclick={() =>
-                trading.applyClosed(
-                    trading.visitToken,
-                    'The other player left the room.',
-                )}>Peer leaves</button
+                patch({
+                    stage: TradeStage.Closed,
+                    result: TradeActionResult.SettlementRefused,
+                })}>Refuse settlement</button
         >
+        <button onclick={() => patch({ stage: TradeStage.Closed })}>Peer leaves</button>
         <button onclick={() => roomScope.reset()}>Leave room</button>
         <button onclick={unavailable}>Unavailable</button>
-        <label
-            ><input type="checkbox" bind:checked={fee} onchange={() => start()} /> Silver
-            fee</label
-        >
     </div>
     <pre class="absolute bottom-4 left-4 text-xs">{commands.join('\n')}</pre>
 </div>
 {#if windows.isVisible('inventory')}<InventoryFeature />{/if}
+<TradingNoticeView />

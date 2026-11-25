@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { furnitureIconUrl } from '#base/runtime/stage/furnitureIcon';
+    import CatalogText from './CatalogText.svelte';
+    import CatalogProductIcon from './CatalogProductIcon.svelte';
     import Border from '#base/ui/surfaces/Border.svelte';
 
     import { catalog } from '../catalog.state.svelte';
@@ -8,14 +9,6 @@
 
     const { offer }: { offer: CatalogOffer } = $props();
     const isSelected = $derived(catalog.activeOffer?.offerId === offer.offerId);
-    const iconUrl = $derived(
-        furnitureIconUrl(
-            offer.product.productType,
-            offer.product.classId,
-            offer.product.extraParam,
-            offer.product.furnitureData,
-        ),
-    );
 </script>
 
 {#snippet content()}
@@ -25,13 +18,15 @@
             offer.isSoldOut && 'opacity-55 grayscale',
         ]}
     >
-        {#if iconUrl}
-            <img class="pixel-art" src={iconUrl} alt="" />
-        {/if}
+        <CatalogProductIcon product={offer.product} size={32} />
     </span>
     {#if offer.product.productCount > 1}
         <span class="absolute top-px left-0.5 text-[9px] font-bold text-black">
-            {offer.product.productCount}x
+            <CatalogText
+                text={offer.product.productCount + 'x'}
+                textStyle="regular"
+                color="#cccc66"
+            />
         </span>
     {/if}
     <CatalogOfferPrice {offer} />

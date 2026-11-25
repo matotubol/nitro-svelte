@@ -16,6 +16,9 @@
         value: string;
         variant?: 4 | 105;
         placeholder: string;
+        maxlength?: number;
+        clearOnEscape?: boolean;
+        showEmptyIcon?: boolean;
         oninput?: (value: string) => void;
         onsubmit?: () => void;
         onclear?: () => void;
@@ -24,6 +27,9 @@
     let {
         value = $bindable(),
         placeholder,
+        maxlength,
+        clearOnEscape = false,
+        showEmptyIcon = true,
         variant,
         oninput,
         onsubmit,
@@ -45,6 +51,11 @@
     };
 
     const keydown = (event: KeyboardEvent) => {
+        if (clearOnEscape && event.key === 'Escape' && value) {
+            event.stopPropagation();
+            clear();
+            return;
+        }
         if (event.key !== 'Enter') return;
 
         onsubmit?.();
@@ -64,27 +75,28 @@
         ]}
         aria-label={placeholder}
         {placeholder}
+        {maxlength}
         oninput={event => oninput?.(event.currentTarget.value)}
         onkeydown={keydown}
     />
-    <button
-        type="button"
-        class="flex size-5 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0"
-        aria-label={placeholder}
-        aria-hidden={value.length === 0}
-        tabindex={value.length ? 0 : -1}
-        onclick={clear}
-    >
-        <img
-            src={value.length > 0
-                ? '/assets/flash/navigator/icons/close.png'
-                : '/assets/flash/navigator/icons/small_pen.png'}
-            width={value.length > 0 ? 11 : 17}
-            height={value.length > 0 ? 12 : 18}
-            class="pixel-art shrink-0"
-            alt=""
-        />
-    </button>
+    {#if showEmptyIcon || value.length}<button
+            type="button"
+            class="flex size-5 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0"
+            aria-label={placeholder}
+            aria-hidden={value.length === 0}
+            tabindex={value.length ? 0 : -1}
+            onclick={clear}
+        >
+            <img
+                src={value.length > 0
+                    ? '/assets/flash/navigator/icons/close.png'
+                    : '/assets/flash/navigator/icons/small_pen.png'}
+                width={value.length > 0 ? 11 : 17}
+                height={value.length > 0 ? 12 : 18}
+                class="pixel-art shrink-0"
+                alt=""
+            />
+        </button>{/if}
 {/snippet}
 
 {#if variant !== undefined}

@@ -1,118 +1,104 @@
 <script lang="ts">
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
-    import { roomEntry } from '#base/features/room/roomEntry.state.svelte';
-    import { windows } from '#base/runtime/windows/windows.state.svelte';
+    import { skinTintMatrix } from '#base/theme/skins/surface';
+    import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
+    import { regionStyle } from '#base/ui/layout/layout';
+    import ModalDialog from '#base/ui/windows/ModalDialog.svelte';
 
-    /*
-     * The answerer's half of the doorbell: everyone with rights in the room sees who is
-     * knocking, and the first answer settles it for all of them — the server echoes the
-     * outcome back so every copy of this widget clears together.
-     *
-     * A stage overlay rather than a modal: the room stays usable while somebody waits at
-     * the door, so this parks in the corner instead of covering the screen.
-     */
+    import { roomEntry } from '../roomEntry.state.svelte';
+    import { roomDoorbellLayout } from './roomEntryLayout';
+
+    const { row } = roomDoorbellLayout;
+    const id = $props.id();
+    const acceptTint = `${id}-accept`;
+    const denyTint = `${id}-deny`;
+    const title = $derived(i18n.t('widgets.doorbell.title', 'Doorbell'));
 </script>
 
 {#if roomEntry.knocks.length}
-    <section class="doorbell" style:z-index={windows.modalZIndex}>
-        <header class="head">
-            <span class="title">{i18n.t('navigator.doorbell.title', 'Doorbell')}</span>
-            <button
-                type="button"
-                class="dismiss"
-                aria-label={i18n.t('generic.close', 'Close')}
-                onclick={() => roomEntry.clearKnocks()}
+    <ModalDialog
+        {title}
+        width={roomDoorbellLayout.width}
+        height={roomDoorbellLayout.height}
+        position={roomDoorbellLayout.position}
+        variant={3}
+        modal={false}
+        draggable
+        onclose={() => roomEntry.clearKnocks()}
+    >
+        <svg class="pointer-events-none absolute size-0" aria-hidden="true">
+            <defs>
+                <filter id={acceptTint} color-interpolation-filters="sRGB">
+                    <feColorMatrix type="matrix" values={skinTintMatrix('#00bb00')} />
+                </filter>
+                <filter id={denyTint} color-interpolation-filters="sRGB">
+                    <feColorMatrix type="matrix" values={skinTintMatrix('#ff0000')} />
+                </filter>
+            </defs>
+        </svg>
+        <p
+            class="text-style-u-regular leading-4 text-[#f00]"
+            style={regionStyle(roomDoorbellLayout, roomDoorbellLayout.message)}
+        >
+            {i18n.t('widgets.doorbell.info', 'Players are ringing the doorbell.')}
+        </p>
+        <div
+            class="bg-[#eaece8]"
+            style={regionStyle(roomDoorbellLayout, roomDoorbellLayout.entries)}
+        >
+            <ScrollArea
+                variant={3}
+                class="h-full overflow-x-hidden overflow-y-scroll"
+                aria-label={title}
             >
-                ✕
-            </button>
-        </header>
-
-        <ul class="knocks">
-            {#each roomEntry.knocks as name (name)}
-                <li class="knock">
-                    <span class="name" title={name}>{name}</span>
-                    <button
-                        type="button"
-                        class="nitro-button nitro-button-primary"
-                        onclick={() => roomEntry.answerKnock(name, true)}
-                    >
-                        {i18n.t('navigator.doorbell.accept', 'Let in')}
-                    </button>
-                    <button
-                        type="button"
-                        class="nitro-button"
-                        onclick={() => roomEntry.answerKnock(name, false)}
-                    >
-                        {i18n.t('navigator.doorbell.deny', 'Deny')}
-                    </button>
-                </li>
-            {/each}
-        </ul>
-    </section>
+                <ul class="text-style-u-regular">
+                    {#each roomEntry.knocks as name (name)}
+                        <li
+                            class="relative odd:bg-white even:bg-[#eee]"
+                            style:height="{row.height}px"
+                        >
+                            <span
+                                class="truncate leading-[17px]"
+                                style={regionStyle(row, row.name)}
+                                title={name}
+                            >
+                                {name}
+                            </span>
+                            <button
+                                type="button"
+                                class="flex cursor-pointer items-start justify-start focus-visible:outline-2"
+                                style={regionStyle(row, row.accept)}
+                                aria-label={i18n.t(
+                                    'navigator.doorbell.accept',
+                                    'Let in',
+                                ) +
+                                    ': ' +
+                                    name}
+                                onclick={() => roomEntry.answerKnock(name, true)}
+                            >
+                                <span
+                                    class="habbo-icon icon-accept"
+                                    style:filter="url(#{acceptTint})"
+                                ></span>
+                            </button>
+                            <button
+                                type="button"
+                                class="flex cursor-pointer items-start justify-start focus-visible:outline-2"
+                                style={regionStyle(row, row.deny)}
+                                aria-label={i18n.t('navigator.doorbell.deny', 'Deny') +
+                                    ': ' +
+                                    name}
+                                onclick={() => roomEntry.answerKnock(name, false)}
+                            >
+                                <span
+                                    class="habbo-icon icon-decline"
+                                    style:filter="url(#{denyTint})"
+                                ></span>
+                            </button>
+                        </li>
+                    {/each}
+                </ul>
+            </ScrollArea>
+        </div>
+    </ModalDialog>
 {/if}
-
-<style>
-    .doorbell {
-        position: absolute;
-        top: 16px;
-        right: 16px;
-        width: 240px;
-        border: 1px solid rgb(0 0 0 / 0.4);
-        border-radius: 6px;
-        background: rgb(38 37 34 / 0.98);
-        color: #ffffff;
-        box-shadow: 0 6px 18px rgb(0 0 0 / 0.5);
-        pointer-events: auto;
-    }
-
-    .head {
-        display: flex;
-        height: var(--spacing-card-header-h);
-        align-items: center;
-        justify-content: space-between;
-        padding: 0 8px;
-    }
-
-    .title {
-        font-size: 13px;
-        font-weight: 700;
-    }
-
-    .dismiss {
-        padding: 0 4px;
-        border: 0;
-        background: transparent;
-        color: rgb(255 255 255 / 0.7);
-        cursor: pointer;
-    }
-
-    .dismiss:hover {
-        color: #ffffff;
-    }
-
-    .knocks {
-        display: flex;
-        margin: 0;
-        max-height: 200px;
-        flex-direction: column;
-        gap: 4px;
-        overflow-y: auto;
-        padding: 0 8px 8px;
-        list-style: none;
-    }
-
-    .knock {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-    }
-
-    .name {
-        min-width: 0;
-        flex: 1 1 auto;
-        overflow: hidden;
-        font-size: 11px;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-</style>

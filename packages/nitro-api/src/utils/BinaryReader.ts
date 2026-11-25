@@ -23,10 +23,8 @@ const decoderFor = (encoding?: string): TextDecoder => {
  * A cursor over a window of an ArrayBuffer. readBytes hands out a sub-window
  * over the SAME buffer instead of slicing a copy — safe because wire buffers
  * are never mutated after creation, and packet wrappers do not outlive their
- * dispatch. A length that overruns the window now throws at readBytes (the
- * DataView constructor's bounds check) instead of silently truncating; the
- * socket catches it per packet, which turns garbage into one dropped packet
- * rather than a quietly wrong parse.
+ * dispatch. Check the current window because the backing buffer may also
+ * contain the next packet.
  */
 export class BinaryReader implements IBinaryReader {
     private _position: number;
@@ -43,6 +41,8 @@ export class BinaryReader implements IBinaryReader {
 
     public readBytes(length: number): IBinaryReader {
         const view = this._dataView;
+        if (length < 0 || length > this.remaining())
+            throw new RangeError('Byte range exceeds the current reader window');
         const window = new BinaryReader(
             view.buffer as ArrayBuffer,
             view.byteOffset + this._position,

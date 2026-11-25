@@ -1,4 +1,5 @@
 <script lang="ts">
+    import CatalogText from './CatalogText.svelte';
     import { config } from '#base/runtime/config/config.state.svelte';
 
     import { catalog } from '../catalog.state.svelte';
@@ -16,6 +17,7 @@
     const { node }: Props = $props();
 
     const children = $derived(node.children.filter(child => child.visible));
+    let hovered = $state(false);
     const isOpen = $derived(catalog.isOpen(node));
     const isActive = $derived(catalog.isActive(node));
 
@@ -31,6 +33,8 @@
     class="group relative block h-[21px] w-full shrink-0 cursor-pointer border-0 bg-transparent p-0 text-left text-[11px] font-bold focus-visible:outline-2 focus-visible:-outline-offset-2"
     aria-current={isActive ? 'page' : undefined}
     aria-expanded={children.length ? isOpen : undefined}
+    onpointerenter={() => (hovered = true)}
+    onpointerleave={() => (hovered = false)}
     onclick={() => catalog.activate(node)}
 >
     <span
@@ -62,7 +66,17 @@
                   : 'text-[#52819a] italic',
         ]}
         style:left="{node.depth === 1 ? 26 : 42}px"
-        style:top="{node.depth === 1 ? 2 : 1}px">{node.title}</span
+        style:top="{node.depth === 1 ? 2 : 1}px"
+        ><CatalogText
+            text={node.title}
+            textStyle={node.depth === 1 ? 'u_bold' : 'u_bold_italic'}
+            color={isActive || hovered
+                ? '#ffffff'
+                : node.depth === 1
+                  ? '#666666'
+                  : '#52819a'}
+            truncate
+        /></span
     >
     {#if children.length}
         <span class="absolute top-[6px] left-[145px] size-[15px]">

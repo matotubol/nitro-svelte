@@ -1,6 +1,10 @@
 import type { ICatalogNode } from '@nitrodevco/nitro-api';
-import { FurnitureSpecialType, FurnitureTypeEnum } from '@nitrodevco/nitro-api';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+    CatalogPurchaseErrorType,
+    FurnitureSpecialType,
+    FurnitureTypeEnum,
+} from '@nitrodevco/nitro-api';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { observeCatalogContent } from './catalogHandlersHarness.svelte';
 
@@ -12,6 +16,8 @@ import { wallet } from '#base/features/user/wallet.state.svelte';
 import { connectionScope } from '#base/runtime/session/scopes';
 
 import { catalog } from '../catalog.state.svelte';
+import { purchaseScope, forgetPurchase, readPurchase } from '../catalogPendingPurchase';
+import { PurchaseFromCatalogV2Composer } from '@nitrodevco/nitro-packets';
 import type { CatalogTree } from '../catalogNode';
 import { buildCatalogTree } from '../catalogNode';
 import type { CatalogOffer, CatalogPage, CatalogProduct } from '../catalogOffer';
@@ -128,6 +134,7 @@ const page = (pageId: number, offers: CatalogOffer[] = []): CatalogPage => ({
     imageDatas: [],
     textDatas: [],
     offers,
+    frontPageItems: [],
     acceptSeasonCurrencyAsCredits: false,
 });
 
@@ -138,9 +145,29 @@ const selectOffer = (selected: CatalogOffer) => {
     catalog.selectOffer(selected);
 };
 
+const serverUrl = 'wss://hotel.example';
+const buyer = 78;
+const buyerScope = purchaseScope(serverUrl, buyer);
+const requestId = (): string => {
+    const command = readPurchase(buyerScope);
+    if (!command) throw new Error('The test expected a pending purchase.');
+    return command.requestId;
+};
+const settle = (id: string, error = CatalogPurchaseErrorType.None): void =>
+    catalog.settlePurchase({ requestId: id, error, activityPointType: 0 });
+
+beforeEach(() => {
+    socket.phase = 'ready';
+    vi.spyOn(socket, 'serverUrl', 'get').mockReturnValue(serverUrl);
+    user.setUserInfo({ ...user.info, userId: buyer });
+});
+
 afterEach(() => {
+    socket.phase = 'idle';
+    forgetPurchase(buyerScope);
     connectionScope.reset();
     vi.restoreAllMocks();
+    vi.useRealTimers();
 });
 
 describe('catalog navigation', () => {
@@ -234,6 +261,37 @@ describe('catalog navigation', () => {
 });
 
 describe('catalog page arrival', () => {
+    it('selects the first robot on arrival and keeps bot checkout gated by Turbo grant support', () => {
+        const robot = product({
+            productType: FurnitureTypeEnum.Robot,
+            classId: 4,
+            furnitureData: undefined,
+            extraParam: 'hd-3091-1383.hr-3020-31',
+        });
+        const casual = offer({
+            products: [robot],
+            localizationId: 'bot_generic',
+            priceInCredits: 25,
+        });
+        catalog.setTree(tree());
+        catalog.setPage({ ...page(3, [casual]), layoutCode: 'bots' }, -1);
+        expect(catalog.activeOffer).toBe(casual);
+        catalog.openPurchase();
+        expect(catalog.confirmation).toBeUndefined();
+    });
+
+    it('honors an explicit bot selection ahead of the page default', () => {
+        const robot = product({
+            productType: FurnitureTypeEnum.Robot,
+            furnitureData: undefined,
+        });
+        const first = offer({ products: [robot] });
+        const other = offer({ offerId: 701, products: [robot] });
+        catalog.setTree(tree());
+        catalog.setPage({ ...page(3, [first, other]), layoutCode: 'bots' }, 701);
+        expect(catalog.activeOffer).toBe(other);
+    });
+
     it('ignores a page nobody asked for — a fast click leaves answers in flight', () => {
         catalog.setTree(tree());
         catalog.setPage(page(99), -1);
@@ -262,6 +320,27 @@ describe('catalog page arrival', () => {
 });
 
 describe('catalog purchase', () => {
+    it.each(['club_buy', 'vip_buy'])('buys the clicked HC term on %s', layoutCode => {
+        const plan = offer({
+            offerId: 702,
+            products: [
+                product({
+                    productType: FurnitureTypeEnum.HabboClub,
+                    classId: 2,
+                    extraParam: '',
+                    productCount: 3,
+                }),
+            ],
+        });
+        catalog.setTree(tree());
+        catalog.setPage({ ...page(3, [offer(), plan]), layoutCode }, -1);
+        catalog.openPurchase(catalog.activePage?.offers[1]);
+        expect(catalog.confirmation).toMatchObject({
+            pageId: 3,
+            offer: { offerId: 702 },
+            quantity: 1,
+        });
+    });
     it('refuses an offer above the player club level before asking the server', () => {
         wallet.setCredits(1000);
         selectOffer(offer({ clubLevel: 2 }));
@@ -284,7 +363,7 @@ describe('catalog purchase', () => {
         expect(catalog.alert).toBeUndefined();
         catalog.confirmPurchase();
         expect(catalog.isPurchasePending).toBe(true);
-        catalog.purchaseSucceeded(700);
+        settle(requestId());
         expect(catalog.confirmation).toBeUndefined();
         expect(wallet.credits).toBe(0);
     });
@@ -299,7 +378,7 @@ describe('catalog purchase', () => {
         expect(catalog.confirmation?.quantity).toBe(2);
         expect(catalog.alert).toBeUndefined();
         catalog.confirmPurchase();
-        catalog.purchaseFailed({ kind: 'notEnough', currency: { kind: 'credits' } });
+        settle(requestId(), CatalogPurchaseErrorType.NotEnoughCredits);
         expect(catalog.isPurchasePending).toBe(false);
         expect(catalog.alert).toEqual({
             kind: 'notEnough',
@@ -361,26 +440,93 @@ describe('catalog purchase', () => {
         expect(catalog.confirmation).toBeDefined();
     });
 
-    it('closes on the answer for the offer it asked about, and only that one', () => {
+    it('closes only on the answer with the original purchase identity', () => {
         wallet.setCredits(1000);
         selectOffer(offer());
 
         catalog.openPurchase();
         catalog.confirmPurchase();
-        catalog.purchaseSucceeded(999);
+        settle('different-id');
 
         expect(catalog.isPurchasePending).toBe(true);
 
-        catalog.purchaseSucceeded(700);
+        settle(requestId());
 
         expect(catalog.isPurchasePending).toBe(false);
         expect(catalog.confirmation).toBeUndefined();
     });
 
+    it('resends one unchanged command only to the same authenticated hotel account', () => {
+        const send = vi.spyOn(socket, 'send');
+        selectOffer(offer());
+        catalog.openPurchase();
+        catalog.confirmPurchase();
+        const first = readPurchase(buyerScope);
+        expect(first).toBeDefined();
+        send.mockClear();
+
+        connectionScope.reset();
+        catalog.resumePurchase(buyer + 1);
+        vi.spyOn(socket, 'serverUrl', 'get').mockReturnValue(
+            'wss://another-hotel.example',
+        );
+        catalog.resumePurchase(buyer);
+        expect(send).not.toHaveBeenCalled();
+
+        vi.spyOn(socket, 'serverUrl', 'get').mockReturnValue(serverUrl);
+        catalog.resumePurchase(buyer);
+        catalog.resumePurchase(buyer);
+        expect(send).toHaveBeenCalledTimes(1);
+        const retried = send.mock.calls[0]?.[0];
+        expect(retried).toBeInstanceOf(PurchaseFromCatalogV2Composer);
+        expect(retried?.compose()).toEqual([first?.requestId, 700, '', 1]);
+        settle(requestId());
+        expect(readPurchase(buyerScope)).toBeUndefined();
+
+        user.setUserInfo({ ...user.info, userId: buyer });
+        selectOffer(offer());
+        catalog.openPurchase();
+        catalog.confirmPurchase();
+        expect(requestId()).not.toBe(first?.requestId);
+        settle(first!.requestId, CatalogPurchaseErrorType.NotEnoughCredits);
+        expect(catalog.isPurchasePending).toBe(true);
+    });
+
+    it('retries an unanswered command on the same connection and stops after its correlated result', () => {
+        vi.useFakeTimers();
+        const send = vi.spyOn(socket, 'send');
+        socket.phase = 'ready';
+        selectOffer(offer());
+        catalog.openPurchase();
+        send.mockClear();
+        catalog.confirmPurchase();
+        const id = requestId();
+        catalog.invalidateIndex();
+        vi.advanceTimersByTime(10_000);
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(send.mock.calls.map(([packet]) => packet.compose()[0])).toEqual([
+            id,
+            id,
+        ]);
+        settle(id);
+        vi.advanceTimersByTime(60_000);
+        expect(send).toHaveBeenCalledTimes(2);
+        socket.phase = 'idle';
+    });
+
+    it('leaves an offline confirmation unsent until the player confirms while authenticated', () => {
+        selectOffer(offer());
+        catalog.openPurchase();
+        socket.phase = 'closed';
+        catalog.confirmPurchase();
+        expect(readPurchase(buyerScope)).toBeUndefined();
+        expect(catalog.isPurchasePending).toBe(false);
+    });
+
     it('ignores a purchase answer when no purchase is in flight', () => {
         selectOffer(offer());
 
-        catalog.purchaseFailed({ kind: 'purchaseError', errorCode: 4 });
+        settle('unknown-id', CatalogPurchaseErrorType.NotEnoughActivityPoints);
 
         expect(catalog.alert).toBeUndefined();
     });
@@ -522,10 +668,19 @@ describe('catalog foundation navigation', () => {
         expect(catalog.activePage?.pageId).toBe(0);
     });
 
-    it('does not allow a default purchase action on an unsupported layout', () => {
+    it.each([
+        'unregistered',
+        'trophies',
+        'badge_display',
+        'pets',
+        'guild_furni',
+        'sold_ltd_items',
+        'recent_purchases',
+        'marketplace',
+    ])('blocks ordinary checkout on %s', layoutCode => {
         catalog.setTree(tree());
         const selected = offer();
-        catalog.setPage({ ...page(3, [selected]), layoutCode: 'trophies' }, 700);
+        catalog.setPage({ ...page(3, [selected]), layoutCode }, 700);
         catalog.openPurchase();
         expect(catalog.confirmation).toBeUndefined();
     });
@@ -538,7 +693,7 @@ describe('catalog foundation navigation', () => {
         catalog.invalidateIndex();
         expect(catalog.isPurchasePending).toBe(true);
         expect(catalog.confirmation?.pageId).toBe(3);
-        catalog.purchaseSucceeded(700);
+        settle(requestId());
         expect(catalog.isPurchasePending).toBe(false);
     });
 

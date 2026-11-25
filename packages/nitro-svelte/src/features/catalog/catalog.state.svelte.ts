@@ -1,20 +1,36 @@
-import { CatalogTypeEnum, FurnitureTypeEnum } from '@nitrodevco/nitro-api';
+import { createRequestId } from '#base/runtime/session/requestId';
+import {
+    CatalogPurchaseErrorType,
+    CatalogTypeEnum,
+    FurnitureTypeEnum,
+} from '@nitrodevco/nitro-api';
 import {
     GetCatalogIndexComposer,
     GetCatalogPageComposer,
-    PurchaseFromCatalogComposer,
+    PurchaseFromCatalogV2Composer,
+    type CatalogPurchaseResultMessageType,
+    type PurchaseFromCatalogV2ComposerType,
 } from '@nitrodevco/nitro-packets';
 
 import { socket } from '#base/runtime/net/socket.svelte';
 import { catalogNavigation } from '#base/features/catalog/catalogNavigation.state.svelte';
 import { user } from '#base/features/user/api';
 import { connectionScope } from '#base/runtime/session/scopes';
+import { TimerBag } from '#base/lib/TimerBag';
 
 import type { CatalogAlert } from './catalogAlert';
+import {
+    forgetPurchase,
+    purchaseScope,
+    readPurchase,
+    savePurchase,
+} from './catalogPendingPurchase';
 import type { CatalogNode, CatalogTree } from './catalogNode';
 import { catalogNodePath, catalogSectionPage } from './catalogNode';
 import type { CatalogOffer, CatalogPage } from './catalogOffer';
-import { catalogLayoutLoader } from './catalogLayouts';
+import { resolveCatalogLayout } from './layouts/catalogPageLayouts';
+import { canPurchaseCatalogOffer } from './layouts/purchasePolicy';
+import { offerFamilies } from './layouts/offerVariants';
 import {
     filterPageOffers,
     searchCatalogIndex,
@@ -55,6 +71,7 @@ export class CatalogState {
 
     /** A page request is out; stale content is hidden until its response arrives. */
     isBusy = $state(false);
+    pageRevision = $state(0);
     activePage: CatalogPage | undefined = $state.raw(undefined);
     activeOffer: CatalogOffer | undefined = $state.raw(undefined);
 
@@ -69,7 +86,10 @@ export class CatalogState {
     quantity = $state(1);
     confirmation: CatalogPurchase | undefined = $state.raw(undefined);
     /** the purchase composer is out and the confirmation is waiting for the answer */
-    isPurchasePending = $state(false);
+    private pending:
+        { scope: string; command: PurchaseFromCatalogV2ComposerType } | undefined =
+        $state.raw(undefined);
+    readonly isPurchasePending = $derived(this.pending !== undefined);
     alert: CatalogAlert | undefined = $state.raw(undefined);
 
     readonly visibleOffers: readonly CatalogOffer[] = $derived(
@@ -87,6 +107,7 @@ export class CatalogState {
      * connection boundary, and by a republish — the only two events that invalidate it.
      */
     private hasRequestedIndex = false;
+    private readonly purchaseTimers = new TimerBag();
 
     constructor() {
         connectionScope.onReset(() => this.reset());
@@ -210,7 +231,7 @@ export class CatalogState {
         if (
             this.isBusy ||
             !this.activePage?.offers.includes(offer) ||
-            !catalogLayoutLoader(this.activePage.layoutCode)
+            !resolveCatalogLayout(this.activePage.layoutCode)
         )
             return;
         this.activeOffer = offer;
@@ -238,16 +259,14 @@ export class CatalogState {
      * Open confirmation after the local account guards. Affordability belongs to
      * the server: displayed balances can lag and payment permissions can waive costs.
      */
-    openPurchase(): void {
-        const offer = this.activeOffer;
-
+    openPurchase(offer = this.activeOffer): void {
         if (
             !offer ||
             !this.activePage ||
             this.isBusy ||
             this.isPurchasePending ||
             user.info.accountSafetyLocked ||
-            !catalogLayoutLoader(this.activePage.layoutCode) ||
+            !canPurchaseCatalogOffer(this.activePage.layoutCode, offer) ||
             !this.activePage.offers.includes(offer)
         )
             return;
@@ -263,7 +282,10 @@ export class CatalogState {
         this.confirmation = {
             pageId: this.activePage.pageId,
             offer,
-            quantity: this.quantity,
+            quantity:
+                offer === this.activeOffer && offer.bundlePurchaseAllowed
+                    ? this.quantity
+                    : 1,
             extraParam:
                 offer.product.productType === FurnitureTypeEnum.Wall
                     ? offer.product.extraParam
@@ -277,7 +299,7 @@ export class CatalogState {
 
         if (!confirmation || this.isPurchasePending) return;
 
-        // an offer with no page behind it cannot be bought; the server needs both ids
+        // A confirmation must originate from a loaded catalog page.
         if (pageId < 0) {
             this.confirmation = undefined;
             this.alert = { kind: 'purchaseError', errorCode: 0 };
@@ -285,16 +307,23 @@ export class CatalogState {
             return;
         }
 
-        this.isPurchasePending = true;
+        const server = socket.serverUrl;
+        if (!socket.isAuthenticated || !server || user.userId <= 0) return;
+        const scope = purchaseScope(server, user.userId);
+        const outstanding = readPurchase(scope);
+        if (outstanding) {
+            this.sendPending(scope, outstanding);
+            return;
+        }
 
-        socket.send(
-            new PurchaseFromCatalogComposer({
-                pageId,
-                offerId: confirmation.offer.offerId,
-                extraParam: confirmation.extraParam,
-                quantity: confirmation.quantity,
-            }),
-        );
+        const command = {
+            requestId: createRequestId(),
+            offerId: confirmation.offer.offerId,
+            extraParam: confirmation.extraParam,
+            quantity: confirmation.quantity,
+        };
+        savePurchase(scope, command);
+        this.sendPending(scope, command);
     }
 
     /** The dialog stays put while the purchase is in flight; only the server closes it. */
@@ -328,16 +357,30 @@ export class CatalogState {
     setPage(page: CatalogPage, offerId: number): void {
         if (page.pageId !== this.requestedPageId) return;
 
+        this.pageRevision++;
         this.activePage = page;
         this.requestedPageId = undefined;
         this.isBusy = false;
         this.pageFilter = { scope: 'page', text: '' };
         this.quantity = 1;
         // the server may name an offer to open with — a deep link into a bundle
-        this.activeOffer =
-            offerId > -1
-                ? page.offers.find(offer => offer.offerId === offerId)
-                : undefined;
+        const template = resolveCatalogLayout(page.layoutCode)?.template;
+        const requested = page.offers.find(offer => offer.offerId === offerId);
+        if (requested) this.activeOffer = requested;
+        else if (page.layoutCode === 'bots')
+            this.activeOffer = page.offers.find(
+                offer => offer.product.productType === FurnitureTypeEnum.Robot,
+            );
+        else if (template === 'trophies')
+            this.activeOffer = offerFamilies(page.offers, 'trophies')[0]?.first;
+        else if (
+            template === 'badge_display' ||
+            template === 'single_bundle' ||
+            template === 'guild_forum' ||
+            template === 'pets'
+        )
+            this.activeOffer = page.offers[0];
+        else this.activeOffer = undefined;
     }
 
     /** `ProductOfferEventMessage` — one offer pushed on its own, outside a page load. */
@@ -359,20 +402,68 @@ export class CatalogState {
         this.quantity = 1;
     }
 
-    purchaseSucceeded(offerId: number): void {
-        if (!this.isPurchasePending || this.confirmation?.offer.offerId !== offerId)
-            return;
-
-        this.isPurchasePending = false;
-        this.confirmation = undefined;
+    resumePurchase(playerId: number): void {
+        const server = socket.serverUrl;
+        if (!server || playerId <= 0 || this.pending) return;
+        const scope = purchaseScope(server, playerId);
+        const command = readPurchase(scope);
+        if (command) this.sendPending(scope, command);
     }
 
-    purchaseFailed(alert: CatalogAlert): void {
-        if (!this.isPurchasePending) return;
+    private sendPending(
+        scope: string,
+        command: PurchaseFromCatalogV2ComposerType,
+    ): void {
+        this.pending = { scope, command };
+        const epoch = socket.epoch;
+        const attempt = (delay: number): void => {
+            socket.send(new PurchaseFromCatalogV2Composer(command));
+            this.purchaseTimers.timeout(() => {
+                if (
+                    this.pending?.command.requestId !== command.requestId ||
+                    socket.epoch !== epoch ||
+                    socket.phase !== 'ready'
+                )
+                    return;
+                attempt(Math.min(delay * 2, 60_000));
+            }, delay);
+        };
+        attempt(10_000);
+    }
 
-        this.isPurchasePending = false;
+    settlePurchase(result: CatalogPurchaseResultMessageType): void {
+        if (!this.pending || this.pending.command.requestId !== result.requestId)
+            return;
+
+        this.purchaseTimers.disposeAll();
+        forgetPurchase(this.pending.scope);
+        this.pending = undefined;
         this.confirmation = undefined;
-        this.alert = alert;
+        switch (result.error) {
+            case CatalogPurchaseErrorType.None:
+                this.alert = undefined;
+                break;
+            case CatalogPurchaseErrorType.NotEnoughCredits:
+                this.alert = { kind: 'notEnough', currency: { kind: 'credits' } };
+                break;
+            case CatalogPurchaseErrorType.NotEnoughActivityPoints:
+                this.alert = {
+                    kind: 'notEnough',
+                    currency: {
+                        kind: 'activityPoints',
+                        activityPointType: result.activityPointType,
+                    },
+                };
+                break;
+            case CatalogPurchaseErrorType.RequiresHabboClub:
+                this.alert = { kind: 'clubRequired' };
+                break;
+            default:
+                this.alert =
+                    result.error < 100
+                        ? { kind: 'purchaseError', errorCode: result.error }
+                        : { kind: 'purchaseNotAllowed', errorType: result.error };
+        }
     }
 
     /*
@@ -381,13 +472,15 @@ export class CatalogState {
      * reloads itself instead of being closed out from under the player.
      */
     invalidateIndex(): void {
-        const pending = this.isPurchasePending ? this.confirmation : undefined;
-        this.reset();
-        this.confirmation = pending;
-        this.isPurchasePending = !!pending;
+        this.reset(true);
     }
 
-    reset(): void {
+    reset(preservePurchase = false): void {
+        if (!preservePurchase) {
+            this.purchaseTimers.disposeAll();
+            this.confirmation = undefined;
+            this.pending = undefined;
+        } else if (!this.pending) this.confirmation = undefined;
         this.hasRequestedIndex = false;
         this.requestedPageId = undefined;
         this.tree = undefined;
@@ -399,8 +492,6 @@ export class CatalogState {
         this.pageFilter = { scope: 'page', text: '' };
         this.catalogSearch = undefined;
         this.quantity = 1;
-        this.confirmation = undefined;
-        this.isPurchasePending = false;
         this.alert = undefined;
     }
 

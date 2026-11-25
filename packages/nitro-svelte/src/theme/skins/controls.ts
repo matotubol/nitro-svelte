@@ -43,6 +43,26 @@ const shinyButton = {
     },
 } as const;
 
+// Flash styles 3, 5 and 6 share the same four bitmaps. The white caption
+// layout on 5 and 6 has its own margins.
+const shinyThick = {
+    ...classicButton,
+    slice: '5 fill',
+    width: '5px',
+    padding: '2px 10px 3px',
+    states: {
+        default: 'var(--buttonthick-3-default-src)',
+        hovering: 'var(--buttonthick-3-hovering-src)',
+        pressed: 'var(--buttonthick-3-pressed-src)',
+        disabled: 'var(--buttonthick-3-disabled-src)',
+    },
+} as const;
+const shinyThickWhite = {
+    ...shinyThick,
+    padding: '5px 10px 6px',
+    textColor: '#ffffff',
+} as const;
+
 const classicTab = {
     slice: '5 5 2 5 fill',
     width: '5px 5px 0px 5px',
@@ -80,21 +100,6 @@ export const SKINS = {
         ]),
     ),
     buttonThick: {
-        // habbo_element_description: style 6 reuses shiny-thick artwork and
-        // the white-text layout, with the caller's 0x00aa00 tint.
-        6: {
-            ...classicButton,
-            slice: '5 fill',
-            width: '5px',
-            padding: '2px 10px 3px',
-            textColor: '#ffffff',
-            states: {
-                default: 'var(--buttonthick-3-default-src)',
-                hovering: 'var(--buttonthick-3-hovering-src)',
-                pressed: 'var(--buttonthick-3-pressed-src)',
-                disabled: 'var(--buttonthick-3-disabled-src)',
-            },
-        },
         0: {
             ...classicButton,
             slice: '4 fill',
@@ -108,18 +113,9 @@ export const SKINS = {
                 disabled: 'var(--buttonthick-0-disabled-src)',
             },
         },
-        3: {
-            ...classicButton,
-            slice: '5 fill',
-            width: '5px',
-            padding: '2px 10px 3px',
-            states: {
-                default: 'var(--buttonthick-3-default-src)',
-                hovering: 'var(--buttonthick-3-hovering-src)',
-                pressed: 'var(--buttonthick-3-pressed-src)',
-                disabled: 'var(--buttonthick-3-disabled-src)',
-            },
-        },
+        3: shinyThick,
+        5: shinyThickWhite,
+        6: shinyThickWhite,
     },
     button: {
         0: {
@@ -158,7 +154,15 @@ export const SKINS = {
     },
     // Element description: container_button 4/5 share shiny_large, unlike button 5.
     containerButton: {
-        0: { ...classicButton, states: { default: 'var(--button-0-default-src)' } },
+        0: {
+            ...classicButton,
+            states: {
+                default: "url('/assets/images/containerbutton/0-default.png')",
+                hovering: "url('/assets/images/containerbutton/0-hovering.png')",
+                pressed: "url('/assets/images/containerbutton/0-pressed.png')",
+                disabled: "url('/assets/images/containerbutton/0-disabled.png')",
+            },
+        },
         5: {
             ...classicButton,
             slice: '6 6 7 6 fill',

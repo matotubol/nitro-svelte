@@ -9,6 +9,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { furniData } from '#base/runtime/assets/furniData.state.svelte';
 
+import { offerFamilies } from '../layouts/offerVariants';
+import { canPurchaseCatalogOffer } from '../layouts/purchasePolicy';
 import { toCatalogOffer } from '../catalogOffer';
 import { filterPageOffers } from '../catalogSearch';
 
@@ -120,11 +122,14 @@ describe('catalog offer seam', () => {
         expect(toCatalogOffer(wireOffer())?.name).toBe('Plain sofa');
     });
 
-    it('drops an offer whose sprites furnidata cannot resolve', () => {
-        expect(toCatalogOffer(wireOffer())).toBeUndefined();
+    it('keeps an offer whose furniture metadata is missing', () => {
+        expect(toCatalogOffer(wireOffer())).toMatchObject({
+            name: 'sofa_offer',
+            product: { classId: 1, furnitureData: undefined },
+        });
     });
 
-    it('drops a badge-only offer: it has no furniture to draw', () => {
+    it('retains badge-only offers and their badge codes without furniture data', () => {
         const offer = wireOffer({
             products: [
                 wireProduct({
@@ -135,7 +140,11 @@ describe('catalog offer seam', () => {
             ],
         });
 
-        expect(toCatalogOffer(offer)).toBeUndefined();
+        expect(toCatalogOffer(offer)?.product).toMatchObject({
+            productType: FurnitureTypeEnum.Badge,
+            extraParam: 'ACH_X1',
+            name: 'ACH_X1',
+        });
     });
 
     it('never lets a bundle addon become the headline product', () => {
@@ -285,4 +294,56 @@ describe('typed catalog product filters', () => {
             filterPageOffers([bundle], { scope: 'catalog', text: 'missing' }),
         ).toEqual([bundle]);
     });
+});
+
+it('keeps colour variants tied to their offer IDs with gaps in colour indices', () => {
+    const ids = [2, 7];
+    const offers = ids.map(id => {
+        furniData.floorItems[id] = {
+            ...furniture(id, 'Plasto chair'),
+            fullName: 'chair_plasto*' + id,
+            colorIndex: id,
+            hasIndexedColor: true,
+            colors: [0xffffff, id],
+        };
+        const offer = toCatalogOffer(
+            wireOffer({ id, products: [wireProduct({ spriteId: id })] }),
+        );
+        if (!offer) throw new Error('Expected a furniture offer');
+        return offer;
+    });
+    const groups = offerFamilies(offers, 'furniture');
+    expect(groups).toHaveLength(1);
+    expect(groups[0].variants.map(v => [v.order, v.offer.offerId, v.color])).toEqual([
+        [2, 2, 2],
+        [7, 7, 7],
+    ]);
+});
+it('supports partial sets of trophy metals and keeps uncoloured trophies separate', () => {
+    const offers = ['cup_b', 'cup_g', 'prizetrophy_2011_s'].map((name, id) => {
+        const offer = toCatalogOffer(wireOffer({ id, localizationId: name }));
+        if (!offer) throw new Error('Expected a trophy offer');
+        return offer;
+    });
+    expect(offerFamilies(offers, 'trophies').map(f => f.first.localizationId)).toEqual([
+        'cup_g',
+        'prizetrophy_2011_s',
+    ]);
+});
+it('preserves every bundle product while applying Turbo grant support to the complete bundle', () => {
+    const offer = toCatalogOffer(
+        wireOffer({
+            products: [
+                wireProduct({
+                    productType: FurnitureTypeEnum.Badge,
+                    extraParam: 'ADM',
+                }),
+                wireProduct({ spriteId: 108 }),
+            ],
+        }),
+    );
+    if (!offer) throw new Error('Expected a bundle');
+    expect(offer.products).toHaveLength(2);
+    expect(offer.product.productType).toBe(FurnitureTypeEnum.Floor);
+    expect(canPurchaseCatalogOffer('default_3x3', offer)).toBe(false);
 });

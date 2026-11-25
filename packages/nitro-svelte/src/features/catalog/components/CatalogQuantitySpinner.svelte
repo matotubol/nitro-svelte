@@ -1,4 +1,5 @@
 <script lang="ts">
+    import CatalogText from './CatalogText.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
     import { CATALOG_MAX_PURCHASE_QUANTITY, catalog } from '../catalog.state.svelte';
@@ -32,7 +33,11 @@
 
 <label class="flex shrink-0 items-center gap-1">
     <span class="text-[11px] text-[#333]"
-        >{i18n.t('catalog.bundlewidget.quantity', 'Quantity')}</span
+        ><CatalogText
+            text={i18n.t('catalog.bundlewidget.quantity', 'Quantity')}
+            textStyle="u_bold"
+            size={10}
+        /></span
     >
     <input
         class="h-5 w-11 rounded border border-[#919191] bg-white px-1 text-center text-[11px] text-black focus-visible:outline-2 focus-visible:outline-[#63c5e9]"

@@ -16,7 +16,7 @@ import { connectionScope, roomScope } from '#base/runtime/session/scopes';
 
 import { DEFAULT_CHAT_STYLE } from './chatStyles';
 
-export type ChatKind = 'talk' | 'shout' | 'whisper';
+export type ChatKind = 'talk' | 'shout' | 'whisper' | 'respect';
 
 /** A frozen 3-field snapshot on purpose, not IVector3D: that one is mutable and the
  *  speaker's own vector keeps moving as they walk. */

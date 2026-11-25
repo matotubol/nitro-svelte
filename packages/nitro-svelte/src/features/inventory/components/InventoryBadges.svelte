@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import { MAX_EQUIPPED_BADGES } from '@nitrodevco/nitro-api';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { badgeRaritySkin } from '#base/theme/skins/badgeRarity';
@@ -146,7 +148,13 @@
         style={regionStyle(layout, layout.regions.wearingTitle)}
         class="text-center text-[12px]"
     >
-        {i18n.t('inventory.badges.activebadges', 'Badges in use')}
+        <FlashLabel
+            text={i18n.t('inventory.badges.activebadges', 'Badges in use')}
+            textStyle="u_headline_small"
+            onloadfont={loadFlashFont}
+            center
+            truncate
+        />
     </strong>
     <div
         style={regionStyle(layout, layout.regions.active_items)}
@@ -172,15 +180,32 @@
                     class="absolute top-[3px] left-[63px] flex w-[271px] flex-col gap-[2px]"
                 >
                     <strong
-                        class="w-[211px] truncate text-[12px] leading-[17px]"
+                        class="w-[211px] text-[12px] leading-[17px]"
                         title={badgeName(selected.code)}
-                        >{badgeName(selected.code)}</strong
                     >
-                    {#if badgeDescription(selected.code)}<span
-                            class="line-clamp-2 text-[11px] leading-[14px]"
+                        <FlashLabel
+                            text={badgeName(selected.code)}
+                            textStyle="u_headline_small"
+                            onloadfont={loadFlashFont}
+                            size={12}
+                            truncate
+                        />
+                    </strong>
+                    {#if badgeDescription(selected.code)}
+                        <span
+                            class="text-[11px]"
                             title={badgeDescription(selected.code)}
-                            >{badgeDescription(selected.code)}</span
-                        >{/if}
+                        >
+                            <FlashLabel
+                                text={badgeDescription(selected.code)}
+                                textStyle="u_regular"
+                                onloadfont={loadFlashFont}
+                                size={11}
+                                wrap={14}
+                                maxLines={2}
+                            />
+                        </span>
+                    {/if}
                     <div
                         class="flex max-w-[211px] items-center gap-[5px] overflow-hidden"
                     >
@@ -189,11 +214,17 @@
                             uncommon={badges.uncommonEnabled}
                         />
                         {#if selected.ownerCount > 0 && selected.ownerCount < 1000}
-                            <span class="min-w-0 truncate text-[11px] text-[#555555]"
-                                >{i18n.t('badge.owner_count', '%count% owners', {
+                            <FlashLabel
+                                text={i18n.t('badge.owner_count', '%count% owners', {
                                     count: String(selected.ownerCount),
-                                })}</span
-                            >
+                                })}
+                                textStyle="u_regular"
+                                onloadfont={loadFlashFont}
+                                class="min-w-0 flex-1 text-[11px] text-[#555555]"
+                                size={11}
+                                color={0x555555}
+                                truncate
+                            />
                         {/if}
                     </div>
                 </div>
@@ -208,13 +239,22 @@
                             ? badges.retryRequest()
                             : badges.toggleSelected()}
                 >
-                    {badges.requestTimedOut
-                        ? i18n.t('generic.retry', 'Retry')
-                        : badges.isSaving
-                          ? i18n.t('generic.saving', 'Saving…')
-                          : badges.selectedIsEquipped
-                            ? i18n.t('inventory.badges.clearbadge', 'Take off badge')
-                            : i18n.t('inventory.badges.wearbadge', 'Wear badge')}
+                    <FlashLabel
+                        text={badges.requestTimedOut
+                            ? i18n.t('generic.retry', 'Retry')
+                            : badges.isSaving
+                              ? i18n.t('generic.saving', 'Saving…')
+                              : badges.selectedIsEquipped
+                                ? i18n.t(
+                                      'inventory.badges.clearbadge',
+                                      'Take off badge',
+                                  )
+                                : i18n.t('inventory.badges.wearbadge', 'Wear badge')}
+                        textStyle="u_regular"
+                        onloadfont={loadFlashFont}
+                        center
+                        truncate
+                    />
                 </Button>
             </div>
         </Border>

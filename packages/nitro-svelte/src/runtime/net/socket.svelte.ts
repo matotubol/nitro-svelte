@@ -112,6 +112,10 @@ export class SocketClient {
     readonly isDisplaced: boolean = $derived(this.closeCode === 4001);
 
     private opts: ConnectOptions | undefined;
+
+    get serverUrl(): string | undefined {
+        return this.opts?.socketUrl;
+    }
     private transport: Transport | undefined;
     private transportOpen = false;
     private disposed = false;

@@ -10,9 +10,11 @@ import {
     ChatMessage,
     GetGuestRoomResultMessage,
     ShoutMessage,
+    RespectNotificationMessage,
     WhisperMessage,
 } from '@nitrodevco/nitro-packets';
 
+import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 import { listen } from '#base/runtime/net/listen.svelte';
 import { room } from '#base/features/room/room.state.svelte';
 import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
@@ -20,6 +22,7 @@ import { user } from '#base/features/user/api';
 
 import type { ChatKind, ChatLocation } from '../chat/chat.state.svelte';
 import { chat } from '../chat/chat.state.svelte';
+import { GENERIC_CHAT_STYLE_ID } from '../chat/chatStyles';
 
 /*
  * The chat packet bridge. A line becomes a bubble AND drives the two avatar animations
@@ -83,6 +86,30 @@ export const chatHandler = (): void => {
         // The live room metadata refresh uses enterRoom:false after entry.
         if (data.enterRoom || data.roomInfo.roomId === room.id)
             chat.enterHistoryRoom(data.roomInfo.roomId, data.roomInfo.name);
+    });
+
+    listen(RespectNotificationMessage, data => {
+        const unit = roomUnits.all.find(
+            item =>
+                item.webId === data.userId && item.userType === RoomObjectUserType.User,
+        );
+        if (!unit) return;
+        chat.addEntry({
+            objectId: unit.objectId,
+            name: unit.name,
+            figure: unit.figure,
+            gender: unit.gender,
+            userType: unit.userType,
+            text: i18n.t('widgets.chatbubble.respect', '', {
+                username: unit.name,
+            }),
+            styleId: GENERIC_CHAT_STYLE_ID,
+            kind: 'respect',
+            location: snapshotLocation(
+                room.stage?.objects.get(RoomObjectCategoryEnum.Unit, unit.objectId)
+                    ?.location,
+            ),
+        });
     });
 
     listen(ChatMessage, data => handleChat(data, 'talk'));

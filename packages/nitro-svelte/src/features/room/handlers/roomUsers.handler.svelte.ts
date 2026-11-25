@@ -60,6 +60,10 @@ const toRoomUnit = (avatar: IRoomAvatar): RoomUnit => ({
     userType: avatar.avatarType,
     activityPoints: (avatar as IRoomAvatar & { activityPoints?: number })
         .activityPoints,
+    ownerName:
+        'ownerName' in avatar && typeof avatar.ownerName === 'string'
+            ? avatar.ownerName
+            : undefined,
 });
 
 export const roomUsersHandler = (): void => {
@@ -148,9 +152,17 @@ export const roomUsersHandler = (): void => {
     });
 
     listen(UserChangeMessage, data => {
-        roomUnits.changeUnit(data.objectId, data.figure, data.gender, data.customInfo);
+        const objectId = data.objectId === -1 ? roomUnits.ownObjectId : data.objectId;
+        if (objectId === undefined) return;
+        roomUnits.changeUnit(
+            objectId,
+            data.figure,
+            data.gender,
+            data.customInfo,
+            data.achievementScore,
+        );
 
-        room.stage?.update.updateUserFigure(data.objectId, data.figure, data.gender);
+        room.stage?.update.updateUserFigure(objectId, data.figure, data.gender);
     });
 
     listen(UserRemoveMessage, data => {

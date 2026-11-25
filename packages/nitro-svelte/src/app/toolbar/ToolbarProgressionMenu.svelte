@@ -1,6 +1,9 @@
 <script lang="ts">
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
+    import { toolbar } from './toolbar.state.svelte';
+
     import ToolbarMenu from './ToolbarMenu.svelte';
     import ToolbarMenuButton from './ToolbarMenuButton.svelte';
 
@@ -20,6 +23,10 @@
     />
     <ToolbarMenuButton
         icon="icon-progression-achievements"
+        onclick={() => {
+            windows.show('achievements');
+            toolbar.closeMenu();
+        }}
         label={i18n.t('widget.progmenu.achievements', 'Achievements')}
     />
     <ToolbarMenuButton

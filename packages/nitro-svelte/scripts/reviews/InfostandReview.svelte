@@ -4,10 +4,14 @@
         RoomObjectCategoryEnum,
         RoomObjectUserType,
     } from '@nitrodevco/nitro-api';
+    import type { PetInfoMessageType } from '@nitrodevco/nitro-packets';
+    import InfostandBot from '../../src/features/room/infostand/components/InfostandBot.svelte';
     import InfostandFurniture from '../../src/features/room/infostand/components/InfostandFurniture.svelte';
+    import InfostandPet from '../../src/features/room/infostand/components/InfostandPet.svelte';
     import InfostandPlayer from '../../src/features/room/infostand/components/InfostandPlayer.svelte';
     import { infostand } from '../../src/features/room/infostand/infostand.state.svelte';
     import { infostandFurniturePermissions } from '../../src/features/room/infostand/infostandPermissions';
+    import { catalogNavigation } from '../../src/features/catalog/api';
     import { furniData } from '../../src/runtime/assets/furniData.state.svelte';
     import { config } from '../../src/runtime/config/config.state.svelte';
     import ToolbarView from '../../src/app/toolbar/ToolbarView.svelte';
@@ -23,6 +27,7 @@
         ownerId: 1,
         objectId: 1,
         ownerName: 'Alice',
+        purchaseOfferId: item.purchaseOfferId,
         typeId: item.id,
         type: item.className,
         category: RoomObjectCategoryEnum.Floor,
@@ -42,7 +47,61 @@
         activityPoints: 1250,
         carryItem: 1,
     };
+    const pet = {
+        ...unit,
+        name: 'Pixel',
+        figure: '0 0 FFFFFF',
+        userType: RoomObjectUserType.Pet,
+    };
+    const petInfo: PetInfoMessageType = {
+        petId: pet.webId,
+        name: pet.name,
+        level: 5,
+        maxLevel: 20,
+        experience: 240,
+        experienceRequiredToLevel: 300,
+        energy: 75,
+        maxEnergy: 100,
+        nutrition: 66,
+        maxNutrition: 100,
+        respect: 12,
+        ownerId: 1,
+        age: 20,
+        ownerName: 'Alice',
+        breedId: 0,
+        hasFreeSaddle: false,
+        isRiding: false,
+        skillThresholds: [],
+        accessRights: 0,
+        canBreed: false,
+        canHarvest: false,
+        canRevive: false,
+        rarityLevel: 0,
+        maxWellBeingSeconds: 0,
+        remainingWellBeingSeconds: 0,
+        remainingGrowingSeconds: 0,
+        hasBreedingPermission: false,
+    };
+    const bot = {
+        ...unit,
+        name: 'Frank',
+        motto: 'Happy to help.',
+        ownerName: 'Alice',
+        userType: RoomObjectUserType.RentableBot,
+    };
+    const plainBot = { ...bot, name: 'Guide', userType: RoomObjectUserType.Bot };
+    const plant = { ...pet, webId: 100, name: 'Sprout', figure: '16 0 FFFFFF' };
+    const plantInfo = {
+        ...petInfo,
+        petId: plant.webId,
+        name: plant.name,
+        rarityLevel: 2,
+        maxWellBeingSeconds: 2400,
+        remainingWellBeingSeconds: 1800,
+        remainingGrowingSeconds: 120,
+    };
     config.set({ ...config.values, 'activity.point.display.enabled': true });
+    infostand.setBadges(99, [{ slot: 1, code: 'ADM', ownerCount: 12, rarity: 0 }]);
     infostand.setRelationships(99, [
         { type: 1, count: 3, userId: 2, name: 'Bob', figure: '' },
         { type: 2, count: 1, userId: 3, name: 'Cara', figure: '' },
@@ -87,17 +146,66 @@
         >
         <button
             onclick={() => {
+                mode = 'pet';
+                open = true;
+            }}>Pet</button
+        >
+        <button
+            onclick={() => {
+                mode = 'bot';
+                open = true;
+            }}>Bot</button
+        >
+        <button
+            onclick={() => {
+                mode = 'plain-bot';
+                open = true;
+            }}>Plain bot</button
+        >
+        <button
+            onclick={() => {
+                mode = 'plant';
+                open = true;
+            }}>Monsterplant</button
+        >
+        <button
+            onclick={() => {
                 owner = !owner;
             }}>{owner ? 'Owner' : 'Visitor'} permissions</button
         >
         <span>{action}</span>
     </div>
-    {#if open}<div class="absolute right-[5px] bottom-[57px] max-w-full">
+    {#if open}<div class="absolute right-1 bottom-[58px] max-w-full">
             {#if mode === 'furniture'}<InfostandFurniture
                     {info}
                     {permissions}
                     onclose={() => (open = false)}
                     onaction={value => (action = `Fixture action: ${value}`)}
+                    onbuy={offer => {
+                        catalogNavigation.openOffer(offer);
+                        action = `Fixture offer: ${offer}`;
+                    }}
+                    onplacemore={owner
+                        ? () => (action = 'Fixture action: place more')
+                        : undefined}
+                />
+            {:else if mode === 'pet'}
+                <InfostandPet
+                    unit={pet}
+                    info={petInfo}
+                    onclose={() => (open = false)}
+                    onbuyfood={() => (action = 'Fixture action: buy food')}
+                />
+            {:else if mode === 'bot'}
+                <InfostandBot unit={bot} onclose={() => (open = false)} />
+            {:else if mode === 'plain-bot'}
+                <InfostandBot unit={plainBot} onclose={() => (open = false)} />
+            {:else if mode === 'plant'}
+                <InfostandPet
+                    unit={plant}
+                    info={plantInfo}
+                    onclose={() => (open = false)}
+                    onbuyfood={() => (action = 'Fixture action: buy food')}
                 />
             {:else}<InfostandPlayer {unit} onclose={() => (open = false)} />{/if}
         </div>{/if}

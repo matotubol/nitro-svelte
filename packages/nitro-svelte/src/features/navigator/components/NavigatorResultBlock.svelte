@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import {
         NavigatorActionAllowedType,
         NavigatorViewModeType,
@@ -96,7 +98,14 @@
             title={caption}
             onclick={() => navigator.toggleCollapsed(block.searchCode)}
         >
-            {caption}
+            <FlashLabel
+                text={caption}
+                textStyle="u_regular"
+                onloadfont={loadFlashFont}
+                size={14}
+                color={0x0f557b}
+                truncate
+            />
         </RegionButton>
 
         <div class="flex shrink-0 items-center gap-[5px]">

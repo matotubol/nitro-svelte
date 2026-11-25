@@ -10,6 +10,7 @@ export type AvatarMenuAction =
     | 'whisper'
     | 'friend'
     | 'respect'
+    | 'replenish_respect'
     | 'trade'
     | 'relationship_heart'
     | 'relationship_smile'
@@ -44,6 +45,9 @@ export type AvatarMenuContext = {
     sixSevenEnabled?: boolean;
     ignored?: boolean;
     respectLeft?: number;
+    respectUnlimited?: boolean;
+    respectCanRefill?: boolean;
+    respectBusy?: boolean;
     canTrade?: boolean;
     relationshipsEnabled?: boolean;
     friendship?: 'loading' | 'available' | 'pending' | 'incoming' | 'friends';
@@ -79,7 +83,19 @@ export function avatarMenuPermissions(
             peer && !context.ignored && context.friendship !== 'friends',
             context.friendship === 'available',
         ),
-        respect: row(peer && (context.respectLeft ?? 0) > 0),
+        respect: row(
+            peer &&
+                !context.ignored &&
+                (context.respectUnlimited === true || (context.respectLeft ?? 0) > 0),
+            !context.respectBusy,
+        ),
+        replenish_respect: row(
+            peer &&
+                !context.ignored &&
+                context.respectCanRefill === true &&
+                !context.respectUnlimited,
+            !context.respectBusy,
+        ),
         trade: row(peer && context.canTrade === true),
         relationship_heart: row(relationship),
         relationship_smile: row(relationship),

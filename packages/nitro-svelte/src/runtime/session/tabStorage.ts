@@ -12,6 +12,10 @@
 const TAB_KEYS = {
     /** live reconnect token; per-tab because the server rotates ONE token per player */
     reconnectToken: 'nitro:reconnectToken',
+    /** The furniture trade whose terminal outcome this player is checking. */
+    tradeSettlement: 'nitro:tradeSettlement',
+    /** One unsettled purchase per hotel and account in this tab. */
+    catalogPurchase: 'nitro:catalogPurchase',
     /** the wired editor window's size as "width,height" in px, so a resize survives a reload */
     wiredWindowSize: 'nitro:wiredWindowSize',
 } as const;
@@ -22,19 +26,27 @@ export type TabKey = keyof typeof TAB_KEYS;
  * modes disagree. */
 const host = globalThis as { sessionStorage?: Storage };
 
-export const readTabValue = (key: TabKey): string | undefined => {
+const storageKey = (key: TabKey, scope?: string): string =>
+    scope === undefined ? TAB_KEYS[key] : TAB_KEYS[key] + ':' + scope;
+
+export const readTabValue = (key: TabKey, scope?: string): string | undefined => {
     try {
-        return host.sessionStorage?.getItem(TAB_KEYS[key]) ?? undefined;
+        return host.sessionStorage?.getItem(storageKey(key, scope)) ?? undefined;
     } catch {
         return undefined;
     }
 };
 
 /** undefined removes the key. */
-export const writeTabValue = (key: TabKey, value: string | undefined): void => {
+export const writeTabValue = (
+    key: TabKey,
+    value: string | undefined,
+    scope?: string,
+): void => {
     try {
-        if (value === undefined) host.sessionStorage?.removeItem(TAB_KEYS[key]);
-        else host.sessionStorage?.setItem(TAB_KEYS[key], value);
+        if (value === undefined)
+            host.sessionStorage?.removeItem(storageKey(key, scope));
+        else host.sessionStorage?.setItem(storageKey(key, scope), value);
     } catch {
         // storage refused: callers carry the value in memory for this page's life
     }

@@ -2,6 +2,7 @@ import {
     FurniturePlacementError,
     InventoryMainFilterEnum,
     InventoryTypeFilterEnum,
+    RoomObjectCategoryEnum,
 } from '@nitrodevco/nitro-api';
 import {
     ApplyRoomDecorationComposer,
@@ -32,10 +33,11 @@ import {
 } from './inventoryGroup';
 import type { InventoryItem } from './inventoryItem';
 import { groupDescription, groupName } from './inventoryLabels';
-import type { PlacementRun } from './inventoryPlacement';
+import type { InventoryCopyTarget, PlacementRun } from './inventoryPlacement';
 import {
     buildInsertFor,
     isDecorationItem,
+    matchesInventoryCopy,
     nextPlaceableItem,
     placementError,
 } from './inventoryPlacement';
@@ -122,19 +124,20 @@ export class InventoryState {
     );
 
     /** `GroupItem.peek`, skipping whatever the run in flight already handed over. */
-    readonly nextPlaceable: InventoryItem | undefined = $derived(
-        nextPlaceableItem(this.selectedGroup, this.placementRun),
-    );
+    readonly nextPlaceable: InventoryItem | undefined = $derived.by(() => {
+        const group = this.selectedGroup;
+        const run = this.placementRun;
+        const copyOf = run?.groupId === group?.groupId ? run?.copyOf : undefined;
+        return nextPlaceableItem(
+            group,
+            run,
+            copyOf ? item => this.matchesCopy(item, copyOf) : undefined,
+        );
+    });
 
     /** Why the place button is disabled, or `None` when it is not. */
     readonly placementError: FurniturePlacementError = $derived(
-        placementError(this.nextPlaceable, {
-            isInRoom: room.isInRoom,
-            hasRoomRights:
-                this.nextPlaceable && isDecorationItem(this.nextPlaceable)
-                    ? room.isOwner
-                    : roomBuild.canDecorate,
-        }),
+        this.placementErrorFor(this.nextPlaceable),
     );
 
     readonly canPlace: boolean = $derived(
@@ -271,9 +274,85 @@ export class InventoryState {
      * ghost is dropped on a tile, from the build policy's commit path.
      */
     place(): FurniturePlacementError {
+        return this.placeItem(
+            this.selectedGroup,
+            this.nextPlaceable,
+            this.placementRun?.copyOf,
+        );
+    }
+
+    canPlaceCopy(target: InventoryCopyTarget): boolean {
+        return this.findPlaceableCopy(target) !== undefined;
+    }
+
+    placeCopy(target: InventoryCopyTarget): boolean {
+        const match = this.findPlaceableCopy(target);
+        if (
+            !match ||
+            this.placeItem(match.group, match.item, target) !==
+                FurniturePlacementError.None
+        )
+            return false;
+
+        this.selectedGroupId = match.group.groupId;
+        return true;
+    }
+
+    private placementErrorFor(
+        item: InventoryItem | undefined,
+    ): FurniturePlacementError {
+        return placementError(item, {
+            isInRoom: room.isInRoom,
+            hasRoomRights:
+                item && isDecorationItem(item) ? room.isOwner : roomBuild.canDecorate,
+        });
+    }
+
+    private isExternalWallImage(item: InventoryItem): boolean {
+        return (
+            item.isWallItem && !!furniData.getWallItem(item.spriteId)?.isExternalImage
+        );
+    }
+
+    private matchesCopy(item: InventoryItem, target: InventoryCopyTarget): boolean {
+        return matchesInventoryCopy(item, target, this.isExternalWallImage(item));
+    }
+
+    private findPlaceableCopy(
+        target: InventoryCopyTarget,
+    ): { group: InventoryGroup; item: InventoryItem } | undefined {
+        if (
+            !this.isLoaded ||
+            trading.active ||
+            !room.isInRoom ||
+            !roomBuild.canDecorate ||
+            target.typeId <= 0 ||
+            (target.category !== RoomObjectCategoryEnum.Floor &&
+                target.category !== RoomObjectCategoryEnum.Wall)
+        )
+            return undefined;
+
+        for (const group of this.strip.groups) {
+            if (
+                group.spriteId !== target.typeId ||
+                group.isWallItem !== (target.category === RoomObjectCategoryEnum.Wall)
+            )
+                continue;
+            const item = nextPlaceableItem(group, this.placementRun, candidate =>
+                this.matchesCopy(candidate, target),
+            );
+            if (item) return { group, item };
+        }
+        return undefined;
+    }
+
+    private placeItem(
+        group: InventoryGroup | undefined,
+        item: InventoryItem | undefined,
+        copyOf?: InventoryCopyTarget,
+    ): FurniturePlacementError {
         if (trading.active) return FurniturePlacementError.NoPermission;
-        const item = this.nextPlaceable;
-        const error = this.placementError;
+        const error = this.placementErrorFor(item);
 
         if (!item || error !== FurniturePlacementError.None) return error;
 
@@ -282,14 +361,12 @@ export class InventoryState {
             return FurniturePlacementError.None;
         }
 
-        const isExternalImage = !!furniData.getWallItem(item.spriteId)?.isExternalImage;
-
         // no session attached means no room to insert into, whatever the ladder said
-        if (!roomBuild.beginInsert(buildInsertFor(item, isExternalImage))) {
+        if (
+            !roomBuild.beginInsert(buildInsertFor(item, this.isExternalWallImage(item)))
+        ) {
             return FurniturePlacementError.NotInRoom;
         }
-
-        const group = this.selectedGroup;
 
         if (group) {
             this.placementRun = {
@@ -298,6 +375,7 @@ export class InventoryState {
                     this.placementRun?.groupId === group.groupId
                         ? [...this.placementRun.itemIds, item.itemId]
                         : [item.itemId],
+                ...(copyOf ? { copyOf } : {}),
             };
         }
 

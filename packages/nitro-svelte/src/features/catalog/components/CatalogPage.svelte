@@ -1,11 +1,11 @@
 <script lang="ts">
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { catalog } from '../catalog.state.svelte';
-    import { catalogLayoutLoader } from '../catalogLayouts';
+    import { catalogPageRenderer } from '../layouts/catalogPageRenderer';
 
     const page = $derived(catalog.activePage);
-    const loader = $derived(page ? catalogLayoutLoader(page.layoutCode) : undefined);
-    const layout = $derived(loader?.());
+    const renderer = $derived(page ? catalogPageRenderer(page.layoutCode) : undefined);
+    const layout = $derived(renderer?.load());
 </script>
 
 {#if page}
@@ -15,7 +15,9 @@
                 {i18n.t('generic.loading', 'Loading...')}
             </p>
         {:then module}
-            <module.default {page} />
+            {#key renderer?.retainPreview ? renderer : catalog.pageRevision}<module.default
+                    {page}
+                />{/key}
         {:catch}
             <p role="alert" class="p-3 text-xs text-[#666]">
                 {i18n.t(

@@ -1,4 +1,6 @@
-# Trading port review and Turbo requirements
+# Historical AS3 trading port review
+
+This references the original AS3 wire format. The current Turbo contract is described in [the trading README](README.md).
 
 Reviewed against the supplied `C:/Users/mato/Desktop/habbo-decomp/out` on
 2026-09-07. This is a furniture trading implementation, with the client wire

@@ -1,9 +1,11 @@
 <script lang="ts">
     import { NitroLogger } from '@nitrodevco/nitro-api';
     import { tick, untrack } from 'svelte';
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
     import RegionButton from '#base/ui/controls/RegionButton.svelte';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import { chat } from '../chat.state.svelte';
     import ChatBubble from './ChatBubble.svelte';
     import { chatHistoryTimestamp } from '../chatHistory';
@@ -11,6 +13,7 @@
     // ChatHistoryTray: 350px bubble column + 62px gutter + 1px, above the 50px toolbar.
     let viewport = $state<HTMLDivElement>();
     let content = $state<HTMLDivElement>();
+    let contentWidth = $state(0);
     let followLatest = true;
     let savedScrollTop = 0;
     let openedBefore = false;
@@ -96,6 +99,7 @@
             >
                 <div
                     bind:this={content}
+                    bind:clientWidth={contentWidth}
                     class="flex min-h-full flex-col gap-2"
                     role="log"
                     aria-live="off"
@@ -105,10 +109,24 @@
                             <time
                                 class="pt-[3px] pl-[3px] font-[UbuntuItalics] text-[12px] leading-[18px] text-[#a0a0a0] tabular-nums"
                                 datetime={new Date(item.timestamp).toISOString()}
-                                >{chatHistoryTimestamp(item.timestamp)}</time
                             >
+                                <FlashLabel
+                                    text={chatHistoryTimestamp(item.timestamp)}
+                                    textStyle="u_italic"
+                                    onloadfont={loadFlashFont}
+                                    color={0xa0a0a0}
+                                    truncate
+                                />
+                            </time>
                             {#if item.type === 'message'}
-                                <ChatBubble entry={item.entry} history />
+                                <ChatBubble
+                                    entry={item.entry}
+                                    maxWidth={contentWidth
+                                        ? Math.min(350, contentWidth - 62)
+                                        : 350}
+                                    fontScale={chat.fontScale}
+                                    history
+                                />
                             {:else}
                                 <div
                                     class="flex min-w-0 items-center gap-1 py-1 font-[Ubuntu] text-xs text-[#ff0000]"
@@ -118,7 +136,14 @@
                                         class="pixel-art shrink-0"
                                         alt=""
                                     />
-                                    <span class="break-words">{item.name}</span>
+                                    <FlashLabel
+                                        text={item.name}
+                                        textStyle="u_regular"
+                                        onloadfont={loadFlashFont}
+                                        color={0xff0000}
+                                        class="min-w-0 flex-1"
+                                        wrap={15}
+                                    />
                                 </div>
                             {/if}
                         </div>

@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<layout name="layout_recolorable_furniture" width="360" height="515" version="0.1">
+  <window>
+    <container x="0" y="0" width="360" height="515" params="2064" style="0" name="recolorable_furniture">
+      <children>
+        <container x="0" y="0" width="360" height="150" params="16" style="2" name="productViewWidget"/>
+        <container x="0" y="155" width="360" height="116" params="2064" style="6" name="itemGridWidget"/>
+        <container x="0" y="275" width="360" height="174" params="1040" style="0" name="recolorableFurnitureWidget" tags="EMBEDDED">
+          <children>
+            <text x="0" y="0" width="182" height="17" params="16" style="3" caption="%24%7Bcatalog.recolorable.palette%7D">
+              <variables>
+                <var key="text_style" value="u_small" type="String"/>
+              </variables>
+            </text>
+            <container x="0" y="22" width="360" height="152" params="16" style="6" name="palette" tags="EMBEDDED">
+              <children>
+                <border x="0" y="0" width="360" height="152" params="2192" style="6" blend="0.5"/>
+                <itemgrid_vertical x="3" y="3" width="354" height="146" params="16" style="3" name="colourGrid">
+                  <variables>
+                    <var key="spacing" value="2" type="int"/>
+                    <var key="scale_to_fit_items" value="true" type="Boolean"/>
+                  </variables>
+                </itemgrid_vertical>
+              </children>
+            </container>
+          </children>
+        </container>
+        <container x="0" y="455" width="360" height="60" params="1040" style="3" name="builderWidget"/>
+      </children>
+    </container>
+  </window>
+</layout>

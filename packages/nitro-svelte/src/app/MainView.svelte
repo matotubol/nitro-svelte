@@ -10,8 +10,11 @@
         RoomDoorbellView,
         RoomDoorView,
         RoomOverlaysView,
+        TradingNoticeView,
     } from '#base/features/room';
+    import { purseDockClearance, PurseView, RespectDialog } from '#base/features/user';
 
+    import { NotificationStack } from '#base/features/notifications';
     import FeatureHost from './FeatureHost.svelte';
     import GameDataBanner from './GameDataBanner.svelte';
     import ReconnectOverlay from './ReconnectOverlay.svelte';
@@ -27,8 +30,11 @@
 <div
     id="ui-container"
     class="pointer-events-none absolute top-0 left-0 z-10 size-full overflow-hidden"
+    style:--purse-clearance="{purseDockClearance}px"
 >
     {#if !room.isInRoom}<LandingView />{/if}
+    <PurseView />
+    <RespectDialog />
     <!-- not a window: mounted unconditionally so its packet handlers are live
          before room entry, and inside #ui-container for the window z-index stack -->
     <RoomOverlaysView />
@@ -38,6 +44,8 @@
     <RoomDoorView />
     <RoomDoorbellView />
     <FeatureHost />
+    <NotificationStack top={purseDockClearance} />
+    <TradingNoticeView />
     <ToolbarView>
         {#snippet chat()}
             {#key room.stage}

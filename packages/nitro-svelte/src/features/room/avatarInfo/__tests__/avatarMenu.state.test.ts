@@ -49,6 +49,7 @@ vi.mock('#base/features/user/user.state.svelte', () => ({
         clubLevel: 0,
         ignoredUserIds: [],
         info: { respectLeft: 0, accountSafetyLocked: false },
+        respect: { unlimited: false, canRefill: false, busy: false },
         ignoreUser: vi.fn(),
         unignoreUser: vi.fn(),
     },
@@ -95,7 +96,7 @@ describe('avatar menu actions', () => {
         roomModeration.setRoomMetadata(10, { ...facts, tradeType: 2 });
         expect(avatarMenu.act('trade', 1)).toBe(false);
         expect(avatarMenu.act('trade', 2)).toBe(true);
-        expect(trading.requestOpen).toHaveBeenLastCalledWith(2);
+        expect(trading.requestOpen).toHaveBeenLastCalledWith(2, 200);
         user.info.accountSafetyLocked = true;
         expect(avatarMenu.act('trade', 2)).toBe(false);
         user.info.accountSafetyLocked = false;

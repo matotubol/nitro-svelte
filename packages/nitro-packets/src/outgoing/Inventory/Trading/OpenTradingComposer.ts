@@ -1,20 +1,31 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import { isTradeIdentifier } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type OpenTradingComposerType = { roomObjectId: number };
+export type OpenTradingComposerType = {
+    readonly roomId: number;
+    readonly roomObjectId: number;
+    readonly peerId: number;
+    readonly requestId: string;
+};
 
 export class OpenTradingComposer implements IOutgoingPacket<OpenTradingComposerType> {
-    public constructor(private params: OpenTradingComposerType) {}
+    constructor(private readonly params: OpenTradingComposerType) {}
 
-    public compose(): (number | string | boolean)[] {
-        const { roomObjectId } = this.params;
+    compose(): (number | string)[] {
+        const { roomId, roomObjectId, peerId, requestId } = this.params;
         if (
+            !Number.isInteger(roomId) ||
+            roomId <= 0 ||
+            roomId > 0x7fffffff ||
             !Number.isInteger(roomObjectId) ||
             roomObjectId < 0 ||
-            roomObjectId > 0x7fffffff
+            roomObjectId > 0x7fffffff ||
+            !Number.isInteger(peerId) ||
+            peerId <= 0 ||
+            peerId > 0x7fffffff ||
+            !isTradeIdentifier(requestId)
         )
-            throw new RangeError(
-                'Trading target must be a non-negative int32 room object ID',
-            );
-        return [roomObjectId];
+            throw new RangeError('Invalid trade opening request');
+        return [roomId, roomObjectId, peerId, requestId];
     }
 }

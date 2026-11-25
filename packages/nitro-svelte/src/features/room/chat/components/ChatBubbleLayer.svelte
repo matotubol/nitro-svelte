@@ -27,6 +27,7 @@
     let mounted: ChatEntry[] = [];
     let lastSeenId = 0;
     let viewport = { width: 0, height: 0 };
+    let viewportWidth = $state(0);
     let remeasure = false;
     /** Cached like `viewport`: the frame pass reads it and must touch no reactive state. */
     let fontScale = 1;
@@ -61,6 +62,9 @@
         });
 
     const ondetach = (entry: ChatEntry): void => flow?.remove(entry.id);
+    const onresize = () => {
+        remeasure = true;
+    };
 
     // One flow per room visit. The stage is captured here rather than read inside the
     // anchors, so the frame pass touches no reactive state at all.
@@ -167,6 +171,7 @@
             if (!rect) return;
 
             viewport = { width: rect.width, height: rect.height };
+            viewportWidth = rect.width;
 
             flow?.resize(rect.width, rect.height);
         });
@@ -199,7 +204,14 @@
     style:--chat-bubble-max-h="{MAX_BUBBLE_HEIGHT * chat.fontScale}px"
 >
     {#each live as entry (entry.id)}
-        <ChatBubble {entry} {onattach} {ondetach} />
+        <ChatBubble
+            {entry}
+            maxWidth={Math.min(bubbleWidth, viewportWidth || bubbleWidth)}
+            fontScale={chat.fontScale}
+            {onresize}
+            {onattach}
+            {ondetach}
+        />
     {/each}
 </div>
 

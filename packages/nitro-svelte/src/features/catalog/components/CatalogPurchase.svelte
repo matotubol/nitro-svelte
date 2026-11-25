@@ -1,4 +1,5 @@
 <script lang="ts">
+    import CatalogText from './CatalogText.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import Border from '#base/ui/surfaces/Border.svelte';
     import Button from '#base/ui/controls/Button.svelte';
@@ -10,6 +11,7 @@
         catalogCurrencyKey,
         catalogOfferPrices,
     } from '../catalogPrice';
+    import { canPurchaseCatalogOffer } from '../layouts/purchasePolicy';
     import CatalogQuantitySpinner from './CatalogQuantitySpinner.svelte';
     const { compact = false }: { compact?: boolean } = $props();
 
@@ -19,6 +21,14 @@
      * which offers may be multiplied, and a spinner on the rest would lie.
      */
     const offer = $derived(catalog.activeOffer);
+    const canBuy = $derived(
+        !!offer &&
+            !!catalog.activePage &&
+            canPurchaseCatalogOffer(catalog.activePage.layoutCode, offer),
+    );
+    const sold = $derived(
+        offer?.isSoldOut || catalog.activePage?.layoutCode === 'sold_ltd_items',
+    );
     const prices = $derived(offer ? catalogOfferPrices(offer, catalog.quantity) : []);
 
     const buyLabel = $derived(
@@ -35,15 +45,15 @@
         class:items-center={compact}
     >
         <div class="flex min-w-0 items-center justify-between gap-2">
-            {#if offer.bundlePurchaseAllowed}
+            {#if offer.bundlePurchaseAllowed && canBuy}
                 <CatalogQuantitySpinner />
             {/if}
 
             <span class="ml-auto flex items-center gap-1">
                 {#each prices as price, index (catalogCurrencyKey(price.currency))}
                     <span class="flex items-center gap-0.5">
-                        {#if index > 0}<span class="text-[13px] font-bold">+</span>{/if}
-                        <span class="text-[13px] font-bold">{price.amount}</span>
+                        {#if index > 0}<CatalogText text="+" textStyle="u_bold" />{/if}
+                        <CatalogText text={String(price.amount)} textStyle="u_bold" />
                         <span
                             class="habbo-icon {catalogCurrencyIcon(
                                 price.currency,
@@ -68,13 +78,20 @@
                 class={`h-6 text-xs font-bold text-white ${compact ? 'w-full' : 'w-1/2'}`}
                 disabled={catalog.isBusy ||
                     catalog.isPurchasePending ||
-                    offer.isSoldOut ||
+                    !canBuy ||
                     user.info.accountSafetyLocked}
                 onclick={() => catalog.openPurchase()}
             >
-                {offer.isSoldOut
-                    ? i18n.t('catalog.limited.sold_out', 'Sold out')
-                    : buyLabel}
+                <CatalogText
+                    text={sold
+                        ? i18n.t('catalog.limited.sold_out', 'Sold out')
+                        : !canBuy
+                          ? i18n.t('catalog.purchase.unavailable', 'Unavailable')
+                          : buyLabel}
+                    textStyle="u_bold"
+                    center
+                    color="#ffffff"
+                />
             </Button>
         </div>
     </div>
@@ -86,10 +103,14 @@
             class="flex h-[30px] w-full items-center justify-center px-1.5 text-[11px] text-[#666]"
         >
             <span
-                >{i18n.t(
-                    'catalog.purchase.select.info',
-                    'Select an item to buy it',
-                )}</span
+                ><CatalogText
+                    text={i18n.t(
+                        'catalog.purchase.select.info',
+                        'Select an item to buy it',
+                    )}
+                    textStyle="u_headline_small"
+                    color="#666666"
+                /></span
             >
         </Border>
     </div>

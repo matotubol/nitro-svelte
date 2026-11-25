@@ -475,8 +475,11 @@ class CapturingAvatarRasterHost implements AvatarRasterHost {
         this._inner.reclaimTree(tree);
     }
 
-    public extract(source: Container | Texture): Promise<ExtractedImage> {
-        return this._inner.extract(source);
+    public extract(
+        source: Container | Texture,
+        reductionScale?: number,
+    ): Promise<ExtractedImage> {
+        return this._inner.extract(source, reductionScale);
     }
 
     public now(): number {

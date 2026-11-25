@@ -12,15 +12,23 @@ export class I18nState {
 
     private texts: Record<string, string> = $state.raw({});
 
-    t(key: string, fallback?: string, replacements?: Record<string, string>): string {
-        let value = this.texts[key] ?? fallback ?? key;
-
-        if (replacements) {
-            for (const replaceKey of Object.keys(replacements))
-                value = value.replace(`%${replaceKey}%`, replacements[replaceKey]);
+    interpolate(text: string): string {
+        for (let pass = 0; pass < 3 && text.includes('${'); pass++) {
+            const expanded = text.replace(/\$\{([^}]*)\}/g, (token, key: string) =>
+                Object.hasOwn(this.texts, key) ? this.texts[key] : token,
+            );
+            if (expanded === text) break;
+            text = expanded;
         }
+        return text;
+    }
 
-        return value;
+    t(key: string, fallback?: string, replacements?: Record<string, string>): string {
+        const value = this.texts[key] ?? fallback ?? key;
+        if (!replacements) return value;
+        return value.replace(/%([^%\s]+)%/g, (token, name: string) =>
+            Object.hasOwn(replacements, name) ? replacements[name] : token,
+        );
     }
 
     merge(texts: Record<string, string>): void {

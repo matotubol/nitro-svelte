@@ -52,6 +52,9 @@ export class AvatarMenuState {
             ignored: !!unit && user.ignoredUserIds.includes(unit.webId),
             friendship: unit ? friends.status(unit.webId) : 'loading',
             respectLeft: user.info.respectLeft,
+            respectUnlimited: user.respect.unlimited,
+            respectCanRefill: user.respect.canRefill,
+            respectBusy: user.respect.busy,
             relationshipsEnabled:
                 config.values['relationship.status.enabled'] !== false,
             canTrade:
@@ -99,8 +102,10 @@ export class AvatarMenuState {
         if (action === 'change_looks') windows.show('avatarEditor');
         else if (action === 'whisper') chat.beginWhisper(unit.name);
         else if (action === 'friend') return friends.request(unit.webId);
+        else if (action === 'replenish_respect') return user.respect.offerRefill();
         else if (action === 'respect') return user.giveRespect(unit.webId);
-        else if (action === 'trade') return trading.requestOpen(unit.objectId);
+        else if (action === 'trade')
+            return trading.requestOpen(unit.objectId, unit.webId);
         else if (action === 'no_relationship' || action.startsWith('relationship_')) {
             const types = {
                 no_relationship: 0,

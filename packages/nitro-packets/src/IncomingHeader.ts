@@ -56,6 +56,7 @@ export class IncomingHeader {
     public static ProductOfferMessage = 1773;
     public static PurchaseErrorMessage = 930;
     public static PurchaseNotAllowedMessage = 1872;
+    public static CatalogPurchaseResultMessage = 4300;
     public static PurchaseOKMessage = 2558;
     public static RoomAdPurchaseInfoMessage = 2179;
     public static SeasonalCalendarDailyOfferMessage = 2775;
@@ -124,18 +125,8 @@ export class IncomingHeader {
     public static YoutubeDisplayPlaylistsMessage = 3511;
     public static YoutubeDisplayVideoMessage = 3591;
     public static ErrorReportMessage = 1790;
+    public static TradeStateMessage = 4301;
     public static TradeOpenFailedMessage = 2675;
-    public static TradeSilverFeeMessage = 170;
-    public static TradeSilverSetMessage = 2622;
-    public static TradingAcceptMessage = 996;
-    public static TradingCloseMessage = 1088;
-    public static TradingCompletedMessage = 3207;
-    public static TradingConfirmationMessage = 2595;
-    public static TradingItemListMessage = 1183;
-    public static TradingNotOpenMessage = 2498;
-    public static TradingOpenMessage = 536;
-    public static TradingOtherNotAllowedMessage = 949;
-    public static TradingYouAreNotAllowedMessage = 1116;
     public static MarketplaceBuyOfferResultMessage = 2566;
     public static MarketplaceCancelOfferResultMessage = 1415;
     public static MarketplaceCanMakeOfferResult = 1077;
@@ -428,6 +419,7 @@ export class IncomingHeader {
     public static PetSupplementedNotificationMessage = 2204;
     public static RelationshipStatusInfoMessage = 3841;
     public static RespectNotificationMessage = 486;
+    public static RespectStateMessage = 4303;
     public static ScrSendKickbackInfoMessage = 105;
     public static ScrSendUserInfoMessage = 1114;
     public static UserNameChangedMessage = 906;

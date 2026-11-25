@@ -39,6 +39,7 @@
         onmoderation,
         friendship = 'loading',
         respectLeft = 0,
+        respectUnlimited = false,
         relationshipType = 0,
     }: {
         name: string;
@@ -52,6 +53,7 @@
         onmoderation?: (action: AvatarModerationAction) => void;
         friendship?: 'loading' | 'available' | 'pending' | 'incoming' | 'friends';
         respectLeft?: number;
+        respectUnlimited?: boolean;
         relationshipType?: number;
     } = $props();
     let peerPage = $state<'actions' | 'moderate' | 'ban' | 'mute' | 'relationship'>(
@@ -77,7 +79,15 @@
                 for (const action of actions) available[action] = moderation?.[action];
             };
             if (visiblePeerPage === 'actions') {
-                add('whisper', 'friend', 'ignore', 'unignore', 'respect', 'trade');
+                add(
+                    'whisper',
+                    'friend',
+                    'ignore',
+                    'unignore',
+                    'respect',
+                    'replenish_respect',
+                    'trade',
+                );
                 available.relationship = permissions.no_relationship;
                 if (
                     onmoderation &&
@@ -138,6 +148,7 @@
         friend: 'Ask to be a Friend',
         trade: 'Trade',
         respect: 'Respect (%count%)',
+        replenish_respect: 'More respect',
         relationship: 'Relationship',
         no_relationship: 'Clear relationship',
         ignore: 'Ignore',
@@ -205,7 +216,7 @@
                       } as const
                   )[friendship]
                 : i18n.t(entry.caption, fallbacks[entry.id], {
-                      count: String(respectLeft),
+                      count: respectUnlimited ? '∞' : String(respectLeft),
                   }),
         enabled: entry.enabled,
         arrow: entry.arrow,

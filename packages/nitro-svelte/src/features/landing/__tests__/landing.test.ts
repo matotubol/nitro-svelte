@@ -13,7 +13,8 @@ import { socket } from '#base/runtime/net/socket.svelte';
 import { room } from '#base/features/room/api';
 import { user } from '#base/features/user/api';
 import { landing } from '../landing.state.svelte';
-import { landingLink, landingImage } from '../landingLinks';
+import { landingImage, landingLink } from '../landingLinks';
+import { landingTextColor, rowSpacing } from '../landingLayout';
 import { mountLanding } from './landingHarness.svelte';
 
 const article = (id: number): PromoArticle => ({
@@ -120,4 +121,18 @@ it('routes supported links and rejects executable or unknown destinations', () =
         landingImage('${image.library.url}news.png', 'https://example.com/images/'),
     ).toBe('https://example.com/images/news.png');
     expect(landingImage('news.png', '')).toBeUndefined();
+    expect(landingImage('news.png', '//images.example.com/c_images/')).toBe(
+        'https://images.example.com/c_images/news.png',
+    );
+    expect(landingImage('//images.example.com/news.png', '')).toBe(
+        'https://images.example.com/news.png',
+    );
+});
+
+it('uses reference row spacing and converts the widget tint from Flash ARGB', () => {
+    expect(rowSpacing(822, 0, 2)).toBe(50);
+    expect(rowSpacing(700, 70, 440)).toBe(35);
+    expect(rowSpacing(600, 100, 360)).toBe(10);
+    expect(landingTextColor('0xb2ffffff', '#000000')).toBe('#ffffffb2');
+    expect(landingTextColor('invalid', '#000000')).toBe('#000000');
 });

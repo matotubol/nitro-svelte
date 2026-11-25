@@ -3,6 +3,7 @@ import {
     FurnitureSpecialType,
     RoomObjectCategoryEnum,
 } from '@nitrodevco/nitro-api';
+import type { IObjectData } from '@nitrodevco/nitro-api';
 
 import type { BuildInsert } from '#base/features/room/api';
 
@@ -40,6 +41,39 @@ export const usesLegacyStringPlacement = (
     isExternalImage: boolean,
 ): boolean => item.category === FurnitureSpecialType.Poster || isExternalImage;
 
+export type InventoryCopyTarget = {
+    typeId: number;
+    category: RoomObjectCategoryEnum;
+    objectId: number;
+    objectData?: IObjectData;
+};
+
+export const matchesInventoryCopy = (
+    item: InventoryItem,
+    target: InventoryCopyTarget,
+    isExternalImage: boolean,
+): boolean => {
+    if (
+        item.spriteId !== target.typeId ||
+        item.isWallItem !== (target.category === RoomObjectCategoryEnum.Wall) ||
+        item.itemId === target.objectId ||
+        item.flatId > 0 ||
+        !canPlaceItem(item) ||
+        isDecorationItem(item)
+    )
+        return false;
+
+    if (usesLegacyStringPlacement(item, isExternalImage))
+        return (
+            item.stuffData.getLegacyString() === target.objectData?.getLegacyString()
+        );
+
+    if (item.category === FurnitureSpecialType.GuildFurni)
+        return !!target.objectData && item.stuffData.compare(target.objectData);
+
+    return true;
+};
+
 /** What the client knows about the room the item would land in. */
 export type PlacementContext = {
     readonly isInRoom: boolean;
@@ -70,6 +104,7 @@ export const placementError = (
 export type PlacementRun = {
     readonly groupId: number;
     readonly itemIds: readonly number[];
+    readonly copyOf?: InventoryCopyTarget;
 };
 
 /*
@@ -85,6 +120,7 @@ export type PlacementRun = {
 export const nextPlaceableItem = (
     group: InventoryGroup | undefined,
     run: PlacementRun | undefined,
+    matches?: (item: InventoryItem) => boolean,
 ): InventoryItem | undefined => {
     if (!group) return undefined;
 
@@ -94,7 +130,7 @@ export const nextPlaceableItem = (
     for (let index = group.items.length - 1; index >= 0; index--) {
         const item = group.items[index];
 
-        if (!placed.has(item.itemId)) return item;
+        if (!placed.has(item.itemId) && (!matches || matches(item))) return item;
     }
 
     return undefined;

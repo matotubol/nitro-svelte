@@ -14,6 +14,8 @@ export type RoomFurniInfo = {
     description: string;
     ownerId: number;
     ownerName: string;
+    purchaseOfferId?: number;
+    expirySeconds?: number;
     typeId: number;
     objectId: number;
     objectData?: IObjectData;
@@ -50,6 +52,11 @@ export const readFurniInfo = (
     );
     const objectData = format === undefined ? undefined : GetObjectDataForFlags(format);
     objectData?.initializeFromRoomObjectModel(handle.model);
+    // Floor and wall ids are separate spaces, so the category picks the table.
+    const data =
+        category === RoomObjectCategoryEnum.Wall
+            ? furniData.getWallItem(typeId)
+            : furniData.getFloorItem(typeId);
     const info: RoomFurniInfo = {
         name: '',
         description: '',
@@ -58,6 +65,10 @@ export const readFurniInfo = (
         ownerName:
             handle.getModelValue<string>(RoomObjectVariableEnum.FurnitureOwnerName) ??
             '',
+        purchaseOfferId: data?.purchaseOfferId,
+        expirySeconds: handle.getModelValue<number>(
+            RoomObjectVariableEnum.FurnitureExpiryTime,
+        ),
         typeId,
         objectId,
         objectData: objectData ?? undefined,
@@ -81,12 +92,6 @@ export const readFurniInfo = (
 
         return info;
     }
-
-    // floor and wall ids are separate spaces, so the category picks the table
-    const data =
-        category === RoomObjectCategoryEnum.Wall
-            ? furniData.getWallItem(typeId)
-            : furniData.getFloorItem(typeId);
 
     info.name = data?.localizedName ?? '';
     info.description = data?.description ?? '';
