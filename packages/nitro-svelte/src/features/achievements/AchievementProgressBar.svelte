@@ -111,7 +111,7 @@
     .track {
         position: absolute;
         height: 23px;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
         background:
             url('/assets/flash/achievements/progress-1.png') left top no-repeat,
             url('/assets/flash/achievements/progress-3.png') right top no-repeat;

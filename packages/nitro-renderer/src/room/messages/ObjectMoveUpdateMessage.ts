@@ -17,7 +17,8 @@ export class ObjectMoveUpdateMessage extends RoomObjectUpdateMessage {
         isSlide: boolean = false,
         animationTime: number = NaN,
         skipPositionUpdate: boolean = false,
-        easing: WiredEasing = WiredEasing.Linear
+        easing: WiredEasing = WiredEasing.Linear,
+        public readonly arcHeight: number = 0,
     ) {
         super(location, direction);
 

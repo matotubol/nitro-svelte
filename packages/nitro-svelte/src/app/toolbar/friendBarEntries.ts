@@ -1,4 +1,5 @@
-// Data policy from HabboFriendBarView.populate. CSS supplies the number of slots.
+// HabboFriendBarView.populate compares the rendered tabs with the online
+// friends plus the placeholders it could actually fit.
 export function friendBarEntries(
     slots: number,
     friendCount: number,
@@ -14,7 +15,7 @@ export function friendBarEntries(
         count,
         placeholders,
         slots,
-        paging: slots > 0 && count < friendCount,
+        paging: count < friendCount,
         previous: start > 0,
         next: start + count < friendCount,
     };

@@ -1,4 +1,4 @@
-import { connectionScope } from '#base/runtime/session/scopes';
+import { connectionScope, roomScope } from '#base/runtime/session/scopes';
 
 export type ToolbarMenuName = 'me' | 'progression';
 export type ToolbarSide = 'left' | 'right';
@@ -16,6 +16,9 @@ export class ToolbarState {
         // collapse is a user preference and outlives a reconnect; an open popup is
         // transient, and a new session should not inherit one from the previous
         connectionScope.onReset(() => this.closeMenu());
+        roomScope.onReset(() => {
+            if (this.openMenu === 'progression') this.closeMenu();
+        });
     }
 
     isMenuOpen(name: ToolbarMenuName): boolean {
@@ -37,9 +40,8 @@ export class ToolbarState {
     toggleSide(side: ToolbarSide): void {
         this.collapsed[side] = !this.collapsed[side];
 
-        // collapsing slides the triggers out from under an open popup (and hides
-        // the progression icon outright), so nothing stays anchored to a ghost
-        this.closeMenu();
+        if (side === 'left' && this.collapsed.left && this.openMenu === 'progression')
+            this.closeMenu();
     }
 }
 

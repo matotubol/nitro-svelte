@@ -1,57 +1,64 @@
 <script lang="ts">
-    import { RoomObjectCategoryEnum } from '@nitrodevco/nitro-api';
-
-    import { room } from '#base/features/room/room.state.svelte';
-    import { roomSelection } from '#base/features/room/roomSelection.state.svelte';
-    import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
+    import { RoomObjectCategoryEnum, RoomObjectUserType } from '@nitrodevco/nitro-api';
+    import { friends, relationshipKinds } from '#base/features/friends/api';
+    import { isPlayerBlocked, user } from '#base/features/user/api';
     import { onRoomEvent } from '#base/runtime/stage/stageEvents.svelte';
-
     import RoomObjectAnchor from '#base/ui/room/RoomObjectAnchor.svelte';
+    import { room } from '../room.state.svelte';
+    import { roomUnits } from '../roomUnits.state.svelte';
     import RoomObjectNameBubble from './components/RoomObjectNameBubble.svelte';
 
     const { menuOpen = false }: { menuOpen?: boolean } = $props();
-
-    // Hover has no meaning outside this component, so it dies with the widget — unlike
-    // selection, which is a room-lifetime fact.
-    let hoveredId = $state.raw<number | undefined>(undefined);
-
+    let hovered = $state<number>();
     onRoomEvent(
         () => room.stage,
         'object-roll-over',
         ({ objectId, category }) => {
-            if (category !== RoomObjectCategoryEnum.Unit) return;
-
-            hoveredId = objectId;
+            hovered = category === RoomObjectCategoryEnum.Unit ? objectId : undefined;
         },
     );
-
     onRoomEvent(
         () => room.stage,
         'object-roll-out',
         ({ objectId, category }) => {
-            // a roll-out for an avatar we already stopped tracking would clear the
-            // bubble the pointer has since moved onto
-            if (category !== RoomObjectCategoryEnum.Unit || hoveredId !== objectId)
-                return;
-
-            hoveredId = undefined;
+            if (category === RoomObjectCategoryEnum.Unit && hovered === objectId)
+                hovered = undefined;
         },
     );
-
-    const selected = $derived(roomSelection.selected);
-    // a selected avatar owns the bubble; hover only speaks when nothing is selected
-    const targetId = $derived(
-        selected?.category === RoomObjectCategoryEnum.Unit
-            ? selected.objectId
-            : hoveredId,
+    onRoomEvent(
+        () => room.stage,
+        'object-selected',
+        () => {
+            hovered = undefined;
+        },
     );
-    const unit = $derived(
-        targetId === undefined ? undefined : roomUnits.unit(targetId),
+    onRoomEvent(
+        () => room.stage,
+        'object-deselected',
+        () => {
+            hovered = undefined;
+        },
     );
+    const unit = $derived(hovered === undefined ? undefined : roomUnits.unit(hovered));
+    const player = $derived(unit?.userType === RoomObjectUserType.User);
 </script>
 
-{#if !menuOpen && targetId !== undefined && unit}
-    <RoomObjectAnchor category={RoomObjectCategoryEnum.Unit} objectId={targetId}>
-        <RoomObjectNameBubble name={unit.name} />
-    </RoomObjectAnchor>
+{#if unit && !menuOpen}
+    {#key unit.objectId}<RoomObjectAnchor
+            category={RoomObjectCategoryEnum.Unit}
+            objectId={unit.objectId}
+            alignX={unit.userType === RoomObjectUserType.Pet ? 'bounds' : 'origin'}
+        >
+            <RoomObjectNameBubble
+                name={unit.name}
+                blocked={player && isPlayerBlocked(unit.webId)}
+                relation={player
+                    ? relationshipKinds.find(
+                          k => k.type === friends.relationships[unit.webId],
+                      )?.name
+                    : undefined}
+                person={unit.userType !== RoomObjectUserType.Pet}
+                fade={unit.webId !== user.userId || !player}
+            />
+        </RoomObjectAnchor>{/key}
 {/if}

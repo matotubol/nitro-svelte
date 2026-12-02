@@ -22,10 +22,10 @@ describe('AS3 furniture permissions', () => {
             use: false,
         });
     });
-    it('allows an item owner to move, rotate and pick up', () => {
+    it('allows an item owner without rights to pick up their own furniture', () => {
         expect(infostandFurniturePermissions({ ...guest, owned: true })).toMatchObject({
-            move: true,
-            rotate: true,
+            move: false,
+            rotate: false,
             pickup: true,
             eject: false,
         });
@@ -49,6 +49,7 @@ describe('AS3 furniture permissions', () => {
                 ...guest,
                 owned: true,
                 category: RoomObjectCategoryEnum.Wall,
+                controllerLevel: 1,
                 stickie: true,
             }),
         ).toMatchObject({ move: true, rotate: false, pickup: false });

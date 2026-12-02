@@ -96,7 +96,7 @@
         width: 50px;
         height: 50px;
         place-items: center;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
     .icon img {
         max-width: 100%;

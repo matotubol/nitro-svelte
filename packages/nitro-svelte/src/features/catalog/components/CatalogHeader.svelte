@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { uiImageRendering } from '#base/lib/displayDensity';
     import { config } from '#base/runtime/config/config.state.svelte';
 
     import CatalogText from './CatalogText.svelte';
@@ -41,7 +42,8 @@
     <div class="absolute inset-0.5 bg-[#0e3f52]"></div>
     {#if headerImageUrl}
         <img
-            class="pointer-events-none absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 scale-200 opacity-10 grayscale [image-rendering:pixelated]"
+            class="pixel-art pointer-events-none absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 scale-200 opacity-10 grayscale"
+            style:--ui-image-rendering={uiImageRendering(2)}
             src={headerImageUrl}
             alt=""
         />
@@ -50,7 +52,12 @@
         <div
             class="absolute top-[30px] left-6 grid h-[35px] w-10 place-items-center overflow-hidden"
         >
-            <img class="pixel-art max-w-none scale-200" src={iconUrl} alt="" />
+            <img
+                class="pixel-art max-w-none scale-200"
+                style:--ui-image-rendering={uiImageRendering(2)}
+                src={iconUrl}
+                alt=""
+            />
         </div>
     {/if}
     <div class="absolute top-[11px] right-2 left-20 text-white">

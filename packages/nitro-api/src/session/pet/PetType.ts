@@ -34,4 +34,5 @@
     public static FOOLS: number = 32;
     public static PTEROSAUR: number = 33;
     public static VELOCIRAPTOR: number = 34;
+    public static COW: number = 35;
 }

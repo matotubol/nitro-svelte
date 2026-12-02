@@ -1,6 +1,13 @@
-import { AvatarGenderType, RoomObjectVariableEnum } from '@nitrodevco/nitro-api';
-import { describe, expect, it } from 'vitest';
+import {
+    AvatarGenderType,
+    AvatarScaleType,
+    RoomGeometryScaleType,
+    RoomObjectVariableEnum,
+} from '@nitrodevco/nitro-api';
+import { describe, expect, it, vi } from 'vitest';
 
+import { GetAvatarRenderManager } from '../../avatar/GetAvatarRenderManager';
+import { AvatarVisualizationData } from '../../room/object/visualization/avatar/AvatarVisualizationData';
 import {
     FakeAvatarImage,
     HARNESS_FIGURE as FIGURE,
@@ -14,6 +21,75 @@ import {
 // visualization). A regression here is the room-entry double blink.
 
 describe('AvatarVisualization atomic texture swap', () => {
+    it('uses the gray silhouette while blocked and restores the latest server outfit on unblock', () => {
+        const harness = makeHarness();
+        const manager = GetAvatarRenderManager();
+        const real = new FakeAvatarImage();
+        real.texture = makeTexture();
+        const ghost = new FakeAvatarImage();
+        ghost.placeholder = true;
+        ghost.texture = makeTexture();
+        const restored = new FakeAvatarImage();
+        restored.texture = makeTexture();
+        using normal = vi
+            .spyOn(manager, 'createAvatarImage')
+            .mockReturnValueOnce(real)
+            .mockReturnValue(restored);
+        using silhouette = vi
+            .spyOn(manager, 'createPlaceholderImage')
+            .mockReturnValue(ghost);
+        harness.visualization.initialize(new AvatarVisualizationData());
+
+        harness.values.set(RoomObjectVariableEnum.FigureIsTyping, 1);
+        harness.tick();
+        expect(harness.visualization.totalSprites).toBe(3);
+        harness.values.set(RoomObjectVariableEnum.Blocked, 1);
+        harness.bumpModel();
+        harness.tick();
+        expect(silhouette).toHaveBeenCalledWith(AvatarScaleType.Large);
+        expect(harness.visualization.totalSprites).toBe(2);
+        expect(harness.avatarSprite()).toMatchObject({
+            color: 0x666666,
+            alpha: 150,
+            texture: ghost.texture,
+        });
+        expect(real.disposed).toBe(true);
+
+        harness.values.set(RoomObjectVariableEnum.Figure, 'hd-200-2');
+        harness.values.set(RoomObjectVariableEnum.Gender, AvatarGenderType.Female);
+        harness.bumpModel();
+        harness.tick();
+        expect(normal).toHaveBeenCalledTimes(1);
+        expect(silhouette).toHaveBeenCalledTimes(1);
+        harness.values.set(RoomObjectVariableEnum.Blocked, 0);
+        harness.bumpModel();
+        harness.tick();
+        expect(normal).toHaveBeenLastCalledWith(
+            'hd-200-2',
+            AvatarScaleType.Large,
+            AvatarGenderType.Female,
+            harness.visualization,
+            harness.visualization,
+        );
+        expect(harness.avatarSprite()).toMatchObject({
+            color: 0xffffff,
+            alpha: 255,
+            texture: restored.texture,
+        });
+        expect(ghost.disposed).toBe(true);
+        expect(harness.visualization.totalSprites).toBe(3);
+
+        new AvatarVisualizationData().createAvatarImage(
+            'hd-200-2',
+            RoomGeometryScaleType.AvatarSizeNormal,
+            AvatarGenderType.Female,
+            harness.visualization,
+            undefined,
+            true,
+        );
+        expect(silhouette).toHaveBeenLastCalledWith(AvatarScaleType.LargeScaledSmall);
+        harness.visualization.dispose();
+    });
     it('presents a composed image and keeps placeholder alpha only while placeholding', () => {
         const harness = makeHarness();
         const ghost = new FakeAvatarImage();

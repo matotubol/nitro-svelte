@@ -1,4 +1,18 @@
 @layer base {
+    /* A standalone view can mount without the app's live display-density binding. */
+    :root {
+        --ui-image-rendering: auto;
+    }
+
+    @media (resolution: 1dppx),
+        (resolution: 2dppx),
+        (resolution: 3dppx),
+        (resolution: 4dppx) {
+        :root {
+            --ui-image-rendering: pixelated;
+        }
+    }
+
     /*
      * The game fills the viewport. Without an explicit height here the whole
      * `size-full` chain (#root -> RoomStageHost -> the stage host div) collapses

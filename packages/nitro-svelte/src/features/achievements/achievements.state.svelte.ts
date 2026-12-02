@@ -1,5 +1,6 @@
 import {
     GetAchievementsComposer,
+    GetBadgePointLimitsComposer,
     type AchievementData,
     type HabboAchievementNotificationMessageType,
 } from '@nitrodevco/nitro-packets';
@@ -29,7 +30,7 @@ class AchievementsState {
         )
             return;
         this.announced.add(key);
-        const name = i18n.t('badge_name_' + data.badgeCode, data.badgeCode);
+        const name = i18n.badgeName(data.badgeCode);
         showNotification({
             message: i18n.t(
                 'notification.new.achievement',
@@ -103,3 +104,7 @@ class AchievementsState {
 }
 
 export const achievements = new AchievementsState();
+
+export function requestBadgePointLimits(): void {
+    socket.send(new GetBadgePointLimitsComposer({}));
+}

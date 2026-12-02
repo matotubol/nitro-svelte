@@ -1,4 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?><layout name="context_menu_widget" width="115" height="887" version="0.1" uid="37537722-7F3F-109E-4D97-836BEFCE1410">
+<?xml version="1.0" encoding="UTF-8"?>
+<layout name="context_menu_widget" width="115" height="887" version="0.1" uid="37537722-7F3F-109E-4D97-836BEFCE1410">
   <window>
     <bubble x="20" y="0" width="115" height="887" params="1048865" style="0" color="0x06e6b67" treshold="0">
       <children>

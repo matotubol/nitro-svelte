@@ -8,6 +8,7 @@
 
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { user } from '#base/features/user/api';
+    import { openGroup } from '#base/features/groups/api';
     import { windows } from '#base/runtime/windows/windows.state.svelte';
     import Bubble from '#base/ui/surfaces/Bubble.svelte';
     import Border from '#base/ui/surfaces/Border.svelte';
@@ -126,8 +127,8 @@
     <Bubble
         role="region"
         aria-label={i18n.t('navigator.room.info.popup.title', 'Room information')}
-        class="pointer-events-auto absolute flex -translate-y-1/2 flex-col gap-[3px] px-[14px] py-[14px] {NAVIGATOR_SKIN.text}"
-        style={`left: ${left}px; top: ${top}px; width: ${BUBBLE_WIDTH}px; z-index: ${windows.modalZIndex}`}
+        class="pointer-events-auto absolute flex translate-y-[round(to-zero,-50%,1px)] flex-col gap-[3px] px-[14px] py-[14px] {NAVIGATOR_SKIN.text}"
+        style={`left: ${Math.round(left)}px; top: ${Math.round(top)}px; width: ${BUBBLE_WIDTH}px; z-index: ${windows.modalZIndex}`}
         onpointerenter={() => (hovered = true)}
         onpointerleave={() => {
             hovered = false;
@@ -197,9 +198,14 @@
                         />
                     </span>
                 {/if}
-                {#if room.groupName.length}
-                    <span
-                        class="inline-flex min-w-0 flex-1 items-start gap-1 break-words"
+                {#if room.groupId > 0 && room.groupName.length}
+                    <button
+                        type="button"
+                        class="inline-flex min-w-0 flex-1 cursor-pointer items-start gap-1 text-left break-words hover:underline"
+                        onclick={() => {
+                            openGroup(room.groupId);
+                            navigator.closeInfoRoom();
+                        }}
                     >
                         <span class="habbo-icon icon-navigator-room-group"></span>
                         <FlashLabel
@@ -210,7 +216,7 @@
                             wrap={16}
                             maxLines={2}
                         />
-                    </span>
+                    </button>
                 {/if}
             </div>
         {/if}

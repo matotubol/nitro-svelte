@@ -1,5 +1,6 @@
 import {
     FurniturePlacementError,
+    MapDataType,
     FurnitureSpecialType,
     RoomObjectCategoryEnum,
 } from '@nitrodevco/nitro-api';
@@ -22,6 +23,29 @@ const stack = (...items: InventoryItem[]): InventoryGroup =>
     insertItems(EMPTY_STRIP, items).groups[0];
 
 describe('the placement guard ladder', () => {
+    it('places each catalog gift with the wrapping chosen for that instance', () => {
+        for (const extra of [0, 1002, 4009, 8010]) {
+            const tag = new MapDataType();
+            Object.assign(tag.data, {
+                catalogGift: '1',
+                message: 'Hi',
+                wrapping: String(extra),
+            });
+            const gift = item(300, {
+                category: FurnitureSpecialType.Present,
+                isGroupable: false,
+                extra,
+                stuffData: tag,
+            });
+            expect(nextPlaceableItem(stack(gift), undefined)).toBe(gift);
+            expect(buildInsertFor(gift, false)).toMatchObject({
+                objectId: 300,
+                instanceData: String(extra),
+                stuffData: tag,
+            });
+        }
+    });
+
     it('passes an owned floor item in a room the player may decorate', () => {
         expect(placementError(item(1), inRoom)).toBe(FurniturePlacementError.None);
     });

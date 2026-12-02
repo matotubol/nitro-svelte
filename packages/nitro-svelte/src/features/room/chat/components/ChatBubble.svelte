@@ -169,7 +169,7 @@
             calc(var(--chat-bubble-slice-b, 6) * 1px)
             calc(var(--chat-bubble-slice-l, 28) * 1px);
         border-image-repeat: stretch;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
 
     /*
@@ -246,6 +246,6 @@
         height: var(--chat-bubble-pointer-h, 6px);
         background-image: var(--chat-bubble-pointer-src);
         background-repeat: no-repeat;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
 </style>

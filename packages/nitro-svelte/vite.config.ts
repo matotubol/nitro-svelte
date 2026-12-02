@@ -58,7 +58,29 @@ export default defineConfig({
             },
         },
     },
-    plugins: [tailwindAutoReference(), svelte(), tailwindcss()],
+    plugins: [
+        tailwindAutoReference(),
+        svelte(),
+        tailwindcss(),
+        {
+            name: 'playtest-todos',
+            apply: 'serve',
+            transformIndexHtml(_html, { filename }) {
+                if (path.resolve(filename) !== path.resolve(r('./index.html'))) return;
+
+                return [
+                    {
+                        tag: 'script',
+                        attrs: {
+                            type: 'module',
+                            src: '/scripts/reviews/playtest-todos.js',
+                        },
+                        injectTo: 'body',
+                    },
+                ];
+            },
+        },
+    ],
     resolve: {
         dedupe: ['pixi.js', 'svelte'],
         // The sibling packages carry stale compiled `.js` next to their `.ts` sources

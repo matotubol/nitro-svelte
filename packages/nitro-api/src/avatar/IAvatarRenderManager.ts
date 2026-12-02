@@ -17,6 +17,7 @@ export interface IAvatarRenderManager {
     processEffectMap(data: IEffectMapLibrary[], assetUrl: string): void;
     createFigureContainer(figure: string): IAvatarFigureContainer;
     isFigureContainerReady(container: IAvatarFigureContainer): boolean;
+    createPlaceholderImage(size: AvatarScaleType): IAvatarImage;
     createAvatarImage(
         figure: string,
         size: AvatarScaleType,

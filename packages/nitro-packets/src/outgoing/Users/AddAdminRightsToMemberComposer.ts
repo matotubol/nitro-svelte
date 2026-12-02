@@ -1,12 +1,14 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type AddAdminRightsToMemberComposerType = object;
+export type AddAdminRightsToMemberComposerType = {
+    readonly guildId: number;
+    readonly playerId: number;
+};
 
 export class AddAdminRightsToMemberComposer implements IOutgoingPacket<AddAdminRightsToMemberComposerType> {
-    public constructor(private params: AddAdminRightsToMemberComposerType) { }
+    constructor(private readonly params: AddAdminRightsToMemberComposerType) {}
 
     public compose(): (number | string | boolean)[] {
-        return [
-        ];
+        return [this.params.guildId, this.params.playerId];
     }
 }

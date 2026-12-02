@@ -49,7 +49,7 @@
                         class="absolute bottom-1 left-1 h-[5px] w-[42px] border border-[#ddd] bg-black"
                         ><span
                             class="block h-full bg-[#20bea0]"
-                            style:width={`${effect.isPermanent ? 100 : Math.min(100, Math.max(0, (effect.secondsLeft / Math.max(1, effect.duration)) * 100))}%`}
+                            style:width={`${effect.isPermanent ? 100 : Math.min(100, Math.max(0, (editor.remainingEffectSeconds(effect) / Math.max(1, effect.duration, effect.secondsLeft)) * 100))}%`}
                         ></span></span
                     >
                 {/if}

@@ -1,5 +1,5 @@
 import '../../src/index.css';
-import { mount } from 'svelte';
+import { mountReview } from './mountReview.svelte';
 import { config } from '../../src/runtime/config/config.state.svelte';
 import Review from './LandingReview.svelte';
 
@@ -10,4 +10,4 @@ const defaults: unknown = await response.json();
 if (typeof defaults !== 'object' || defaults === null || Array.isArray(defaults))
     throw new Error('Invalid reception config');
 config.set({ ...defaults });
-mount(Review, { target: document.getElementById('root')! });
+mountReview(Review, { target: document.getElementById('root')! });

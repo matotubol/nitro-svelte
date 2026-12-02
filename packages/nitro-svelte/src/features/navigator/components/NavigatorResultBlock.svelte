@@ -13,7 +13,10 @@
 
     import { navigator } from '../navigator.state.svelte';
     import type { NavigatorResultBlock } from '../navigatorRoom';
-    import { NAVIGATOR_OFFICIAL_VIEW } from '../navigatorSearchCode';
+    import {
+        NAVIGATOR_OFFICIAL_VIEW,
+        navigatorBlockTitleKey,
+    } from '../navigatorSearchCode';
     import NavigatorRoomRow from './NavigatorRoomRow.svelte';
     import NavigatorRoomTile from './NavigatorRoomTile.svelte';
 
@@ -52,10 +55,7 @@
     const caption = $derived(
         block.title.length
             ? block.title
-            : i18n.t(
-                  `navigator.searchcode.title.${block.searchCode}`,
-                  block.searchCode,
-              ),
+            : i18n.t(navigatorBlockTitleKey(block.searchCode), block.searchCode),
     );
 </script>
 

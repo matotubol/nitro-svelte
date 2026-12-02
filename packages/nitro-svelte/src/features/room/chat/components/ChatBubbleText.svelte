@@ -1,9 +1,11 @@
 <script lang="ts">
     import { untrack } from 'svelte';
+    import { displayDensity } from '#base/lib/displayDensity';
 
     import type { FlashTextRenderer } from '#base/lib/flashText/flashTextRenderer';
     import { loadFlashFont } from '#base/runtime/assets/flashFonts';
     import { flashLabelStyles } from '#base/theme/skins/flashLabelStyles';
+    import FlashTextCanvas from '#base/ui/surfaces/FlashTextCanvas.svelte';
 
     import type { ChatKind } from '../chat.state.svelte';
 
@@ -29,8 +31,8 @@
     );
     const prefixText = $derived(name ? `${name}: ` : '');
     let host = $state<HTMLDivElement>();
-    let prefixCanvas = $state<HTMLCanvasElement>();
-    let bodyCanvas = $state<HTMLCanvasElement>();
+    let prefixCanvas = $state.raw<ReturnType<typeof FlashTextCanvas>>();
+    let bodyCanvas = $state.raw<ReturnType<typeof FlashTextCanvas>>();
     let fonts = $state.raw<{
         face: string;
         prefixFace: string;
@@ -63,21 +65,6 @@
         };
     });
 
-    const draw = (
-        canvas: HTMLCanvasElement,
-        bitmap: NonNullable<ReturnType<FlashTextRenderer>>,
-    ): boolean => {
-        const context = canvas.getContext('2d');
-        if (!context) return false;
-
-        canvas.width = bitmap.width;
-        canvas.height = bitmap.height;
-        const image = context.createImageData(bitmap.width, bitmap.height);
-        image.data.set(bitmap.pixels);
-        context.putImageData(image, 0, 0);
-        return true;
-    };
-
     $effect(() => {
         painted = undefined;
         if (
@@ -107,12 +94,23 @@
         const lineHeight = fonts.body.lineHeight(fontSize);
         const colorValue =
             css.getPropertyValue('--chat-bubble-text-color').trim() || '#000000';
-        if (width < 8 || !/^#[0-9a-f]{6}$/i.test(colorValue)) return;
-        const color = Number.parseInt(colorValue.slice(1), 16);
+        if (width < 8 || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(colorValue)) return;
+        // The CSS minifier shortens bubble colors such as #cc9933 to #c93.
+        const hex = colorValue.slice(1);
+        const color = Number.parseInt(
+            hex.length === 3 ? hex.replace(/./g, digit => digit + digit) : hex,
+            16,
+        );
 
         try {
+            const rasterScale = displayDensity();
             const prefix = name
-                ? fonts.prefix?.(prefixText, { ...prefixStyle, fontSize, color })
+                ? fonts.prefix?.(
+                      prefixText,
+                      { ...prefixStyle, fontSize, color },
+                      undefined,
+                      rasterScale,
+                  )
                 : undefined;
             if (name && (!prefix || prefix.textWidth > width)) return;
 
@@ -124,11 +122,12 @@
                     lineHeight,
                     firstLineInset: Math.round(prefix?.textWidth ?? 0),
                 },
+                rasterScale,
             );
             if (
                 !body ||
-                !draw(bodyCanvas, body) ||
-                (prefix && !draw(prefixCanvas, prefix))
+                !bodyCanvas.paint(body, rasterScale) ||
+                (prefix && !prefixCanvas.paint(prefix, rasterScale))
             ) {
                 return;
             }
@@ -159,9 +158,8 @@
     <span class="message-fallback">
         {#if name}<b>{prefixText}</b>{/if}{text}
     </span>
-    <canvas bind:this={prefixCanvas} aria-hidden="true" hidden={!painted || !name}
-    ></canvas>
-    <canvas bind:this={bodyCanvas} aria-hidden="true" hidden={!painted}></canvas>
+    <FlashTextCanvas bind:this={prefixCanvas} hidden={!painted || !name} />
+    <FlashTextCanvas bind:this={bodyCanvas} hidden={!painted} />
 </div>
 
 <style>
@@ -181,15 +179,6 @@
         font-family: UbuntuBold;
     }
 
-    canvas {
-        position: absolute;
-        top: 0;
-        left: 0;
-        max-width: none;
-        pointer-events: none;
-        image-rendering: pixelated;
-    }
-
     @media (forced-colors: active) {
         .message-text {
             width: auto;
@@ -199,10 +188,6 @@
         .message-text.painted .message-fallback {
             position: static;
             opacity: 1;
-        }
-
-        canvas {
-            display: none;
         }
     }
 </style>

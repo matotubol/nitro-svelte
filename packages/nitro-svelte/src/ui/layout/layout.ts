@@ -87,3 +87,28 @@ export function regionStyle(
         )
     );
 }
+
+// WindowController.setRectangle shifts auto-sized fields by half their size change
+// when these WindowParam flags are set. The hit region itself keeps its bounds.
+export function resizedLayoutPosition(
+    field: LayoutRegion & { params: number },
+    width: number,
+    height: number,
+) {
+    const horizontal = field.params & 0xc0000;
+    const vertical = field.params & 0x300000;
+    const dw = field.width - width;
+    const dh = field.height - height;
+    return {
+        x:
+            field.x +
+            (horizontal === 0xc0000
+                ? Math.trunc(dw / 2)
+                : horizontal === 0x40000
+                  ? dw
+                  : 0),
+        y: Math.trunc(
+            field.y + (vertical === 0x300000 ? dh / 2 : vertical === 0x100000 ? dh : 0),
+        ),
+    };
+}

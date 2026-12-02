@@ -62,7 +62,8 @@ describe('window stacking', () => {
         expect(windows.zIndexOf('catalog')).toBeGreaterThan(
             windows.zIndexOf('navigator'),
         );
-        expect(windows.modalZIndex).toBeGreaterThan(windows.zIndexOf('catalog'));
+        expect(windows.overlayZIndex).toBeGreaterThan(windows.zIndexOf('catalog'));
+        expect(windows.modalZIndex).toBeGreaterThan(windows.overlayZIndex);
         expect(windows.tooltipZIndex).toBeGreaterThan(windows.modalZIndex);
     });
 });

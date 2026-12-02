@@ -13,7 +13,7 @@
         children,
     }: {
         title: string;
-        kind?: 'player' | 'furniture' | 'pet' | 'bot';
+        kind?: 'furniture' | 'pet' | 'bot';
         onclose: () => void;
         children: Snippet;
     } = $props();
@@ -42,7 +42,7 @@
     <h2
         class={[
             'font-goldfish-bold min-h-3 leading-3 break-words',
-            kind === 'player' ? 'mr-[17px] mb-[3px] pl-[18px]' : 'mx-0 mr-[17px]',
+            'mx-0 mr-[17px]',
             kind === 'furniture' && 'relative top-px mb-[5px] pl-0.5',
             kind === 'bot' && 'mb-[3px]',
             kind === 'pet' && 'ml-[17px] text-center',
@@ -57,14 +57,5 @@
             center={kind === 'pet'}
         />
     </h2>
-    {#if kind === 'player'}
-        <img
-            class="pixel-art absolute top-[11px] left-2"
-            src="/assets/flash/infostand/house_icon.png"
-            width="11"
-            height="10"
-            alt=""
-        />
-    {/if}
     {@render children()}
 </Border>

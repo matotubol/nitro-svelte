@@ -17,6 +17,11 @@ export class ConfigState {
         return typeof value === 'string' && value !== '' ? value : undefined;
     }
 
+    getBoolean(key: string): boolean {
+        const value = this.values[key];
+        return value === true || value === 'true' || value === '1' || value === 1;
+    }
+
     /** Accepts a number or a numeric string — URL params arrive as strings. */
     getNumber(key: string): number | undefined {
         const value = this.values[key];

@@ -29,6 +29,7 @@ export type NavigatorRoom = {
     ranking: number;
     tags: string[];
     officialPictureRef: string;
+    groupId: number;
     groupName: string;
     groupBadgeCode: string;
     eventName: string;
@@ -51,6 +52,7 @@ export const toNavigatorRoom = (info: IRoomInfo): NavigatorRoom => ({
     ranking: info.ranking,
     tags: [...info.tags],
     officialPictureRef: info.officialRoomPicRef,
+    groupId: info.groupId,
     groupName: info.groupName,
     groupBadgeCode: info.groupBadge,
     eventName: info.adName,

@@ -1,5 +1,6 @@
 <script lang="ts">
     import { externalLink, followLink } from '#base/features/navigation/api';
+    import { openGroupCreation } from '#base/features/groups/api';
     import { config } from '#base/runtime/config/config.state.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { regionStyle } from '#base/ui/layout/layout';
@@ -20,6 +21,9 @@
     let badge = $state('');
     let color = $state('');
     const layout = $derived(resolveCatalogLayout(page.layoutCode));
+    const fixedPage = $derived(
+        layout?.template === 'badge_display' || layout?.template === 'guild_frontpage',
+    );
     const badgeCodes = $derived.by(() => {
         if (layout?.template !== 'badge_display') return [];
         const excluded = new Set(
@@ -72,8 +76,8 @@
 {#if design}
     <div
         class="catalog-template h-full text-xs text-[#333]"
-        class:overflow-clip={layout?.template === 'badge_display'}
-        class:overflow-auto={layout?.template !== 'badge_display'}
+        class:overflow-clip={fixedPage}
+        class:overflow-auto={!fixedPage}
         aria-busy={catalog.isBusy}
     >
         {#if service}<p
@@ -103,12 +107,25 @@
                         (part.caption ? i18n.t(part.caption, '') : '')}
                     {#if value}
                         <div
-                            class="absolute overflow-auto"
+                            class="absolute"
+                            class:overflow-auto={!part.textField}
+                            class:overflow-clip={part.textField &&
+                                !part.textField.autoSize}
                             style={regionStyle(design, part)}
+                            style:width={part.textField?.autoSize &&
+                            !part.textField.wordWrap
+                                ? 'max-content'
+                                : undefined}
+                            style:height={part.textField?.autoSize ? 'auto' : undefined}
                         >
                             <CatalogText
                                 rich
-                                wrap={15}
+                                wrap={part.textField
+                                    ? part.textField.wordWrap
+                                        ? 'font'
+                                        : undefined
+                                    : 15}
+                                format={part.textField?.format}
                                 text={value}
                                 textStyle={part.style}
                                 size={part.size}
@@ -173,9 +190,17 @@
                         variant={3}
                         class="absolute text-xs"
                         style={regionStyle(design, part)}
-                        disabled
+                        disabled={part.name !== 'start_guild_purchase'}
+                        onclick={part.name === 'start_guild_purchase'
+                            ? openGroupCreation
+                            : undefined}
                         ><CatalogText
-                            text={i18n.t(part.caption, '')}
+                            text={i18n.t(
+                                part.caption,
+                                part.name === 'start_guild_purchase'
+                                    ? 'Create a group'
+                                    : '',
+                            )}
                             textStyle={part.textStyle}
                             center
                             truncate

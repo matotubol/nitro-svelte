@@ -1,3 +1,4 @@
+import { SvelteSet } from 'svelte/reactivity';
 import {
     FurniturePlacementError,
     InventoryMainFilterEnum,
@@ -15,7 +16,18 @@ import { socket } from '#base/runtime/net/socket.svelte';
 import { room, trading } from '#base/features/room/api';
 import { roomBuild } from '#base/features/room/api';
 import { windows } from '#base/runtime/windows/windows.state.svelte';
+import { notifyFurniturePlacementDenied } from '#base/features/notifications/api';
 import { connectionScope, roomScope } from '#base/runtime/session/scopes';
+import { TimerBag } from '#base/lib/TimerBag';
+import { inventoryUnseen } from './inventoryUnseen.state.svelte';
+import type { inventoryPages } from './layouts/inventoryPages.generated';
+
+// This Habbo build merges rentals into furniture. Its collectibles tab belongs
+// to a Web3 trade session; Turbo's revisioned furniture trade has no NFT offers.
+export type InventoryTab = Exclude<
+    (typeof inventoryPages.tabs)[number]['id'],
+    'rentables' | 'collectibles'
+>;
 
 import {
     inventoryTypeFilters,
@@ -56,6 +68,12 @@ import {
  * because the run continues — and items keep arriving — while the window is hidden.
  */
 export class InventoryState {
+    selectedTab = $state<InventoryTab>('furni');
+    windowPosition = { x: 120, y: 150 };
+    windowHeight = $state(342);
+    private page = $state(0);
+    private readonly requestTimer = new TimerBag();
+    requestTimedOut = $state(false);
     /** raw and swapped wholesale: the strip is bulk-replaced, never mutated (rule 7) */
     strip: InventoryStrip = $state.raw(EMPTY_STRIP);
 
@@ -99,9 +117,16 @@ export class InventoryState {
     // ---- what the views read ----
 
     readonly visibleGroups: readonly InventoryGroup[] = $derived(this.filterGroups());
+    // FurniGridView includes the next empty page at exact multiples of 200.
+    readonly pageCount = $derived(Math.floor(this.visibleGroups.length / 200) + 1);
+    readonly currentPage = $derived(Math.min(this.page, this.pageCount - 1));
+    readonly pageGroups = $derived(
+        this.visibleGroups.slice(this.currentPage * 200, (this.currentPage + 1) * 200),
+    );
 
     readonly selectedGroup: InventoryGroup | undefined = $derived(
-        this.strip.groups.find(group => group.groupId === this.selectedGroupId),
+        this.pageGroups.find(group => group.groupId === this.selectedGroupId) ??
+            this.pageGroups[0],
     );
 
     readonly typeFilters: readonly InventoryTypeFilterEnum[] = $derived(
@@ -144,6 +169,14 @@ export class InventoryState {
         !trading.active && this.placementError === FurniturePlacementError.None,
     );
 
+    // A visitor can press Place. The inventory reports a refused attempt through
+    // the same notification type the room sends when it rejects a drop.
+    readonly canAttemptPlacement = $derived(
+        this.canPlace ||
+            (!trading.active &&
+                this.placementError === FurniturePlacementError.NoPermission),
+    );
+
     readonly tradeableSelection: readonly InventoryItem[] = $derived(
         (this.selectedGroup?.items ?? []).filter(
             item => item.flatId <= 0 && !item.isRented && trading.canOffer(item),
@@ -172,6 +205,12 @@ export class InventoryState {
         if (this.isRequested) return;
 
         this.isRequested = true;
+        this.requestTimedOut = false;
+        this.requestTimer.disposeAll();
+        this.requestTimer.timeout(() => {
+            this.isRequested = false;
+            this.requestTimedOut = true;
+        }, 15000);
 
         socket.send(
             room.isInRoom
@@ -182,6 +221,9 @@ export class InventoryState {
 
     /** The full list: a diff against the grid, so the selection survives a reload. */
     loadStrip(items: readonly InventoryItem[]): void {
+        this.requestTimer.disposeAll();
+        this.requestTimedOut = false;
+        inventoryUnseen.retainFurniture(new SvelteSet(items.map(item => item.itemId)));
         this.strip = insertItems(this.strip, items);
         this.isLoaded = true;
 
@@ -202,6 +244,7 @@ export class InventoryState {
     }
 
     dropItems(itemIds: readonly number[]): void {
+        for (const id of itemIds) inventoryUnseen.removeFurniture(id);
         this.strip = removeItems(this.strip, itemIds);
 
         this.reselect();
@@ -209,6 +252,8 @@ export class InventoryState {
 
     /** Marks the strip stale; the view re-requests it the next time it is opened. */
     invalidate(): void {
+        this.requestTimer.disposeAll();
+        this.requestTimedOut = false;
         this.isLoaded = false;
         this.isRequested = false;
     }
@@ -222,6 +267,21 @@ export class InventoryState {
     }
 
     // ---- actions: browsing ----
+
+    selectTab(tab: InventoryTab): void {
+        if (tab !== this.selectedTab) this.leaveTab();
+        this.selectedTab = tab;
+    }
+
+    leaveTab(): void {
+        if (this.selectedTab === 'furni' && !this.isLoaded) return;
+        inventoryUnseen.markSeen(this.selectedTab);
+        if (this.selectedTab === 'furni') this.markSeen();
+    }
+
+    changePage(page: number): void {
+        this.page = Math.max(0, Math.min(page, this.pageCount - 1));
+    }
 
     select(groupId: number): void {
         this.selectedGroupId = groupId;
@@ -274,10 +334,40 @@ export class InventoryState {
      * ghost is dropped on a tile, from the build policy's commit path.
      */
     place(): FurniturePlacementError {
-        return this.placeItem(
+        const result = this.placeItem(
             this.selectedGroup,
             this.nextPlaceable,
             this.placementRun?.copyOf,
+        );
+        if (!trading.active && result === FurniturePlacementError.NoPermission)
+            notifyFurniturePlacementDenied();
+        return result;
+    }
+
+    private ownedItem(itemId: number) {
+        for (const group of this.strip.groups) {
+            const item = group.items.find(candidate => candidate.itemId === itemId);
+            if (item) return item;
+        }
+    }
+
+    canPlaceOwnedItem(itemId: number): boolean {
+        const item = this.ownedItem(itemId);
+        return (
+            this.isLoaded &&
+            !trading.active &&
+            !!item &&
+            !isDecorationItem(item) &&
+            this.placementErrorFor(item) === FurniturePlacementError.None
+        );
+    }
+
+    placeOwnedItem(itemId: number): boolean {
+        if (!this.canPlaceOwnedItem(itemId)) return false;
+        // A gift names one instance, even when it joins a stack of identical furniture.
+        return (
+            this.placeItem(undefined, this.ownedItem(itemId)) ===
+            FurniturePlacementError.None
         );
     }
 
@@ -422,10 +512,17 @@ export class InventoryState {
      * name or description, which is why the search half lives here rather than in
      * inventoryFilter.ts — only this layer knows how a group is named.
      */
+    isUnseenGroup(group: InventoryGroup): boolean {
+        return (
+            group.hasUnseenItems ||
+            group.items.some(item => inventoryUnseen.has('furni', item.itemId))
+        );
+    }
+
     private filterGroups(): readonly InventoryGroup[] {
         const search = this.searchText.trim().toLowerCase();
 
-        return this.strip.groups.filter(group => {
+        const matching = this.strip.groups.filter(group => {
             const data = group.isWallItem
                 ? furniData.getWallItem(group.spriteId)
                 : furniData.getFloorItem(group.spriteId);
@@ -441,6 +538,11 @@ export class InventoryState {
                 groupDescription(group).toLowerCase().includes(search)
             );
         });
+        const fresh: InventoryGroup[] = [],
+            seen: InventoryGroup[] = [];
+        for (const group of matching)
+            (this.isUnseenGroup(group) ? fresh : seen).push(group);
+        return [...fresh, ...seen];
     }
 
     private resolvePreviewItem(): InventoryItem | undefined {
@@ -478,6 +580,10 @@ export class InventoryState {
     }
 
     private reset(): void {
+        this.requestTimer.disposeAll();
+        this.requestTimedOut = false;
+        this.selectedTab = 'furni';
+        this.page = 0;
         this.strip = EMPTY_STRIP;
         this.isLoaded = false;
         this.isRequested = false;

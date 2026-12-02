@@ -23,6 +23,8 @@
     import { inventoryBadgesLayout as layout } from '../layouts/inventoryBadgesLayout';
     import InventoryBadgeTile from './InventoryBadgeTile.svelte';
     import InventorySearchField from './InventorySearchField.svelte';
+    import InventoryPageNumbers from './InventoryPageNumbers.svelte';
+    let draft = $derived(badges.searchText);
 
     const filters: readonly BadgeFilter[] = ['all', 'normal', 'achievements'];
     const filterLabel = (filter: BadgeFilter) =>
@@ -54,11 +56,17 @@
     $effect(() => () => badges.markSeen());
 </script>
 
+{#snippet option(label: string)}<FlashLabel
+        text={label}
+        textStyle="u_regular"
+        onloadfont={loadFlashFont}
+    />{/snippet}
+
 <div class="relative h-full w-full">
     <div style={regionStyle(layout, layout.regions.options_container)}>
         <Border variant={3} tint="#cacaca" class="h-full w-full">
             <InventorySearchField
-                value={badges.searchText}
+                bind:value={draft}
                 onchange={(text: string) => badges.setSearchText(text)}
             />
             <div style={regionStyle(layout, layout.regions['filter.options'])}>
@@ -69,7 +77,11 @@
                         value,
                         label: filterLabel(value),
                     }))}
-                    onchange={(value: BadgeFilter) => badges.setFilter(value)}
+                    labelContent={option}
+                    onchange={(value: BadgeFilter) => {
+                        badges.setSearchText(draft);
+                        badges.setFilter(value);
+                    }}
                 />
             </div>
             <div style={regionStyle(layout, layout.regions['filter.rarity'])}>
@@ -81,7 +93,11 @@
                         label: rarityLabel(value),
                     }))}
                     disabled={badges.rarityFilters.length <= 2}
-                    onchange={(value: number) => badges.setRarityFilter(value)}
+                    labelContent={option}
+                    onchange={(value: number) => {
+                        badges.setSearchText(draft);
+                        badges.setRarityFilter(value);
+                    }}
                 />
             </div>
         </Border>
@@ -89,7 +105,10 @@
     {#key badges.currentPage + ':' + badges.filter + ':' + badges.effectiveRarityFilter + ':' + badges.searchText}
         <ScrollArea
             variant={3}
-            style={regionStyle(layout, layout.regions.inactive_items)}
+            style={regionStyle(layout, {
+                ...layout.regions.inactive_items,
+                vertical: 'stretch',
+            })}
             aria-label={i18n.t('inventory.badges.inactivebadges', 'My badges')}
         >
             {#if badges.requestTimedOut}
@@ -128,20 +147,18 @@
     {/key}
     {#if badges.pageCount > 1}
         <nav
-            style={regionStyle(layout, layout.regions.item_grid_pages)}
+            style={regionStyle(layout, {
+                ...layout.regions.item_grid_pages,
+                vertical: 'end',
+            })}
             class="flex gap-[4px] overflow-x-auto text-[10px] leading-[10px]"
             aria-label={i18n.t('inventory.badges.pages', 'Badge pages')}
         >
-            {#each Array.from({ length: badges.pageCount }, (_, index) => index) as page (page)}
-                <button
-                    type="button"
-                    class="shrink-0 hover:text-red-600"
-                    class:text-red-600={badges.currentPage === page}
-                    class:underline={badges.currentPage === page}
-                    aria-current={badges.currentPage === page ? 'page' : undefined}
-                    onclick={() => badges.changePage(page)}>{page + 1}</button
-                >
-            {/each}
+            <InventoryPageNumbers
+                pages={badges.pageCount}
+                current={badges.currentPage}
+                onchange={(page: number) => badges.changePage(page)}
+            />
         </nav>
     {/if}
     <strong
@@ -170,7 +187,13 @@
                 />{/if}
         {/each}
     </div>
-    <div style={regionStyle(layout, layout.regions.descriptionArea)} aria-live="polite">
+    <div
+        style={regionStyle(layout, {
+            ...layout.regions.descriptionArea,
+            vertical: 'end',
+        })}
+        aria-live="polite"
+    >
         <Border variant={3} class="h-full w-full">
             {#if selected}
                 <div style={regionStyle(layout, layout.regions.badge_image)}>
@@ -179,10 +202,7 @@
                 <div
                     class="absolute top-[3px] left-[63px] flex w-[271px] flex-col gap-[2px]"
                 >
-                    <strong
-                        class="w-[211px] text-[12px] leading-[17px]"
-                        title={badgeName(selected.code)}
-                    >
+                    <strong class="w-[211px] text-[12px] leading-[17px]">
                         <FlashLabel
                             text={badgeName(selected.code)}
                             textStyle="u_headline_small"
@@ -192,10 +212,7 @@
                         />
                     </strong>
                     {#if badgeDescription(selected.code)}
-                        <span
-                            class="text-[11px]"
-                            title={badgeDescription(selected.code)}
-                        >
+                        <span class="text-[11px]">
                             <FlashLabel
                                 text={badgeDescription(selected.code)}
                                 textStyle="u_regular"

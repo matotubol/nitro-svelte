@@ -2,6 +2,7 @@ import { AvatarGenderType } from '@nitrodevco/nitro-api';
 import { beforeEach, expect, it, vi } from 'vitest';
 import {
     AcceptFriendResultMessage,
+    ExtendedProfileMessage,
     FriendListFragmentMessage,
     FriendListUpdateMessage,
     FriendRequestsMessage,
@@ -81,15 +82,73 @@ it('sends stable account IDs once, blocks invalid/self/ignored targets, and wait
     expect(friends.request(200)).toBe(true);
     expect(send.mock.lastCall?.[0].compose()).toEqual([200]);
     expect(friends.request(200)).toBe(false);
-    expect(friends.status(200)).toBe('pending');
+    expect(friends.status(200)).toBe('sending');
     roomScope.reset();
-    expect(friends.status(200)).toBe('pending');
+    expect(friends.status(200)).toBe('sending');
     handlers.get(FriendListUpdateMessage)!({
         updates: [{ friendId: 200, actionType: 1 }],
     });
     expect(friends.status(200)).toBe('friends');
     expect(friends.pendingIds).toEqual([]);
     expect(friends.request(200)).toBe(false);
+});
+
+it('reconciles the sender after decline and permits a fresh request for the same account', () => {
+    ready();
+    const profile = (id: number, sent: boolean) =>
+        handlers.get(ExtendedProfileMessage)!({
+            userId: id,
+            userName: 'Peer ' + id,
+            isFriend: false,
+            isFriendRequestSent: sent,
+        });
+    expect(friends.request(200)).toBe(true);
+    profile(200, false);
+    expect(friends.status(200)).toBe('sending');
+    expect(friends.needsRequestRefresh(200)).toBe(true);
+    profile(200, true);
+    expect(friends.status(200)).toBe('pending');
+    expect(friends.sentNotices).toEqual(['Peer 200']);
+    expect(friends.request(200)).toBe(false);
+    profile(300, true); // Pre-existing outgoing request from this account.
+    expect(friends.needsRequestRefresh(200)).toBe(true);
+    profile(200, false);
+    expect(friends.status(200)).toBe('available');
+    expect(friends.status(300)).toBe('pending');
+    expect(friends.request(200)).toBe(true);
+    friends.requestFailed(3);
+    expect(friends.status(300)).toBe('pending');
+});
+
+it('rechecks a send whose reply was lost and releases timers on disconnect', () => {
+    vi.useFakeTimers();
+    try {
+        ready();
+        friends.request(200);
+        vi.advanceTimersByTime(10000);
+        expect(send.mock.lastCall?.[0].constructor.name).toBe(
+            'GetExtendedProfileComposer',
+        );
+        expect(send.mock.lastCall?.[0].compose()).toEqual([200]);
+        friends.request(201);
+        connectionScope.reset();
+        const count = send.mock.calls.length;
+        vi.advanceTimersByTime(10000);
+        expect(send).toHaveBeenCalledTimes(count);
+    } finally {
+        vi.useRealTimers();
+    }
+});
+
+it('keeps dismissed request identity across snapshots but gives a retry a new bubble', () => {
+    ready();
+    friends.receiveRequests([request]);
+    const first = friends.requests[0];
+    friends.receiveRequests([{ ...request }], true);
+    expect(friends.requests[0]).toBe(first);
+    friends.respond(200, false);
+    friends.receiveRequests([request]);
+    expect(friends.requests[0]).not.toBe(first);
 });
 
 it('deduplicates incoming requests, accepts by account ID, and removes only after confirmation', () => {

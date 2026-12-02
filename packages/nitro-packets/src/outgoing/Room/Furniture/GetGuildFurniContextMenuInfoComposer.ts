@@ -1,12 +1,14 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type GetGuildFurniContextMenuInfoComposerType = object;
+export type GetGuildFurniContextMenuInfoComposerType = {
+    objectId: number;
+    guildId: number;
+};
 
 export class GetGuildFurniContextMenuInfoComposer implements IOutgoingPacket<GetGuildFurniContextMenuInfoComposerType> {
-    public constructor(private params: GetGuildFurniContextMenuInfoComposerType) { }
+    constructor(private readonly params: GetGuildFurniContextMenuInfoComposerType) {}
 
-    public compose(): (number | string | boolean)[] {
-        return [
-        ];
+    public compose(): number[] {
+        return [this.params.objectId, this.params.guildId];
     }
 }

@@ -391,6 +391,16 @@ export class NitroStage {
         this._renderer.resize(w, h, resolution);
     }
 
+    private groupBadgeSource?: (code: string) => Promise<HTMLCanvasElement | undefined>;
+    public setGroupBadgeSource(
+        source: (code: string) => Promise<HTMLCanvasElement | undefined>,
+    ): () => void {
+        this.groupBadgeSource = source;
+        return () => {
+            if (this.groupBadgeSource === source) this.groupBadgeSource = undefined;
+        };
+    }
+
     public createRoom(roomId: number): RoomStage {
         if (!this._driver) throw new Error('NitroStage.createRoom: call init() first');
 
@@ -401,6 +411,8 @@ export class NitroStage {
             gpu: this._gpu,
             driver: this._driver,
             badgeImageUrl: getRendererConfig<string>('badge.asset.url'),
+            groupBadgeSource: code =>
+                this.groupBadgeSource?.(code) ?? Promise.resolve(undefined),
             unregister: r => this.unregisterRoom(r),
         });
 

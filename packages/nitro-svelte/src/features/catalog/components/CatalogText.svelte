@@ -1,6 +1,7 @@
 <script lang="ts">
     import { followLink } from '#base/features/navigation/api';
     import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import type { FlashLabelFormat } from '#base/lib/flashText/flashTextRenderer';
     import {
         flashLabelStyles,
         type FlashLabelStyleName,
@@ -16,15 +17,17 @@
         center = false,
         truncate = false,
         size,
+        format,
     }: {
         text: string;
         textStyle?: FlashLabelStyleName;
         color?: string;
-        wrap?: number;
+        wrap?: number | 'font';
         rich?: boolean;
         center?: boolean;
         truncate?: boolean;
         size?: number;
+        format?: Partial<FlashLabelFormat>;
     } = $props();
     const style = $derived(flashLabelStyles[textStyle]);
     const ink = $derived(
@@ -60,6 +63,7 @@
         {#each run.text.split(/(\s+)/u) as word, index (index)}{#if word.trim()}<FlashLabel
                     inline
                     text={word}
+                    {format}
                     textStyle={face}
                     size={run.size ?? size ?? style.fontSize}
                     color={parseInt((run.color ?? color ?? '#333333').slice(1), 16)}
@@ -83,6 +87,7 @@
         <FlashLabel
             {text}
             {textStyle}
+            {format}
             onloadfont={loadFlashFont}
             {wrap}
             {center}

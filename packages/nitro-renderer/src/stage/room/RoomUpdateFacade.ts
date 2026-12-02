@@ -341,6 +341,7 @@ export class RoomUpdateFacade {
         baseY: number,
         direction: IVector3D,
         headDirection: number,
+        skateJump: boolean = false,
     ): boolean {
         return this._room.updateRoomObjectUser(
             objectId,
@@ -350,6 +351,9 @@ export class RoomUpdateFacade {
             baseY,
             direction,
             headDirection,
+            NaN,
+            WiredEasing.Linear,
+            skateJump ? 0.5 : 0,
         );
     }
 

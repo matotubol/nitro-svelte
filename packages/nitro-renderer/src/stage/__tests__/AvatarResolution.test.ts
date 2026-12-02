@@ -1,14 +1,15 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import type { AvatarFigurePartType, IAssetAnimation, IAvatarImage, IFigureData } from '@nitrodevco/nitro-api';
-import { AvatarBodyPartType, AvatarGeometryType, AvatarSetType } from '@nitrodevco/nitro-api';
+import type { IAssetAnimation, IAvatarImage, IFigureData } from '@nitrodevco/nitro-api';
+import { AvatarBodyPartType, AvatarFigurePartType, AvatarGeometryType, AvatarSetType } from '@nitrodevco/nitro-api';
 import { describe, expect, it } from 'vitest';
 
 import { ActiveActionData } from '../../avatar/actions/ActiveActionData';
 import { AvatarAnimationLayerData } from '../../avatar/animation';
 import { AvatarFigureContainer } from '../../avatar/AvatarFigureContainer';
 import { buildAvatarResolutionGolden, buildStructure } from './avatarResolutionCorpus';
+import { FakeAvatarImage } from './AvatarVisualizationHarness';
 
 // Frozen output of the pre-rewrite avatar resolution layer over the corpus.
 // Regenerate deliberately with UPDATE_AVATAR_GOLDEN=1 (never to paper over a diff).
@@ -124,6 +125,35 @@ describe('avatar resolution layer', () => {
 
         structure.removeDynamicItems(avatar);
     });
+
+    it.each(['fx38_1', 'fx39_1', 'fx55_1', 'fx56_1'])(
+        'replaces the figure shoes with the named skate asset %s',
+        base => {
+            const structure = buildStructure();
+            const layer = new AvatarAnimationLayerData(
+                {
+                    id: AvatarBodyPartType.Torso,
+                    items: [{ id: AvatarFigurePartType.Shoes, base }],
+                },
+                AvatarAnimationLayerData.BODYPART,
+                structure.getActionDefinition('Default'),
+            );
+            const parts = structure.getParts(
+                AvatarBodyPartType.Torso,
+                new AvatarFigureContainer('hd-180-1.lg-270-62.sh-300-61'),
+                layer.action!,
+                AvatarGeometryType.Vertical,
+                2,
+                [],
+                new FakeAvatarImage(),
+                layer.items,
+            );
+
+            const shoes = parts.filter(part => part.partType === AvatarFigurePartType.Shoes);
+
+            expect(shoes.map(part => part.partId)).toEqual([base]);
+        },
+    );
 
     it('strips fx-removed part types from the figure resolve', () => {
         const structure = buildStructure();

@@ -1,15 +1,21 @@
 import {
     NitroLogger,
     RoomControllerLevelEnum,
+    RoomDoorModeEnum,
     RoomObjectCategoryEnum,
 } from '@nitrodevco/nitro-api';
 import {
     ClickCharacterComposer,
     ClickFurniComposer,
+    DiceOffComposer,
+    EnterOneWayDoorComposer,
     MoveAvatarComposer,
     OpenFlatConnectionComposer,
     QuitComposer,
     SetRandomStateComposer,
+    ThrowDiceComposer,
+    TeleporterReadyComposer,
+    type TeleporterArrivalMessageType,
     UseFurnitureComposer,
     UseWallItemComposer,
 } from '@nitrodevco/nitro-packets';
@@ -54,6 +60,8 @@ export class RoomState {
     phase: RoomPhase = $state('idle');
     id: number | undefined = $state(undefined);
     isOwner = $state(false);
+    isNoobLobby = $state(false);
+    allowsPets = $state(false);
     /** granted rights in THIS room; owning it is announced separately and outranks it */
     controllerLevel: RoomControllerLevelEnum = $state(RoomControllerLevelEnum.None);
     /** watching a game rather than standing in the room: no walking, no interaction */
@@ -80,6 +88,9 @@ export class RoomState {
     private floorPlan: FloorPlan | undefined;
     private pendingFurniture: ((stage: RoomStage) => void)[] = [];
     private policy: RoomPolicy | undefined;
+    private pendingArrival = $state.raw<TeleporterArrivalMessageType>();
+    private sawArrivalFrame = false;
+    readonly awaitingTeleporterView = $derived(!!this.pendingArrival);
     /*
      * Handed in by the domain entry point (handlers/register.svelte) before the
      * lifecycle handler that opens a room is installed. Importing the list here
@@ -95,7 +106,7 @@ export class RoomState {
     /** the password that got us into lastRoomId, so re-entry clears the same door */
     private lastEntryPassword = '';
     /** the password riding the in-flight enter; consumed when the server connects us */
-    private pendingEntryPassword = '';
+    private pendingEntry: { roomId: number; password: string } | undefined;
     /*
      * The epoch whose handshake has been served, deliberately NOT cleared by reset():
      * reset() runs on every room change within one connection, so clearing it there
@@ -113,7 +124,7 @@ export class RoomState {
     enter(roomId: number, password = ''): void {
         if (roomId <= 0) return;
 
-        this.pendingEntryPassword = password;
+        this.pendingEntry = { roomId, password };
         this.phase = 'entering';
 
         socket.send(
@@ -136,6 +147,7 @@ export class RoomState {
 
     /** A denied or abandoned entry: the enter composer went out, no room came back. */
     cancelEntry(): void {
+        this.pendingEntry = undefined;
         // a door prompt or an error dialog takes over from the loading screen
         this.initialEntryPending = false;
 
@@ -195,7 +207,20 @@ export class RoomState {
         );
     }
 
-    /* Dice and their kin: the roll is the server's, so the request asks for no state. */
+    enterOneWayDoor(objectId: number): void {
+        if (!this.canInteract) return;
+
+        socket.send(new EnterOneWayDoorComposer({ objectId }));
+    }
+
+    throwDice(objectId: number): void {
+        if (this.canInteract) socket.send(new ThrowDiceComposer({ objectId }));
+    }
+
+    closeDice(objectId: number): void {
+        if (this.canInteract) socket.send(new DiceOffComposer({ objectId }));
+    }
+
     randomizeFurniState(objectId: number, param: number): void {
         if (!this.canInteract) return;
 
@@ -253,11 +278,34 @@ export class RoomState {
 
         this.id = roomId;
         this.lastRoomId = roomId;
-        // the entry the server just accepted: a server forward had no enter(),
-        // so the consumed slot leaves '' behind for it
-        this.lastEntryPassword = this.pendingEntryPassword;
-        this.pendingEntryPassword = '';
+        // A teleporter can open a visit while another door request is outstanding.
+        this.lastEntryPassword =
+            this.pendingEntry?.roomId === roomId ? this.pendingEntry.password : '';
+        this.pendingEntry = undefined;
         this.phase = 'entering';
+    }
+
+    waitForTeleporterView(arrival: TeleporterArrivalMessageType): void {
+        if (!this.stage || this.id !== arrival.roomId) return;
+        this.pendingArrival = arrival;
+        this.sawArrivalFrame = false;
+    }
+
+    checkTeleporterView(): void {
+        const arrival = this.pendingArrival;
+        const stage = this.stage;
+        if (!arrival || !stage || this.id !== arrival.roomId) return;
+        const ready =
+            this.phase === 'ready' &&
+            stage.objects.get(RoomObjectCategoryEnum.Floor, arrival.itemId)?.isReady &&
+            stage.objects.get(RoomObjectCategoryEnum.Unit, arrival.avatarId)?.isReady;
+        if (!ready || !this.sawArrivalFrame) {
+            this.sawArrivalFrame = !!ready;
+            return;
+        }
+        // One rendered frame separates the two observations of the initialized objects.
+        this.pendingArrival = undefined;
+        socket.send(new TeleporterReadyComposer({ visit: arrival.visit }));
     }
 
     /** RoomReady also establishes unsolicited sessions, as AS3 sessionReinitialize does. */
@@ -293,7 +341,7 @@ export class RoomState {
         // a deliberate leave (or a server kick): nothing to resume into
         this.lastRoomId = undefined;
         this.lastEntryPassword = '';
-        this.pendingEntryPassword = '';
+        this.pendingEntry = undefined;
         this.initialEntryPending = false;
 
         roomScope.reset();
@@ -301,6 +349,16 @@ export class RoomState {
 
     setOwner(isOwner: boolean): void {
         this.isOwner = isOwner;
+    }
+
+    setEntrySettings(
+        roomId: number,
+        mode: RoomDoorModeEnum,
+        allowsPets: boolean,
+    ): void {
+        if (roomId !== this.id) return;
+        this.isNoobLobby = mode === RoomDoorModeEnum.NoobLobby;
+        this.allowsPets = allowsPets;
     }
 
     setControllerLevel(level: RoomControllerLevelEnum): void {
@@ -389,6 +447,8 @@ export class RoomState {
     }
 
     reset(): void {
+        this.pendingArrival = undefined;
+        this.sawArrivalFrame = false;
         // release before destroy: the policy holds subscriptions on buses that
         // outlive the room, and a canvas cursor it has to hand back
         this.policy?.dispose();
@@ -400,6 +460,8 @@ export class RoomState {
         this.id = undefined;
         this.phase = 'idle';
         this.isOwner = false;
+        this.isNoobLobby = false;
+        this.allowsPets = false;
         this.controllerLevel = RoomControllerLevelEnum.None;
         this.isSpectator = false;
         this.entryTile = undefined;

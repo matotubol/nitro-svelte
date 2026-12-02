@@ -1,3 +1,5 @@
+import { SvelteSet } from 'svelte/reactivity';
+import { isGiftWrappingOffered } from './layouts/giftWrapping';
 import { createRequestId } from '#base/runtime/session/requestId';
 import {
     CatalogPurchaseErrorType,
@@ -9,17 +11,29 @@ import {
     GetCatalogPageComposer,
     PurchaseFromCatalogV2Composer,
     type CatalogPurchaseResultMessageType,
-    type PurchaseFromCatalogV2ComposerType,
+    PurchaseCatalogGiftV2Composer,
+    OpenCatalogGiftV2Composer,
+    GetGiftWrappingConfigurationComposer,
+    type GiftWrappingConfigurationEventMessageType,
 } from '@nitrodevco/nitro-packets';
 
 import { socket } from '#base/runtime/net/socket.svelte';
 import { catalogNavigation } from '#base/features/catalog/catalogNavigation.state.svelte';
 import { user } from '#base/features/user/api';
+import { ownGuilds, refreshGuilds } from '#base/features/groups/api';
 import { connectionScope } from '#base/runtime/session/scopes';
 import { TimerBag } from '#base/lib/TimerBag';
 
-import type { CatalogAlert } from './catalogAlert';
 import {
+    type CatalogAlert,
+    catalogAlertMessage,
+    isCreditShortfall,
+} from './catalogAlert';
+import { showNotification } from '#base/features/notifications/api';
+import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+import {
+    type PendingCatalogCommand,
+    type GiftCardDraft,
     forgetPurchase,
     purchaseScope,
     readPurchase,
@@ -29,7 +43,7 @@ import type { CatalogNode, CatalogTree } from './catalogNode';
 import { catalogNodePath, catalogSectionPage } from './catalogNode';
 import type { CatalogOffer, CatalogPage } from './catalogOffer';
 import { resolveCatalogLayout } from './layouts/catalogPageLayouts';
-import { canPurchaseCatalogOffer } from './layouts/purchasePolicy';
+import { canPurchaseCatalogOffer, canWrapCatalogGift } from './layouts/purchasePolicy';
 import { offerFamilies } from './layouts/offerVariants';
 import {
     filterPageOffers,
@@ -49,11 +63,14 @@ export const CATALOG_MAX_PURCHASE_QUANTITY = 100;
 
 /** What the confirmation dialog is holding open, frozen at the moment Buy was pressed. */
 export type CatalogPurchase = {
+    readonly kind: 'purchase' | 'gift';
+    readonly recipient?: string;
     readonly pageId: number;
     readonly offer: CatalogOffer;
     readonly quantity: number;
-    /** the wall variant being bought (a colour, a theme); floor items send '' */
+    /** The selected group or material is frozen when the confirmation opens. */
     readonly extraParam: string;
+    readonly guildName?: string;
 };
 
 /*
@@ -83,14 +100,61 @@ export class CatalogState {
             : undefined,
     );
 
+    private selectedGuildId = $state(0);
+    readonly guildLayout = $derived(
+        this.activePage &&
+            resolveCatalogLayout(this.activePage.layoutCode)?.policy === 'guild',
+    );
+    readonly guildChoices = $derived(
+        this.guildLayout
+            ? ownGuilds().filter(
+                  group =>
+                      this.activePage?.layoutCode !== 'guild_forum' ||
+                      group.ownerId === user.userId,
+              )
+            : [],
+    );
+    readonly selectedGuild = $derived(
+        this.guildChoices.find(group => group.groupId === this.selectedGuildId) ??
+            this.guildChoices.find(group => group.favourite) ??
+            this.guildChoices.at(0),
+    );
+
+    selectGuild(id: number) {
+        if (this.guildChoices.some(group => group.groupId === id))
+            this.selectedGuildId = id;
+    }
+
+    wrapping = $state.raw<GiftWrappingConfigurationEventMessageType | null>();
     quantity = $state(1);
     confirmation: CatalogPurchase | undefined = $state.raw(undefined);
     /** the purchase composer is out and the confirmation is waiting for the answer */
     private pending:
-        { scope: string; command: PurchaseFromCatalogV2ComposerType } | undefined =
-        $state.raw(undefined);
+        | {
+              scope: string;
+              command: PendingCatalogCommand;
+              confirmation?: CatalogPurchase;
+          }
+        | undefined = $state.raw(undefined);
     readonly isPurchasePending = $derived(this.pending !== undefined);
+    // A resumed command can lock the shop without a confirmation window covering it.
+    readonly purchasePendingWithoutDialog = $derived(
+        this.isPurchasePending && !this.confirmation,
+    );
+    private readonly purchased = new SvelteSet<(purchase: CatalogPurchase) => void>();
+
+    onPurchased(listener: (purchase: CatalogPurchase) => void): () => void {
+        this.purchased.add(listener);
+        return () => this.purchased.delete(listener);
+    }
+
     alert: CatalogAlert | undefined = $state.raw(undefined);
+
+    get dialogAlert(): CatalogAlert | undefined {
+        if (this.confirmation?.kind === 'gift' && !isCreditShortfall(this.alert))
+            return undefined;
+        return this.alert;
+    }
 
     readonly visibleOffers: readonly CatalogOffer[] = $derived(
         filterPageOffers(this.activePage?.offers ?? [], this.pageFilter),
@@ -107,6 +171,7 @@ export class CatalogState {
      * connection boundary, and by a republish — the only two events that invalidate it.
      */
     private hasRequestedIndex = false;
+    private readonly wrappingTimers = new TimerBag();
     private readonly purchaseTimers = new TimerBag();
 
     constructor() {
@@ -259,7 +324,10 @@ export class CatalogState {
      * Open confirmation after the local account guards. Affordability belongs to
      * the server: displayed balances can lag and payment permissions can waive costs.
      */
-    openPurchase(offer = this.activeOffer): void {
+    openPurchase(
+        offer = this.activeOffer,
+        kind: CatalogPurchase['kind'] = 'purchase',
+    ): void {
         if (
             !offer ||
             !this.activePage ||
@@ -267,10 +335,21 @@ export class CatalogState {
             this.isPurchasePending ||
             user.info.accountSafetyLocked ||
             !canPurchaseCatalogOffer(this.activePage.layoutCode, offer) ||
+            (this.guildLayout &&
+                (!this.selectedGuild ||
+                    (kind === 'gift' &&
+                        this.activePage.layoutCode === 'guild_forum'))) ||
             !this.activePage.offers.includes(offer)
         )
             return;
 
+        const quantity =
+            this.activePage.layoutCode !== 'guild_forum' &&
+            offer === this.activeOffer &&
+            offer.bundlePurchaseAllowed
+                ? this.quantity
+                : 1;
+        if (kind === 'gift' && !canWrapCatalogGift(offer, quantity)) return;
         this.alert = undefined;
 
         if (user.clubLevel < offer.clubLevel) {
@@ -280,24 +359,61 @@ export class CatalogState {
         }
 
         this.confirmation = {
+            kind,
+            ...(kind === 'gift' && {
+                recipient: catalogNavigation.takeReturnRecipient(),
+            }),
             pageId: this.activePage.pageId,
+            ...(this.guildLayout &&
+                this.selectedGuild && { guildName: this.selectedGuild.groupName }),
             offer,
-            quantity:
-                offer === this.activeOffer && offer.bundlePurchaseAllowed
-                    ? this.quantity
-                    : 1,
+            quantity,
             extraParam:
-                offer.product.productType === FurnitureTypeEnum.Wall
-                    ? offer.product.extraParam
-                    : '',
+                this.guildLayout && this.selectedGuild
+                    ? String(this.selectedGuild.groupId)
+                    : offer.product.productType === FurnitureTypeEnum.Wall
+                      ? offer.product.extraParam
+                      : '',
         };
+        if (kind === 'gift') this.requestWrapping();
     }
 
-    confirmPurchase(): void {
+    requestWrapping(): void {
+        const draft = this.confirmation;
+        if (draft?.kind !== 'gift' || this.isPurchasePending) return;
+        this.wrappingTimers.disposeAll();
+        this.wrapping = undefined;
+        this.wrappingTimers.timeout(() => {
+            if (this.confirmation === draft && this.wrapping === undefined)
+                this.wrapping = null;
+        }, 10_000);
+        socket.send(new GetGiftWrappingConfigurationComposer({}));
+    }
+
+    applyWrapping(config: GiftWrappingConfigurationEventMessageType): void {
+        if (this.confirmation?.kind !== 'gift') return;
+        this.wrappingTimers.disposeAll();
+        this.wrapping = config;
+    }
+
+    confirmPurchase(card?: GiftCardDraft): void {
         const confirmation = this.confirmation;
         const pageId = confirmation?.pageId ?? -1;
 
-        if (!confirmation || this.isPurchasePending) return;
+        if (
+            !confirmation ||
+            this.isPurchasePending ||
+            (confirmation.kind === 'gift') !== !!card
+        )
+            return;
+        if (
+            card &&
+            (!isGiftWrappingOffered(this.wrapping, card) ||
+                !card.recipient.trim() ||
+                card.recipient.length > 32 ||
+                card.message.length > 140)
+        )
+            return;
 
         // A confirmation must originate from a loaded catalog page.
         if (pageId < 0) {
@@ -307,6 +423,20 @@ export class CatalogState {
             return;
         }
 
+        this.alert = undefined;
+        const purchase = {
+            requestId: createRequestId(),
+            offerId: confirmation.offer.offerId,
+            extraParam: confirmation.extraParam,
+        };
+        this.submit(
+            card
+                ? { ...purchase, kind: 'gift', ...card }
+                : { ...purchase, quantity: confirmation.quantity },
+        );
+    }
+
+    private submit(command: PendingCatalogCommand): void {
         const server = socket.serverUrl;
         if (!socket.isAuthenticated || !server || user.userId <= 0) return;
         const scope = purchaseScope(server, user.userId);
@@ -316,20 +446,16 @@ export class CatalogState {
             return;
         }
 
-        const command = {
-            requestId: createRequestId(),
-            offerId: confirmation.offer.offerId,
-            extraParam: confirmation.extraParam,
-            quantity: confirmation.quantity,
-        };
         savePurchase(scope, command);
-        this.sendPending(scope, command);
+        this.sendPending(scope, command, this.confirmation);
     }
 
     /** The dialog stays put while the purchase is in flight; only the server closes it. */
     closePurchase(): void {
         if (this.isPurchasePending) return;
 
+        this.wrappingTimers.disposeAll();
+        if (this.confirmation?.kind === 'gift') this.alert = undefined;
         this.confirmation = undefined;
     }
 
@@ -365,6 +491,8 @@ export class CatalogState {
         this.quantity = 1;
         // the server may name an offer to open with — a deep link into a bundle
         const template = resolveCatalogLayout(page.layoutCode)?.template;
+        this.selectedGuildId = 0;
+        if (resolveCatalogLayout(page.layoutCode)?.policy === 'guild') refreshGuilds();
         const requested = page.offers.find(offer => offer.offerId === offerId);
         if (requested) this.activeOffer = requested;
         else if (page.layoutCode === 'bots')
@@ -412,12 +540,17 @@ export class CatalogState {
 
     private sendPending(
         scope: string,
-        command: PurchaseFromCatalogV2ComposerType,
+        command: PendingCatalogCommand,
+        confirmation?: CatalogPurchase,
     ): void {
-        this.pending = { scope, command };
+        this.pending = { scope, command, confirmation };
         const epoch = socket.epoch;
         const attempt = (delay: number): void => {
-            socket.send(new PurchaseFromCatalogV2Composer(command));
+            if (command.kind === 'gift')
+                socket.send(new PurchaseCatalogGiftV2Composer(command));
+            else if (command.kind === 'openGift')
+                socket.send(new OpenCatalogGiftV2Composer(command));
+            else socket.send(new PurchaseFromCatalogV2Composer(command));
             this.purchaseTimers.timeout(() => {
                 if (
                     this.pending?.command.requestId !== command.requestId ||
@@ -436,12 +569,42 @@ export class CatalogState {
             return;
 
         this.purchaseTimers.disposeAll();
+        const command = this.pending.command;
+        const kind = command.kind;
+        const confirmation = this.pending.confirmation;
         forgetPurchase(this.pending.scope);
         this.pending = undefined;
-        this.confirmation = undefined;
+        if (kind === 'openGift') {
+            showNotification({
+                message:
+                    result.error === CatalogPurchaseErrorType.None
+                        ? i18n.t('widget.furni.present.instructions')
+                        : catalogAlertMessage({
+                              kind: 'purchaseError',
+                              errorCode: result.error,
+                          }),
+            });
+            return;
+        }
+        if (kind !== 'gift' || result.error === CatalogPurchaseErrorType.None)
+            this.confirmation = undefined;
+        if (kind === 'gift' && result.error === CatalogPurchaseErrorType.None)
+            showNotification({
+                message: i18n.t('shop.purchase.ok.description'),
+            });
         switch (result.error) {
             case CatalogPurchaseErrorType.None:
+                if (
+                    kind !== 'gift' &&
+                    confirmation?.guildName &&
+                    confirmation.offer.product.furnitureData?.className ===
+                        'guild_forum'
+                )
+                    refreshGuilds(Number(command.extraParam));
+                else if (!confirmation && this.guildLayout) refreshGuilds();
                 this.alert = undefined;
+                if (confirmation?.kind === 'purchase' && kind !== 'gift')
+                    for (const listener of this.purchased) listener(confirmation);
                 break;
             case CatalogPurchaseErrorType.NotEnoughCredits:
                 this.alert = { kind: 'notEnough', currency: { kind: 'credits' } };
@@ -481,6 +644,8 @@ export class CatalogState {
             this.confirmation = undefined;
             this.pending = undefined;
         } else if (!this.pending) this.confirmation = undefined;
+        this.wrappingTimers.disposeAll();
+        this.wrapping = undefined;
         this.hasRequestedIndex = false;
         this.requestedPageId = undefined;
         this.tree = undefined;

@@ -1,9 +1,17 @@
 import {
     RoomObjectCategoryEnum,
+    RoomObjectFurnitureActionEvent,
     RoomObjectOperationType,
     RoomObjectStateChangedEvent,
 } from '@nitrodevco/nitro-api';
+import {
+    DiceOffComposer,
+    ThrowDiceComposer,
+    UseFurnitureComposer,
+} from '@nitrodevco/nitro-packets';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { socket } from '#base/runtime/net/socket.svelte';
 
 import { room } from '../../room.state.svelte';
 import { roomBuild } from '../../roomBuild.state.svelte';
@@ -49,6 +57,86 @@ const spyOnIntents = () => ({
 
 describe('roomUsePolicy', () => {
     afterEach(() => vi.restoreAllMocks());
+
+    it.each([
+        [RoomObjectFurnitureActionEvent.DICE_ACTIVATE, ThrowDiceComposer],
+        [RoomObjectFurnitureActionEvent.DICE_OFF, DiceOffComposer],
+    ] as const)('sends the placed die id for %s', (type, composer) => {
+        const stage = makeStage();
+        const send = vi.spyOn(socket, 'send').mockImplementation(() => undefined);
+        const phase = room.phase;
+        const spectator = room.isSpectator;
+        const policy = makePolicy(stage);
+        try {
+            room.phase = 'ready';
+            room.isSpectator = false;
+            const event = new RoomObjectFurnitureActionEvent(
+                type,
+                fakeRoomObject(DICE, 'dice'),
+            );
+            stage.fire('object-furniture-action', event);
+            room.isSpectator = true;
+            stage.fire('object-furniture-action', event);
+            room.isSpectator = false;
+            stage.removeObject(RoomObjectCategoryEnum.Floor, DICE);
+            stage.fire('object-furniture-action', event);
+            expect(send).toHaveBeenCalledTimes(1);
+            const packet = send.mock.calls[0]?.[0];
+            expect(packet).toBeInstanceOf(composer);
+            expect(packet?.compose()).toEqual([DICE]);
+        } finally {
+            room.phase = phase;
+            room.isSpectator = spectator;
+            policy.dispose();
+        }
+    });
+
+    it('sends the placed teleporter id and waits for the room to move the avatar', () => {
+        const stage = makeStage();
+        stage.setCategory('door', RoomObjectCategoryEnum.Floor);
+        stage.addObject(RoomObjectCategoryEnum.Floor, 202);
+        const policy = makePolicy(stage);
+        const send = vi.spyOn(socket, 'send').mockImplementation(() => undefined);
+        const phase = room.phase;
+        const spectator = room.isSpectator;
+        try {
+            room.phase = 'ready';
+            room.isSpectator = false;
+            stage.fire(
+                'object-state-changed',
+                stateChange(RoomObjectStateChangedEvent.STATE_CHANGE, 202, 'door', 0),
+            );
+            expect(send).toHaveBeenCalledTimes(1);
+            const packet = send.mock.calls[0]?.[0];
+            expect(packet).toBeInstanceOf(UseFurnitureComposer);
+            expect(packet?.compose()).toEqual([202, 0]);
+            expect(room.phase).toBe('ready');
+        } finally {
+            room.phase = phase;
+            room.isSpectator = spectator;
+            policy.dispose();
+        }
+    });
+
+    it('sends the selected floor item id for a one-way door action', () => {
+        const stage = makeStage();
+        const enter = vi
+            .spyOn(room, 'enterOneWayDoor')
+            .mockImplementation(() => undefined);
+        const { useFurni } = spyOnIntents();
+        makePolicy(stage);
+
+        stage.fire(
+            'object-furniture-action',
+            new RoomObjectFurnitureActionEvent(
+                RoomObjectFurnitureActionEvent.ENTER_ONEWAYDOOR,
+                fakeRoomObject(LAMP, 'lamp'),
+            ),
+        );
+
+        expect(enter).toHaveBeenCalledExactlyOnceWith(LAMP);
+        expect(useFurni).not.toHaveBeenCalled();
+    });
 
     it('turns a floor furni state change into a use carrying the shown state', () => {
         const stage = makeStage();
@@ -175,7 +263,7 @@ describe('roomUsePolicy', () => {
         const { useFurni } = spyOnIntents();
         const policy = makePolicy(stage);
 
-        expect(stage.roomBusListeners).toBe(1);
+        expect(stage.roomBusListeners).toBe(4);
 
         policy.dispose();
 

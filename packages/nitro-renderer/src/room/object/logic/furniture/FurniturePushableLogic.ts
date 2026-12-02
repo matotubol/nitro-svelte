@@ -1,4 +1,4 @@
-import type { IRoomObjectUpdateMessage, IVector3D } from '@nitrodevco/nitro-api';
+import type { IRoomObjectUpdateMessage } from '@nitrodevco/nitro-api';
 import { LegacyDataType, Vector3d } from '@nitrodevco/nitro-api';
 
 import { ObjectDataUpdateMessage, ObjectMoveUpdateMessage } from '../../../messages';
@@ -7,10 +7,7 @@ import { FurnitureMultiStateLogic } from './FurnitureMultiStateLogic';
 
 export class FurniturePushableLogic extends FurnitureMultiStateLogic {
     private static ANIMATION_NOT_MOVING: number = 0;
-    private static ANIMATION_MOVING: number = 1;
     private static MAX_ANIMATION_COUNT: number = 10;
-
-    private _oldLocation: IVector3D = new Vector3d();
 
     constructor() {
         super();
@@ -19,11 +16,10 @@ export class FurniturePushableLogic extends FurnitureMultiStateLogic {
     }
 
     public override update(time: number): void {
-        this._oldLocation.assign(this.object.getLocation());
-
         super.update(time);
 
-        if (Vector3d.dif(this.object.getLocation(), this._oldLocation).length !== 0) return;
+        // On the anchoring frame the slide has started but its first pixel has yet to move.
+        if (this.hasActiveMove) return;
 
         if (this.object.getState(0) !== FurniturePushableLogic.ANIMATION_NOT_MOVING)
             this.object.setState(FurniturePushableLogic.ANIMATION_NOT_MOVING, 0);
@@ -39,30 +35,51 @@ export class FurniturePushableLogic extends FurnitureMultiStateLogic {
             const difference = Vector3d.dif(message.location, location);
 
             if (Math.abs(difference.x) < 2 && Math.abs(difference.y) < 2) {
+                const destination = this.movementDestination;
+                const tileDistance = Math.max(
+                    Math.abs(message.location.x - destination.x),
+                    Math.abs(message.location.y - destination.y),
+                );
                 let prevLocation = location;
 
-                if (Math.abs(difference.x) > 1 || Math.abs(difference.y) > 1)
-                    prevLocation = Vector3d.sum(location, Vector3d.product(difference, 0.5));
+                if (tileDistance > 0 && tileDistance <= 1) {
+                    // MovingObjectLogic continues from the rendered trajectory while it
+                    // is in flight, or from this endpoint if it finished between frames.
+                    prevLocation = destination;
+                } else if (
+                    tileDistance > 1 &&
+                    (Math.abs(difference.x) > 1 || Math.abs(difference.y) > 1)
+                ) {
+                    prevLocation = Vector3d.sum(
+                        location,
+                        Vector3d.product(difference, 0.5),
+                    );
+                }
 
                 super.processUpdateMessage(
-                    new ObjectMoveUpdateMessage(prevLocation, message.location, message.direction),
+                    new ObjectMoveUpdateMessage(
+                        prevLocation,
+                        message.location,
+                        message.direction,
+                    ),
                 );
 
                 return;
             }
 
             super.processUpdateMessage(
-                new ObjectMoveUpdateMessage(message.location, message.location, message.direction),
+                new ObjectMoveUpdateMessage(
+                    message.location,
+                    message.location,
+                    message.direction,
+                ),
             );
         }
 
         if (message instanceof ObjectDataUpdateMessage) {
-            if (message.state > 0) {
-                this.updateInterval =
-                    MovingObjectLogic.DEFAULT_UPDATE_INTERVAL / this.getUpdateIntervalValue(message.state);
-            } else {
-                this.updateInterval = 1;
-            }
+            const speed = this.getUpdateIntervalValue(message.state);
+            this.updateInterval =
+                speed > 0 ? MovingObjectLogic.DEFAULT_UPDATE_INTERVAL / speed : 1;
 
             const animation = this.getAnimationValue(message.state);
 
@@ -71,7 +88,11 @@ export class FurniturePushableLogic extends FurnitureMultiStateLogic {
 
                 legacyStuff.setString(animation.toString());
 
-                message = new ObjectDataUpdateMessage(animation, legacyStuff, message.extra);
+                message = new ObjectDataUpdateMessage(
+                    animation,
+                    legacyStuff,
+                    message.extra,
+                );
             }
         }
 
@@ -79,7 +100,7 @@ export class FurniturePushableLogic extends FurnitureMultiStateLogic {
     }
 
     protected getUpdateIntervalValue(value: number) {
-        return value / FurniturePushableLogic.MAX_ANIMATION_COUNT;
+        return Math.trunc(value / FurniturePushableLogic.MAX_ANIMATION_COUNT);
     }
 
     protected getAnimationValue(value: number) {

@@ -5,6 +5,7 @@
     import CatalogOfferGrid from '../components/CatalogOfferGrid.svelte';
     import CatalogBuilderSubscription from '../components/CatalogBuilderSubscription.svelte';
     import CatalogSpecialInfo from '../components/CatalogSpecialInfo.svelte';
+    import { GroupBadge } from '#base/features/groups';
     import CatalogProductPreview from '../components/CatalogProductPreview.svelte';
     import CatalogPurchase from '../components/CatalogPurchase.svelte';
     import CatalogOfferPrice from '../components/CatalogOfferPrice.svelte';
@@ -23,6 +24,7 @@
     import CatalogSongPreview from '../components/CatalogSongPreview.svelte';
     import {
         badgePreviewData,
+        guildPreviewData,
         colorPreviewData,
         furniturePalette,
     } from './previewCustomization';
@@ -51,9 +53,11 @@
     const preview = $derived(
         page.layoutCode === 'badge_display'
             ? badgePreviewData(badge)
-            : picked
-              ? colorPreviewData(picked)
-              : undefined,
+            : catalog.guildLayout && catalog.selectedGuild
+              ? guildPreviewData(catalog.selectedGuild)
+              : picked
+                ? colorPreviewData(picked)
+                : undefined,
     );
     const family = $derived(
         families.find(group =>
@@ -64,6 +68,28 @@
 
 {#if name === 'productViewWidget'}
     <CatalogProductPreview objectData={preview} />
+{:else if name === 'guildSelectorWidget'}
+    {#if catalog.guildChoices.length}
+        <select
+            class="w-full rounded border bg-white p-1"
+            aria-label={i18n.t('group.name', 'Group')}
+            value={catalog.selectedGuild?.groupId}
+            onchange={event => catalog.selectGuild(Number(event.currentTarget.value))}
+        >
+            {#each catalog.guildChoices as group (group.groupId)}
+                <option value={group.groupId}>{group.groupName}</option>
+            {/each}
+        </select>
+    {:else}
+        <p>
+            {i18n.t(
+                'catalog.guild_selector.members_only',
+                'Create or join a group to buy group furniture.',
+            )}
+        </p>
+    {/if}
+{:else if name === 'guildBadgeViewWidget' && catalog.selectedGuild}
+    <GroupBadge code={catalog.selectedGuild.badgeCode} />
 {:else if name === 'builderSubscriptionWidget'}
     <CatalogBuilderSubscription />
 {:else if name === 'specialInfoWidget' && !catalog.activeOffer}
@@ -132,8 +158,11 @@
     <ul class="h-full overflow-auto rounded border">
         {#each catalog.activeOffer?.products ?? [] as product, index (index)}
             <li class="flex items-center gap-1">
-                <span class="grid size-10 shrink-0 place-items-center"
-                    ><CatalogProductIcon {product} /></span
+                <span
+                    class="grid size-10 shrink-0 place-items-center"
+                    data-offer-icon={product === catalog.activeOffer?.product
+                        ? catalog.activeOffer.offerId
+                        : undefined}><CatalogProductIcon {product} /></span
                 >{product.productCount} × {product.name}
             </li>
         {/each}

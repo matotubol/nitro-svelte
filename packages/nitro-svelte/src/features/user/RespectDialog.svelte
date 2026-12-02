@@ -1,6 +1,7 @@
 <script lang="ts">
     import { RespectStatus } from '@nitrodevco/nitro-api';
     import { user } from './user.state.svelte';
+    import { walletCurrencyName } from './walletCurrencyName';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { loadFlashFont } from '#base/runtime/assets/flashFonts';
     import Button from '#base/ui/controls/Button.svelte';
@@ -12,8 +13,10 @@
     const errors: Partial<Record<RespectStatus, string>> = {
         [RespectStatus.Exhausted]: 'You have used today’s respects.',
         [RespectStatus.RefillUnavailable]: 'Today’s refill is unavailable.',
-        [RespectStatus.InsufficientDuckets]:
-            'You need %amount% duckets to buy this refill.',
+        [RespectStatus.InsufficientFunds]:
+            'You do not have enough funds to buy this refill.',
+        [RespectStatus.PriceChanged]:
+            'The refill offer has changed. Open it again to review the new terms.',
         [RespectStatus.DayChanged]:
             'A new day has started. Your daily respects have been refreshed.',
         [RespectStatus.NotInRoom]: 'This player is no longer in your room.',
@@ -23,9 +26,38 @@
         const status = respect.issue;
         if (typeof status !== 'number') return '';
         return i18n.t(
-            'respect.result.' + status,
+            status === RespectStatus.InsufficientFunds
+                ? 'respect.refill.insufficient_funds'
+                : 'respect.result.' + status,
             errors[status] ?? 'The hotel could not complete this respect action.',
-            { amount: String(respect.price) },
+        );
+    });
+    const offerText = $derived.by(() => {
+        const quote = respect.confirmation;
+        if (!quote) return '';
+        const count = String(quote.dailyRespects);
+        const single = quote.dailyRespects === 1;
+        if (quote.refillPrice === 0)
+            return i18n.t(
+                single ? 'respect.refill.free.one' : 'respect.refill.free',
+                single
+                    ? 'Claim one more respect for free? You can claim one refill per day.'
+                    : 'Claim %count% more respects for free? You can claim one refill per day.',
+                { count },
+            );
+        return i18n.t(
+            single ? 'respect.refill.offer.one' : 'respect.refill.offer',
+            single
+                ? 'Buy one more respect for %amount% %currency%? You can buy one refill per day.'
+                : 'Buy %count% more respects for %amount% %currency%? You can buy one refill per day.',
+            {
+                count,
+                amount: String(quote.refillPrice),
+                currency: walletCurrencyName(
+                    quote.currencyType,
+                    quote.activityPointType,
+                ),
+            },
         );
     });
 </script>
@@ -42,11 +74,7 @@
         <div class="px-3 py-2">
             <FlashLabel
                 text={respect.confirmation
-                    ? i18n.t(
-                          'respect.replenish.desc',
-                          'Buy three more respects for %amount% duckets? You can buy one refill per day.',
-                          { amount: String(respect.price) },
-                      )
+                    ? offerText
                     : i18n.t(
                           'respect.pending.desc',
                           'The hotel has not confirmed this action. Retry to check the same request.',
@@ -71,7 +99,9 @@
             >
                 <FlashLabel
                     text={respect.confirmation
-                        ? i18n.t('generic.buy', 'Buy')
+                        ? respect.confirmation.refillPrice === 0
+                            ? i18n.t('special_items.claim', 'Claim')
+                            : i18n.t('generic.buy', 'Buy')
                         : i18n.t('generic.retry', 'Retry')}
                     textStyle="u_bold"
                     center

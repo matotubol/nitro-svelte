@@ -77,14 +77,16 @@ describe('room rights handler', () => {
         expect(roomBuild.canDecorate).toBe(true);
     });
 
-    it('leaves a plain guest unable to decorate', () => {
-        packetBus.deliver(
-            YouAreControllerMessage,
-            controllerFrame(RoomControllerLevelEnum.Guest),
-        );
-
-        expect(roomBuild.canDecorate).toBe(false);
-    });
+    it.each([
+        [RoomControllerLevelEnum.None, false],
+        [RoomControllerLevelEnum.Guest, true],
+    ] as const)(
+        'uses the room controller level %i for decorating',
+        (level, canDecorate) => {
+            packetBus.deliver(YouAreControllerMessage, controllerFrame(level));
+            expect(roomBuild.canDecorate).toBe(canDecorate);
+        },
+    );
 
     it('takes rights away again, and ownership stands on its own packet', () => {
         packetBus.deliver(

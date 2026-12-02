@@ -1,184 +1,271 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import { regionStyle, type LayoutRegion } from '#base/ui/layout/layout';
+    import { layoutLabelProps } from '#base/ui/layout/xmlText';
     import Button from '#base/ui/controls/Button.svelte';
-    import NineSlice from '#base/ui/surfaces/NineSlice.svelte';
+    import Bubble from '#base/ui/surfaces/Bubble.svelte';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
+    import FlashTooltip from './FlashTooltip.svelte';
+    import AtlasIcon from '#base/ui/surfaces/AtlasIcon.svelte';
     import type { ObjectMenuItem, ObjectMenuLayout } from './objectMenu';
     const {
         title,
         layout,
+        mini,
+        pointer,
+        icons,
         items,
         onaction,
         content,
         titleContent,
+        ontitle,
+        profileHint,
+        blocked = false,
+        minimized,
+        ontoggle,
     }: {
         title: string;
         layout: ObjectMenuLayout;
+        mini: {
+            width: number;
+            height: number;
+            margin: number;
+            region: LayoutRegion;
+            icon: LayoutRegion & { style: number };
+        };
+        pointer: LayoutRegion;
+        icons: Readonly<Record<number, LayoutRegion>>;
         items: readonly ObjectMenuItem[];
         onaction: (id: string) => void;
         content?: Snippet;
         titleContent?: Snippet;
+        ontitle?: () => void;
+        profileHint: string;
+        blocked?: boolean;
+        minimized: boolean;
+        ontoggle: () => void;
     } = $props();
-    let minimized = $state(false);
-    let hovered = $state<string | undefined>(undefined);
+    let hovered = $state<string>();
+    const atlas = '/assets/images/layouts/habbo_icons_png.png';
+    const box = (r: LayoutRegion) => regionStyle(layout, r);
+    const footerGap = $derived(
+        layout.minimize.y - layout.buttons.y - layout.buttons.height,
+    );
+    const bottom = $derived(
+        layout.height - layout.margins.top - layout.minimize.y - layout.minimize.height,
+    );
+    const headerLabel = $derived(layoutLabelProps(layout.name));
+    let nameWidth = $state(0);
+    // The name's relative_horizontal_scale_center flag repositions the
+    // auto-sized TextField when its caption changes. Wider fields start at zero.
+    const nameX = $derived(
+        Math.max(0, Math.floor(layout.header.width / 2) - Math.floor(nameWidth / 2)),
+    );
 </script>
 
-<section
-    class="object-menu relative isolate text-[11px] text-white select-none"
-    aria-label={`${title} actions`}
-    style:width="{minimized ? 45 : layout.width}px"
-    style:padding="{layout.margins.top}px {layout.margins.right}px {layout.margins
-        .bottom}px {layout.margins.left}px"
+<Bubble
+    variant={0}
+    tint={layout.color}
+    {pointer}
+    class="select-none"
+    role="group"
+    aria-label={title + ' actions'}
+    style={'width:' +
+        (minimized ? mini.width : layout.width) +
+        'px;' +
+        (minimized
+            ? 'height:' + mini.height + 'px;'
+            : 'padding:' +
+              layout.margins.top +
+              'px ' +
+              layout.margins.right +
+              'px ' +
+              bottom +
+              'px ' +
+              layout.margins.left +
+              'px;')}
 >
-    <div class="pointer-events-none absolute inset-[6px] -z-10">
-        <NineSlice
-            image="var(--bubble-0-default-src)"
-            slice="5 5 6 5 fill"
-            width="5px 5px 6px 5px"
-            tint="#6e6b67"
-        />
-    </div>
-    <div
-        class="object-menu-pointer pointer-events-none absolute bottom-0 isolate z-0 h-[9px] w-[13px]"
-        style:left="round(down, calc(var(--object-menu-pointer, 50%) - 6.5px), 1px)"
-    >
-        <NineSlice
-            image="var(--object-menu-pointer-image, var(--bubblepointerdown-src))"
-            slice="0 fill"
-            width="0"
-            tint="#6e6b67"
-        />
-    </div>
     {#if minimized}
         <button
             type="button"
-            class="group flex h-[27px] w-full items-center justify-center"
+            class="absolute cursor-pointer"
+            style={box({
+                ...mini.region,
+                x: mini.margin + mini.region.x,
+                y: mini.margin + mini.region.y,
+            })}
             aria-label="Expand object menu"
-            onclick={() => (minimized = false)}
+            onclick={ontoggle}
+            onpointerenter={() => (hovered = 'toggle')}
+            onpointerleave={() => (hovered = undefined)}
+            onfocus={() => (hovered = 'toggle')}
+            onblur={() => (hovered = undefined)}
         >
-            <span class="object-menu-expand" aria-hidden="true"></span>
+            <span style={box(mini.icon)}
+                ><AtlasIcon
+                    image={atlas}
+                    sprite={icons[mini.icon.style]}
+                    tint={hovered === 'toggle' ? '#48a4cd' : '#ffffff'}
+                /></span
+            >
         </button>
     {:else}
-        <div class="relative" style:height="{layout.buttons.y}px">
-            <div
-                class="absolute w-full truncate text-center leading-[16px] font-bold"
-                style:top="{layout.header.y}px"
-                {title}
-            >
-                {title}
-                {@render titleContent?.()}
+        <div class="relative" style:height={layout.buttons.y + 'px'}>
+            <div style={box(layout.header)} class="flex">
+                <FlashTooltip text={profileHint} delay={100}>
+                    <button
+                        type="button"
+                        style:width={layout.header.width + 'px'}
+                        style:height={layout.header.height + 'px'}
+                        onclick={ontitle}
+                        class="relative cursor-pointer overflow-hidden text-left"
+                        aria-label={title}
+                        onpointerenter={() => (hovered = 'name')}
+                        onpointerleave={() => (hovered = undefined)}
+                        onfocus={() => (hovered = 'name')}
+                        onblur={() => (hovered = undefined)}
+                    >
+                        <span
+                            class="absolute flex w-max"
+                            bind:clientWidth={nameWidth}
+                            style:left={nameX + 'px'}
+                            style:top={layout.name.y + 'px'}
+                            ><FlashLabel
+                                {...headerLabel}
+                                inline
+                                autoSizeField
+                                topAligned
+                                text={title}
+                                fontFace={blocked
+                                    ? 'ubuntu-bold-italic'
+                                    : headerLabel.fontFace}
+                                color={hovered === 'name'
+                                    ? 0x91c2ff
+                                    : layout.name.text?.color}
+                                onloadfont={loadFlashFont}
+                            /></span
+                        >
+                        {#if layout.relationship && titleContent}<span
+                                style={box(layout.relationship)}
+                                >{@render titleContent()}</span
+                            >{/if}
+                    </button>
+                </FlashTooltip>
             </div>
             <div
-                class="absolute bottom-0 h-px bg-black"
-                style:left="{layout.buttons.x}px"
-                style:width="{layout.buttons.width}px"
+                style={box(layout.divider)}
+                style:background-color={layout.divider.color}
             ></div>
         </div>
         <div
             class="flex flex-col"
-            style:margin-left="{layout.buttons.x}px"
-            style:width="{layout.buttons.width}px"
-            style:gap="{layout.spacing}px"
+            style:margin-left={layout.buttons.x + 'px'}
+            style:width={layout.buttons.width + 'px'}
+            style:gap={layout.spacing + 'px'}
         >
             {@render content?.()}
-            {#each items as entry (entry.id)}
+            {#each items as item (item.id)}
                 <div
                     class="relative shrink-0 overflow-hidden"
-                    style:margin-left="{layout.row.x}px"
-                    style:width="{layout.row.width}px"
-                    style:height="{layout.row.height}px"
+                    style:margin-left={item.row.x + 'px'}
+                    style:width={item.row.width + 'px'}
+                    style:height={item.row.height + 'px'}
                 >
                     <Button
-                        type="button"
-                        family="buttonThick"
-                        variant={3}
-                        disabled={!entry.enabled}
-                        class="absolute p-0 text-[11px] text-white disabled:text-[#585553]"
-                        style="left:{layout.button.x}px;top:{layout.button
-                            .y}px;width:{layout.button.width}px;height:{layout.button
-                            .height}px"
-                        tint={hovered === entry.id && entry.enabled
-                            ? entry.tone === 'moderation'
+                        family="containerButton"
+                        variant={item.button.style}
+                        aria-label={item.label}
+                        disabled={!item.enabled && !item.clubOffer}
+                        class="p-0"
+                        style={box(item.button)}
+                        tint={hovered === item.id
+                            ? item.moderate
                                 ? '#993300'
                                 : '#48a4cd'
-                            : '#2d2a27'}
-                        onpointerenter={() => (hovered = entry.id)}
+                            : item.button.color}
+                        onpointerenter={() => (hovered = item.id)}
                         onpointerleave={() => (hovered = undefined)}
-                        onfocus={() => (hovered = entry.id)}
+                        onfocus={() => (hovered = item.id)}
                         onblur={() => (hovered = undefined)}
-                        onclick={() => onaction(entry.id)}
+                        onclick={() => onaction(item.id)}
                     >
-                        <span
-                            class="absolute text-center leading-[16px] whitespace-nowrap"
-                            style:left="{layout.label.x}px"
-                            style:top="{layout.label.y}px"
-                            style:text-decoration={entry.appearance === 'link'
-                                ? 'underline'
-                                : undefined}
-                            style:color={entry.appearance === 'link' &&
-                            entry.tone === 'moderation'
-                                ? hovered === entry.id
-                                    ? '#ffaf6f'
-                                    : '#ff8133'
-                                : undefined}
-                            style:width="{layout.label.width}px">{entry.label}</span
-                        >
-                        {#if entry.arrow}
-                            <span
-                                class="pointer-events-none absolute bg-white"
-                                aria-hidden="true"
-                                style:left="{entry.arrow.x}px"
-                                style:top="{entry.arrow.y}px"
-                                style:width="{entry.arrow.width}px"
-                                style:height="{entry.arrow.height}px"
-                                style:mask="url('/assets/images/layouts/avatar_menu_icon_{entry
-                                    .arrow.style}.png') center no-repeat"
-                            ></span>
-                        {/if}
+                        <span class="flex justify-center" style={box(item.field)}>
+                            <span class="relative flex w-max shrink-0">
+                                <FlashLabel
+                                    inline
+                                    autoSizeField
+                                    {...layoutLabelProps(item.field)}
+                                    text={item.label}
+                                    color={item.enabled ? 0xffffff : 0x585553}
+                                    onloadfont={loadFlashFont}
+                                />
+                                {#if item.arrow && item.clubOffer}
+                                    <span
+                                        class="arrow"
+                                        class:left-arrow={item.arrow.direction ===
+                                            'arrow_left'}
+                                        style:top={item.arrow.y - item.field.y + 'px'}
+                                        ><AtlasIcon
+                                            sprite={icons[item.arrow.style]}
+                                            image={atlas}
+                                            tint="#d4d1cd"
+                                        /></span
+                                    >
+                                {/if}
+                            </span>
+                        </span>
+                        {#if item.vip && item.clubOffer}<span style={box(item.vip)}
+                                ><AtlasIcon
+                                    sprite={icons[item.vip.style]}
+                                    image={atlas}
+                                /></span
+                            >{/if}
+                        {#if item.image}<span style={box(item.image)}
+                                ><img
+                                    class="pixel-art"
+                                    src={'/assets/images/layouts/' +
+                                        item.image.asset +
+                                        '.png'}
+                                    alt=""
+                                /></span
+                            >{/if}
                     </Button>
                 </div>
             {/each}
         </div>
         <button
             type="button"
-            class="group relative block"
-            style:margin-left="{layout.minimize.x}px"
-            style:width="{layout.minimize.width}px"
-            style:height="{layout.minimize.height}px"
+            class="relative block cursor-pointer"
+            style:margin-left={layout.minimize.x + 'px'}
+            style:margin-top={footerGap + 'px'}
+            style:width={layout.minimize.width + 'px'}
+            style:height={layout.minimize.height + 'px'}
             aria-label="Minimize object menu"
-            onclick={() => (minimized = true)}
+            onpointerenter={() => (hovered = 'toggle')}
+            onpointerleave={() => (hovered = undefined)}
+            onfocus={() => (hovered = 'toggle')}
+            onblur={() => (hovered = undefined)}
+            onclick={ontoggle}
         >
-            <span
-                class="object-menu-minimize absolute"
-                style:left="{layout.minimizeIcon.x}px"
-                style:top="{layout.minimizeIcon.y}px"
-                aria-hidden="true"
-            ></span>
+            <span style={box(layout.minimizeIcon)}
+                ><AtlasIcon
+                    sprite={icons[layout.minimizeIcon.style]}
+                    image={atlas}
+                    tint={hovered === 'toggle' ? '#48a4cd' : '#ffffff'}
+                /></span
+            >
         </button>
     {/if}
-</section>
+</Bubble>
 
 <style>
-    :global([data-object-menu-pointer-direction='up']) .object-menu-pointer {
-        top: 0;
-        bottom: auto;
-        --object-menu-pointer-image: var(--bubblepointerup-src);
+    .arrow {
+        position: absolute;
+        left: calc(100% + 6px);
     }
-    .object-menu-expand,
-    .object-menu-minimize {
-        display: block;
-        width: 10px;
-        height: 5px;
-        background: white;
-        mask: url('/assets/images/layouts/avatar_menu_icon_7.png') center / contain
-            no-repeat;
-    }
-    .object-menu-expand {
-        mask-image: url('/assets/images/layouts/avatar_menu_icon_6.png');
-    }
-    button:hover > .object-menu-expand,
-    button:hover > .object-menu-minimize,
-    button:focus-visible > .object-menu-expand,
-    button:focus-visible > .object-menu-minimize {
-        background: #48a4cd;
+    .arrow.left-arrow {
+        left: auto;
+        right: calc(100% + 6px);
     }
 </style>

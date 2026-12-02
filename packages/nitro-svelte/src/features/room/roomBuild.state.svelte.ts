@@ -7,6 +7,7 @@ import type {
 import {
     RoomControllerLevelEnum,
     RoomObjectOperationType,
+    RoomObjectUserType,
     SecurityLevelEnum,
 } from '@nitrodevco/nitro-api';
 import {
@@ -14,6 +15,8 @@ import {
     MoveWallItemComposer,
     PickupObjectComposer,
     PlaceObjectComposer,
+    PlaceBotComposer,
+    PlacePetComposer,
 } from '@nitrodevco/nitro-packets';
 import type { SnapshotImage, SnapshotRequest } from '@nitrodevco/nitro-renderer';
 import { GetNitroStage } from '@nitrodevco/nitro-renderer';
@@ -111,9 +114,10 @@ export class RoomBuildState {
     readonly isActive: boolean = $derived(this.operation !== undefined);
 
     readonly canDecorate: boolean = $derived(
-        room.isOwner ||
-            room.controllerLevel > RoomControllerLevelEnum.Guest ||
-            user.securityLevel >= SecurityLevelEnum.Moderator,
+        !room.isSpectator &&
+            (room.isOwner ||
+                room.controllerLevel >= RoomControllerLevelEnum.Guest ||
+                user.securityLevel >= SecurityLevelEnum.Moderator),
     );
 
     constructor() {
@@ -255,6 +259,13 @@ export class RoomBuildState {
 
     pickUp(objectId: number, category: RoomObjectCategoryEnum): void {
         socket.send(new PickupObjectComposer({ category, objectId, confirm: false }));
+    }
+
+    placeUnit(type: RoomObjectUserType, id: number, x: number, y: number): void {
+        if (type === RoomObjectUserType.Pet)
+            socket.send(new PlacePetComposer({ petId: id, x, y }));
+        if (type === RoomObjectUserType.RentableBot)
+            socket.send(new PlaceBotComposer({ botId: id, x, y }));
     }
 
     placeItem(

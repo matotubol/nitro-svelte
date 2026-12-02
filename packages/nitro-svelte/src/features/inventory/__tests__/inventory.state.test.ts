@@ -1,5 +1,6 @@
 import {
     FurniturePlacementError,
+    UnseenItemCategory,
     FurnitureSpecialType,
     InventoryMainFilterEnum,
     RoomObjectCategoryEnum,
@@ -17,9 +18,36 @@ import type {
 import { roomBuild } from '#base/features/room/roomBuild.state.svelte';
 import { windows } from '#base/runtime/windows/windows.state.svelte';
 import { connectionScope } from '#base/runtime/session/scopes';
+import { notifications } from '#base/features/notifications/notifications.state.svelte';
+import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
+import { inventoryUnseen } from '../inventoryUnseen.state.svelte';
 import { inventory } from '../inventory.state.svelte';
 import { item, stuff } from './inventoryFixtures';
+
+it('lets a visitor attempt placement and shows the hotel placement notification on refusal', () => {
+    enterOwnedRoom();
+    room.setOwner(false);
+    inventory.loadStrip([item(1)]);
+    notifications.clear();
+    i18n.merge({
+        'room.error.cant_set_not_owner':
+            "You don't have rights to put furniture in here!",
+        'generic.alert.title': 'Notice!',
+    });
+    expect(inventory.canPlace).toBe(false);
+    expect(inventory.canAttemptPlacement).toBe(true);
+    expect(notifications.dialogs).toHaveLength(0);
+    expect(inventory.place()).toBe(FurniturePlacementError.NoPermission);
+    expect(notifications.items).toMatchObject([
+        { message: "You don't have rights to put furniture in here!" },
+    ]);
+    expect(notifications.dialogs).toHaveLength(0);
+    expect(inventory.placementRun).toBeUndefined();
+    expect(inventory.strip.groups[0].items).toHaveLength(1);
+    notifications.dismiss(notifications.items[0].id);
+    expect(notifications.items).toHaveLength(0);
+});
 
 /*
  * A build session that accepts every insert and records it. The real one needs a
@@ -148,6 +176,40 @@ describe('loading the strip', () => {
         expect(inventory.strip.groups).toHaveLength(1);
     });
 
+    it('counts actual new copies, highlights their stack first and acknowledges only those ids', () => {
+        const send = vi.spyOn(socket, 'send').mockImplementation(() => undefined);
+        const fresh = [{ category: UnseenItemCategory.OwnedFurni, itemIds: [2, 3] }];
+        inventoryUnseen.receive(fresh);
+        inventory.leaveTab();
+        expect(inventoryUnseen.total).toBe(2);
+        inventory.loadStrip([
+            item(1),
+            item(2, { spriteId: 11 }),
+            item(3, { spriteId: 11 }),
+        ]);
+        inventoryUnseen.receive(fresh);
+        expect(inventoryUnseen.total).toBe(2);
+        expect(
+            inventory.pageGroups.map(group => [
+                group.spriteId,
+                inventory.isUnseenGroup(group),
+            ]),
+        ).toEqual([
+            [11, true],
+            [10, false],
+        ]);
+        inventory.leaveTab();
+        expect(send.mock.calls.at(-1)?.[0].compose()).toEqual([1, 2, 2, 3]);
+        inventoryUnseen.receive(fresh);
+        expect(inventoryUnseen.total).toBe(0);
+        inventoryUnseen.receive([
+            { category: UnseenItemCategory.OwnedFurni, itemIds: [4] },
+        ]);
+        expect(inventoryUnseen.total).toBe(1);
+        inventory.dropItems([4]);
+        expect(inventoryUnseen.total).toBe(0);
+    });
+
     it('clears the unseen markers when the strip is put away', () => {
         inventory.loadStrip([item(1)]);
         inventory.pushItems([item(2, { spriteId: 11 })]);
@@ -250,6 +312,15 @@ describe('placing', () => {
 
         expect(lastPlaced(session)).toBe(2);
         expect(windows.isVisible('inventory')).toBe(false);
+    });
+
+    it('places only the granted instance even when it joins an existing stack', () => {
+        const session = enterOwnedRoom();
+        inventory.loadStrip([item(101), item(102), item(103)]);
+        expect(inventory.placeOwnedItem(104)).toBe(false);
+        expect(inventory.placeOwnedItem(102)).toBe(true);
+        inventory.continuePlacementRun(102, true);
+        expect(session.inserts.map(insert => insert.objectId)).toEqual([102]);
     });
 
     it('walks down the stack, one drop arming the next', () => {

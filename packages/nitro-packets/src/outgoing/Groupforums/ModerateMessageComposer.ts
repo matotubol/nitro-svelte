@@ -1,12 +1,21 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { GuildForumState, IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type ModerateMessageComposerType = object;
+export type ModerateMessageComposerType = {
+    groupId: number;
+    threadId: number;
+    messageId: number;
+    state: GuildForumState;
+};
 
 export class ModerateMessageComposer implements IOutgoingPacket<ModerateMessageComposerType> {
-    public constructor(private params: ModerateMessageComposerType) { }
+    public constructor(private readonly params: ModerateMessageComposerType) {}
 
-    public compose(): (number | string | boolean)[] {
+    public compose() {
         return [
+            this.params.groupId,
+            this.params.threadId,
+            this.params.messageId,
+            this.params.state,
         ];
     }
 }

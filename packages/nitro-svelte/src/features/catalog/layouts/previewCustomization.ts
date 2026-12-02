@@ -1,4 +1,4 @@
-import { MapDataType, StringDataType } from '@nitrodevco/nitro-api';
+import { MapDataType, StringDataType, type GuildInfo } from '@nitrodevco/nitro-api';
 import { config } from '#base/runtime/config/config.state.svelte';
 
 export function furniturePalette(className: string | undefined): string[] {
@@ -30,6 +30,18 @@ export function colorPreviewData(color: string) {
         g: String((rgb >> 8) & 255),
         b: String(rgb & 255),
     });
+    return data;
+}
+
+export function guildPreviewData(group: GuildInfo) {
+    const data = new StringDataType();
+    data.setValue([
+        '0',
+        String(group.groupId),
+        group.badgeCode,
+        group.primaryColor,
+        group.secondaryColor,
+    ]);
     return data;
 }
 

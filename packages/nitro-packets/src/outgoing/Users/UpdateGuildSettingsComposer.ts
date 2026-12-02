@@ -1,12 +1,19 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type {
+    IOutgoingPacket,
+    GuildType,
+    GuildRightsLevel,
+} from '@nitrodevco/nitro-api';
 
-export type UpdateGuildSettingsComposerType = object;
+export type UpdateGuildSettingsComposerType = {
+    readonly guildId: number;
+    readonly guildType: GuildType;
+    readonly rightsLevel: GuildRightsLevel;
+};
 
 export class UpdateGuildSettingsComposer implements IOutgoingPacket<UpdateGuildSettingsComposerType> {
-    public constructor(private params: UpdateGuildSettingsComposerType) { }
+    constructor(private readonly params: UpdateGuildSettingsComposerType) {}
 
     public compose(): (number | string | boolean)[] {
-        return [
-        ];
+        return [this.params.guildId, this.params.guildType, this.params.rightsLevel];
     }
 }

@@ -1,4 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?><layout name="avatar_menu_widget" width="151" height="1462" version="0.1" uid="63150186-2334-9399-3D2C-CE1B35C00157">
+<?xml version="1.0" encoding="UTF-8"?>
+<layout name="avatar_menu_widget" width="151" height="1462" version="0.1" uid="63150186-2334-9399-3D2C-CE1B35C00157">
   <window>
     <bubble x="0" y="-530" width="151" height="1462" params="1048865" style="0" color="0x06e6b67" treshold="0">
       <children>

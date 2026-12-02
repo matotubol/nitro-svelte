@@ -53,7 +53,7 @@
             class="absolute top-[6px] left-[7px] flex h-[108px] w-[108px] items-center justify-center overflow-hidden border border-black bg-black"
         >
             <img
-                class="h-[106px] w-[106px] object-cover [image-rendering:pixelated]"
+                class="pixel-art h-[106px] w-[106px] object-cover"
                 src={thumbnailFailed
                     ? NAVIGATOR_ROOM_THUMBNAIL_PLACEHOLDER
                     : thumbnailUrl}
@@ -90,7 +90,7 @@
             class="pointer-events-none absolute -top-[3px] left-1 flex h-[61px] w-[50px] items-center justify-center"
         >
             <img
-                class="[image-rendering:pixelated]"
+                class="pixel-art"
                 src={badgeUrl}
                 alt=""
                 onerror={() => (badgeFailed = true)}

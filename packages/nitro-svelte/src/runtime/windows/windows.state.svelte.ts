@@ -7,6 +7,9 @@ export type FeatureWindowName =
     | 'clothing'
     | 'avatarEditor'
     | 'catalog'
+    | 'forums'
+    | 'groups'
+    | 'profile'
     | 'hcCenter'
     | 'inventory'
     | 'navigator'
@@ -84,18 +87,18 @@ export class WindowsState {
         return this.zIndexByKey[stackKey(id, instance)] ?? BASE_FRAME_Z_INDEX;
     }
 
-    /*
-     * Modals sit above every window, whatever the stack has grown to. Derived rather
-     * than a constant: bringToFront() has no ceiling, so any fixed number is one long
-     * session away from being wrong.
-     */
-    get modalZIndex(): number {
+    /** Toolbar submenus use desktop layer 2, above regular windows and below modals. */
+    get overlayZIndex(): number {
         return this.topZIndex + 1;
+    }
+
+    get modalZIndex(): number {
+        return this.overlayZIndex + 1;
     }
 
     /** Tooltips sit above the modals too — they annotate whatever is frontmost. */
     get tooltipZIndex(): number {
-        return this.topZIndex + 2;
+        return this.modalZIndex + 1;
     }
 }
 

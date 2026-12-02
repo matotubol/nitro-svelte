@@ -27,7 +27,12 @@ function cssColor(value: unknown) {
 
 // Flatten page-local artwork and captions to their original coordinates. Dynamic
 // lists and their prototype rows belong to their widget, never to the static page.
-function parts(parent: unknown, offset: Offset, link?: string): Node[] {
+function parts(
+    parent: unknown,
+    offset: Offset,
+    link?: string,
+    guildPage = false,
+): Node[] {
     const result: Node[] = [];
     for (const [tag, children] of Object.entries(nodes(parent)[0] ?? {})) {
         for (const child of nodes(children)) {
@@ -36,7 +41,8 @@ function parts(parent: unknown, offset: Offset, link?: string): Node[] {
                 child.visible === 'false' ||
                 name === 'newPetsWidget' ||
                 (name && /itemlist|grid_list/.test(tag) && name !== 'layout_list') ||
-                ['warningWidget', 'search_container', 'trial_warning'].includes(name)
+                (!guildPage && name === 'warningWidget') ||
+                ['search_container', 'trial_warning'].includes(name)
             )
                 continue;
             const x = offset.x + Number(child.x ?? 0),
@@ -116,6 +122,28 @@ function parts(parent: unknown, offset: Offset, link?: string): Node[] {
                     result.push({
                         kind: 'text',
                         name,
+                        ...(guildPage
+                            ? {
+                                  textField: {
+                                      autoSize: variables.auto_size === 'left',
+                                      wordWrap: variables.word_wrap === 'true',
+                                      format: {
+                                          sharpness:
+                                              variables.sharpness !== undefined
+                                                  ? Number(variables.sharpness)
+                                                  : undefined,
+                                          thickness:
+                                              variables.thickness !== undefined
+                                                  ? Number(variables.thickness)
+                                                  : undefined,
+                                          letterSpacing:
+                                              variables.spacing !== undefined
+                                                  ? Number(variables.spacing)
+                                                  : undefined,
+                                      },
+                                  },
+                              }
+                            : {}),
                         caption,
                         style,
                         size: variables.font_size
@@ -155,7 +183,12 @@ function parts(parent: unknown, offset: Offset, link?: string): Node[] {
                     });
             }
             result.push(
-                ...parts(child.children, { x, y }, tag === 'region' ? name : link),
+                ...parts(
+                    child.children,
+                    { x, y },
+                    tag === 'region' ? name : link,
+                    guildPage,
+                ),
             );
         }
     }
@@ -164,7 +197,7 @@ function parts(parent: unknown, offset: Offset, link?: string): Node[] {
 
 const entries = [];
 for (const file of (await readdir(directory))
-    .filter(file => file.endsWith('.xml'))
+    .filter(file => file.endsWith('.xml') && file !== 'guild_forum.xml')
     .sort()) {
     const layout = parseLayoutXml(await readFile(new URL(file, directory), 'utf8'));
     const root = nodes(nodes(layout.window)[0]?.container)[0];
@@ -172,7 +205,12 @@ for (const file of (await readdir(directory))
     const template = {
         width: Number(layout.width),
         height: Number(layout.height),
-        parts: parts(root.children, { x: 0, y: 0 }),
+        parts: parts(
+            root.children,
+            { x: 0, y: 0 },
+            undefined,
+            file.startsWith('guild_'),
+        ),
     };
     entries.push('    ' + file.slice(0, -4) + ': ' + JSON.stringify(template) + ',');
 }
@@ -181,7 +219,7 @@ const generated = [
     '// Generated from habbo-catalog-com catalogPages XML by importCatalogPages.ts.',
     "import type { CatalogTemplate } from './catalogTemplate';",
     "import type { CatalogPageTemplate } from './catalogPageLayouts';",
-    "type XmlPage = Exclude<CatalogPageTemplate, 'default_3x3' | 'default_3x3_color_grouping' | 'sold_ltd_items' | 'spaces_new' | 'recent_purchases'>;",
+    "type XmlPage = Exclude<CatalogPageTemplate, 'default_3x3' | 'default_3x3_color_grouping' | 'sold_ltd_items' | 'spaces_new' | 'recent_purchases' | 'guild_forum'>;",
     'export const catalogTemplates = {',
     ...entries,
     '} satisfies Record<XmlPage, CatalogTemplate>;',

@@ -1,5 +1,9 @@
-import { Short } from '@nitrodevco/nitro-api';
-import { IncomingHeader, OpenFlatConnectionComposer } from '@nitrodevco/nitro-packets';
+import { RoomObjectCategoryEnum, Short } from '@nitrodevco/nitro-api';
+import {
+    IncomingHeader,
+    OpenFlatConnectionComposer,
+    TeleporterReadyComposer,
+} from '@nitrodevco/nitro-packets';
 import type * as NitroRenderer from '@nitrodevco/nitro-renderer';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,9 +18,24 @@ import { room } from '../../room.state.svelte';
 import { packetBus } from './packetBus';
 import { mountRoomLifecycle } from './roomLifecycleHarness.svelte';
 
+const frames = vi.hoisted(() => new Set<() => void>());
 const stageHost = vi.hoisted(() => ({
+    events: {
+        on: (_name: 'frame', cb: () => void) => {
+            frames.add(cb);
+            return () => frames.delete(cb);
+        },
+    },
     createRoom: vi.fn((id: number) => ({
         id,
+        objects: {
+            get: vi.fn<
+                (
+                    _category: RoomObjectCategoryEnum,
+                    _id: number,
+                ) => { isReady: boolean } | undefined
+            >(),
+        },
         dispose: vi.fn(),
         parseFloorPlan: vi.fn(),
         update: {
@@ -115,6 +134,43 @@ describe('room readiness lifecycle', () => {
         expect(currentStage().parseFloorPlan).toHaveBeenCalledWith('00\r00', 3);
         expect(room.phase).toBe('ready');
         expect(room.initialEntryPending).toBe(false);
+    });
+
+    it('acknowledges the teleporter only after both destination objects have rendered', () => {
+        connect();
+        ready();
+        floorPlan();
+        const get = currentStage().objects.get;
+        let doorReady = false;
+        let avatarReady = false;
+        get.mockImplementation((category: RoomObjectCategoryEnum, id: number) => {
+            if (category === RoomObjectCategoryEnum.Floor && id === 21)
+                return { isReady: doorReady };
+            if (category === RoomObjectCategoryEnum.Unit && id === 7)
+                return { isReady: avatarReady };
+            return undefined;
+        });
+        const draw = () => frames.forEach(cb => cb());
+        deliver(4304, [42, 21, 7, 'visit-a']);
+        flushSync();
+        draw();
+        avatarReady = true;
+        draw();
+        doorReady = true;
+        draw();
+        expect(socket.send).not.toHaveBeenCalled();
+        draw();
+        draw();
+        expect(socket.send).toHaveBeenCalledTimes(1);
+        const reply = vi.mocked(socket.send).mock.calls[0]?.[0];
+        expect(reply).toBeInstanceOf(TeleporterReadyComposer);
+        expect(reply?.compose()).toEqual(['visit-a']);
+        deliver(4304, [42, 21, 7, 'old-visit']);
+        connect(43);
+        flushSync();
+        draw();
+        expect(frames.size).toBe(0);
+        expect(socket.send).toHaveBeenCalledTimes(1);
     });
 
     it('accepts Turbo stacking and decoration data after readiness without requesting another snapshot', () => {

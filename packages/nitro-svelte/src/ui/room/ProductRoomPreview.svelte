@@ -120,7 +120,7 @@
                 onclick={() => (zoomed = !zoomed)}
             >
                 <img
-                    class="mx-auto [image-rendering:pixelated]"
+                    class="pixel-art mx-auto"
                     src="/assets/flash/room/preview-magnifier.png"
                     alt=""
                 />
@@ -132,7 +132,7 @@
                 onclick={() => (action = nextAction)}
             >
                 <img
-                    class="absolute top-0 -left-[10px] max-w-none [image-rendering:pixelated]"
+                    class="pixel-art absolute top-0 -left-[10px] max-w-none"
                     src="/assets/flash/avatareditor/generic-tab-icon.png"
                     alt=""
                 />

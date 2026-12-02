@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { regionStyle } from '#base/ui/layout/layout';
+import { catalogForumLayout } from '../layouts/catalogForumLayout.generated';
 import { catalogPageRenderer } from '../layouts/catalogPageRenderer';
 import {
     resolveCatalogLayout,
@@ -58,6 +60,16 @@ describe('catalog layout dispatch', () => {
             expect(catalogPageRenderer(code)).toBeUndefined();
         },
     );
+});
+
+it('fits the tall guild forum template to the catalog pane using its Flash resize flags', () => {
+    const { page, purchase } = catalogForumLayout;
+    expect(regionStyle(page, page.article)).toContain('top:10px;bottom:124px;');
+    expect(regionStyle(page, page.selector)).toContain('bottom:25px;height:85px;');
+    expect(regionStyle(page, page.price)).toContain('bottom:91px;height:28px;');
+    expect(regionStyle(page, page.warning)).toContain('bottom:30px;height:32px;');
+    expect(regionStyle(page, page.purchase)).toContain('bottom:0px;height:30px;');
+    expect(purchase.buy).toMatchObject({ x: 185, width: 170, height: 24 });
 });
 
 describe('page localization', () => {

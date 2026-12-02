@@ -1,12 +1,13 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type ThrowDiceComposerType = object;
+export type ThrowDiceComposerType = {
+    objectId: number;
+};
 
 export class ThrowDiceComposer implements IOutgoingPacket<ThrowDiceComposerType> {
-    public constructor(private params: ThrowDiceComposerType) { }
+    public constructor(private params: ThrowDiceComposerType) {}
 
-    public compose(): (number | string | boolean)[] {
-        return [
-        ];
+    public compose(): number[] {
+        return [this.params.objectId];
     }
 }

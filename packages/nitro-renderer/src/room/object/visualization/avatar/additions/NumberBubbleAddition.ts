@@ -18,7 +18,7 @@ export class NumberBubbleAddition implements IAvatarAddition {
         private _id: number,
         private _number: number,
         private _visualization: AvatarVisualization | undefined,
-    ) { }
+    ) {}
 
     public dispose(): void {
         this._visualization = undefined;
@@ -35,14 +35,17 @@ export class NumberBubbleAddition implements IAvatarAddition {
         let offsetY: number;
 
         if (this._number > 0) {
+            const name = 'avatar_addition_number_' + this._number;
+            const assets = GetAssetManager();
             if (scale < RoomGeometryScaleType.AvatarSizeNormal) {
-                this._asset = GetAssetManager().getTexture('avatar_addition_number_' + this._number + '_small');
+                this._asset =
+                    assets.getTexture(name + '_small') ?? assets.getTexture(name);
 
                 additionScale = RoomGeometryScaleType.ZoomedOut;
                 offsetX = -6;
                 offsetY = -52;
             } else {
-                this._asset = GetAssetManager().getTexture('avatar_addition_number_' + this._number);
+                this._asset = assets.getTexture(name);
 
                 offsetX = -8;
                 offsetY = -105;

@@ -1,12 +1,14 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type GetMemberGuildItemCountComposerType = object;
+export type GetMemberGuildItemCountComposerType = {
+    readonly guildId: number;
+    readonly playerId: number;
+};
 
 export class GetMemberGuildItemCountComposer implements IOutgoingPacket<GetMemberGuildItemCountComposerType> {
-    public constructor(private params: GetMemberGuildItemCountComposerType) { }
+    constructor(private readonly params: GetMemberGuildItemCountComposerType) {}
 
     public compose(): (number | string | boolean)[] {
-        return [
-        ];
+        return [this.params.guildId, this.params.playerId];
     }
 }

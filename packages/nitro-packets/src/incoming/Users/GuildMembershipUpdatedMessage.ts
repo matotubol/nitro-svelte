@@ -1,18 +1,20 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import type {
+    IIncomingPacket,
+    IMessageDataWrapper,
+    GuildMember,
+} from '@nitrodevco/nitro-api';
+import { readGuildMember } from '../../codec/guilds/guildRecords';
 
 export type GuildMembershipUpdatedMessageType = {
-  // no fields
-
+    guildId: number;
+    member: GuildMember;
 };
 
-export class GuildMembershipUpdatedMessage implements IIncomingPacket<GuildMembershipUpdatedMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): GuildMembershipUpdatedMessageType
-  {
-
-    const packet: GuildMembershipUpdatedMessageType = {
-    };
-
-    return packet;
-  }
+export class GuildMembershipUpdatedMessage implements IIncomingPacket<GuildMembershipUpdatedMessageType> {
+    public parse(wrapper: IMessageDataWrapper): GuildMembershipUpdatedMessageType {
+        return {
+            guildId: wrapper.readInt(),
+            member: readGuildMember(wrapper),
+        };
+    }
 }

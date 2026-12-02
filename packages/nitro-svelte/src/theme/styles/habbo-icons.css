@@ -1,9 +1,9 @@
 :where(.habbo-icon) {
-    background-image: url('/assets/icons/habbo-icons.png');
+    background-image: url('/assets/images/layouts/habbo_icons_png.png');
 }
 
 .habbo-icon {
-    @apply inline-block shrink-0 bg-no-repeat outline-0;
+    @apply pixel-art inline-block shrink-0 bg-no-repeat outline-0;
 
     &.icon-arrow-down {
         width: 9px;

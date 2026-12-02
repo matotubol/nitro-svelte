@@ -147,6 +147,28 @@ describe('logic message dispatch pipeline', () => {
         expect(fake.kinds()).toContain('setLocation');
     });
 
+    it('turns the rider in the air and restores the landing facing on the same arc', () => {
+        const fake = new FakeRoomObject();
+        const logic = attach(new AvatarLogic(), fake);
+        const source = new Vector3d(1, 1, 0);
+        const target = new Vector3d(2, 1, 0);
+        const landing = new Vector3d(270, 0, 0);
+        logic.processUpdateMessage(
+            new ObjectAvatarUpdateMessage(source, target, landing, 270, false, 0, false, 500, false, undefined, 0.5),
+        );
+        const turn = () => fake.modelValues.get(RoomObjectVariableEnum.FigureSkateTurn);
+        logic.update(100);
+        expect(turn()).toBe(-180);
+        logic.update(350);
+        expect(turn()).toBe(-90);
+        expect(fake.location.z).toBeCloseTo(0.5);
+        logic.update(600);
+        expect(turn()).toBe(0);
+        expect(fake.direction.x).toBe(270);
+        expect(fake.location.x).toBe(2);
+        expect(fake.location.z).toBe(0);
+    });
+
     it('avatar update message is processed at BOTH the moving and avatar levels, ancestors first', () => {
         const fake = new FakeRoomObject();
         const logic = attach(new AvatarLogic(), fake);

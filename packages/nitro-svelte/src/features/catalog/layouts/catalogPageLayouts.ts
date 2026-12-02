@@ -1,7 +1,13 @@
 /** The exact catalog_pages.layout string survives on the page. Only explicit aliases
  * share presentation. Purchase policy is independent of whether a page can render. */
 type Policy =
-    'offers' | 'membership' | 'archive' | 'customization' | 'service' | 'information';
+    | 'offers'
+    | 'membership'
+    | 'archive'
+    | 'guild'
+    | 'customization'
+    | 'service'
+    | 'information';
 
 const templates = {
     default_3x3: 'offers',
@@ -12,8 +18,8 @@ const templates = {
     soundmachine: 'offers',
     petcustomization: 'offers',
     badge_display: 'customization',
-    guild_custom_furni: 'customization',
-    guild_forum: 'service',
+    guild_custom_furni: 'guild',
+    guild_forum: 'guild',
     guild_frontpage: 'service',
     pets: 'customization',
     pets2: 'information',

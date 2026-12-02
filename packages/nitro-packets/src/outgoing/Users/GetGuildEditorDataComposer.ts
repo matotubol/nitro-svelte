@@ -1,12 +1,11 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
 export type GetGuildEditorDataComposerType = object;
 
 export class GetGuildEditorDataComposer implements IOutgoingPacket<GetGuildEditorDataComposerType> {
-    public constructor(private params: GetGuildEditorDataComposerType) { }
+    constructor(_params?: GetGuildEditorDataComposerType) {}
 
     public compose(): (number | string | boolean)[] {
-        return [
-        ];
+        return [];
     }
 }

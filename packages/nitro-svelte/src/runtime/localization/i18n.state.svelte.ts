@@ -1,6 +1,39 @@
 import type { IFurnitureData } from '@nitrodevco/nitro-api';
 import { FurnitureTypeEnum } from '@nitrodevco/nitro-api';
 
+const ROMAN_BADGE_LEVELS = [
+    'I',
+    'II',
+    'III',
+    'IV',
+    'V',
+    'VI',
+    'VII',
+    'VIII',
+    'IX',
+    'X',
+    'XI',
+    'XII',
+    'XIII',
+    'XIV',
+    'XV',
+    'XVI',
+    'XVII',
+    'XVIII',
+    'XIX',
+    'XX',
+    'XXI',
+    'XXII',
+    'XXIII',
+    'XXIV',
+    'XXV',
+    'XXVI',
+    'XXVII',
+    'XXVIII',
+    'XXIX',
+    'XXX',
+];
+
 /*
  * Localized texts. App-scoped. `isReady` flips when the external texts have
  * streamed in — t() is usable before that (it falls back), so views never
@@ -8,7 +41,7 @@ import { FurnitureTypeEnum } from '@nitrodevco/nitro-api';
  */
 export class I18nState {
     isReady = $state(false);
-    badgePointLimits: Record<string, number> = $state.raw({});
+    private badgePointLimits = $state.raw<ReadonlyMap<string, number>>();
 
     private texts: Record<string, string> = $state.raw({});
 
@@ -29,6 +62,43 @@ export class I18nState {
         return value.replace(/%([^%\s]+)%/g, (token, name: string) =>
             Object.hasOwn(replacements, name) ? replacements[name] : token,
         );
+    }
+
+    setBadgePointLimits(limits?: ReadonlyMap<string, number>): void {
+        this.badgePointLimits = limits;
+    }
+
+    badgeName(code: string, fallback = code): string {
+        return this.badgeText('name', code, fallback);
+    }
+
+    badgeDescription(code: string, fallbackLimit?: number): string {
+        return this.badgeText('desc', code, '', fallbackLimit);
+    }
+
+    private badgeText(
+        kind: 'name' | 'desc',
+        code: string,
+        fallback: string,
+        fallbackLimit?: number,
+    ): string {
+        const prefix = `badge_${kind}_`;
+        if (!code.startsWith('ACH_')) return this.t(prefix + code, fallback);
+
+        const tier = /^(ACH_.*?)(\d+)$/.exec(code);
+        const text =
+            this.t(prefix + code, '') ||
+            (tier ? this.t(prefix + tier[1], '') : '') ||
+            fallback;
+        const roman = tier ? ROMAN_BADGE_LEVELS[Number(tier[2]) - 1] : undefined;
+        if (kind === 'desc' && /%limit%|%%/.test(text)) {
+            const limit = this.badgePointLimits?.get(code) ?? fallbackLimit;
+            if (limit === undefined) return '';
+            return text.replace(/%limit%|%%|%roman%/g, token =>
+                token === '%roman%' ? (roman ?? token) : String(limit),
+            );
+        }
+        return roman ? text.replaceAll('%roman%', roman) : text;
     }
 
     merge(texts: Record<string, string>): void {

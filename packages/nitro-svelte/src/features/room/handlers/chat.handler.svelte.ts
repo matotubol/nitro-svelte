@@ -9,6 +9,7 @@ import type { ChatBody } from '@nitrodevco/nitro-packets';
 import {
     ChatMessage,
     GetGuestRoomResultMessage,
+    RemainingMutePeriodMessage,
     ShoutMessage,
     RespectNotificationMessage,
     WhisperMessage,
@@ -18,7 +19,7 @@ import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 import { listen } from '#base/runtime/net/listen.svelte';
 import { room } from '#base/features/room/room.state.svelte';
 import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
-import { user } from '#base/features/user/api';
+import { isPlayerBlocked, user } from '#base/features/user/api';
 
 import type { ChatKind, ChatLocation } from '../chat/chat.state.svelte';
 import { chat } from '../chat/chat.state.svelte';
@@ -44,7 +45,7 @@ const handleChat = (body: ChatBody, kind: ChatKind): void => {
 
     if (
         unit?.userType === RoomObjectUserType.User &&
-        user.ignoredUserIds.includes(unit.webId)
+        (user.ignoredUserIds.includes(unit.webId) || isPlayerBlocked(unit.webId))
     )
         return;
 
@@ -83,7 +84,6 @@ const handleChat = (body: ChatBody, kind: ChatKind): void => {
 export const chatHandler = (): void => {
     listen(GetGuestRoomResultMessage, data => {
         chat.setRoomSettings(data.roomInfo.roomId, data.chat);
-        // The live room metadata refresh uses enterRoom:false after entry.
         if (data.enterRoom || data.roomInfo.roomId === room.id)
             chat.enterHistoryRoom(data.roomInfo.roomId, data.roomInfo.name);
     });
@@ -93,7 +93,7 @@ export const chatHandler = (): void => {
             item =>
                 item.webId === data.userId && item.userType === RoomObjectUserType.User,
         );
-        if (!unit) return;
+        if (!unit || isPlayerBlocked(unit.webId)) return;
         chat.addEntry({
             objectId: unit.objectId,
             name: unit.name,
@@ -113,6 +113,33 @@ export const chatHandler = (): void => {
     });
 
     listen(ChatMessage, data => handleChat(data, 'talk'));
+
+    listen(RemainingMutePeriodMessage, ({ secondsRemaining }) => {
+        const objectId = roomUnits.ownObjectId;
+        if (objectId === undefined || secondsRemaining <= 0) return;
+        chat.addEntry({
+            objectId,
+            name: '',
+            figure: '',
+            gender: AvatarGenderType.Unisex,
+            userType: RoomObjectUserType.User,
+            text: i18n.t(
+                'widget.chatbubble.mutetime',
+                'You are muted! The mute will expire in %hours% hours, %minutes% minutes and %seconds% seconds.',
+                {
+                    hours: String(Math.floor(secondsRemaining / 3600)),
+                    minutes: String(Math.floor(secondsRemaining / 60) % 60),
+                    seconds: String(secondsRemaining % 60),
+                },
+            ),
+            styleId: GENERIC_CHAT_STYLE_ID,
+            kind: 'mute',
+            location: snapshotLocation(
+                room.stage?.objects.get(RoomObjectCategoryEnum.Unit, objectId)
+                    ?.location,
+            ),
+        });
+    });
 
     listen(ShoutMessage, data => handleChat(data, 'shout'));
 

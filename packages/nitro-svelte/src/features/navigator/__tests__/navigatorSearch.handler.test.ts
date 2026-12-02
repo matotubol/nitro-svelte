@@ -65,3 +65,32 @@ it('refreshes again after closing before a response and waits for reconnect read
     flushSync();
     expect(send).toHaveBeenCalledTimes(3);
 });
+
+it('waits for the mounted search listener before opening the hottest group rooms', () => {
+    const send = vi.spyOn(socket, 'send').mockImplementation(() => {});
+    socket.phase = 'ready';
+    navigator.openSearch('groups');
+    expect(send).not.toHaveBeenCalled();
+
+    close = openNavigator();
+    flushSync();
+    expect(send.mock.calls.map(([packet]) => packet.compose())).toEqual([
+        ['groups', ''],
+    ]);
+    navigator.openSearch('groups');
+    expect(send.mock.calls.map(([packet]) => packet.compose())).toEqual([
+        ['groups', ''],
+        ['groups', ''],
+    ]);
+
+    close();
+    close = undefined;
+    navigator.openSearch('groups');
+    connectionScope.reset();
+    close = openNavigator();
+    flushSync();
+    expect(send.mock.calls.at(-1)?.[0].compose()).toEqual([
+        NAVIGATOR_DEFAULT_SEARCH_CODE,
+        '',
+    ]);
+});

@@ -1,12 +1,23 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { GuildForumPermission, IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type UpdateForumSettingsComposerType = object;
+export type UpdateForumSettingsComposerType = {
+    groupId: number;
+    readPermission: GuildForumPermission;
+    postMessagePermission: GuildForumPermission;
+    postThreadPermission: GuildForumPermission;
+    moderatePermission: GuildForumPermission;
+};
 
 export class UpdateForumSettingsComposer implements IOutgoingPacket<UpdateForumSettingsComposerType> {
-    public constructor(private params: UpdateForumSettingsComposerType) { }
+    public constructor(private readonly params: UpdateForumSettingsComposerType) {}
 
-    public compose(): (number | string | boolean)[] {
+    public compose() {
         return [
+            this.params.groupId,
+            this.params.readPermission,
+            this.params.postMessagePermission,
+            this.params.postThreadPermission,
+            this.params.moderatePermission,
         ];
     }
 }

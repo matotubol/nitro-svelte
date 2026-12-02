@@ -304,7 +304,11 @@ export class GraphicAssetCollection implements IGraphicAssetCollection {
 
     private defineAssets(assets: IAsset[]): void {
         for (const asset of assets) {
-            const source = asset.source ?? asset.name;
+            // A converted atlas can contain its own pixels for an alias whose source
+            // lives in another library (the two skateboards share alternate facings).
+            const source = asset.source && this._textures.has(asset.source)
+                ? asset.source
+                : asset.name;
             const x = -(asset.x || 0);
             const y = -(asset.y || 0);
             const flipH = asset.flipH ?? false;

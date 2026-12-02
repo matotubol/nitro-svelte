@@ -1,5 +1,5 @@
 import '../../src/index.css';
-import { mount } from 'svelte';
+import { mountReview } from './mountReview.svelte';
 import {
     loadConfig,
     initEngine,
@@ -25,7 +25,7 @@ try {
         : location.pathname.includes('inventory-preview')
           ? import('./InventoryPreviewReview.svelte')
           : import('./ProductPreviewReview.svelte'));
-    mount(Review, { target });
+    mountReview(Review, { target });
 } catch (error) {
     target.textContent = String(error);
 }

@@ -76,6 +76,34 @@ describe('avatar editor actions', () => {
         editor.setEffects([...editor.effects, ...editor.effects]);
         expect(editor.effects).toHaveLength(1);
     });
+    it('extends an active board from a new snapshot and drops it at the final deadline', () => {
+        vi.useFakeTimers();
+        try {
+            const board = {
+                id: 72,
+                subType: 0,
+                duration: 5,
+                inactiveCount: 0,
+                secondsLeft: 5,
+                isPermanent: false,
+                receivedAt: Date.now(),
+            };
+            editor.setEffects([board]);
+            editor.setActiveEffect(72);
+            vi.advanceTimersByTime(3000);
+            expect(editor.remainingEffectSeconds(editor.effects[0])).toBe(2);
+            editor.setEffects([{ ...board, secondsLeft: 7, receivedAt: Date.now() }]);
+            vi.advanceTimersByTime(5000);
+            expect(editor.remainingEffectSeconds(editor.effects[0])).toBe(2);
+            vi.advanceTimersByTime(2000);
+            expect(editor.effects).toEqual([]);
+            expect(editor.activeEffect).toBe(-1);
+            expect(editor.selectedEffect).toBe(-1);
+        } finally {
+            editor.reset();
+            vi.useRealTimers();
+        }
+    });
     it('activates an unused effect before selecting it', () => {
         editor.addEffect(1, 100, false);
         editor.selectEffect(1);

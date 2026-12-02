@@ -1,12 +1,14 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type RejectMembershipRequestComposerType = object;
+export type RejectMembershipRequestComposerType = {
+    readonly guildId: number;
+    readonly playerId: number;
+};
 
 export class RejectMembershipRequestComposer implements IOutgoingPacket<RejectMembershipRequestComposerType> {
-    public constructor(private params: RejectMembershipRequestComposerType) { }
+    constructor(private readonly params: RejectMembershipRequestComposerType) {}
 
     public compose(): (number | string | boolean)[] {
-        return [
-        ];
+        return [this.params.guildId, this.params.playerId];
     }
 }

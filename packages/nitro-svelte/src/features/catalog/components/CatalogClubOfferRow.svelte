@@ -25,6 +25,7 @@
             <Border variant={2} tint="#969696" class="h-full" />
         </div>
         <img
+            data-offer-icon={offer.offerId}
             style={regionStyle(row, row.badge)}
             src="/assets/flash/catalog/vip_icon_medium.png"
             alt=""
@@ -51,7 +52,7 @@
                 duration,
             })}
             disabled={catalog.isBusy ||
-                catalog.isPurchasePending ||
+                catalog.purchasePendingWithoutDialog ||
                 user.info.accountSafetyLocked}
             onclick={() => catalog.openPurchase(offer)}
         >

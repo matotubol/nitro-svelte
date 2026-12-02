@@ -1,12 +1,13 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type ApproveAllMembershipRequestsComposerType = object;
+export type ApproveAllMembershipRequestsComposerType = {
+    readonly guildId: number;
+};
 
 export class ApproveAllMembershipRequestsComposer implements IOutgoingPacket<ApproveAllMembershipRequestsComposerType> {
-    public constructor(private params: ApproveAllMembershipRequestsComposerType) { }
+    constructor(private readonly params: ApproveAllMembershipRequestsComposerType) {}
 
     public compose(): (number | string | boolean)[] {
-        return [
-        ];
+        return [this.params.guildId];
     }
 }

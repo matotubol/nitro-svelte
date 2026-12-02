@@ -9,6 +9,17 @@ import type { SnapshotImage } from '@nitrodevco/nitro-renderer';
 /** Build the same whole-body pet portrait as the reception client's room widget. */
 export async function renderPetSnapshot(
     figure: string,
+    {
+        direction = 90,
+        scale = RoomGeometryScaleType.ZoomedIn,
+        posture = 'std',
+        headOnly = false,
+    }: {
+        direction?: number;
+        scale?: RoomGeometryScaleType;
+        posture?: string;
+        headOnly?: boolean;
+    } = {},
 ): Promise<SnapshotImage | undefined> {
     if (!figure) return undefined;
 
@@ -19,11 +30,13 @@ export async function renderPetSnapshot(
     return await GetNitroStage().snapshots.renderObjectImageUrl({
         type,
         category: RoomObjectCategoryEnum.Unit,
-        value: data.figureString,
-        direction: 90,
-        scale: RoomGeometryScaleType.ZoomedIn,
+        value: headOnly
+            ? data.figureString.replace(/^(\S+ \S+ \S+)/, '$1 head')
+            : data.figureString,
+        direction,
+        scale,
         state: 0,
-        posture: 'std',
+        posture,
     });
 }
 

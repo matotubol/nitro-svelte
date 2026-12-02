@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { observeCatalogContent } from './catalogHandlersHarness.svelte';
 
+import * as guildApi from '#base/features/groups/api';
 import { socket } from '#base/runtime/net/socket.svelte';
 import { windows } from '#base/runtime/windows/windows.state.svelte';
 import { user } from '#base/features/user/user.state.svelte';
@@ -17,7 +18,10 @@ import { connectionScope } from '#base/runtime/session/scopes';
 
 import { catalog } from '../catalog.state.svelte';
 import { purchaseScope, forgetPurchase, readPurchase } from '../catalogPendingPurchase';
-import { PurchaseFromCatalogV2Composer } from '@nitrodevco/nitro-packets';
+import {
+    PurchaseFromCatalogV2Composer,
+    PurchaseCatalogGiftV2Composer,
+} from '@nitrodevco/nitro-packets';
 import type { CatalogTree } from '../catalogNode';
 import { buildCatalogTree } from '../catalogNode';
 import type { CatalogOffer, CatalogPage, CatalogProduct } from '../catalogOffer';
@@ -120,6 +124,7 @@ const offer = (overrides: Partial<CatalogOffer> = {}): CatalogOffer => {
         activityPointType: 0,
         isRentOffer: false,
         clubLevel: 0,
+        giftable: false,
         bundlePurchaseAllowed: false,
         products,
         product: products[0],
@@ -380,10 +385,70 @@ describe('catalog purchase', () => {
         catalog.confirmPurchase();
         settle(requestId(), CatalogPurchaseErrorType.NotEnoughCredits);
         expect(catalog.isPurchasePending).toBe(false);
-        expect(catalog.alert).toEqual({
+        expect(catalog.dialogAlert).toEqual({
             kind: 'notEnough',
             currency: { kind: 'credits' },
         });
+    });
+
+    it('animates only the matching successful personal purchase from a live confirmation', () => {
+        const feedback = vi.fn();
+        const dispose = catalog.onPurchased(feedback);
+        try {
+            selectOffer(offer());
+            catalog.openPurchase();
+            catalog.confirmPurchase();
+            settle(requestId(), CatalogPurchaseErrorType.NotEnoughCredits);
+            expect(feedback).not.toHaveBeenCalled();
+            catalog.openPurchase();
+            const confirmation = catalog.confirmation;
+            catalog.confirmPurchase();
+            const request = requestId();
+            settle('wrong-id');
+            expect(feedback).not.toHaveBeenCalled();
+            settle(request);
+            settle(request);
+            expect(feedback).toHaveBeenCalledTimes(1);
+            expect(feedback).toHaveBeenCalledWith(confirmation);
+        } finally {
+            dispose();
+        }
+    });
+
+    it('dismisses the credit confirmation without discarding the gift draft', () => {
+        const selected = offer({ giftable: true });
+        selectOffer(selected);
+        catalog.openPurchase(selected, 'gift');
+        catalog.applyWrapping({
+            enabled: true,
+            price: 0,
+            wrappingSprites: [],
+            boxes: [],
+            ribbons: [],
+            defaultSprites: [193],
+        });
+        const draft = catalog.confirmation;
+        const card = {
+            recipient: 'Ada',
+            message: 'Hi',
+            wrapSpriteId: 193,
+            box: 0,
+            ribbon: 0,
+            showSender: true,
+        };
+        catalog.confirmPurchase(card);
+        settle(requestId(), CatalogPurchaseErrorType.NotEnoughCredits);
+        expect(catalog.dialogAlert).toEqual({
+            kind: 'notEnough',
+            currency: { kind: 'credits' },
+        });
+        catalog.dismissAlert();
+        expect(catalog.dialogAlert).toBeUndefined();
+        expect(catalog.confirmation).toBe(draft);
+        catalog.confirmPurchase(card);
+        settle(requestId(), CatalogPurchaseErrorType.ReceiverNotFound);
+        expect(catalog.alert?.kind).toBe('purchaseError');
+        expect(catalog.dialogAlert).toBeUndefined();
     });
 
     it('ignores a quantity on an offer the server does not let you bundle', () => {
@@ -392,6 +457,106 @@ describe('catalog purchase', () => {
         catalog.setQuantity(5);
 
         expect(catalog.quantity).toBe(1);
+    });
+
+    it.each([{ giftable: false }, { giftable: true, isRentOffer: true }])(
+        'refuses a gift preview for an ineligible offer (%o)',
+        overrides => {
+            const selected = offer(overrides);
+            selectOffer(selected);
+            catalog.openPurchase(selected, 'gift');
+            expect(catalog.confirmation).toBeUndefined();
+        },
+    );
+
+    it('replays a gift with all card terms and opens a wrapper through its own V2 command', () => {
+        const send = vi.spyOn(socket, 'send');
+        const selected = offer({ giftable: true });
+        selectOffer(selected);
+        catalog.openPurchase(selected, 'gift');
+        const card = {
+            recipient: 'Ada',
+            message: 'Hi',
+            wrapSpriteId: 3372,
+            box: 1,
+            ribbon: 2,
+            showSender: false,
+        };
+        catalog.confirmPurchase(card);
+        expect(catalog.isPurchasePending).toBe(false);
+        catalog.wrapping = {
+            enabled: true,
+            price: 0,
+            wrappingSprites: [3372],
+            boxes: [1],
+            ribbons: [2],
+            defaultSprites: [],
+        };
+        catalog.confirmPurchase(card);
+        const id = requestId();
+        expect(send.mock.calls.at(-1)?.[0]).toBeInstanceOf(
+            PurchaseCatalogGiftV2Composer,
+        );
+        const wire = [id, selected.offerId, '', 'Ada', 'Hi', 3372, 1, 2, false];
+        expect(send.mock.calls.at(-1)?.[0].compose()).toEqual(wire);
+        connectionScope.reset();
+        catalog.resumePurchase(buyer);
+        expect(send.mock.calls.at(-1)?.[0].compose()).toEqual(wire);
+        settle(id);
+    });
+    it('accepts a classic box from the default list and validates fixed decorations', () => {
+        const send = vi.spyOn(socket, 'send');
+        const selected = offer({ giftable: true });
+        selectOffer(selected);
+        catalog.openPurchase(selected, 'gift');
+        catalog.applyWrapping({
+            enabled: true,
+            price: 0,
+            wrappingSprites: [3372],
+            boxes: [0, 8],
+            ribbons: [0, 9, 10],
+            defaultSprites: [193],
+        });
+        const card = {
+            recipient: 'Ada',
+            message: 'Hi',
+            wrapSpriteId: 193,
+            box: 0,
+            ribbon: 0,
+            showSender: true,
+        };
+        catalog.confirmPurchase({ ...card, ribbon: 9 });
+        catalog.confirmPurchase({ ...card, wrapSpriteId: 3372, box: 8, ribbon: 9 });
+        expect(catalog.isPurchasePending).toBe(false);
+        catalog.confirmPurchase(card);
+        expect(send.mock.calls.at(-1)?.[0].compose()).toEqual([
+            requestId(),
+            selected.offerId,
+            '',
+            'Ada',
+            'Hi',
+            193,
+            0,
+            0,
+            true,
+        ]);
+        settle(requestId());
+    });
+    it('never sends a personal purchase from the single-gift preview', () => {
+        const selected = offer({ giftable: true, bundlePurchaseAllowed: true });
+        selectOffer(selected);
+        catalog.setQuantity(2);
+        catalog.openPurchase(selected, 'gift');
+        expect(catalog.confirmation).toBeUndefined();
+        catalog.setQuantity(1);
+        catalog.openPurchase(selected, 'gift');
+        expect(catalog.confirmation?.kind).toBe('gift');
+        catalog.confirmPurchase();
+        expect(readPurchase(buyerScope)).toBeUndefined();
+        expect(catalog.isPurchasePending).toBe(false);
+        catalog.closePurchase();
+        catalog.openPurchase();
+        expect(catalog.confirmation?.kind).toBe('purchase');
     });
 
     it('sends a wall variant along with the purchase and a floor one nothing', () => {
@@ -668,6 +833,69 @@ describe('catalog foundation navigation', () => {
         expect(catalog.activePage?.pageId).toBe(0);
     });
 
+    it.each(['guild_forum', 'guild_custom_furni'])(
+        'freezes the selected guild across checkout on %s',
+        layoutCode => {
+            vi.useFakeTimers();
+            const guild = {
+                groupId: 11,
+                groupName: 'Readers',
+                favourite: false,
+                ownerId: buyer,
+                badgeCode: 'b011',
+                primaryColor: '112233',
+                secondaryColor: '445566',
+                hasForum: false,
+            };
+            vi.spyOn(guildApi, 'ownGuilds').mockReturnValue([
+                guild,
+                { ...guild, groupId: 17, ownerId: buyer + 1, favourite: true },
+            ]);
+            vi.spyOn(socket, 'send').mockImplementation(() => undefined);
+            const base = product();
+            if (!base.furnitureData) throw new Error('test furniture missing');
+            const selected = offer({
+                giftable: true,
+                products: [
+                    {
+                        ...base,
+                        furnitureData: {
+                            ...base.furnitureData,
+                            specialType: FurnitureSpecialType.GuildFurni,
+                            className:
+                                layoutCode === 'guild_forum'
+                                    ? 'guild_forum'
+                                    : 'gld_gate',
+                        },
+                    },
+                ],
+            });
+            catalog.setTree(tree());
+            catalog.setPage({ ...page(3, [selected]), layoutCode }, 700);
+            expect(catalog.guildChoices.map(g => g.groupId)).toEqual(
+                layoutCode === 'guild_forum' ? [11] : [11, 17],
+            );
+            catalog.selectGuild(11);
+            catalog.openPurchase(selected, 'gift');
+            if (layoutCode === 'guild_forum')
+                expect(catalog.confirmation).toBeUndefined();
+            else {
+                expect(catalog.confirmation).toMatchObject({
+                    kind: 'gift',
+                    extraParam: '11',
+                });
+                catalog.closePurchase();
+            }
+            catalog.openPurchase();
+            catalog.selectGuild(17);
+            catalog.confirmPurchase();
+            expect(readPurchase(buyerScope)).toMatchObject({
+                extraParam: '11',
+                quantity: 1,
+            });
+            settle(requestId());
+        },
+    );
     it.each([
         'unregistered',
         'trophies',

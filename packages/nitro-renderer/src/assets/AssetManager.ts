@@ -42,6 +42,7 @@ const MANIFEST_URL_LIMIT = 4096;
 // permanent for the session
 const PINNED_COLLECTIONS = new Set([
     'avatar_additions',
+    'figures/hh_human_item', // Carry and use actions borrow this core atlas independently of the worn figure.
     'room',
     'tile_cursor',
     'selection_arrow',

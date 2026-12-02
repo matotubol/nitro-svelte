@@ -18,7 +18,8 @@
     import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
     import { onRoomEvent } from '#base/runtime/stage/stageEvents.svelte';
     import { windows } from '#base/runtime/windows/windows.state.svelte';
-    import { user } from '#base/features/user/api';
+    import { inspectRoomPlayer, isPlayerBlocked, user } from '#base/features/user/api';
+    import { untrack } from 'svelte';
     import { config } from '#base/runtime/config/config.state.svelte';
     import { infostand } from './infostand.state.svelte';
     import { registerRoomInfostandHandlers } from '../handlers/register.svelte';
@@ -100,14 +101,23 @@
     });
     const unitWebId = $derived(unit?.webId);
     const unitType = $derived(unit?.userType);
+    const blocked = $derived(
+        unit?.userType === RoomObjectUserType.User && isPlayerBlocked(unit.webId),
+    );
+    const groupId = $derived(unit?.groupId);
     $effect(() => {
-        if (!windows.isVisible(WINDOW_ID) || !unitWebId) return;
-        if (unitType === RoomObjectUserType.User) infostand.requestPlayer(unitWebId);
+        if (!blocked && windows.isVisible(WINDOW_ID) && groupId && groupId > 0)
+            infostand.requestGroupBadges(groupId);
+    });
+    $effect(() => {
+        if (blocked || !windows.isVisible(WINDOW_ID) || !unitWebId) return;
+        if (unitType === RoomObjectUserType.User)
+            return untrack(() => inspectRoomPlayer(unitWebId));
         else if (unitType === RoomObjectUserType.Pet) infostand.requestPet(unitWebId);
     });
 </script>
 
-{#if selected && windows.isVisible(WINDOW_ID) && (unit || furni)}
+{#if selected && windows.isVisible(WINDOW_ID) && !blocked && (unit || furni)}
     <section
         class="pointer-events-auto absolute right-1 bottom-[58px] max-h-[calc(100%-58px)] max-w-full overflow-auto"
         style:z-index={windows.zIndexOf(WINDOW_ID)}

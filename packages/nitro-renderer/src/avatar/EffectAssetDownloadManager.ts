@@ -8,12 +8,27 @@ type PendingEffectLibraryDownload = {
     resolve: () => void;
 };
 
+// Stock tagged animations reference shoe textures from the untagged library.
+// The tagged boys' ice library also supplies the glow shared by all four.
+const taggedSkatingArt = new Map<string, readonly string[]>([
+    ['TaggedIceSkatingboys', ['IceSkatingboys']],
+    ['TaggedIceSkatinggirls', ['IceSkatinggirls', 'TaggedIceSkatingboys']],
+    ['TaggedRollerSkatingboys', ['RollerSkatingboys', 'TaggedIceSkatingboys']],
+    ['TaggedRollerSkatinggirls', ['RollerSkatinggirls', 'TaggedIceSkatingboys']],
+]);
+
 export class EffectAssetDownloadManager {
-    private static MANDATORY_LIBRARIES: string[] = ['dance.1', 'dance.2', 'dance.3', 'dance.4'];
+    private static MANDATORY_LIBRARIES: string[] = [
+        'dance.1',
+        'dance.2',
+        'dance.3',
+        'dance.4',
+    ];
     private static MAX_CONCURRENT_DOWNLOADS: number = 4;
 
     private _structure: AvatarStructure;
-    private _missingMandatoryLibs: string[] = EffectAssetDownloadManager.MANDATORY_LIBRARIES.slice();
+    private _missingMandatoryLibs: string[] =
+        EffectAssetDownloadManager.MANDATORY_LIBRARIES.slice();
     private _effectMap: Map<string, EffectAssetDownloadLibrary[]> = new Map();
     private _pendingDownloads: [number, IAvatarEffectListener][] = [];
     private _effectListeners: Map<number, IAvatarEffectListener[]> = new Map();
@@ -21,13 +36,17 @@ export class EffectAssetDownloadManager {
     private _librariesByName: Map<string, EffectAssetDownloadLibrary> = new Map();
     private _pendingDownloadQueue: PendingEffectLibraryDownload[] = [];
     private _currentDownloads: Set<EffectAssetDownloadLibrary> = new Set();
-    private _downloadPromises: Map<EffectAssetDownloadLibrary, Promise<void>> = new Map();
+    private _downloadPromises: Map<EffectAssetDownloadLibrary, Promise<void>> =
+        new Map();
     private _isReady: boolean = false;
     private _readyPromise: Promise<void>;
     private _resolveReady!: () => void;
     private _onAssetLibraryLoaded: ((libraryName: string) => void) | undefined;
 
-    constructor(structure: AvatarStructure, onAssetLibraryLoaded?: (libraryName: string) => void) {
+    constructor(
+        structure: AvatarStructure,
+        onAssetLibraryLoaded?: (libraryName: string) => void,
+    ) {
         this._structure = structure;
         this._onAssetLibraryLoaded = onAssetLibraryLoaded;
         this._readyPromise = new Promise(resolve => {
@@ -44,10 +63,18 @@ export class EffectAssetDownloadManager {
             let downloadLibrary = this._librariesByName.get(library.lib);
 
             if (!downloadLibrary) {
-                downloadLibrary = new EffectAssetDownloadLibrary(library.lib, library.revision ?? 0, assetUrl, lib => this.onLibrarySettled(lib));
+                downloadLibrary = new EffectAssetDownloadLibrary(
+                    library.lib,
+                    library.revision ?? 0,
+                    assetUrl,
+                    lib => this.onLibrarySettled(lib),
+                );
                 this._librariesByName.set(library.lib, downloadLibrary);
 
-                if (downloadLibrary.isLoaded) this._onAssetLibraryLoaded?.(downloadLibrary.libraryName);
+                if (downloadLibrary.isLoaded) {
+                    this._onAssetLibraryLoaded?.(downloadLibrary.libraryName);
+                    this._structure.registerAnimations(downloadLibrary.animations);
+                }
             }
 
             let existing = this._effectMap.get(library.id);
@@ -60,6 +87,17 @@ export class EffectAssetDownloadManager {
 
             if (!existing.includes(downloadLibrary)) existing.push(downloadLibrary);
         }
+
+        for (const entry of data) {
+            if (!entry) continue;
+            const names = taggedSkatingArt.get(entry.lib);
+            const libraries = this._effectMap.get(entry.id);
+            if (!names || !libraries) continue;
+            for (const name of names) {
+                const source = this._librariesByName.get(name);
+                if (source && !libraries.includes(source)) libraries.push(source);
+            }
+        }
     }
 
     public processMissingLibraries(): void {
@@ -71,7 +109,8 @@ export class EffectAssetDownloadManager {
     }
 
     public processPendingDownloads(): void {
-        for (const [id, listener] of this._pendingDownloads) this.downloadAvatarEffect(id, listener);
+        for (const [id, listener] of this._pendingDownloads)
+            this.downloadAvatarEffect(id, listener);
 
         this._pendingDownloads = [];
     }
@@ -82,7 +121,12 @@ export class EffectAssetDownloadManager {
 
     public downloadAvatarEffect(id: number, listener: IAvatarEffectListener): void {
         if (!this._isReady) {
-            this._pendingDownloads.push([id, listener]);
+            if (
+                !this._pendingDownloads.some(
+                    ([effect, waiting]) => effect === id && waiting === listener,
+                )
+            )
+                this._pendingDownloads.push([id, listener]);
 
             return;
         }
@@ -103,8 +147,7 @@ export class EffectAssetDownloadManager {
             this._incompleteEffects.set(id, libraries);
 
             for (const library of libraries) this.downloadLibrary(library);
-        }
-        else listener.resetEffect(id);
+        } else listener.resetEffect(id);
     }
 
     public async downloadAvatarEffectAsync(id: number): Promise<void> {
@@ -118,7 +161,10 @@ export class EffectAssetDownloadManager {
 
         const failed = libraries.filter(library => !library.isLoaded);
 
-        if (failed.length) throw new Error(`Failed to load effect libraries: ${failed.map(library => library.libraryName).join(', ')}`);
+        if (failed.length)
+            throw new Error(
+                `Failed to load effect libraries: ${failed.map(library => library.libraryName).join(', ')}`,
+            );
     }
 
     public setReady(): void {
@@ -141,7 +187,8 @@ export class EffectAssetDownloadManager {
                 // the effect permanently unready and re-trigger a download every time.
                 if (!library || library.isLoaded || library.isFailed) continue;
 
-                if (pendingLibraries.indexOf(library) === -1) pendingLibraries.push(library);
+                if (pendingLibraries.indexOf(library) === -1)
+                    pendingLibraries.push(library);
             }
         }
 
@@ -152,12 +199,18 @@ export class EffectAssetDownloadManager {
         void this.getOrCreateQueuedDownload(library);
     }
 
-    private async downloadLibraryAsync(library: EffectAssetDownloadLibrary): Promise<void> {
+    private async downloadLibraryAsync(
+        library: EffectAssetDownloadLibrary,
+    ): Promise<void> {
         await this.getOrCreateQueuedDownload(library);
     }
 
     private processDownloadQueue(): void {
-        while (this._pendingDownloadQueue.length && this._currentDownloads.size < EffectAssetDownloadManager.MAX_CONCURRENT_DOWNLOADS) {
+        while (
+            this._pendingDownloadQueue.length &&
+            this._currentDownloads.size <
+                EffectAssetDownloadManager.MAX_CONCURRENT_DOWNLOADS
+        ) {
             const pending = this._pendingDownloadQueue.shift();
 
             if (!pending) continue;
@@ -166,17 +219,18 @@ export class EffectAssetDownloadManager {
 
             this._currentDownloads.add(library);
 
-            void library.downloadAssetAsync()
-                .finally(() => {
-                    this._currentDownloads.delete(library);
-                    this._downloadPromises.delete(library);
-                    resolve();
-                    this.processDownloadQueue();
-                });
+            void library.downloadAssetAsync().finally(() => {
+                this._currentDownloads.delete(library);
+                this._downloadPromises.delete(library);
+                resolve();
+                this.processDownloadQueue();
+            });
         }
     }
 
-    private getOrCreateQueuedDownload(library: EffectAssetDownloadLibrary): Promise<void> {
+    private getOrCreateQueuedDownload(
+        library: EffectAssetDownloadLibrary,
+    ): Promise<void> {
         if (!library || library.isLoaded) return Promise.resolve();
 
         const existing = this._downloadPromises.get(library);
@@ -210,7 +264,12 @@ export class EffectAssetDownloadManager {
             // Wake listeners once nothing is still in flight. A failed library is
             // settled, not pending, so the avatar renders without that effect
             // instead of holding its listener forever.
-            if (libraries.some(library => library && !library.isLoaded && !library.isFailed)) continue;
+            if (
+                libraries.some(
+                    library => library && !library.isLoaded && !library.isFailed,
+                )
+            )
+                continue;
 
             settledEffects.push(id);
 

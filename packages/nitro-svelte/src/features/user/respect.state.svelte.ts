@@ -1,4 +1,8 @@
-import { RespectAction, RespectStatus } from '@nitrodevco/nitro-api';
+import {
+    RespectAction,
+    RespectStatus,
+    type RespectRefillQuote,
+} from '@nitrodevco/nitro-api';
 import {
     RespectActionComposer,
     type RespectActionComposerType,
@@ -12,12 +16,12 @@ export class PlayerRespectState {
     day = $state(0);
     unlimited = $state(false);
     canRefill = $state(false);
-    price = $state(0);
     busy = $state(false);
-    confirmation = $state(false);
+    confirmation = $state.raw<RespectRefillQuote>();
     issue = $state<RespectStatus | 'timeout'>();
     private revision = -1;
     private pending?: RespectActionComposerType;
+    private quote?: RespectRefillQuote;
     private responseTimer = new TimerBag();
     private dayTimer = new TimerBag();
 
@@ -33,12 +37,29 @@ export class PlayerRespectState {
             data.day > this.day ||
             (data.day === this.day && data.revision >= this.revision)
         ) {
-            if (this.day !== data.day) this.confirmation = false;
+            const offered = this.confirmation;
+            if (this.day !== data.day || !data.canRefill || data.unlimited)
+                this.confirmation = undefined;
+            else if (
+                offered &&
+                (offered.dailyRespects !== data.dailyRespects ||
+                    offered.currencyType !== data.currencyType ||
+                    offered.activityPointType !== data.activityPointType ||
+                    offered.refillPrice !== data.refillPrice)
+            ) {
+                this.confirmation = undefined;
+                this.issue = RespectStatus.PriceChanged;
+            }
             this.day = data.day;
             this.revision = data.revision;
             this.unlimited = data.unlimited;
             this.canRefill = data.canRefill;
-            this.price = data.refillPrice;
+            this.quote = {
+                dailyRespects: data.dailyRespects,
+                currencyType: data.currencyType,
+                activityPointType: data.activityPointType,
+                refillPrice: data.refillPrice,
+            };
             this.setCounters(data.received, data.remaining);
             this.dayTimer.disposeAll();
             this.dayTimer.timeout(
@@ -58,7 +79,7 @@ export class PlayerRespectState {
     }
     private refreshDay(): void {
         this.canRefill = false;
-        this.confirmation = false;
+        this.confirmation = undefined;
         socket.send(
             new RespectActionComposer({
                 action: RespectAction.Read,
@@ -91,15 +112,19 @@ export class PlayerRespectState {
         return true;
     }
     offerRefill(): boolean {
-        if (!this.canRefill || this.pending || this.unlimited) return false;
-        this.confirmation = true;
+        if (!this.quote || !this.canRefill || this.pending || this.unlimited)
+            return false;
+        this.issue = undefined;
+        this.confirmation = this.quote;
         return true;
     }
     confirmRefill(): void {
-        if (!this.confirmation || !this.canRefill || this.pending) return;
-        this.confirmation = false;
+        const quote = this.confirmation;
+        if (!quote || !this.canRefill || this.pending) return;
+        this.confirmation = undefined;
         this.send({
             action: RespectAction.Refill,
+            quote,
             targetId: 0,
             day: this.day,
             requestId: createRequestId(),
@@ -120,7 +145,7 @@ export class PlayerRespectState {
         socket.send(new RespectActionComposer(command));
     }
     dismiss(): void {
-        this.confirmation = false;
+        this.confirmation = undefined;
         this.issue = undefined;
         if (!this.busy) this.pending = undefined;
     }
@@ -129,12 +154,12 @@ export class PlayerRespectState {
         this.responseTimer.disposeAll();
         this.day = 0;
         this.revision = -1;
-        this.price = 0;
+        this.quote = undefined;
         this.canRefill = false;
         this.unlimited = false;
         this.busy = false;
         this.pending = undefined;
-        this.confirmation = false;
+        this.confirmation = undefined;
         this.issue = undefined;
     }
 }

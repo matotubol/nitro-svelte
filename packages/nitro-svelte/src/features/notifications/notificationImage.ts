@@ -28,8 +28,12 @@ const bitmaps = new Set([
 ]);
 
 export function notificationImage(type: string, image?: string): string | undefined {
+    // This image-library default is bundled with the client. A nonempty packet
+    // or hotel override still takes precedence, as in HabboNotifications.
+    if (!image && type === 'furni_placement_error')
+        return '/assets/flash/notifications/furni_placement_error.png';
     let value =
-        image ??
+        image ||
         '${image.library.url}notifications/' + type.replaceAll('.', '_') + '.png';
     if (bitmaps.has(value)) return `/assets/flash/notifications/${value}.png`;
     for (let pass = 0; pass < 3 && value.includes('${'); pass++) {

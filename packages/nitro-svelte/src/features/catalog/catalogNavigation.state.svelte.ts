@@ -11,13 +11,28 @@ export type CatalogDestination =
 export class CatalogNavigationState {
     request: CatalogDestination | undefined = $state.raw(undefined);
 
+    private returnRecipient?: string;
+
+    openReturnGift(recipient: string): void {
+        this.open('gift_shop');
+        this.returnRecipient = recipient;
+    }
+
+    takeReturnRecipient(): string | undefined {
+        const recipient = this.returnRecipient;
+        this.returnRecipient = undefined;
+        return recipient;
+    }
+
     constructor() {
         connectionScope.onReset(() => {
             this.request = undefined;
+            this.returnRecipient = undefined;
         });
     }
 
     open(pageName?: string): void {
+        this.returnRecipient = undefined;
         this.request = pageName
             ? { kind: 'pageName', pageName }
             : { kind: 'frontPage' };
@@ -25,11 +40,13 @@ export class CatalogNavigationState {
     }
 
     openPage(pageId: number, offerId = -1): void {
+        this.returnRecipient = undefined;
         this.request = { kind: 'pageId', pageId, offerId };
         windows.show('catalog');
     }
 
     openOffer(offerId: number): void {
+        this.returnRecipient = undefined;
         this.request = { kind: 'offerId', offerId };
         windows.show('catalog');
     }

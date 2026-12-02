@@ -57,12 +57,42 @@ describe('AS3 avatar action permissions', () => {
     });
     it('separates own expressions from peer whisper', () => {
         expect(avatarMenuPermissions(own).whisper.visible).toBe(false);
-        const peer = avatarMenuPermissions({ ...own, self: false });
+        const peer = avatarMenuPermissions({
+            ...own,
+            self: false,
+            friendship: 'available',
+        });
         expect(
             Object.entries(peer)
                 .filter(([, row]) => row.visible)
                 .map(([id]) => id),
         ).toEqual(['whisper', 'friend', 'ignore']);
+    });
+    it('hides the friend row while unresolved and presents the blocked profile action', () => {
+        for (const friendship of [
+            'loading',
+            'sending',
+            'pending',
+            'incoming',
+            'friends',
+        ] as const)
+            expect(
+                avatarMenuPermissions({ ...own, self: false, friendship }).friend
+                    .visible,
+            ).toBe(false);
+        const blocked = avatarMenuPermissions({
+            ...own,
+            self: false,
+            friendship: 'available',
+            blocked: true,
+            canTrade: true,
+            respectLeft: 3,
+        });
+        expect(
+            Object.entries(blocked)
+                .filter(([, row]) => row.visible)
+                .map(([id]) => id),
+        ).toEqual(['open_profile']);
     });
     it('swaps Ignore for Unignore for an ignored peer', () => {
         const permissions = avatarMenuPermissions({

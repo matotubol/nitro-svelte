@@ -58,6 +58,7 @@ export class AvatarLogic extends MovingObjectLogic {
     private static CARRY_USE_PULSE: number = 1000;
 
     private _selected: boolean = false;
+    private _skateTurn: number = 0;
     private _reportedLocation: IVector3D = new Vector3d();
     private _effectChangeTimeStamp: number = 0;
     private _newEffect: number = 0;
@@ -106,6 +107,13 @@ export class AvatarLogic extends MovingObjectLogic {
 
         if (this._selected) this.reportLocationChange();
 
+        // The room sends the landing facing. Draw the four eighth-turns leading
+        // into it without rotating the room object or changing its travel vector.
+        const turn = (Math.round(4 * this.arcProgress) - 4) * 45;
+        if (turn !== this._skateTurn) {
+            this._skateTurn = turn;
+            this.object.model.setValue(RoomObjectVariableEnum.FigureSkateTurn, turn);
+        }
         this.updateModel(this.time, this.object.model);
     }
 

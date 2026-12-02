@@ -3,6 +3,7 @@ import {
     ClubGiftInfoEventMessage,
     ClubGiftSelectedEventMessage,
     IncomingHeader,
+    GiftWrappingConfigurationEventMessage,
     SelectClubGiftComposer,
 } from '@nitrodevco/nitro-packets';
 import { expect, it } from 'vitest';
@@ -68,4 +69,24 @@ it('rejects a shelf missing the eligibility record for its offer', () => {
             wrap(IncomingHeader.ClubGiftInfoMessage, w),
         ),
     ).toThrow('selection count');
+});
+it('decodes the four independent wrapping lists in server order', () => {
+    const w = new BinaryWriter();
+    w.writeByte(1).writeInt(0);
+    for (const n of [2, 3372, 3373, 1, 0, 2, 1, 2, 0]) w.writeInt(n);
+    const packet = wrap(1080, w);
+    expect(new GiftWrappingConfigurationEventMessage().parse(packet)).toEqual({
+        enabled: true,
+        price: 0,
+        wrappingSprites: [3372, 3373],
+        boxes: [0],
+        ribbons: [1, 2],
+        defaultSprites: [],
+    });
+    expect(packet.bytesAvailable).toBe(false);
+    const bad = new BinaryWriter();
+    bad.writeByte(1).writeInt(0).writeInt(-1);
+    expect(() =>
+        new GiftWrappingConfigurationEventMessage().parse(wrap(1080, bad)),
+    ).toThrow('choice count');
 });

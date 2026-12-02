@@ -1,7 +1,11 @@
-import { FurnitureTypeEnum } from '@nitrodevco/nitro-api';
+import { FurnitureSpecialType, FurnitureTypeEnum } from '@nitrodevco/nitro-api';
 import type { CatalogOffer } from '../catalogOffer';
 import { resolveCatalogLayout } from './catalogPageLayouts';
 import { isClubOffer } from './clubOffer';
+
+export function canWrapCatalogGift(offer: CatalogOffer, quantity: number): boolean {
+    return offer.giftable && !offer.isRentOffer && quantity === 1;
+}
 
 /** Keep checkout aligned with the grants Turbo can settle on each layout. */
 export function canPurchaseCatalogOffer(
@@ -9,6 +13,20 @@ export function canPurchaseCatalogOffer(
     offer: CatalogOffer,
 ): boolean {
     const policy = resolveCatalogLayout(layoutCode)?.policy;
+    if (policy === 'guild') {
+        const product = offer.product;
+        const terminal = product.furnitureData?.className === 'guild_forum';
+        return (
+            !offer.isSoldOut &&
+            offer.products.length === 1 &&
+            product.productType === FurnitureTypeEnum.Floor &&
+            Number(product.furnitureData?.specialType) ===
+                FurnitureSpecialType.GuildFurni &&
+            (layoutCode === 'guild_forum'
+                ? terminal && product.productCount === 1
+                : !terminal)
+        );
+    }
     if (policy === 'membership') return isClubOffer(offer);
     return (
         policy === 'offers' &&

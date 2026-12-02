@@ -2,6 +2,7 @@
     import { untrack } from 'svelte';
     import { innerWidth } from 'svelte/reactivity/window';
     import type { AchievementData } from '@nitrodevco/nitro-packets';
+    import { uiImageRendering } from '#base/lib/displayDensity';
     import { config } from '#base/runtime/config/config.state.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { socket } from '#base/runtime/net/socket.svelte';
@@ -72,15 +73,9 @@
         0;
     function badgeText(item: AchievementData, kind: 'name' | 'desc') {
         const { code, base } = badgePresentation(item);
-        const prefix = 'badge_' + kind + '_';
-        const limit = String(
-            item.finalLevel || item.level === 1 ? item.target : item.start,
-        );
-        return i18n.t(
-            prefix + code,
-            i18n.t(prefix + base, kind === 'name' ? base.replace(/^ACH_/, '') : ''),
-            { limit },
-        );
+        if (kind === 'name') return i18n.badgeName(code, base.replace(/^ACH_/, ''));
+        const limit = code === item.badgeCode ? item.target : item.start;
+        return i18n.badgeDescription(code, limit);
     }
     $effect(() => {
         void socket.epoch;
@@ -98,15 +93,16 @@
     },
     text: string,
     centered = false,
-    autoWidth = false,
+    acrossTile = false,
 )}
+    {@const field = acrossTile
+        ? { ...region, x: 0, width: tile.regions.hover_container.width }
+        : region}
     <div
         class="text-field"
         class:centered
-        style={regionStyle(layout, region)}
-        class:auto-width={autoWidth}
+        style={regionStyle(layout, field)}
         class:headline={region.font.size === 20}
-        style:--midpoint={region.x + region.width / 2 + 'px'}
         style:--label-size={region.font.size + 'px'}
         style:color={'#' + region.font.color.toString(16).padStart(6, '0')}
     >
@@ -363,7 +359,10 @@
                             class:locked={earnedLevels(selected) === 0}
                             style={regionStyle(layout, r.achievement_pic_bitmap)}
                         >
-                            <div class="zoom">
+                            <div
+                                class="zoom"
+                                style:--ui-image-rendering={uiImageRendering(2)}
+                            >
                                 <BadgeImage code={badgePresentation(selected).code} />
                             </div>
                         </div>
@@ -441,7 +440,7 @@
         border: 0;
         padding: 0;
         background-repeat: no-repeat;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
     .category {
         position: absolute;
@@ -482,11 +481,6 @@
     .text-field.centered {
         text-align: center;
     }
-    .text-field.auto-width {
-        left: calc(var(--midpoint) + 2px) !important;
-        transform: translateX(-50%);
-        width: max-content !important;
-    }
     .image-box {
         display: grid;
         place-items: center;
@@ -495,7 +489,7 @@
     .image-box img,
     .back img,
     .zoom {
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
     .parent-heading {
         background: #8899a2;

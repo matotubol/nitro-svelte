@@ -159,6 +159,7 @@ export type RoomStageDeps = {
     gpu: GpuService;
     driver: FrameDriver;
     badgeImageUrl?: string;
+    groupBadgeSource?: (code: string) => Promise<HTMLCanvasElement | undefined>;
     // registry callback: remove from the room map and detach from the stage root
     unregister: (room: RoomStage) => void;
 };
@@ -335,8 +336,15 @@ export class RoomStage {
             (node, scale) => this.planeExternals(node, scale),
         );
         this._dynamicTextures = new DynamicTextureRegistry(deps.gpu);
-        if (deps.badgeImageUrl)
-            registerRoomBadgeAssets(this.events, this._registry, deps.badgeImageUrl);
+        if (deps.badgeImageUrl || deps.groupBadgeSource)
+            registerRoomBadgeAssets(
+                this.events,
+                this._registry,
+                deps.badgeImageUrl,
+                undefined,
+                undefined,
+                deps.groupBadgeSource,
+            );
         this._geometry = new StageGeometry(
             () => this.sceneProjection(this._scale),
             () => this._scale,
@@ -1484,6 +1492,7 @@ export class RoomStage {
         headDirection: number = NaN,
         animationTime: number = NaN,
         easing: WiredEasing = WiredEasing.Linear,
+        arcHeight: number = 0,
     ): boolean {
         const object = this.getObject(objectId, RoomObjectCategoryEnum.Unit);
 
@@ -1510,6 +1519,7 @@ export class RoomStage {
                 animationTime,
                 false,
                 easing,
+                arcHeight,
             ),
         );
 
@@ -1625,6 +1635,9 @@ export class RoomStage {
         let message: ObjectStateUpdateMessage | undefined = undefined;
 
         switch (action) {
+            case RoomObjectVariableEnum.Blocked:
+                object.model.setValue(action, value === 1 ? 1 : 0);
+                return true;
             case RoomObjectVariableEnum.FigureTalk:
                 message = new ObjectAvatarChatUpdateMessage(value);
                 break;

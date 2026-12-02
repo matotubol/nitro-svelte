@@ -239,7 +239,7 @@
         color: #111;
     }
     .center-body img {
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
     .cover {
         height: 137px;

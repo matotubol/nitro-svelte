@@ -15,7 +15,7 @@
      * and the bubble reports its own size back through clientWidth/clientHeight, so the
      * placement math never has to guess how wide the text wrapped.
      */
-    type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
+    type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right' | 'cursor';
 
     type Props = {
         /** empty text renders no bubble at all, so a caller may pass an optional label */
@@ -24,6 +24,7 @@
         placement?: TooltipPlacement;
         content?: Snippet;
         hideDelay?: number;
+        showDelay?: number;
         offset?: number;
         keepInViewport?: boolean;
         chrome?: boolean;
@@ -35,6 +36,7 @@
         placement = 'top',
         content,
         hideDelay = 0,
+        showDelay = 0,
         offset = 6,
         keepInViewport = true,
         chrome = true,
@@ -54,6 +56,7 @@
 
     let anchor = $state<HTMLElement>();
     let anchorRect = $state<Rect | undefined>(undefined);
+    let pointer: Rect | undefined;
     let bubbleWidth = $state(0);
     let bubbleHeight = $state(0);
 
@@ -69,6 +72,26 @@
      */
     const place = (rect: Rect | undefined, width: number, height: number) => {
         if (!rect) return { left: 0, top: 0 };
+        if (placement === 'cursor') {
+            // The Flash tooltip window has bound_to_parent_rect set.
+            const desktop = anchor?.closest('#ui-container')?.getBoundingClientRect();
+            return {
+                left: Math.max(
+                    desktop?.left ?? 0,
+                    Math.min(
+                        rect.x + offset,
+                        (desktop?.right ?? window.innerWidth) - width,
+                    ),
+                ),
+                top: Math.max(
+                    desktop?.top ?? 0,
+                    Math.min(
+                        rect.y + offset,
+                        (desktop?.bottom ?? window.innerHeight) - height,
+                    ),
+                ),
+            };
+        }
         if (!keepInViewport)
             return {
                 left:
@@ -129,8 +152,23 @@
 
     const hide = () => {
         timers.disposeAll();
+        pointer = undefined;
         anchorRect = undefined;
     };
+    function movePointer(event: PointerEvent) {
+        if (placement !== 'cursor' || event.pointerType === 'touch' || !text) return;
+        pointer = { x: event.clientX, y: event.clientY, width: 0, height: 0 };
+        if (anchorRect) anchorRect = pointer;
+    }
+    function enter(event: PointerEvent) {
+        if (placement !== 'cursor') return show();
+        if (event.pointerType === 'touch' || !text) return;
+        timers.disposeAll();
+        movePointer(event);
+        timers.timeout(() => {
+            anchorRect = pointer;
+        }, showDelay);
+    }
     const hideLater = () => {
         timers.disposeAll();
         if (hideDelay > 0) timers.timeout(hide, hideDelay);
@@ -142,11 +180,13 @@
 <span
     bind:this={anchor}
     class="tooltip-anchor"
-    onpointerenter={show}
+    onpointerenter={enter}
+    onpointermove={placement === 'cursor' ? movePointer : undefined}
     onpointerleave={hideLater}
-    onpointerdown={hide}
-    onfocusin={show}
-    onfocusout={hide}
+    onpointercancel={hide}
+    onpointerdown={placement === 'cursor' ? undefined : hide}
+    onfocusin={placement === 'cursor' ? undefined : show}
+    onfocusout={placement === 'cursor' ? undefined : hide}
 >
     {@render children()}
 </span>

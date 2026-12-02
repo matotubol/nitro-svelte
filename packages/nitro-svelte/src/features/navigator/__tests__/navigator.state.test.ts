@@ -26,6 +26,7 @@ const room = (roomId: number): NavigatorRoom => ({
     ranking: 0,
     tags: [],
     officialPictureRef: '',
+    groupId: -1,
     groupName: '',
     groupBadgeCode: '',
     eventName: '',

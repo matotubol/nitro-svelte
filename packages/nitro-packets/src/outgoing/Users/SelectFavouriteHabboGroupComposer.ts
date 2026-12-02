@@ -1,12 +1,13 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type SelectFavouriteHabboGroupComposerType = object;
+export type SelectFavouriteHabboGroupComposerType = {
+    readonly guildId: number;
+};
 
 export class SelectFavouriteHabboGroupComposer implements IOutgoingPacket<SelectFavouriteHabboGroupComposerType> {
-    public constructor(private params: SelectFavouriteHabboGroupComposerType) { }
+    constructor(private readonly params: SelectFavouriteHabboGroupComposerType) {}
 
     public compose(): (number | string | boolean)[] {
-        return [
-        ];
+        return [this.params.guildId];
     }
 }

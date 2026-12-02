@@ -1,5 +1,6 @@
 import {
     RoomObjectCategoryEnum,
+    SecurityLevelEnum,
     RoomObjectVariableEnum,
     WiredSaveResult,
     WiredSubjectKind,
@@ -233,6 +234,25 @@ const messageOf = (result: WiredSaveResult): string => {
  * leaves from an action below.
  */
 export class WiredState {
+    private menuButtonEnabled = $state(false);
+    private canReadInRoom = $state(false);
+
+    get hasToolbarButton(): boolean {
+        return (
+            this.menuButtonEnabled &&
+            (room.isOwner ||
+                user.securityLevel >= SecurityLevelEnum.Employee ||
+                this.canReadInRoom)
+        );
+    }
+
+    setMenuButtonEnabled(enabled: boolean): void {
+        this.menuButtonEnabled = enabled;
+    }
+
+    setRoomReadPermission(allowed: boolean): void {
+        this.canReadInRoom = allowed;
+    }
     /** the vocabulary as the server published it, or undefined until it lands */
     vocabulary: WiredVocabulary | undefined = $state.raw(undefined);
     /** what to quote on the next request so the server can answer with nothing */
@@ -277,6 +297,7 @@ export class WiredState {
 
     constructor() {
         connectionScope.onReset(() => {
+            this.menuButtonEnabled = false;
             this.vocabulary = undefined;
             this.vocabularyHash = 0;
             this.vocabularyRefused = false;
@@ -1222,6 +1243,7 @@ export class WiredState {
     }
 
     private resetRoom(): void {
+        this.canReadInRoom = false;
         this.timers.disposeAll();
         this.programs = [];
         this.hasListed = false;

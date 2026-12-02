@@ -5,8 +5,13 @@ import type {
     IVector3D,
     RoomObjectCategoryEnum,
 } from '@nitrodevco/nitro-api';
-import { NitroLogger, RoomObjectVariableEnum } from '@nitrodevco/nitro-api';
+import {
+    NitroLogger,
+    RoomObjectSpriteTypeEnum,
+    RoomObjectVariableEnum,
+} from '@nitrodevco/nitro-api';
 
+import { GetAvatarHitmasks } from '../interaction/AvatarHitmask';
 import type { ObjectNode } from '../scene/ObjectNode';
 
 // the only model keys a host legitimately writes (select/place/validation policy)
@@ -117,6 +122,29 @@ export class RoomObjectHandle {
     // canvas-space anchor point of the object's tile position
     public screenLocation(): { x: number; y: number } {
         return this._deps.toCanvas(this._node.screenX, this._node.screenY);
+    }
+
+    /** Body only, excluding the pose canvas padding, shadow, signs and selection marker. */
+    public avatarScreenBounds(): ScreenBounds | undefined {
+        for (let slot = 0; slot < this._node.visibleCount; slot++) {
+            const sprite = this._node.hitRecord(slot);
+            if (
+                !sprite ||
+                (sprite.spriteType !== RoomObjectSpriteTypeEnum.Avatar &&
+                    sprite.spriteType !== RoomObjectSpriteTypeEnum.AvatarOwn)
+            )
+                continue;
+            const body = GetAvatarHitmasks().bounds(sprite.texture);
+            if (!body) return undefined;
+            const x = sprite.offsetX + (sprite.flipH ? -body.x - body.width : body.x);
+            const y = sprite.offsetY + (sprite.flipV ? -body.y - body.height : body.y);
+            const point = this._deps.toCanvas(
+                this._node.screenX + x,
+                this._node.screenY + y,
+            );
+            return { x: point.x, y: point.y, width: body.width, height: body.height };
+        }
+        return undefined;
     }
 
     // canvas-space AABB of the visualization's current sprites

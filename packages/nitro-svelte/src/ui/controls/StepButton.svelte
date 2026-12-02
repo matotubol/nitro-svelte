@@ -23,7 +23,7 @@
         border: 0;
         background-image: url('/assets/images/habbo-skin-ubuntu.png');
         background-position-x: -356px;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
     .step-button:hover {
         background-position-x: -382px;

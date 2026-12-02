@@ -2,8 +2,8 @@ import { RoomObjectCategoryEnum, SecurityLevelEnum } from '@nitrodevco/nitro-api
 import {
     ChangeMottoComposer,
     GetPetInfoComposer,
-    GetRelationshipStatusInfoComposer,
-    GetSelectedBadgesComposer,
+    GetHabboGroupBadgesComposer,
+    type HabboGroupBadgesMessageType,
 } from '@nitrodevco/nitro-packets';
 import type { PetInfoMessageType } from '@nitrodevco/nitro-packets';
 import { LruCache } from '#base/lib/LruCache';
@@ -15,6 +15,8 @@ import type { RoomFurniInfo } from './infostandFurnitureInfo';
 import { config } from '#base/runtime/config/config.state.svelte';
 import { socket } from '#base/runtime/net/socket.svelte';
 import { room } from '#base/features/room/room.state.svelte';
+import { roomGuildFurniture } from '../roomGuildFurniture.state.svelte';
+import { roomPresent } from '../roomPresent.state.svelte';
 import { roomBuild } from '#base/features/room/roomBuild.state.svelte';
 import { roomSelection } from '#base/features/room/roomSelection.state.svelte';
 import { user } from '#base/features/user/api';
@@ -22,25 +24,24 @@ import { roomScope } from '#base/runtime/session/scopes';
 import { readFurniInfo } from './infostandFurnitureInfo';
 import { infostandFurniturePermissions } from './infostandPermissions';
 
-export type InfostandRelationship = {
-    type: number;
-    count: number;
-    userId: number;
-    name: string;
-    figure: string;
-};
-export type InfostandBadge = {
-    slot: number;
-    code: string;
-    ownerCount: number;
-    rarity: number;
-};
 export class InfostandState {
-    badges: Readonly<Record<number, readonly InfostandBadge[]>> = $state.raw({});
-    relationships: Readonly<Record<number, readonly InfostandRelationship[]>> =
-        $state.raw({});
     petInfo = $state.raw<PetInfoMessageType>();
     private requestedPetId = 0;
+    private groupBadges: Readonly<Partial<Record<number, string>>> = $state.raw({});
+
+    requestGroupBadges(groupId: number) {
+        if (groupId > 0) socket.send(new GetHabboGroupBadgesComposer());
+    }
+
+    receiveGroupBadges(data: HabboGroupBadgesMessageType) {
+        this.groupBadges = Object.fromEntries(
+            data.guilds.map(row => [row.guildId, row.badgeCode]),
+        );
+    }
+
+    groupBadge(groupId: number) {
+        return this.groupBadges[groupId];
+    }
     private lastMottoAt = -Infinity;
     private readonly furniturePreviews = new InfostandFurniturePreview(
         renderFurnitureSnapshot,
@@ -52,17 +53,6 @@ export class InfostandState {
     constructor() {
         roomScope.onReset(() => this.reset());
     }
-    setBadges(userId: number, badges: readonly InfostandBadge[]): void {
-        this.badges = { ...this.badges, [userId]: badges };
-    }
-    setRelationships(userId: number, entries: readonly InfostandRelationship[]): void {
-        this.relationships = { ...this.relationships, [userId]: entries };
-    }
-    requestPlayer(userId: number): void {
-        socket.send(new GetSelectedBadgesComposer({ userId }));
-        if (config.values['relationship.status.enabled'] !== false)
-            socket.send(new GetRelationshipStatusInfoComposer({ userId }));
-    }
     requestPet(petId: number): void {
         if (petId <= 0) return;
         if (petId !== this.requestedPetId) this.petInfo = undefined;
@@ -72,16 +62,17 @@ export class InfostandState {
     receivePetInfo(data: PetInfoMessageType): void {
         if (data.petId > 0 && data.petId === this.requestedPetId) this.petInfo = data;
     }
-    changeMotto(userId: number, text: string): void {
+    changeMotto(userId: number, text: string): boolean {
         if (
             userId !== user.userId ||
-            config.values['infostand.motto.change.enabled'] === false
+            !config.getBoolean('infostand.motto.change.enabled')
         )
-            return;
+            return false;
         const now = Date.now();
-        if (now - this.lastMottoAt < 2000) return;
+        if (now - this.lastMottoAt <= 2000) return false;
         socket.send(new ChangeMottoComposer({ text }));
         this.lastMottoAt = now;
+        return true;
     }
     furnitureAction(action: 'move' | 'rotate' | 'pickup' | 'use'): void {
         const selected = roomSelection.selected;
@@ -108,7 +99,14 @@ export class InfostandState {
             roomBuild.rotate(selected.objectId, selected.category, true);
         else if (action === 'pickup')
             roomBuild.pickUp(selected.objectId, selected.category);
-        else room.useFurni(selected.objectId, selected.category, 0);
+        else if (
+            !(
+                info.category === RoomObjectCategoryEnum.Floor &&
+                roomGuildFurniture.inspect(info.objectId, true)
+            ) &&
+            !roomPresent.inspect(info)
+        )
+            room.useFurni(selected.objectId, selected.category, 0);
     }
     furnitureImage(info: RoomFurniInfo): Promise<SnapshotImage | undefined> {
         return this.furniturePreviews.get(info);
@@ -134,9 +132,8 @@ export class InfostandState {
     }
     reset(): void {
         this.furniturePreviews.clear();
+        this.groupBadges = {};
         this.petPreviews.clear();
-        this.badges = {};
-        this.relationships = {};
         this.petInfo = undefined;
         this.requestedPetId = 0;
         this.lastMottoAt = -Infinity;

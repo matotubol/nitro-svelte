@@ -40,11 +40,7 @@
 
 {#if image || icon}
     <span class="mx-auto block max-h-[200px] w-fit max-w-[180px] overflow-hidden">
-        <img
-            src={image ?? icon}
-            alt=""
-            class="block max-h-none max-w-none [image-rendering:pixelated]"
-        />
+        <img src={image ?? icon} alt="" class="pixel-art block max-h-none max-w-none" />
     </span>
 {/if}
 {#if item.stuffData.isUnique}

@@ -17,7 +17,7 @@
 
 <div class="relative h-full overflow-hidden text-[11px] text-black">
     {#if teaserUrl}<img
-            class="absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 [image-rendering:pixelated]"
+            class="pixel-art absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2"
             src={teaserUrl}
             alt=""
         />{/if}

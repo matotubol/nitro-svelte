@@ -3,7 +3,7 @@ import { roomLifecycleHandler } from './roomLifecycle.handler.svelte';
 import { roomEntryHandler } from './roomEntry.handler.svelte';
 import { roomRightsHandler } from './roomRights.handler.svelte';
 import { roomModerationHandler } from './roomModeration.handler.svelte';
-import { roomIgnoreHandler } from './roomIgnore.handler.svelte';
+import { roomRestrictionsHandler } from './roomRestrictions.handler.svelte';
 import { roomFurnitureHandler } from './roomFurniture.handler.svelte';
 import { roomStackHeightsHandler } from './roomStackHeights.handler.svelte';
 import { roomUsersHandler } from './roomUsers.handler.svelte';
@@ -23,7 +23,7 @@ export const registerRoomSessionHandlers = (): void => {
     roomEntryHandler();
     roomRightsHandler();
     roomModerationHandler();
-    roomIgnoreHandler();
+    roomRestrictionsHandler();
     roomFurnitureHandler();
     roomStackHeightsHandler();
     roomUsersHandler();

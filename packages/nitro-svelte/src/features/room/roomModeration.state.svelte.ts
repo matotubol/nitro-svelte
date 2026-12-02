@@ -16,7 +16,8 @@ const MAX_ROOMS = 64;
 /** Shared room permissions metadata, including navigator results before entry. */
 export class RoomModerationState {
     // Connection scoped: room entry resets roomScope after its metadata may arrive.
-    private metadata: Readonly<Record<number, RoomModerationFacts>> = $state.raw({});
+    private metadata: Readonly<Partial<Record<number, RoomModerationFacts>>> =
+        $state.raw({});
     private roomOrder: number[] = [];
 
     constructor() {
@@ -25,6 +26,10 @@ export class RoomModerationState {
 
     get current(): RoomModerationFacts | undefined {
         return room.id === undefined ? undefined : this.metadata[room.id];
+    }
+
+    isGroupRoom(roomId: number): boolean {
+        return (this.metadata[roomId]?.groupId ?? 0) > 0;
     }
 
     setRoomMetadata(roomId: number, facts: RoomModerationFacts): void {

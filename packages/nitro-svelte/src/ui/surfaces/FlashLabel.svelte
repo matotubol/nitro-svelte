@@ -1,21 +1,34 @@
 <script lang="ts">
-    import type { FlashTextRenderer } from '#base/lib/flashText/flashTextRenderer';
+    import { displayDensity } from '#base/lib/displayDensity';
+    import type {
+        FlashTextRenderer,
+        FlashLabelFormat,
+    } from '#base/lib/flashText/flashTextRenderer';
     import {
+        flashLabelFallbackFont,
         flashLabelStyles,
         type FlashLabelStyleName,
     } from '#base/theme/skins/flashLabelStyles';
+    import FlashTextCanvas from './FlashTextCanvas.svelte';
 
     interface Props {
         text: string;
         inline?: boolean;
+        /** Keep both two-pixel TextField gutters and its native line height when the field itself is positioned. */
+        autoSizeField?: boolean;
+        /** Paint from the XML TextField's top edge, preserving its captured glyph gutters. */
+        topAligned?: boolean;
         textStyle: FlashLabelStyleName;
+        format?: Partial<FlashLabelFormat>;
+        fontFace?: string;
         onloadfont: (face: string) => Promise<FlashTextRenderer | null>;
         size?: number;
         color?: number;
         center?: boolean;
         truncate?: boolean;
         /** Line height in pixels for multiline Flash labels. */
-        wrap?: number;
+        wrap?: number | 'font';
+        leading?: number;
         maxLines?: number;
         shadow?: boolean;
         class?: string;
@@ -24,21 +37,39 @@
     const {
         text,
         textStyle,
+        format,
+        fontFace,
         inline = false,
+        autoSizeField = false,
+        topAligned = false,
         onloadfont,
         size,
         color,
         center = false,
         truncate = false,
-        wrap,
+        wrap: requestedWrap,
+        leading = 0,
         maxLines,
         shadow = false,
         class: className,
     }: Props = $props();
     const style = $derived(flashLabelStyles[textStyle]);
-    const face = $derived(style.face);
+    const face = $derived(fontFace ?? style.face);
+    const resolvedFormat: FlashLabelFormat = $derived({
+        ...style,
+        ...format,
+        fontSize: size ?? format?.fontSize ?? style.fontSize,
+        color: color ?? format?.color ?? ('color' in style ? style.color : 0),
+    });
     let loaded = $state.raw<{ face: string; render: FlashTextRenderer }>();
-    let canvas = $state<HTMLCanvasElement>();
+    const wrap = $derived(
+        requestedWrap === 'font'
+            ? (loaded?.render.lineHeight(size ?? style.fontSize) ??
+                  size ??
+                  style.fontSize) + leading
+            : requestedWrap,
+    );
+    let canvas = $state.raw<ReturnType<typeof FlashTextCanvas>>();
     let clientWidth = $state(0);
     let clientHeight = $state(0);
     let bitmap = $state.raw<{
@@ -74,29 +105,19 @@
         if (!canvas || loaded?.face !== face) return;
 
         try {
+            const rasterScale = displayDensity();
             const rendered = loaded.render(
                 text,
-                {
-                    ...style,
-                    fontSize: size ?? style.fontSize,
-                    color: color ?? ('color' in style ? style.color : undefined),
-                },
+                resolvedFormat,
                 wrap !== undefined || truncate
                     ? { width: clientWidth, lineHeight: wrap, maxLines, center }
                     : undefined,
+                rasterScale,
             );
-            if (!rendered) return;
+            if (!rendered || !canvas.paint(rendered, rasterScale)) return;
 
-            const context = canvas.getContext('2d');
-            if (!context) return;
-
-            const { width, height, pixels, lines } = rendered;
-            canvas.width = width;
-            canvas.height = height;
-            const image = context.createImageData(width, height);
-            image.data.set(pixels);
-            context.putImageData(image, 0, 0);
-            bitmap = { width, height, lines, textWidth: rendered.textWidth };
+            const { width, height, lines, textWidth } = rendered;
+            bitmap = { width, height, lines, textWidth };
         } catch {
             // Keep the DOM label if a capture fails to render.
         }
@@ -106,7 +127,21 @@
 <span
     class={['flash-label', className]}
     class:inline
-    style:width={inline && bitmap ? bitmap.textWidth + 'px' : undefined}
+    style:font-size={format ? (size ?? style.fontSize) + 'px' : undefined}
+    style:letter-spacing={format?.letterSpacing === undefined
+        ? undefined
+        : format.letterSpacing + 'px'}
+    style:font-weight={format ? (face.includes('bold') ? 'bold' : 'normal') : undefined}
+    style:font-style={format ? (format.italic ? 'italic' : 'normal') : undefined}
+    style:font-family={format
+        ? face.startsWith('volter')
+            ? 'Goldfish, monospace'
+            : 'Ubuntu, sans-serif'
+        : undefined}
+    style:width={inline && bitmap
+        ? (autoSizeField ? Math.floor(bitmap.textWidth + 4) : bitmap.textWidth) + 'px'
+        : undefined}
+    style:height={inline && autoSizeField && bitmap ? bitmap.height + 'px' : undefined}
     bind:clientWidth
     bind:clientHeight
     style:min-width={!inline && wrap === undefined && !truncate && bitmap
@@ -120,21 +155,25 @@
 >
     <span
         class="label-text"
+        style:--fallback-font={flashLabelFallbackFont(face, resolvedFormat)}
+        style:--fallback-tracking={resolvedFormat.letterSpacing === undefined
+            ? undefined
+            : `${resolvedFormat.letterSpacing}px`}
+        style:color={'#' + (resolvedFormat.color ?? 0).toString(16).padStart(6, '0')}
+        style:text-decoration={resolvedFormat.underline ? 'underline' : undefined}
+        style:text-align={center ? 'center' : undefined}
         class:painted={showBitmap}
         class:truncate
         class:wrapped={wrap !== undefined}
         class:clamped={wrap !== undefined && maxLines !== undefined}>{text}</span
     >
-    <canvas
+    <FlashTextCanvas
         bind:this={canvas}
-        aria-hidden="true"
         hidden={!showBitmap}
-        class:shadow
-        style:left={bitmap && center
-            ? `${Math.floor((clientWidth - bitmap.width) / 2)}px`
-            : '0'}
-        style:top={bitmap ? `${Math.floor((clientHeight - bitmap.height) / 2)}px` : '0'}
-    ></canvas>
+        {shadow}
+        left={bitmap && center ? Math.floor((clientWidth - bitmap.width) / 2) : 0}
+        top={bitmap && !topAligned ? Math.floor((clientHeight - bitmap.height) / 2) : 0}
+    />
 </span>
 
 <style>
@@ -157,6 +196,18 @@
 
     .label-text {
         display: block;
+        font: var(--fallback-font);
+        font-synthesis: none;
+        line-height: inherit;
+        letter-spacing: var(--fallback-tracking, inherit);
+    }
+
+    @media (forced-colors: none) {
+        /* When the bitmap is visible, the transparent node only measures the host. */
+        .label-text.painted {
+            font: inherit;
+            letter-spacing: inherit;
+        }
     }
 
     .label-text.truncate {
@@ -183,17 +234,6 @@
         opacity: 0;
     }
 
-    canvas {
-        position: absolute;
-        max-width: none;
-        pointer-events: none;
-        image-rendering: pixelated;
-    }
-
-    canvas.shadow {
-        filter: drop-shadow(1px 1px 0 #0008);
-    }
-
     @media (forced-colors: active) {
         .flash-label {
             height: auto;
@@ -201,10 +241,6 @@
 
         .label-text.painted {
             opacity: 1;
-        }
-
-        canvas {
-            display: none;
         }
     }
 </style>

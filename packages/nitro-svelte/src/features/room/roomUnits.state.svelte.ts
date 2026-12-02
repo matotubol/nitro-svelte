@@ -12,7 +12,10 @@ export type RoomUnit = {
     readonly figure: string;
     readonly gender: AvatarGenderType;
     readonly userType: RoomObjectUserType;
-    readonly activityPoints?: number;
+    readonly achievementScore?: number;
+    readonly groupId?: number;
+    readonly groupName?: string;
+    readonly groupStatus?: number;
     readonly ownerName?: string;
     readonly carryItem?: number;
     /** Server-requested effect; rendering may apply it after a visual delay. */
@@ -83,7 +86,7 @@ export class RoomUnitsState {
                 ...previous,
                 figure,
                 motto,
-                activityPoints: achievementScore,
+                achievementScore,
                 gender: gender ? (gender as AvatarGenderType) : previous.gender,
             },
         };

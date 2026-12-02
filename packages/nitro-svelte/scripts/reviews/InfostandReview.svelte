@@ -9,7 +9,7 @@
     import InfostandFurniture from '../../src/features/room/infostand/components/InfostandFurniture.svelte';
     import InfostandPet from '../../src/features/room/infostand/components/InfostandPet.svelte';
     import InfostandPlayer from '../../src/features/room/infostand/components/InfostandPlayer.svelte';
-    import { infostand } from '../../src/features/room/infostand/infostand.state.svelte';
+    import { updatePlayerDetails } from '../../src/features/user/profile/playerDetails.state.svelte';
     import { infostandFurniturePermissions } from '../../src/features/room/infostand/infostandPermissions';
     import { catalogNavigation } from '../../src/features/catalog/api';
     import { furniData } from '../../src/runtime/assets/furniData.state.svelte';
@@ -44,7 +44,7 @@
         figure: 'hd-180-1.hr-100-40.ch-210-66.lg-270-82.sh-290-80',
         gender: AvatarGenderType.Male,
         userType: RoomObjectUserType.User,
-        activityPoints: 1250,
+        achievementScore: 1250,
         carryItem: 1,
     };
     const pet = {
@@ -101,11 +101,13 @@
         remainingGrowingSeconds: 120,
     };
     config.set({ ...config.values, 'activity.point.display.enabled': true });
-    infostand.setBadges(99, [{ slot: 1, code: 'ADM', ownerCount: 12, rarity: 0 }]);
-    infostand.setRelationships(99, [
-        { type: 1, count: 3, userId: 2, name: 'Bob', figure: '' },
-        { type: 2, count: 1, userId: 3, name: 'Cara', figure: '' },
-    ]);
+    updatePlayerDetails(99, {
+        badges: [{ slot: 1, code: 'ADM', ownerCount: 12, rarity: 0 }],
+        relationships: [
+            { type: 1, count: 3, userId: 2, name: 'Bob', figure: '' },
+            { type: 2, count: 1, userId: 3, name: 'Cara', figure: '' },
+        ],
+    });
     let mode = $state('furniture');
     let owner = $state(true);
     let open = $state(true);

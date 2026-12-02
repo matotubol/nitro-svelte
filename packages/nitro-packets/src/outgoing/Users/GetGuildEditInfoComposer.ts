@@ -1,12 +1,13 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type GetGuildEditInfoComposerType = object;
+export type GetGuildEditInfoComposerType = {
+    readonly guildId: number;
+};
 
 export class GetGuildEditInfoComposer implements IOutgoingPacket<GetGuildEditInfoComposerType> {
-    public constructor(private params: GetGuildEditInfoComposerType) { }
+    constructor(private readonly params: GetGuildEditInfoComposerType) {}
 
     public compose(): (number | string | boolean)[] {
-        return [
-        ];
+        return [this.params.guildId];
     }
 }

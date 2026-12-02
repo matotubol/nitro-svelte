@@ -36,6 +36,16 @@ const INITIAL_INFO: IUserInfo = {
  * refresh(), never compose packets themselves.
  */
 export class UserState {
+    private allowedPerks: readonly string[] = $state.raw([]);
+
+    hasPerk(code: string): boolean {
+        return this.allowedPerks.includes(code);
+    }
+
+    setAllowedPerks(codes: string[]): void {
+        this.allowedPerks = codes;
+    }
+
     ignoredUserIds: readonly number[] = $state.raw([]);
 
     setIgnoredUsers(ids: readonly number[]): void {
@@ -88,6 +98,7 @@ export class UserState {
     }
 
     reset(): void {
+        this.allowedPerks = [];
         this.respect.reset();
         this.ignoredUserIds = [];
         this.info = INITIAL_INFO;

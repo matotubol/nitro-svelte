@@ -1,12 +1,13 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type DiceOffComposerType = object;
+export type DiceOffComposerType = {
+    objectId: number;
+};
 
 export class DiceOffComposer implements IOutgoingPacket<DiceOffComposerType> {
-    public constructor(private params: DiceOffComposerType) { }
+    public constructor(private params: DiceOffComposerType) {}
 
-    public compose(): (number | string | boolean)[] {
-        return [
-        ];
+    public compose(): number[] {
+        return [this.params.objectId];
     }
 }

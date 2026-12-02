@@ -262,7 +262,7 @@ export class AvatarStructure implements IAvatarStructure {
     // collect the figure's part containers per part type, then emit them in the
     // geometry's nearest-first part order, appending action-mounted items (carry,
     // effect adds) that have no figure backing.
-    public getParts(setType: AvatarBodyPartType, container: IAvatarFigureContainer, activeAction: IActiveActionData, geometryType: AvatarGeometryType, direction: number, removes: string[], avatar: IAvatarImage, layerItems: Map<AvatarFigurePartType, number> = new Map()): AvatarImagePartContainer[] {
+    public getParts(setType: AvatarBodyPartType, container: IAvatarFigureContainer, activeAction: IActiveActionData, geometryType: AvatarGeometryType, direction: number, removes: string[], avatar: IAvatarImage, layerItems: Map<AvatarFigurePartType, number | string> = new Map()): AvatarImagePartContainer[] {
         if (!activeAction?.definition || !this._geometry) return [];
 
         // aliases the parsed ActivePartSet shared across avatars — copy-on-write below

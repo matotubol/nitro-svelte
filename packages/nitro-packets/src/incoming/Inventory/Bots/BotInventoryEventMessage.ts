@@ -1,18 +1,12 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import { readPacketList } from '../../../codec/readPacketList';
+import { readBot } from './readBot';
 
-export type BotInventoryEventMessageType = {
-  // no fields
-
-};
-
-export class BotInventoryEventMessage implements IIncomingPacket<BotInventoryEventMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): BotInventoryEventMessageType
-  {
-
-    const packet: BotInventoryEventMessageType = {
-    };
-
-    return packet;
-  }
+export interface BotInventoryEventMessageType {
+    bots: ReturnType<typeof readBot>[];
+}
+export class BotInventoryEventMessage implements IIncomingPacket<BotInventoryEventMessageType> {
+    parse(wrapper: IMessageDataWrapper): BotInventoryEventMessageType {
+        return { bots: readPacketList(wrapper, readBot) };
+    }
 }

@@ -6,26 +6,16 @@ import type {
     IRoomSpriteMouseEvent,
 } from '@nitrodevco/nitro-api';
 import {
-    MapDataType,
     RoomObjectFurnitureActionEvent,
     RoomObjectVariableEnum,
     RoomObjectWidgetRequestEvent,
 } from '@nitrodevco/nitro-api';
 
 import { MouseEventType } from '../../../../stage/interaction/MouseEventType';
-import {
-    ObjectDataUpdateMessage,
-    ObjectModelDataUpdateMessage,
-} from '../../../messages';
+import { ObjectModelDataUpdateMessage } from '../../../messages';
 import { FurnitureLogic } from './FurnitureLogic';
 
 export class FurniturePresentLogic extends FurnitureLogic {
-    private static MESSAGE: string = 'MESSAGE';
-    private static PRODUCT_CODE: string = 'PRODUCT_CODE';
-    private static EXTRA_PARAM: string = 'EXTRA_PARAM';
-    private static PURCHASER_NAME: string = 'PURCHASER_NAME';
-    private static PURCHASER_FIGURE: string = 'PURCHASER_FIGURE';
-
     public override getEventTypes(): string[] {
         return this.mergeTypes(super.getEventTypes(), [
             RoomObjectWidgetRequestEvent.PRESENT,
@@ -44,44 +34,6 @@ export class FurniturePresentLogic extends FurnitureLogic {
 
     public override processUpdateMessage(message: IRoomObjectUpdateMessage): void {
         super.processUpdateMessage(message);
-
-        if (message instanceof ObjectDataUpdateMessage) {
-            message.data?.writeRoomObjectModel(this.object.model);
-
-            const stuffData = new MapDataType();
-
-            stuffData.initializeFromRoomObjectModel(this.object.model);
-
-            const presentMessage = stuffData.getValue(FurniturePresentLogic.MESSAGE);
-            const data = this.object.model.getValue<string>(
-                RoomObjectVariableEnum.FurnitureData,
-            );
-
-            if (!presentMessage && typeof data === 'string') {
-                this.object.model.setValue(
-                    RoomObjectVariableEnum.FurnitureData,
-                    data.substr(1),
-                );
-            } else {
-                this.object.model.setValue(
-                    RoomObjectVariableEnum.FurnitureData,
-                    stuffData.getValue(FurniturePresentLogic.MESSAGE),
-                );
-            }
-
-            this.object.model.setValue(
-                RoomObjectVariableEnum.FurnitureTypeId,
-                stuffData.getValue(FurniturePresentLogic.PRODUCT_CODE),
-            );
-            this.object.model.setValue(
-                RoomObjectVariableEnum.FurniturePurchaserName,
-                stuffData.getValue(FurniturePresentLogic.PURCHASER_NAME),
-            );
-            this.object.model.setValue(
-                RoomObjectVariableEnum.FurniturePurchaserFigure,
-                stuffData.getValue(FurniturePresentLogic.PURCHASER_FIGURE),
-            );
-        }
 
         if (message instanceof ObjectModelDataUpdateMessage) {
             if (

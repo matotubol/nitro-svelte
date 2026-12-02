@@ -1,12 +1,14 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type RemoveAdminRightsFromMemberComposerType = object;
+export type RemoveAdminRightsFromMemberComposerType = {
+    readonly guildId: number;
+    readonly playerId: number;
+};
 
 export class RemoveAdminRightsFromMemberComposer implements IOutgoingPacket<RemoveAdminRightsFromMemberComposerType> {
-    public constructor(private params: RemoveAdminRightsFromMemberComposerType) { }
+    constructor(private readonly params: RemoveAdminRightsFromMemberComposerType) {}
 
     public compose(): (number | string | boolean)[] {
-        return [
-        ];
+        return [this.params.guildId, this.params.playerId];
     }
 }

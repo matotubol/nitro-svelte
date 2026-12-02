@@ -1,55 +1,61 @@
 <script lang="ts">
-    import CatalogText from './CatalogText.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
-
+    import Border from '#base/ui/surfaces/Border.svelte';
     import { CATALOG_MAX_PURCHASE_QUANTITY, catalog } from '../catalog.state.svelte';
+    import CatalogText from './CatalogText.svelte';
 
-    /*
-     * `catalog.bundlewidget.spinner` — how many of a bundle to buy. The box is a control:
-     * it holds whatever has been typed (including nothing, mid-edit) and only hands a
-     * clamped number to the state on commit, so a half-typed "1" never becomes a price.
-     */
-    // writable derived: typing overrides it, and selecting another offer — which resets
-    // the quantity — pulls the box back to whatever the state now holds
+    const { compact = false }: { compact?: boolean } = $props();
     let text = $derived(String(catalog.quantity));
+    const label = $derived(i18n.t('catalog.bundlewidget.quantity'));
 
-    const commit = () => {
-        const parsed = Number.parseInt(text, 10);
-
-        catalog.setQuantity(Number.isFinite(parsed) ? parsed : 1);
-
-        // a clamped entry ("999" -> 100) leaves the quantity unmoved, so the box that
-        // still shows the rejected number has to be put back by hand
+    function commit() {
+        catalog.setQuantity(/^\d+$/.test(text) ? Number(text) : 1);
         text = String(catalog.quantity);
-    };
-
-    /* Enter commits by leaving the field, so there is one commit path, not two. */
-    const keydown = (event: KeyboardEvent & { currentTarget: HTMLInputElement }) => {
-        if (event.key !== 'Enter') return;
-
-        event.currentTarget.blur();
-    };
+    }
 </script>
 
-<label class="flex shrink-0 items-center gap-1">
-    <span class="text-[11px] text-[#333]"
-        ><CatalogText
-            text={i18n.t('catalog.bundlewidget.quantity', 'Quantity')}
-            textStyle="u_bold"
-            size={10}
-        /></span
-    >
-    <input
-        class="h-5 w-11 rounded border border-[#919191] bg-white px-1 text-center text-[11px] text-black focus-visible:outline-2 focus-visible:outline-[#63c5e9]"
-        type="text"
-        inputmode="numeric"
-        maxlength={String(CATALOG_MAX_PURCHASE_QUANTITY).length}
-        aria-label={i18n.t(
-            'catalog.bundlewidget.spinner.select.amount',
-            'Select amount',
-        )}
-        bind:value={text}
-        onblur={commit}
-        onkeydown={keydown}
-    />
-</label>
+<div class="flex h-[25px] shrink-0 items-center gap-1">
+    {#if !compact}<CatalogText text={label} color="#666666" />{/if}
+    <Border variant={0} class="grid h-[25px] w-[30px] place-items-center">
+        <input
+            class="h-[19px] w-6 border-0 bg-transparent p-0 text-center text-xs text-black focus-visible:outline-[#418db0]"
+            type="text"
+            inputmode="numeric"
+            maxlength={String(CATALOG_MAX_PURCHASE_QUANTITY).length}
+            aria-label={label}
+            bind:value={text}
+            onblur={commit}
+            onkeydown={event => {
+                if (event.key === 'Enter') event.currentTarget.blur();
+            }}
+        />
+    </Border>
+    <div class="grid h-6 w-[14px] grid-rows-2">
+        {#each [1, -1] as step (step)}
+            <button
+                type="button"
+                class="grid cursor-pointer place-items-center disabled:cursor-default disabled:opacity-35"
+                aria-label={step > 0 ? i18n.t('generic.more') : i18n.t('generic.less')}
+                disabled={step > 0
+                    ? catalog.quantity >= CATALOG_MAX_PURCHASE_QUANTITY
+                    : catalog.quantity <= 1}
+                onclick={() => catalog.setQuantity(catalog.quantity + step)}
+            >
+                <span
+                    class="habbo-icon brightness-0 {step > 0
+                        ? 'icon-tri-arrow-up'
+                        : 'icon-tri-arrow-down'}"
+                    aria-hidden="true"
+                ></span>
+            </button>
+        {/each}
+    </div>
+    {#if catalog.quantity > 1 && !compact}
+        <img
+            src="/assets/flash/catalog/catalogue_bundle_star.png"
+            width="25"
+            height="25"
+            alt=""
+        />
+    {/if}
+</div>

@@ -51,6 +51,8 @@ export const item = (
     isTradeable: true,
     isRecyclable: true,
     isRented: false,
+    hasRentPeriodStarted: false,
+    secondsToExpiration: -1,
     flatId: -1,
     ...overrides,
 });

@@ -2,6 +2,9 @@ import { room } from '#base/features/room/api';
 import { onRoomEvent } from '#base/runtime/stage/stageEvents.svelte';
 
 import { inventory } from '../inventory.state.svelte';
+import { inventoryUnits } from '../inventoryUnits.state.svelte';
+import { RoomObjectCategoryEnum } from '@nitrodevco/nitro-api';
+import { windows } from '#base/runtime/windows/windows.state.svelte';
 
 /*
  * The repeated placement run's other half. `object-placed` is the build policy's own
@@ -17,6 +20,14 @@ export const inventoryPlacementHandler = (): void => {
         () => room.stage,
         'object-placed',
         event => {
+            if (event.category === RoomObjectCategoryEnum.Unit) {
+                const tab = inventoryUnits.finishPlacement(event.objectId);
+                if (tab) {
+                    inventory.selectTab(tab);
+                    windows.show('inventory');
+                }
+                return;
+            }
             inventory.continuePlacementRun(event.objectId, event.placedInRoom);
         },
     );

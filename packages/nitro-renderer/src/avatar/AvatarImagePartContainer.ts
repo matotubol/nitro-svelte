@@ -8,7 +8,7 @@ export class AvatarImagePartContainer {
     private _bodyPartId: string;
     private _partType: AvatarFigurePartType;
     private _flippedPartType: AvatarFigurePartType | undefined;
-    private _partId: number;
+    private _partId: number | string;
     private _color: IPartColor | undefined;
     private _frames: (AvatarAnimationFrame | number)[];
     private _action: IActionDefinition;
@@ -17,7 +17,7 @@ export class AvatarImagePartContainer {
     private _blendTransform: AdjustmentFilter | undefined;
     private _paletteMapId: number;
 
-    constructor(bodyPartId: string, partType: AvatarFigurePartType, partId: number, partColor: IPartColor | undefined, frames: (AvatarAnimationFrame | number)[], action: IActionDefinition, isColorable: boolean, paletteMapId: number, flippedPartType: AvatarFigurePartType | undefined = undefined, isBlendable: boolean = false, _arg_11: number = 1) {
+    constructor(bodyPartId: string, partType: AvatarFigurePartType, partId: number | string, partColor: IPartColor | undefined, frames: (AvatarAnimationFrame | number)[], action: IActionDefinition, isColorable: boolean, paletteMapId: number, flippedPartType: AvatarFigurePartType | undefined = undefined, isBlendable: boolean = false, _arg_11: number = 1) {
         this._bodyPartId = bodyPartId;
         this._partType = partType;
         this._partId = partId;
@@ -79,7 +79,7 @@ export class AvatarImagePartContainer {
         return this._partType;
     }
 
-    public get partId(): number {
+    public get partId(): number | string {
         return this._partId;
     }
 

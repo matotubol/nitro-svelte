@@ -10,7 +10,10 @@
 
     import { navigatorLayout } from '../layouts/navigatorLayout';
     import { navigator } from '../navigator.state.svelte';
-    import { NAVIGATOR_CATEGORY_PREFIX } from '../navigatorSearchCode';
+    import {
+        NAVIGATOR_CATEGORY_PREFIX,
+        navigatorBlockTitleKey,
+    } from '../navigatorSearchCode';
 
     const { links } = navigatorLayout;
     const bounds = navigatorLayout.regions.leftPane;
@@ -29,7 +32,7 @@
         const name = quickLink.searchCode.startsWith(NAVIGATOR_CATEGORY_PREFIX)
             ? quickLink.searchCode.slice(NAVIGATOR_CATEGORY_PREFIX.length)
             : i18n.t(
-                  `navigator.searchcode.title.${quickLink.searchCode}`,
+                  navigatorBlockTitleKey(quickLink.searchCode),
                   quickLink.searchCode,
               );
 

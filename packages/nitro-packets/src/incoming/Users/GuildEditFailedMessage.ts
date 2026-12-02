@@ -1,18 +1,13 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
 export type GuildEditFailedMessageType = {
-  // no fields
-
+    reason: number;
 };
 
-export class GuildEditFailedMessage implements IIncomingPacket<GuildEditFailedMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): GuildEditFailedMessageType
-  {
-
-    const packet: GuildEditFailedMessageType = {
-    };
-
-    return packet;
-  }
+export class GuildEditFailedMessage implements IIncomingPacket<GuildEditFailedMessageType> {
+    public parse(wrapper: IMessageDataWrapper): GuildEditFailedMessageType {
+        return {
+            reason: wrapper.readInt(),
+        };
+    }
 }

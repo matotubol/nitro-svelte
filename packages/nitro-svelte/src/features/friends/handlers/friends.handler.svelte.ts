@@ -7,6 +7,8 @@ import {
     FriendListUpdateActionType,
     FriendRequestsMessage,
     MessengerErrorMessage,
+    MessengerInitMessage,
+    ExtendedProfileMessage,
     NewFriendRequestMessage,
     UserObjectMessage,
 } from '@nitrodevco/nitro-packets';
@@ -30,6 +32,10 @@ export const friendsHandler = (): void => {
     );
     listen(FollowFriendFailedMessage, () => friends.receiveFollowFailure());
     listen(UserObjectMessage, () => friends.initialize());
+    listen(MessengerInitMessage, data =>
+        friends.setFriendLimit(data.normalFriendLimit),
+    );
+    listen(ExtendedProfileMessage, data => friends.receiveProfile(data));
     listen(FriendListFragmentMessage, data =>
         friends.receiveFragment(
             data.totalFragments,

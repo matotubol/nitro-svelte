@@ -156,6 +156,12 @@ export class AvatarAssetDownloadManager {
 
         if (!container || !this._structure) return pendingLibraries;
 
+        for (const name of AvatarAssetDownloadManager.MANDATORY_LIBRARIES) {
+            const library = this._librariesByName.get(name);
+            if (library && !library.isLoaded && !library.isFailed)
+                pendingLibraries.push(library);
+        }
+
         const figureData = this._structure.figureData;
 
         if (!figureData) return pendingLibraries;

@@ -16,6 +16,8 @@ const TAB_KEYS = {
     tradeSettlement: 'nitro:tradeSettlement',
     /** One unsettled purchase per hotel and account in this tab. */
     catalogPurchase: 'nitro:catalogPurchase',
+    /** Confirmed HQ departures awaiting their correlated membership reply, per hotel and account. */
+    guildDepartures: 'nitro:guildDepartures',
     /** the wired editor window's size as "width,height" in px, so a resize survives a reload */
     wiredWindowSize: 'nitro:wiredWindowSize',
 } as const;

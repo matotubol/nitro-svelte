@@ -1,5 +1,5 @@
 import '../../src/index.css';
-import { mount } from 'svelte';
+import { mountReview } from './mountReview.svelte';
 import type { AchievementData } from '@nitrodevco/nitro-packets';
 import { NotificationStack } from '../../src/features/notifications';
 import { purseDockClearance } from '../../src/features/user';
@@ -53,8 +53,8 @@ achievements.load([
     },
 ]);
 achievements.score = 20;
-mount(FeatureHost, { target: document.getElementById('root')! });
-mount(NotificationStack, {
+mountReview(FeatureHost, { target: document.getElementById('root')! });
+mountReview(NotificationStack, {
     target: document.getElementById('root')!,
     props: { top: purseDockClearance },
 });

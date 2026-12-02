@@ -5,6 +5,7 @@ import {
     EmailStatusResultEventMessage,
     FigureUpdateEventMessage,
     NoobnessLevelMessage,
+    PerkAllowancesMessage,
     PetRespectFailedMessage,
     RespectStateMessage,
     ScrSendUserInfoMessage,
@@ -34,6 +35,9 @@ export const userHandler = (): void => {
     listen(IgnoreResultMessage, () => user.refreshIgnoredUsers());
 
     listen(NoobnessLevelMessage, data => user.setNoobnessLevel(data.noobnessLevel));
+    listen(PerkAllowancesMessage, ({ perks }) =>
+        user.setAllowedPerks(perks.filter(perk => perk.allowed).map(perk => perk.code)),
+    );
 
     listen(UserRightsMessage, data =>
         user.setRights(data.clubLevel, data.securityLevel, data.isAmbassador),

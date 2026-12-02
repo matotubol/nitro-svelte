@@ -17,6 +17,7 @@ import {
     WhisperMessage,
     GetGuestRoomResultMessage,
     IncomingHeader,
+    RemainingMutePeriodMessage,
     RespectNotificationMessage,
     UserRemoveMessage,
     UsersMessage,
@@ -27,6 +28,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { room } from '#base/features/room/room.state.svelte';
 import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
 import { user } from '#base/features/user/user.state.svelte';
+import { playerBlocks } from '#base/features/user/playerBlocks.state.svelte';
 import { roomUsersHandler } from '#base/features/room/handlers/roomUsers.handler.svelte';
 import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 import { roomScope } from '#base/runtime/session/scopes';
@@ -221,11 +223,31 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    playerBlocks.reset();
     user.setIgnoredUsers([]);
     roomScope.reset();
 });
 
 describe('chat handler', () => {
+    it('shows the remaining mute period from the server in a private generic bubble', () => {
+        roomUnits.setOwnObjectId(42);
+        const frame = new BinaryWriter().writeInt(3662).getBuffer();
+        deliver(
+            RemainingMutePeriodMessage,
+            new EvaWireDataWrapper(
+                IncomingHeader.RemainingMutePeriodMessage,
+                new BinaryReader(frame),
+            ),
+        );
+        expect(chat.entries).toMatchObject([
+            {
+                objectId: 42,
+                kind: 'mute',
+                styleId: 1,
+                text: expect.stringContaining('1 hours, 1 minutes and 2 seconds'),
+            },
+        ]);
+    });
     it('shows the localized respect line using the generic bubble for the recipient', () => {
         i18n.merge({ 'widgets.chatbubble.respect': 'Respect for %username%!' });
         deliver(
@@ -284,6 +306,13 @@ describe('chat handler', () => {
 
             // A room object id is not an account id; ignoring it must not hide Frank.
             user.setIgnoredUsers([42]);
+            playerBlocks.receiveList([7]);
+            const history = chat.historyEntries;
+            deliver(packet, frame());
+            expect(chat.entries).toHaveLength(0);
+            expect(chat.historyEntries).toBe(history);
+            expect(engineCalls).toHaveLength(0);
+            playerBlocks.receiveUpdate({ result: 0, userId: 7 });
             deliver(packet, frame());
             expect(chat.entries).toHaveLength(1);
             expect(engineCalls.some(call => call.kind === 'updateUserAction')).toBe(

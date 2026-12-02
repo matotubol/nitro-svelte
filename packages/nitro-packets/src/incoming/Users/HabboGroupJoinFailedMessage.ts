@@ -1,18 +1,13 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
 export type HabboGroupJoinFailedMessageType = {
-  // no fields
-
+    reason: number;
 };
 
-export class HabboGroupJoinFailedMessage implements IIncomingPacket<HabboGroupJoinFailedMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): HabboGroupJoinFailedMessageType
-  {
-
-    const packet: HabboGroupJoinFailedMessageType = {
-    };
-
-    return packet;
-  }
+export class HabboGroupJoinFailedMessage implements IIncomingPacket<HabboGroupJoinFailedMessageType> {
+    public parse(wrapper: IMessageDataWrapper): HabboGroupJoinFailedMessageType {
+        return {
+            reason: wrapper.readInt(),
+        };
+    }
 }

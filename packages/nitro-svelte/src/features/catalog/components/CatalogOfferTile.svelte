@@ -1,6 +1,6 @@
 <script lang="ts">
-    import CatalogText from './CatalogText.svelte';
-    import CatalogProductIcon from './CatalogProductIcon.svelte';
+    import { ClubLevelEnum } from '@nitrodevco/nitro-api';
+    import CatalogOfferArtwork from './CatalogOfferArtwork.svelte';
     import Border from '#base/ui/surfaces/Border.svelte';
 
     import { catalog } from '../catalog.state.svelte';
@@ -12,23 +12,37 @@
 </script>
 
 {#snippet content()}
-    <span
-        class={[
-            'relative grid size-8 shrink-0 place-items-center overflow-hidden',
-            offer.isSoldOut && 'opacity-55 grayscale',
-        ]}
-    >
-        <CatalogProductIcon product={offer.product} size={32} />
-    </span>
-    {#if offer.product.productCount > 1}
-        <span class="absolute top-px left-0.5 text-[9px] font-bold text-black">
-            <CatalogText
-                text={offer.product.productCount + 'x'}
-                textStyle="regular"
-                color="#cccc66"
+    <span class="relative grid size-9 shrink-0 place-items-center overflow-hidden">
+        {#if offer.product.isUnique}
+            <img
+                class="absolute inset-0 size-full"
+                src="/assets/flash/inventory/unique_item_label_1.png"
+                alt=""
             />
+        {/if}
+        <span
+            class="relative grid size-full place-items-center"
+            data-offer-icon={offer.offerId}
+        >
+            <CatalogOfferArtwork {offer} />
         </span>
-    {/if}
+        {#if offer.clubLevel > ClubLevelEnum.None}
+            <span
+                class="habbo-icon absolute top-0 right-0 {offer.clubLevel ===
+                ClubLevelEnum.Vip
+                    ? 'icon-vip-small'
+                    : 'icon-club-small'}"
+                aria-hidden="true"
+            ></span>
+        {/if}
+        {#if offer.isSoldOut}
+            <img
+                class="absolute right-0 bottom-0"
+                src="/assets/flash/catalog/unique_item_sold_out_tile.png"
+                alt=""
+            />
+        {/if}
+    </span>
     <CatalogOfferPrice {offer} />
 {/snippet}
 

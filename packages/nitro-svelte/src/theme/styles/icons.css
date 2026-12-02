@@ -6,8 +6,8 @@
 
 .icon-game {
     background-image: url('/assets/flash/toolbar/icons/game.png');
-    width: 44px;
-    height: 25px;
+    width: 25px;
+    height: 37px;
 }
 
 .icon-rooms {
@@ -126,19 +126,19 @@
 
 .icon-me-rooms {
     background-image: url('/assets/flash/toolbar/icons/me-menu/my-rooms.png');
-    width: 30px;
+    width: 32px;
     height: 30px;
 }
 
 .icon-progression-achievements {
     background-image: url('/assets/flash/toolbar/icons/progression-menu/achievements.png');
-    width: 31px;
+    width: 32px;
     height: 30px;
 }
 
 .icon-me-clothing {
     background-image: url('/assets/flash/toolbar/icons/me-menu/clothing.png');
-    width: 27px;
+    width: 32px;
     height: 30px;
 }
 
@@ -1245,25 +1245,7 @@
 /* HabboFriendBarCom bitmap assets; region controls own the hit area. */
 .icon-friendbar-find {
     background: url('/assets/flash/friends/find-friends.png') center no-repeat;
-    image-rendering: pixelated;
-}
-.icon-friendbar-chat,
-.icon-friendbar-visit,
-.icon-friendbar-profile {
-    width: 30px;
-    height: 30px;
-    background-position: center;
-    background-repeat: no-repeat;
-    image-rendering: pixelated;
-}
-.icon-friendbar-chat {
-    background-image: url('/assets/flash/friends/icon-friendbar-chat.png');
-}
-.icon-friendbar-visit {
-    background-image: url('/assets/flash/friends/icon-friendbar-visit.png');
-}
-.icon-friendbar-profile {
-    background-image: url('/assets/flash/friends/icon-profile.png');
+    image-rendering: var(--ui-image-rendering);
 }
 .icon-friendbar-page-left,
 .icon-friendbar-page-right {

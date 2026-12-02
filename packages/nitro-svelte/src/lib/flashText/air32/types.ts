@@ -353,6 +353,8 @@ export interface RasterCache<
 
 export interface NativeRenderOptions {
     size?: number;
+    /** Device pixels per logical pixel. Layout and TextField metrics stay in logical pixels. */
+    rasterScale?: number;
     color?: number | RgbaBytes;
     alpha?: number;
     background?: number | RgbaBytes;
@@ -360,6 +362,7 @@ export interface NativeRenderOptions {
     antiAliasType?: AntiAliasType;
     gridFitType?: GridFitType;
     thickness?: number;
+    preserveStrokeWeight?: boolean;
     sharpness?: number;
     kerning?: boolean;
     letterSpacing?: number;
@@ -391,6 +394,7 @@ export interface ResolvedRenderOptions {
     antiAliasType: AntiAliasType;
     gridFitType: GridFitType;
     thickness: number;
+    preserveStrokeWeight: boolean;
     sharpness: number;
     kerning: boolean;
     /** `TextFormat.letterSpacing` in px, added after every glyph's advance. */
@@ -400,6 +404,7 @@ export interface ResolvedRenderOptions {
     fontStyle: 'normal' | 'italic';
     renderingPipeline: RenderingPipeline;
     size: number;
+    rasterScale: number;
     padding: number;
     color: number[];
     background: number[];
@@ -412,6 +417,10 @@ export interface ResolvedRenderOptions {
 }
 
 export interface NativeRenderResult extends TextRunLayout, LineMetrics {
+    /** Size of the bitmap's display box in logical pixels, including the TextField gutters. */
+    logicalWidth: number;
+    logicalHeight: number;
+    /** Backing dimensions of pixels and retainedPixels, in device pixels. */
     width: number;
     height: number;
     /** Straight RGBA over `background` - opaque unless a target was given. */

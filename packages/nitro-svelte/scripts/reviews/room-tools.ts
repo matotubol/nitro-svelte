@@ -1,5 +1,5 @@
 import '../../src/index.css';
-import { mount } from 'svelte';
+import { mountReview } from './mountReview.svelte';
 import { i18n } from '../../src/runtime/localization/i18n.state.svelte';
 import Review from './RoomToolsReview.svelte';
 
@@ -19,4 +19,4 @@ i18n.merge({
     'room.chathistory.button.text': 'Chat historie',
     'navigator.embed.caption': 'Kamerlink',
 });
-mount(Review, { target: document.getElementById('root')! });
+mountReview(Review, { target: document.getElementById('root')! });

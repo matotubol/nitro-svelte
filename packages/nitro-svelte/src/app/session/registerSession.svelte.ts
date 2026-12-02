@@ -1,4 +1,5 @@
 import { registerAchievementSessionHandlers } from '#base/features/achievements/handlers/register.svelte';
+import { requestBadgePointLimits } from '#base/features/achievements/api';
 import { untrack } from 'svelte';
 import { registerLandingSessionHandlers } from '#base/features/landing/handlers/register.svelte';
 import { registerNotificationSessionHandlers } from '#base/features/notifications/handlers/register.svelte';
@@ -6,6 +7,8 @@ import { socket } from '#base/runtime/net/socket.svelte';
 import { user, wallet } from '#base/features/user/api';
 import { registerUserSessionHandlers } from '#base/features/user/handlers/register.svelte';
 import { registerFriendsSessionHandlers } from '#base/features/friends/handlers/register.svelte';
+import { registerGroupSessionHandlers } from '#base/features/groups/handlers/register.svelte';
+import { registerForumSessionHandlers } from '#base/features/forums/handlers/register.svelte';
 import { registerRoomSessionHandlers } from '#base/features/room/handlers/register.svelte';
 import { registerNavigatorSessionHandlers } from '#base/features/navigator/handlers/register.svelte';
 import { registerCatalogSessionHandlers } from '#base/features/catalog/handlers/register.svelte';
@@ -21,6 +24,8 @@ export const registerSession = (): void => {
     registerAchievementSessionHandlers();
     registerLandingSessionHandlers();
     registerFriendsSessionHandlers();
+    registerGroupSessionHandlers();
+    registerForumSessionHandlers();
     registerRoomSessionHandlers();
     registerNavigatorSessionHandlers();
     registerCatalogSessionHandlers();
@@ -41,6 +46,7 @@ export const registerSession = (): void => {
         untrack(() => {
             user.refresh();
             wallet.refresh();
+            requestBadgePointLimits();
             socket.setReady();
         });
     });

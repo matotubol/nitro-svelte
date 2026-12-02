@@ -11,7 +11,7 @@ import { furniData } from '#base/runtime/assets/furniData.state.svelte';
 
 import { offerFamilies } from '../layouts/offerVariants';
 import { canPurchaseCatalogOffer } from '../layouts/purchasePolicy';
-import { toCatalogOffer } from '../catalogOffer';
+import { dealProductCount, toCatalogOffer } from '../catalogOffer';
 import { filterPageOffers } from '../catalogSearch';
 
 const furniture = (id: number, localizedName: string): IFurnitureData => ({
@@ -114,6 +114,7 @@ describe('catalog offer seam', () => {
 
         expect(offer?.name).toBe('Red sofa');
         expect(offer?.product.classId).toBe(1);
+        expect(offer?.giftable).toBe(true);
     });
 
     it('falls back to the furniture name when the offer has no product data', () => {
@@ -233,6 +234,7 @@ describe('catalog page filter', () => {
         );
 
         expect(bundle).toBeDefined();
+        expect(dealProductCount(bundle!)).toBe(2);
         expect(filterPageOffers([bundle!], { scope: 'page', text: 'rug' })).toEqual([
             bundle,
         ]);
@@ -344,6 +346,7 @@ it('preserves every bundle product while applying Turbo grant support to the com
     );
     if (!offer) throw new Error('Expected a bundle');
     expect(offer.products).toHaveLength(2);
+    expect(dealProductCount(offer)).toBe(1);
     expect(offer.product.productType).toBe(FurnitureTypeEnum.Floor);
     expect(canPurchaseCatalogOffer('default_3x3', offer)).toBe(false);
 });

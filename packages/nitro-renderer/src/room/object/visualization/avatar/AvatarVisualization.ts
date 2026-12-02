@@ -1,6 +1,7 @@
 import {
     AlphaTolerance,
     AvatarGuideStatus,
+    AvatarScaleType,
     AvatarSetType,
     type IAdvancedMap,
     type IAvatarEffectListener,
@@ -22,7 +23,7 @@ import {
     AvatarGenderType,
     RoomGeometryScaleType,
 } from '@nitrodevco/nitro-api';
-import { type Filter, Texture } from 'pixi.js';
+import { type Filter, Rectangle, Texture } from 'pixi.js';
 
 import { GetAssetManager } from '../../../../assets';
 import { highlightTint, toHighlight } from '../RoomObjectHighlight';
@@ -46,6 +47,30 @@ Object.freeze(EMPTY_FILTERS);
 
 /** An untinted sprite; the pick highlight blends away from it and back to it. */
 const WHITE = 0xffffff;
+
+// A fallback shares the full-size frame's atlas pixels. Its display bounds and
+// trim are half-sized, and unloading the original frame retires the view.
+const halfSizeEffectFrames = new WeakMap<Texture, Texture>();
+
+function halfSizeEffectFrame(sourceFrame: Texture): Texture {
+    const existing = halfSizeEffectFrames.get(sourceFrame);
+    if (existing) return existing;
+    const half = (rect: Rectangle) =>
+        new Rectangle(rect.x / 2, rect.y / 2, rect.width / 2, rect.height / 2);
+    const view = new Texture({
+        source: sourceFrame.source,
+        frame: sourceFrame.frame,
+        orig: half(sourceFrame.orig),
+        trim: sourceFrame.trim ? half(sourceFrame.trim) : undefined,
+        rotate: sourceFrame.rotate,
+    });
+    halfSizeEffectFrames.set(sourceFrame, view);
+    sourceFrame.once('destroy', () => {
+        halfSizeEffectFrames.delete(sourceFrame);
+        view.destroy(false);
+    });
+    return view;
+}
 
 export class AvatarVisualization
     extends RoomObjectSpriteVisualization
@@ -87,9 +112,11 @@ export class AvatarVisualization
     private _disposed: boolean = false;
 
     private _figure: string | undefined = undefined;
+    private _blocked = false;
     private _gender: AvatarGenderType = AvatarGenderType.Male;
     private _direction: number = -1;
     private _headDirection: number = -1;
+    private _skateTurn: number = 0;
     private _posture: AvatarActionStateType = AvatarActionStateType.Stand;
     private _postureParameter: number = 0;
     private _canStandUp: boolean = false;
@@ -104,6 +131,7 @@ export class AvatarVisualization
     private _gesture: number = 0;
     private _sign: number = -1;
     private _guideStatus: number = AvatarGuideStatus.NONE;
+    private _numberValue = 0;
     private _highlightEnabled: boolean = false;
     private _highlight: boolean = false;
     /** the editor's "which one do you mean" highlight (D-W22), not the figure's own */
@@ -162,7 +190,11 @@ export class AvatarVisualization
 
         if (!sprite) return false;
 
-        const tint = highlightTint(WHITE, this._pickHighlight, time);
+        const tint = highlightTint(
+            this._blocked ? 0x666666 : WHITE,
+            this._pickHighlight,
+            time,
+        );
 
         if (sprite.color === tint) return false;
 
@@ -456,7 +488,7 @@ export class AvatarVisualization
                         }
                     }
                 } else {
-                    const sprite = this.getSprite(_local_21);
+                    const sprite = this.getSprite(_local_21++);
 
                     if (sprite) {
                         sprite.alphaTolerance = AlphaTolerance.MATCH_NOTHING;
@@ -487,14 +519,31 @@ export class AvatarVisualization
                         if (dd < 0) dd += 8;
                         else if (dd > 7) dd -= 8;
 
-                        const assetName = `${this._avatarImage.getScale()}_${spriteData.member}_${dd}_${frameNumber}`;
-                        const asset = GetAssetManager().getAsset(assetName);
+                        const frameName = `${spriteData.member}_${dd}_${frameNumber}`;
+                        const imageScale = this._avatarImage.getScale();
+                        let asset = this._avatarImage.getAsset(
+                            `${imageScale}_${frameName}`,
+                        );
+                        const useLargeFrame =
+                            !asset?.texture && imageScale === AvatarScaleType.Small;
+                        if (useLargeFrame)
+                            asset = this._avatarImage.getAsset(
+                                `${AvatarScaleType.Large}_${frameName}`,
+                            );
 
-                        if (!asset || !asset.texture) continue;
+                        if (!asset?.texture) {
+                            sprite.texture = Texture.EMPTY;
+                            sprite.visible = false;
+                            continue;
+                        }
 
-                        sprite.texture = asset.texture;
-                        sprite.offsetX = asset.offsetX - scale / 2 + offsetX;
-                        sprite.offsetY = asset.offsetY + offsetY;
+                        const assetScale = useLargeFrame ? 0.5 : 1;
+                        sprite.texture = useLargeFrame
+                            ? halfSizeEffectFrame(asset.texture)
+                            : asset.texture;
+                        sprite.offsetX =
+                            asset.offsetX * assetScale - scale / 2 + offsetX;
+                        sprite.offsetY = asset.offsetY * assetScale + offsetY;
                         sprite.flipH = asset.flipH;
 
                         if (spriteData.hasStaticY) {
@@ -518,8 +567,6 @@ export class AvatarVisualization
                         if (spriteData.ink === 33) sprite.blendMode = 'add';
                         else sprite.blendMode = 'normal';
                     }
-
-                    _local_21++;
                 }
             }
         }
@@ -540,13 +587,14 @@ export class AvatarVisualization
             cachedImage = this._cachedAvatarEffects.getValue(imageName);
         }
 
-        if (!cachedImage && this._figure && this._figure.length > 0) {
+        if (!cachedImage && (this._figure || this._blocked)) {
             cachedImage = this._data?.createAvatarImage(
-                this._figure,
+                this._figure ?? '',
                 scale,
                 this._gender,
                 this,
                 this,
+                this._blocked,
             );
 
             if (cachedImage) {
@@ -593,8 +641,8 @@ export class AvatarVisualization
         let didUpdate = update;
 
         let direction =
-            (((object.getDirection().x - geometry.direction.x) % 360) + 360) % 360;
-        let headDirection = this._headDirection;
+            (((object.getDirection().x + this._skateTurn - geometry.direction.x) % 360) + 360) % 360;
+        let headDirection = this._headDirection + this._skateTurn;
 
         if (this._posture === AvatarActionStateType.Sit && this._canStandUp) {
             direction -= (direction % 90) - 45;
@@ -652,8 +700,17 @@ export class AvatarVisualization
 
         let needsUpdate = false;
 
+        const blocked = model.getValue<number>(RoomObjectVariableEnum.Blocked) === 1;
+        if (blocked !== this._blocked) {
+            this._blocked = blocked;
+            this.resetAvatar();
+            needsUpdate = true;
+        }
+        // Keep the live actions on the room object so unblocking restores its current state.
+        const actions = blocked ? undefined : model;
         const talk =
-            model.getValue<number>(RoomObjectVariableEnum.FigureTalk) > 0 && update;
+            (actions?.getValue<number>(RoomObjectVariableEnum.FigureTalk) ?? 0) > 0 &&
+            update;
 
         if (talk !== this._talk) {
             this._talk = talk;
@@ -661,9 +718,8 @@ export class AvatarVisualization
             needsUpdate = true;
         }
 
-        const expression = model.getValue<number>(
-            RoomObjectVariableEnum.FigureExpression,
-        );
+        const expression =
+            actions?.getValue<number>(RoomObjectVariableEnum.FigureExpression) ?? 0;
 
         if (expression !== this._expression) {
             this._expression = expression;
@@ -671,7 +727,8 @@ export class AvatarVisualization
             needsUpdate = true;
         }
 
-        const sleep = model.getValue<number>(RoomObjectVariableEnum.FigureSleep) > 0;
+        const sleep =
+            (actions?.getValue<number>(RoomObjectVariableEnum.FigureSleep) ?? 0) > 0;
 
         if (sleep !== this._sleep) {
             this._sleep = sleep;
@@ -680,7 +737,8 @@ export class AvatarVisualization
         }
 
         const blink =
-            model.getValue<number>(RoomObjectVariableEnum.FigureBlink) > 0 && update;
+            (actions?.getValue<number>(RoomObjectVariableEnum.FigureBlink) ?? 0) > 0 &&
+            update;
 
         if (blink !== this._blink) {
             this._blink = blink;
@@ -689,7 +747,7 @@ export class AvatarVisualization
         }
 
         const gesture =
-            model.getValue<number>(RoomObjectVariableEnum.FigureGesture) || 0;
+            actions?.getValue<number>(RoomObjectVariableEnum.FigureGesture) ?? 0;
 
         if (gesture !== this._gesture) {
             this._gesture = gesture;
@@ -737,7 +795,8 @@ export class AvatarVisualization
             needsUpdate = true;
         }
 
-        const dance = model.getValue<number>(RoomObjectVariableEnum.FigureDance) || 0;
+        const dance =
+            actions?.getValue<number>(RoomObjectVariableEnum.FigureDance) ?? 0;
 
         if (dance !== this._dance) {
             this._dance = dance;
@@ -754,7 +813,7 @@ export class AvatarVisualization
         }
 
         const carryObject =
-            model.getValue<number>(RoomObjectVariableEnum.FigureCarryObject) || 0;
+            actions?.getValue<number>(RoomObjectVariableEnum.FigureCarryObject) ?? 0;
 
         if (carryObject !== this._carryObject) {
             this._carryObject = carryObject;
@@ -763,7 +822,7 @@ export class AvatarVisualization
         }
 
         const useObject =
-            model.getValue<number>(RoomObjectVariableEnum.FigureUseObject) || 0;
+            actions?.getValue<number>(RoomObjectVariableEnum.FigureUseObject) ?? 0;
 
         if (useObject !== this._useObject) {
             this._useObject = useObject;
@@ -774,6 +833,12 @@ export class AvatarVisualization
         const headDirection = model.getValue<number>(
             RoomObjectVariableEnum.HeadDirection,
         );
+
+        const skateTurn = model.getValue<number>(RoomObjectVariableEnum.FigureSkateTurn) ?? 0;
+        if (skateTurn !== this._skateTurn) {
+            this._skateTurn = skateTurn;
+            needsUpdate = true;
+        }
 
         if (headDirection !== this._headDirection) {
             this._headDirection = headDirection;
@@ -809,7 +874,7 @@ export class AvatarVisualization
             this.removeAddition(AvatarVisualization.FLOATING_IDLE_Z_ID);
 
         const isMuted =
-            model.getValue<number>(RoomObjectVariableEnum.FigureIsMuted) > 0;
+            (actions?.getValue<number>(RoomObjectVariableEnum.FigureIsMuted) ?? 0) > 0;
 
         let mutedAddition = this.getAddition(AvatarVisualization.MUTED_BUBBLE_ID);
 
@@ -820,37 +885,36 @@ export class AvatarVisualization
                 );
 
             needsUpdate = true;
-        } else {
-            if (mutedAddition) {
-                this.removeAddition(AvatarVisualization.MUTED_BUBBLE_ID);
+        } else if (mutedAddition) {
+            this.removeAddition(AvatarVisualization.MUTED_BUBBLE_ID);
 
-                needsUpdate = true;
-            }
+            needsUpdate = true;
+        }
 
-            const isTyping =
-                model.getValue<number>(RoomObjectVariableEnum.FigureIsTyping) > 0;
+        const isTyping =
+            !isMuted &&
+            (actions?.getValue<number>(RoomObjectVariableEnum.FigureIsTyping) ?? 0) > 0;
 
-            let typingAddition = this.getAddition(AvatarVisualization.TYPING_BUBBLE_ID);
+        let typingAddition = this.getAddition(AvatarVisualization.TYPING_BUBBLE_ID);
 
-            if (isTyping) {
-                if (!typingAddition)
-                    typingAddition = this.addAddition(
-                        new TypingBubbleAddition(
-                            AvatarVisualization.TYPING_BUBBLE_ID,
-                            this,
-                        ),
-                    );
+        if (isTyping) {
+            if (!typingAddition)
+                typingAddition = this.addAddition(
+                    new TypingBubbleAddition(
+                        AvatarVisualization.TYPING_BUBBLE_ID,
+                        this,
+                    ),
+                );
 
-                needsUpdate = true;
-            } else if (typingAddition) {
-                this.removeAddition(AvatarVisualization.TYPING_BUBBLE_ID);
+            needsUpdate = true;
+        } else if (typingAddition) {
+            this.removeAddition(AvatarVisualization.TYPING_BUBBLE_ID);
 
-                needsUpdate = true;
-            }
+            needsUpdate = true;
         }
 
         const guideStatusValue =
-            model.getValue<number>(RoomObjectVariableEnum.FigureGuideStatus) || 0;
+            actions?.getValue<number>(RoomObjectVariableEnum.FigureGuideStatus) ?? 0;
 
         if (guideStatusValue !== AvatarGuideStatus.NONE) {
             // like every sibling: recreate only on an actual status change — an
@@ -879,7 +943,8 @@ export class AvatarVisualization
         this._guideStatus = guideStatusValue;
 
         const isPlayingGame =
-            model.getValue<number>(RoomObjectVariableEnum.FigureIsPlayingGame) > 0;
+            (actions?.getValue<number>(RoomObjectVariableEnum.FigureIsPlayingGame) ??
+                0) > 0;
 
         let gameClickAddition = this.getAddition(
             AvatarVisualization.GAME_CLICK_TARGET_ID,
@@ -897,25 +962,24 @@ export class AvatarVisualization
         } else if (gameClickAddition)
             this.removeAddition(AvatarVisualization.GAME_CLICK_TARGET_ID);
 
-        const numberValue = model.getValue<number>(
-            RoomObjectVariableEnum.FigureNumberValue,
-        );
+        const numberValue =
+            actions?.getValue<number>(RoomObjectVariableEnum.FigureNumberValue) ?? 0;
 
-        let numberAddition = this.getAddition(AvatarVisualization.NUMBER_BUBBLE_ID);
-
-        if (numberValue > 0) {
-            if (!numberAddition)
-                numberAddition = this.addAddition(
+        if (numberValue !== this._numberValue) {
+            this.removeAddition(AvatarVisualization.NUMBER_BUBBLE_ID);
+            if (numberValue > 0) {
+                this.addAddition(
                     new NumberBubbleAddition(
                         AvatarVisualization.NUMBER_BUBBLE_ID,
                         numberValue,
                         this,
                     ),
                 );
+            }
 
+            this._numberValue = numberValue;
             needsUpdate = true;
-        } else if (numberAddition)
-            this.removeAddition(AvatarVisualization.NUMBER_BUBBLE_ID);
+        }
 
         let expressionAddition = this.getAddition(AvatarVisualization.EXPRESSION_ID);
 
@@ -938,7 +1002,7 @@ export class AvatarVisualization
             model.getValue<AvatarGenderType>(RoomObjectVariableEnum.Gender) ??
             AvatarGenderType.Male;
 
-        if (gender !== this._gender) {
+        if (!blocked && gender !== this._gender) {
             this._gender = gender;
 
             // cached images were composed (and figure-validated) for the old gender
@@ -947,12 +1011,13 @@ export class AvatarVisualization
             needsUpdate = true;
         }
 
-        if (this.updateFigure(model.getValue<string>(RoomObjectVariableEnum.Figure)))
+        if (
+            !blocked &&
+            this.updateFigure(model.getValue<string>(RoomObjectVariableEnum.Figure))
+        )
             needsUpdate = true;
 
-        let sign = model.getValue<number>(RoomObjectVariableEnum.FigureSign);
-
-        if (sign === null) sign = -1;
+        const sign = actions?.getValue<number>(RoomObjectVariableEnum.FigureSign) ?? -1;
 
         if (this._sign !== sign) {
             this._sign = sign;
@@ -1116,7 +1181,7 @@ export class AvatarVisualization
     }
 
     public resetFigure(figure: string): void {
-        if (this._disposed || figure !== this._figure) return;
+        if (this._disposed || this._blocked || figure !== this._figure) return;
 
         this._forceUpdate = true;
     }

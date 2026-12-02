@@ -10,7 +10,7 @@
 
 {#if selected}
     <ModalDialog
-        title={i18n.t('catalog.hc.gifts.title', 'HC Gift')}
+        title={i18n.t('catalog.club_gift.confirm')}
         variant={3}
         width={280}
         onclose={close}
@@ -19,18 +19,12 @@
             <span class="grid size-12 place-items-center"
                 ><CatalogProductIcon product={selected.product} /></span
             >
-            <p>
-                {i18n.t(
-                    'catalog.hc.gifts.confirm_choice',
-                    'Use one gift choice to claim %name%?',
-                    { name: selected.name },
-                )}
-            </p>
+            <p>{selected.name}</p>
         </div>
         {#snippet actions()}
-            <Button variant={0} onclick={close}>{i18n.t('cancel', 'Cancel')}</Button>
+            <Button variant={0} onclick={close}>{i18n.t('cancel')}</Button>
             <Button variant={0} onclick={() => clubGifts.confirm()}
-                >{i18n.t('catalog.club_gift.select', 'Select gift')}</Button
+                >{i18n.t('catalog.club_gift.select')}</Button
             >
         {/snippet}
     </ModalDialog>

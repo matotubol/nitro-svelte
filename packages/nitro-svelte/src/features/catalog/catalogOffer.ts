@@ -38,6 +38,7 @@ export type CatalogOffer = {
     readonly activityPointType: number;
     readonly isRentOffer: boolean;
     readonly clubLevel: number;
+    readonly giftable: boolean;
     readonly bundlePurchaseAllowed: boolean;
     readonly products: readonly CatalogProduct[];
     /** what the tile draws and the confirmation names — never an addon badge or effect */
@@ -71,6 +72,10 @@ const headlineProduct = (
     return products.find(product => !isAddonProduct(product)) ?? products[0];
 };
 
+/** Separate products in a deal share one box icon. Add-on badges and effects do not change it. */
+export const dealProductCount = (offer: CatalogOffer): number =>
+    offer.products.filter(product => !isAddonProduct(product)).length;
+
 const furnitureDataFor = (
     classId: number,
     productType: FurnitureTypeEnum,
@@ -90,7 +95,7 @@ const toProduct = (product: ICatalogProduct, fallbackName: string): CatalogProdu
 
     const fallback =
         product.productType === FurnitureTypeEnum.Badge
-            ? i18n.t(`badge_name_${product.extraParam}`, product.extraParam)
+            ? i18n.badgeName(product.extraParam)
             : product.productType === FurnitureTypeEnum.Effect
               ? i18n.t(`fx_${product.spriteId}`, `Effect ${product.spriteId}`)
               : fallbackName;
@@ -127,6 +132,7 @@ export const toCatalogOffer = (offer: ICatalogOffer): CatalogOffer | undefined =
         activityPointType: offer.costCurrencyType,
         isRentOffer: offer.rentable,
         clubLevel: offer.clubLevel,
+        giftable: offer.canGift,
         bundlePurchaseAllowed: offer.canBundle,
         products,
         product,

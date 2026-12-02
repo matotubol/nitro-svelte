@@ -161,7 +161,8 @@ const GEOMETRY = {
 
 export const HARNESS_FIGURE = 'hd-180-1.hr-100-40';
 
-export const makeAvatarHarness = () => {
+export const makeAvatarHarness = (scale = RoomGeometryScaleType.ZoomedIn) => {
+    const geometry = { ...GEOMETRY, scale };
     const values = new Map<string, unknown>();
 
     let modelCounter = 1;
@@ -202,7 +203,7 @@ export const makeAvatarHarness = () => {
         bumpModel: () => modelCounter++,
         // one engine tick: the 41ms cadence the room stage drives visualizations at
         tick: () => {
-            visualization.update(GEOMETRY, time, true, false);
+            visualization.update(geometry, time, true, false);
 
             time += 41;
         },

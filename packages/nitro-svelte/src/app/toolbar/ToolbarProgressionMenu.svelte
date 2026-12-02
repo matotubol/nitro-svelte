@@ -2,39 +2,43 @@
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
     import { windows } from '#base/runtime/windows/windows.state.svelte';
-    import { toolbar } from './toolbar.state.svelte';
+    import { config } from '#base/runtime/config/config.state.svelte';
 
     import ToolbarMenu from './ToolbarMenu.svelte';
     import ToolbarMenuButton from './ToolbarMenuButton.svelte';
 
-    type Props = { id: string; ref?: HTMLElement };
-
-    let { id, ref = $bindable() }: Props = $props();
+    const { id }: { id: string } = $props();
 </script>
 
-<ToolbarMenu {id} bind:ref label={i18n.t('widget.progmenu.title', 'Progress')}>
+<ToolbarMenu
+    {id}
+    menu="progressionMenu"
+    label={i18n.t('widget.progmenu.title', 'Progression')}
+>
+    {#if config.getBoolean('dailytasks.enabled')}
+        <ToolbarMenuButton
+            item="dailytasks"
+            icon="icon-progression-daily-tasks"
+            label="Daily Tasks"
+        />
+    {/if}
+    {#if !config.getBoolean('toolbar.hide.quests')}
+        <ToolbarMenuButton item="quests" icon="icon-progression-tasks" label="Quests" />
+    {/if}
     <ToolbarMenuButton
-        icon="icon-progression-daily-tasks"
-        label={i18n.t('widget.progmenu.dailytasks', 'Daily Tasks')}
-    />
-    <ToolbarMenuButton
-        icon="icon-progression-tasks"
-        label={i18n.t('widget.progmenu.quests', 'Quests')}
-    />
-    <ToolbarMenuButton
+        item="achievements"
         icon="icon-progression-achievements"
-        onclick={() => {
-            windows.show('achievements');
-            toolbar.closeMenu();
-        }}
-        label={i18n.t('widget.progmenu.achievements', 'Achievements')}
+        onclick={() => windows.show('achievements')}
+        label="Achievements"
     />
     <ToolbarMenuButton
+        item="leaderboards"
         icon="icon-progression-leaderboard"
-        label={i18n.t('widget.progmenu.leaderboards', 'Leaderboards')}
+        label="Leaderboards"
     />
     <ToolbarMenuButton
+        item="introduction"
         icon="icon-progression-introduction"
-        label={i18n.t('widget.progmenu.introduction', 'Introduction')}
+        label="Introduction"
     />
 </ToolbarMenu>

@@ -6,6 +6,7 @@ import {
     FloorHeightMapMessage,
     OpenConnectionMessage,
     RoomEntryInfoMessage,
+    TeleporterArrivalMessage,
     RoomEntryTileMessage,
     RoomPropertyMessage,
     RoomReadyMessage,
@@ -14,6 +15,7 @@ import {
 
 import { listen } from '#base/runtime/net/listen.svelte';
 import { socket } from '#base/runtime/net/socket.svelte';
+import { onStageEvent } from '#base/runtime/stage/stageEvents.svelte';
 
 import { room } from '../room.state.svelte';
 
@@ -27,6 +29,13 @@ import { room } from '../room.state.svelte';
 
 export const roomLifecycleHandler = (): void => {
     listen(OpenConnectionMessage, data => room.connect(data.roomId));
+
+    listen(TeleporterArrivalMessage, data => room.waitForTeleporterView(data));
+    onStageEvent(
+        'frame',
+        () => room.checkTeleporterView(),
+        () => room.awaitingTeleporterView,
+    );
 
     listen(RoomReadyMessage, data => room.open(data.roomId, data.worldType));
 

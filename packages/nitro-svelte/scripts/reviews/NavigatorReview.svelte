@@ -12,7 +12,7 @@
     let visible = $state(true);
     let requests = $state(0);
     const rooms: NavigatorRoom[] = [
-        'Welcome lounge',
+        'Socket Room 125',
         'A very long room name that should truncate within the row',
         'Quiet garden',
         'Trading plaza',
@@ -31,6 +31,7 @@
         ranking: 123,
         tags: ['chat', 'friends'],
         officialPictureRef: '',
+        groupId: -1,
         groupName: '',
         groupBadgeCode: '',
         eventName: '',

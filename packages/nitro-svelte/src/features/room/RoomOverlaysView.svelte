@@ -1,6 +1,8 @@
 <script lang="ts">
     import { room } from '#base/features/room/room.state.svelte';
 
+    import RoomGuildFurnitureMenu from './RoomGuildFurnitureMenu.svelte';
+    import RoomPresentView from './RoomPresentView.svelte';
     import InfostandView from './infostand/InfostandView.svelte';
     import AvatarInfoView from './avatarInfo/AvatarInfoView.svelte';
     import FriendRequestsView from './friendRequest/FriendRequestsView.svelte';
@@ -21,6 +23,8 @@
             <RoomToolsView />
             <AvatarInfoView />
             <InfostandView />
+            <RoomPresentView />
+            <RoomGuildFurnitureMenu />
             <FriendRequestsView />
         {/if}
     {/key}

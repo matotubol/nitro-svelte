@@ -11,5 +11,5 @@ export interface IAnimationLayerData {
     readonly type: string;
     readonly base: number;
     readonly action: IActiveActionData | undefined;
-    readonly items: Map<AvatarFigurePartType, number>;
+    readonly items: Map<AvatarFigurePartType, number | string>;
 }

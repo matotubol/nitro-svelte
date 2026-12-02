@@ -1,12 +1,17 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket, UnseenItemCategory } from '@nitrodevco/nitro-api';
 
-export type ResetUnseenItemIdsComposerType = object;
+export type ResetUnseenItemIdsComposerType = {
+    category: UnseenItemCategory;
+    itemIds: readonly number[];
+};
 
 export class ResetUnseenItemIdsComposer implements IOutgoingPacket<ResetUnseenItemIdsComposerType> {
-    public constructor(private params: ResetUnseenItemIdsComposerType) { }
-
-    public compose(): (number | string | boolean)[] {
+    constructor(private readonly params: ResetUnseenItemIdsComposerType) {}
+    compose(): number[] {
         return [
+            this.params.category,
+            this.params.itemIds.length,
+            ...this.params.itemIds,
         ];
     }
 }

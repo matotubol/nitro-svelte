@@ -1,18 +1,15 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
 export type GuildMembershipRejectedMessageType = {
-  // no fields
-
+    guildId: number;
+    playerId: number;
 };
 
-export class GuildMembershipRejectedMessage implements IIncomingPacket<GuildMembershipRejectedMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): GuildMembershipRejectedMessageType
-  {
-
-    const packet: GuildMembershipRejectedMessageType = {
-    };
-
-    return packet;
-  }
+export class GuildMembershipRejectedMessage implements IIncomingPacket<GuildMembershipRejectedMessageType> {
+    public parse(wrapper: IMessageDataWrapper): GuildMembershipRejectedMessageType {
+        return {
+            guildId: wrapper.readInt(),
+            playerId: wrapper.readInt(),
+        };
+    }
 }

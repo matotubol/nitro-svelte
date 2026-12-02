@@ -1,8 +1,6 @@
+import { WalletCurrencyType } from '@nitrodevco/nitro-api';
 import { i18n } from '#base/runtime/localization/i18n.state.svelte';
-import {
-    ACTIVITY_POINT_TYPE_DIAMONDS,
-    ACTIVITY_POINT_TYPE_DUCKETS,
-} from '#base/features/user/api';
+import { walletCurrencyName } from '#base/features/user/api';
 
 import type { CatalogCurrency } from './catalogPrice';
 
@@ -17,6 +15,9 @@ export type CatalogAlert =
     | { kind: 'purchaseError'; errorCode: number }
     | { kind: 'purchaseNotAllowed'; errorType: number };
 
+export const isCreditShortfall = (alert: CatalogAlert | undefined): boolean =>
+    alert?.kind === 'notEnough' && alert.currency.kind === 'credits';
+
 /*
  * `PurchaseNotAllowed` uses 1 for "you need Habbo Club". CatalogPurchaseErrorType's name
  * for 1 belongs to the OTHER purchase-error packet, so this is spelled out here rather
@@ -24,51 +25,37 @@ export type CatalogAlert =
  */
 const NOT_ALLOWED_REQUIRES_CLUB = 1;
 
-const activityPointName = (type: number): string => {
-    if (type === ACTIVITY_POINT_TYPE_DUCKETS) return i18n.t('purse.duckets', 'Duckets');
-
-    if (type === ACTIVITY_POINT_TYPE_DIAMONDS)
-        return i18n.t('purse.diamonds', 'Diamonds');
-
-    return i18n.t(`activitypoint.name.${type}`, `Currency ${type}`);
-};
-
 const currencyName = (currency: CatalogCurrency): string => {
-    if (currency.kind === 'credits') return i18n.t('purse.credits', 'Credits');
-
-    if (currency.kind === 'silver') return i18n.t('purse.silver', 'Silver');
-
-    return activityPointName(currency.activityPointType);
+    if (currency.kind === 'credits')
+        return walletCurrencyName(WalletCurrencyType.Credits);
+    if (currency.kind === 'silver')
+        return walletCurrencyName(WalletCurrencyType.Silver);
+    return walletCurrencyName(
+        WalletCurrencyType.ActivityPoints,
+        currency.activityPointType,
+    );
 };
 
 const clubRequiredMessage = (): string =>
-    i18n.t(
-        'catalog.alert.purchasenotallowed.hc.description',
-        'You need Habbo Club to buy this item.',
-    );
+    i18n.t('catalog.alert.purchasenotallowed.hc.description');
 
 export const catalogAlertTitle = (alert: CatalogAlert): string => {
     switch (alert.kind) {
         case 'clubRequired':
         case 'purchaseNotAllowed':
-            return i18n.t(
-                'catalog.alert.purchasenotallowed.title',
-                'Purchase not allowed',
-            );
+            return i18n.t('catalog.alert.purchasenotallowed.title');
         case 'notEnough': {
             if (alert.currency.kind === 'credits')
-                return i18n.t('catalog.alert.notenough.title', 'Not enough credits');
+                return i18n.t('catalog.alert.notenough.title');
 
             const name = currencyName(alert.currency);
 
-            return i18n.t(
-                'catalog.alert.notenough.activitypoints.title',
-                `Not enough ${name}`,
-                { currencyname: name },
-            );
+            return i18n.t('catalog.alert.notenough.activitypoints.title', undefined, {
+                currencyname: name,
+            });
         }
         case 'purchaseError':
-            return i18n.t('catalog.alert.purchaseerror.title', 'Purchase failed');
+            return i18n.t('catalog.alert.purchaseerror.title');
     }
 };
 
@@ -79,30 +66,21 @@ export const catalogAlertMessage = (alert: CatalogAlert): string => {
         case 'purchaseNotAllowed':
             return alert.errorType === NOT_ALLOWED_REQUIRES_CLUB
                 ? clubRequiredMessage()
-                : i18n.t(
-                      'catalog.alert.purchasenotallowed.unknown.description',
-                      'This offer cannot be purchased.',
-                  );
+                : i18n.t('catalog.alert.purchasenotallowed.unknown.description');
         case 'notEnough': {
             if (alert.currency.kind === 'credits')
-                return i18n.t(
-                    'catalog.alert.notenough.credits.description',
-                    'You do not have enough credits for this purchase.',
-                );
+                return i18n.t('catalog.alert.notenough.credits.description');
 
             const name = currencyName(alert.currency);
 
             return i18n.t(
                 'catalog.alert.notenough.activitypoints.description',
-                `You do not have enough ${name} for this purchase.`,
+                undefined,
                 { currencyname: name },
             );
         }
         case 'purchaseError': {
-            const fallback = i18n.t(
-                'catalog.alert.purchaseerror.description',
-                'The purchase could not be completed.',
-            );
+            const fallback = i18n.t('catalog.alert.purchaseerror.description');
 
             // the server's code indexes a per-reason text; 0 means it named no reason
             return alert.errorCode > 0

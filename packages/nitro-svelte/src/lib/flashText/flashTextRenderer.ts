@@ -13,8 +13,11 @@ export interface FlashLabelFormat {
     italic?: boolean;
     sharpness?: number;
     thickness?: number;
+    preserveStrokeWeight?: boolean;
     color?: number;
     kerning?: boolean;
+    letterSpacing?: number;
+    underline?: boolean;
     etchingColor?: number;
     etchingPosition?: EtchingPosition;
 }
@@ -44,6 +47,9 @@ const drawsGlyph = (font: NativeFont, code: number): boolean => {
 
     return glyph !== undefined && (!glyph.hasInk || font.profile.glyphs.has(code));
 };
+
+const MAX_BITMAP_EDGE = 16384;
+const MAX_BITMAP_PIXELS = 2 * 1024 * 1024;
 
 interface FlashTextLayout {
     width: number;
@@ -134,8 +140,8 @@ function unpremultiply(pixels: Uint8ClampedArray): void {
 }
 
 /**
- * Nitro React's Flash text path for a single label. AIR positions and paints the
- * glyphs; the Svelte component owns DOM layout and the browser-text fallback.
+ * Layout and returned field metrics use CSS pixels. The rasterScale controls
+ * the density of the RGBA buffer described by pixelWidth and pixelHeight.
  */
 export const createFlashTextRenderer = (bundle: unknown) => {
     const font = prepareAir32NativeBundle(bundle);
@@ -146,6 +152,7 @@ export const createFlashTextRenderer = (bundle: unknown) => {
         text: string,
         format: FlashLabelFormat,
         bounds?: FlashTextLayout,
+        rasterScale = 1,
     ) => {
         const { fontSize, antiAliasType } = format;
         const normal = antiAliasType === 'normal';
@@ -159,6 +166,7 @@ export const createFlashTextRenderer = (bundle: unknown) => {
         } = bounds ?? {};
 
         if (!text || text.length > 4096 || /\t/.test(text)) return null;
+        if (!Number.isFinite(rasterScale) || rasterScale <= 0) return null;
         if (!Number.isSafeInteger(fontSize) || fontSize < 1 || fontSize > 256)
             return null;
         if (lineHeight === undefined && /[\r\n]/.test(text)) return null;
@@ -200,8 +208,15 @@ export const createFlashTextRenderer = (bundle: unknown) => {
 
         const layout = (line: string) =>
             normal
-                ? layoutNormalText(font, line, fontSize, kerning, 'units', 0)
-                : layoutNativeText(font, line, fontSize, kerning, 0);
+                ? layoutNormalText(
+                      font,
+                      line,
+                      fontSize,
+                      kerning,
+                      'units',
+                      format.letterSpacing,
+                  )
+                : layoutNativeText(font, line, fontSize, kerning, format.letterSpacing);
         const fits = (line: string, index = 0) =>
             layout(line).fieldWidth + (index === 0 ? firstLineInset : 0) <=
             availableWidth;
@@ -224,43 +239,69 @@ export const createFlashTextRenderer = (bundle: unknown) => {
                     layout(line).fieldWidth + (index === 0 ? firstLineInset : 0),
             ),
         );
-        const heightLimit = lines.length * (lineHeight ?? fontSize * 2 + 8);
-        if (maxWidth > 16384 || (maxWidth + 128) * heightLimit > 2 * 1024 * 1024) {
+        const fieldHeight = Math.ceil(
+            resolveLineMetrics(font.swfFont, fontSize).fieldHeight,
+        );
+        // The line buffers coexist until composition. Include overlapping lines and
+        // the AIR italic overhang in the preallocation check.
+        const widthLimit = Math.ceil(
+            (Math.ceil(maxWidth) + (format.italic ? Math.ceil(fontSize / 2) + 1 : 0)) *
+                rasterScale,
+        );
+        const physicalLineHeight = Math.ceil(fieldHeight * rasterScale);
+        const compositeHeight = Math.ceil(
+            ((lines.length - 1) * (lineHeight ?? 0) + fieldHeight) * rasterScale,
+        );
+        const heightLimit = Math.max(
+            compositeHeight,
+            lines.length * physicalLineHeight,
+        );
+        if (
+            maxWidth > MAX_BITMAP_EDGE ||
+            widthLimit > MAX_BITMAP_EDGE ||
+            compositeHeight > MAX_BITMAP_EDGE ||
+            widthLimit * heightLimit > MAX_BITMAP_PIXELS
+        ) {
             return null;
         }
 
-        const bitmaps = lines.map(line =>
-            renderer.render(line, {
+        const bitmaps = lines.map(line => {
+            const bitmap = renderer.renderRetained(line, {
                 size: fontSize,
                 color: format.color ?? 0,
                 antiAliasType,
                 gridFitType: 'pixel',
                 thickness: format.thickness,
                 sharpness: format.sharpness,
+                preserveStrokeWeight: format.preserveStrokeWeight,
                 kerning,
+                letterSpacing: format.letterSpacing,
+                textDecoration: format.underline ? 'underline' : undefined,
                 fontStyle: format.italic ? 'italic' : 'normal',
                 stageQuality: 'low',
                 normalPenLayout: 'units',
-                renderingPipeline: 'habbo-retained',
                 etchingColor: format.etchingColor,
                 etchingPosition: format.etchingPosition,
+                rasterScale,
                 rasterCache,
-            }),
-        );
+            });
+            return {
+                width: bitmap.logicalWidth,
+                height: bitmap.logicalHeight,
+                textWidth: bitmap.textWidth,
+                pixelWidth: bitmap.width,
+                pixelHeight: bitmap.height,
+                pixels: bitmap.retainedPixels,
+            };
+        });
         const first = bitmaps[0];
         if (
             lineHeight === undefined ||
             (bitmaps.length === 1 && firstLineInset === 0)
         ) {
-            if (!first.retainedPixels || first.width > availableWidth) return null;
-            unpremultiply(first.retainedPixels);
-            return {
-                width: first.width,
-                height: first.height,
-                pixels: first.retainedPixels,
-                lines: 1,
-                textWidth: first.textWidth,
-            };
+            if (first.width > availableWidth) return null;
+            unpremultiply(first.pixels);
+            return { ...first, lines: 1 };
         }
 
         const width = Math.max(
@@ -270,21 +311,30 @@ export const createFlashTextRenderer = (bundle: unknown) => {
         );
         const height = (bitmaps.length - 1) * lineHeight + first.height;
         if (width > availableWidth) return null;
-        const pixels = new Uint8ClampedArray(width * height * 4);
+        const pixelWidth = Math.ceil(width * rasterScale);
+        const pixelHeight = Math.ceil(height * rasterScale);
+        const pixels = new Uint8ClampedArray(pixelWidth * pixelHeight * 4);
 
         for (const [index, bitmap] of bitmaps.entries()) {
-            const source = bitmap.retainedPixels;
-            if (!source) return null;
+            const source = bitmap.pixels;
             const offsetLeft = index === 0 ? firstLineInset : 0;
             const left =
                 offsetLeft +
                 (center ? Math.floor((width - bitmap.width - offsetLeft) / 2) : 0);
-            for (let y = 0; y < bitmap.height; y++) {
-                for (let x = 0; x < bitmap.width; x++) {
-                    const offset = (y * bitmap.width + x) * 4;
+            const pixelLeft = Math.min(
+                pixelWidth - bitmap.pixelWidth,
+                Math.round(left * rasterScale),
+            );
+            const pixelTop = Math.min(
+                pixelHeight - bitmap.pixelHeight,
+                Math.round(index * lineHeight * rasterScale),
+            );
+            for (let y = 0; y < bitmap.pixelHeight; y++) {
+                for (let x = 0; x < bitmap.pixelWidth; x++) {
+                    const offset = (y * bitmap.pixelWidth + x) * 4;
                     const alpha = source[offset + 3];
                     if (alpha === 0) continue;
-                    const target = ((index * lineHeight + y) * width + left + x) * 4;
+                    const target = ((pixelTop + y) * pixelWidth + pixelLeft + x) * 4;
                     for (let channel = 0; channel < 4; channel++) {
                         pixels[target + channel] =
                             source[offset + channel] +
@@ -304,7 +354,15 @@ export const createFlashTextRenderer = (bundle: unknown) => {
                     bitmap.textWidth + (index === 0 ? firstLineInset : 0),
             ),
         );
-        return { width, height, pixels, lines: bitmaps.length, textWidth };
+        return {
+            width,
+            height,
+            pixelWidth,
+            pixelHeight,
+            pixels,
+            lines: bitmaps.length,
+            textWidth,
+        };
     };
     return Object.assign(render, {
         lineHeight: (size: number) =>

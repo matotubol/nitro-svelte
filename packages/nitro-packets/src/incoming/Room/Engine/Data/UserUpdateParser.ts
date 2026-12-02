@@ -15,6 +15,7 @@ export const UserUpdateParser = (wrapper: IMessageDataWrapper): IRoomAvatarUpdat
         targetZ: 0,
         height: 0,
         didMove: false,
+        skateJump: false,
         canStandUp: false,
         actions: [],
     } as IRoomAvatarUpdate;
@@ -49,6 +50,7 @@ export const UserUpdateParser = (wrapper: IMessageDataWrapper): IRoomAvatarUpdat
                         item.targetY = targetY;
                         item.targetZ = targetZ;
                         item.didMove = true;
+                        item.skateJump = values[3] === 'skatejump';
                     }
 
                     break;

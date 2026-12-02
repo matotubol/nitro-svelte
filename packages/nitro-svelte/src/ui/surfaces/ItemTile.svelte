@@ -9,6 +9,7 @@
         iconUrl,
         count = 0,
         filled = true,
+        clipContent = true,
         selected = false,
         tint = ITEM_TILE.tint,
         fallback = '',
@@ -19,6 +20,7 @@
         iconUrl?: string;
         count?: number;
         filled?: boolean;
+        clipContent?: boolean;
         selected?: boolean;
         tint?: string;
         fallback?: string;
@@ -33,13 +35,14 @@
         <Border
             variant={filled ? 5 : 102}
             tint={filled ? tint : undefined}
-            class="grid size-10 place-items-center overflow-hidden"
+            class={'grid size-10 place-items-center' +
+                (clipContent ? ' overflow-hidden' : '')}
         >
             {#if filled}
                 {#if children}{@render children()}{:else if iconUrl}<img
                         src={iconUrl}
                         alt=""
-                        class="max-h-none max-w-none [image-rendering:pixelated]"
+                        class="pixel-art max-h-none max-w-none"
                     />
                 {:else if fallback}<span class="text-[9px]">{fallback}</span>{/if}
             {/if}
@@ -52,7 +55,7 @@
             alt=""
             width={ITEM_TILE.inventorySize}
             height={ITEM_TILE.inventorySize}
-            class="pointer-events-none absolute max-w-none [image-rendering:pixelated]"
+            class="pixel-art pointer-events-none absolute max-w-none"
             style:top="{(size - ITEM_TILE.inventorySize) / 2}px"
             style:left="{(size - ITEM_TILE.inventorySize) / 2}px"
         />

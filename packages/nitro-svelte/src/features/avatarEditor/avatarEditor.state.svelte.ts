@@ -11,6 +11,7 @@ import {
     SaveWardrobeOutfitComposer,
     UpdateFigureDataComposer,
 } from '@nitrodevco/nitro-packets';
+import { TimerBag } from '#base/lib/TimerBag';
 import { config } from '#base/runtime/config/config.state.svelte';
 import { catalogNavigation } from '#base/features/catalog/api';
 import { figureData } from '#base/runtime/assets/figureData.state.svelte';
@@ -51,6 +52,9 @@ export class AvatarEditorState {
     hotLooksLoaded = $state(false);
     effects: readonly AvatarEditorEffect[] = $state.raw([]);
     effectsLoaded = $state(false);
+    private effectNow = $state(Date.now());
+    private readonly effectTimers = new TimerBag();
+    private tickingEffects = false;
     selectedEffect = $state(-1);
     activeEffect = $state(-1);
     effectChanged = $state(false);
@@ -106,6 +110,8 @@ export class AvatarEditorState {
         this.nftsLoaded = false;
         this.hotLooks = [];
         this.hotLooksLoaded = false;
+        this.effectTimers.disposeAll();
+        this.tickingEffects = false;
         this.effects = [];
         this.effectsLoaded = false;
         this.selectedEffect = -1;
@@ -315,6 +321,37 @@ export class AvatarEditorState {
             Object.fromEntries(effects.map(effect => [effect.id, effect])),
         );
         this.effectsLoaded = true;
+        this.updateEffectClock();
+        if (!this.effects.some(effect => effect.id === this.activeEffect))
+            this.activeEffect = -1;
+        if (!this.effects.some(effect => effect.id === this.selectedEffect))
+            this.selectedEffect = -1;
+    }
+    remainingEffectSeconds(effect: AvatarEditorEffect): number {
+        if (effect.secondsLeft < 0) return effect.inactiveCount * effect.duration;
+        const elapsed = Math.max(
+            0,
+            Math.floor((this.effectNow - effect.receivedAt) / 1000),
+        );
+        return Math.max(0, effect.secondsLeft - elapsed);
+    }
+    private updateEffectClock(): void {
+        this.effectNow = Date.now();
+        for (const effect of this.effects) {
+            if (
+                !effect.isPermanent &&
+                effect.secondsLeft >= 0 &&
+                this.remainingEffectSeconds(effect) === 0
+            )
+                this.expireEffect(effect.id);
+        }
+        const running = this.effects.some(
+            effect => !effect.isPermanent && effect.secondsLeft >= 0,
+        );
+        if (running && !this.tickingEffects)
+            this.effectTimers.interval(() => this.updateEffectClock(), 1000);
+        if (!running && this.tickingEffects) this.effectTimers.disposeAll();
+        this.tickingEffects = running;
     }
     addEffect(id: number, duration: number, isPermanent: boolean): void {
         const existing = this.effects.find(effect => effect.id === id);
@@ -339,7 +376,7 @@ export class AvatarEditorState {
     }
     activateEffect(id: number): void {
         this.effects = this.effects.map(effect =>
-            effect.id === id
+            effect.id === id && !effect.isPermanent && effect.secondsLeft < 0
                 ? {
                       ...effect,
                       secondsLeft: effect.duration,
@@ -348,6 +385,7 @@ export class AvatarEditorState {
                   }
                 : effect,
         );
+        this.updateEffectClock();
     }
     expireEffect(id: number): void {
         this.effects = this.effects.flatMap(effect =>
@@ -405,7 +443,7 @@ export class AvatarEditorState {
             const effect = this.effects.find(
                 effect => effect.id === this.selectedEffect,
             );
-            if (effect && effect.secondsLeft < 0)
+            if (effect && !effect.isPermanent && effect.secondsLeft < 0)
                 socket.send(new AvatarEffectActivatedComposer({ effectId: effect.id }));
             socket.send(
                 new AvatarEffectSelectedComposer({ effectId: this.selectedEffect }),

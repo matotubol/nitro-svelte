@@ -163,6 +163,8 @@ export const SKINS = {
                 disabled: "url('/assets/images/containerbutton/0-disabled.png')",
             },
         },
+        3: shinyThick,
+        7: shinyButton,
         5: {
             ...classicButton,
             slice: '6 6 7 6 fill',

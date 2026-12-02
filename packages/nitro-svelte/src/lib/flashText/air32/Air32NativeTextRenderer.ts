@@ -137,6 +137,32 @@ export class Air32NativeTextRenderer {
 
     public render(text: string, options: NativeRenderOptions = {}): NativeRenderResult {
         const resolved = resolveOptions(options);
+        const bitmap = this.paint(text, resolved);
+        if (resolved.renderingPipeline !== 'habbo-retained') return bitmap;
+
+        return {
+            ...bitmap,
+            retainedPixels: bitmap.pixels,
+            pixels: resolved.target
+                ? bitmap.pixels
+                : compositeAir32RetainedToOpaque(bitmap.pixels, resolved.background),
+        };
+    }
+
+    /** Paint the transparent TextField a UI label consumes, without flattening a second bitmap. */
+    public renderRetained(
+        text: string,
+        options: Omit<NativeRenderOptions, 'renderingPipeline'>,
+    ) {
+        const resolved = resolveOptions({
+            ...options,
+            renderingPipeline: 'habbo-retained',
+        });
+        const { pixels, ...metrics } = this.paint(text, resolved);
+        return { ...metrics, retainedPixels: pixels };
+    }
+
+    private paint(text: string, resolved: ResolvedRenderOptions) {
         const isNormal = resolved.antiAliasType === 'normal';
         const lineMetrics = resolveLineMetrics(
             this.font.swfFont,
@@ -145,18 +171,28 @@ export class Air32NativeTextRenderer {
             resolved.stageQuality,
         );
         const layout = layoutRun(this.font, text, resolved);
-        const width =
-            resolved.target?.width ??
-            Math.max(1, Math.ceil(layout.fieldWidth) + resolved.padding * 2);
-        const height =
-            resolved.target?.height ??
-            Math.max(1, Math.ceil(lineMetrics.fieldHeight) + resolved.padding * 2);
+        const { target, rasterScale } = resolved;
+        const logicalWidth = target
+            ? target.width / rasterScale
+            : Math.max(1, Math.ceil(layout.fieldWidth) + resolved.padding * 2);
+        const logicalHeight = target
+            ? target.height / rasterScale
+            : Math.max(1, Math.ceil(lineMetrics.fieldHeight) + resolved.padding * 2);
+        const width = target?.width ?? Math.ceil(logicalWidth * rasterScale);
+        const height = target?.height ?? Math.ceil(logicalHeight * rasterScale);
+        if (
+            rasterScale !== 1 &&
+            (width > 16384 || height > 16384 || width * height > 2 * 1024 * 1024)
+        )
+            throw new RangeError('scaled text bitmap exceeds the raster budget');
         const retainedPixels =
             resolved.renderingPipeline === 'habbo-retained'
                 ? (resolved.target?.pixels ?? createAir32RetainedBitmap(width, height))
                 : undefined;
         const pixels =
-            resolved.target?.pixels ?? new Uint8ClampedArray(width * height * 4);
+            retainedPixels ??
+            target?.pixels ??
+            new Uint8ClampedArray(width * height * 4);
 
         if (!retainedPixels) fillOpaque(pixels, resolved.background);
 
@@ -185,16 +221,11 @@ export class Air32NativeTextRenderer {
         return {
             ...layout,
             ...lineMetrics,
+            logicalWidth,
+            logicalHeight,
             width,
             height,
-            pixels:
-                retainedPixels && !resolved.target
-                    ? compositeAir32RetainedToOpaque(
-                          retainedPixels,
-                          resolved.background,
-                      )
-                    : pixels,
-            ...(retainedPixels ? { retainedPixels } : {}),
+            pixels,
         };
     }
 
@@ -208,13 +239,26 @@ export class Air32NativeTextRenderer {
         retainedPixels: Uint8ClampedArray | undefined,
     ): void {
         const colorType = air32ColorType(resolved.color, resolved.color[3]);
-        const csm = resolveAir32TextFieldCsm(
-            resolved.size,
-            resolved.thickness,
-            resolved.sharpness,
-            colorType,
-            this.font.swfFont.alignmentZones?.csmTableHint ?? 0,
-        );
+        const cutoffsAt = (size: number) =>
+            resolveAir32TextFieldCsm(
+                size,
+                resolved.thickness,
+                resolved.sharpness,
+                colorType,
+                this.font.swfFont.alignmentZones?.csmTableHint ?? 0,
+            );
+        const csm = cutoffsAt(resolved.size * resolved.rasterScale);
+        if (resolved.preserveStrokeWeight && resolved.rasterScale > 1) {
+            // Keep the 1x stroke edge in logical units. Move both cutoffs equally
+            // so the antialias transition keeps its device-pixel width.
+            const logical = cutoffsAt(resolved.size);
+            const shift =
+                ((logical.inside + logical.outside) * resolved.rasterScale -
+                    (csm.inside + csm.outside)) /
+                2;
+            csm.inside += shift;
+            csm.outside += shift;
+        }
 
         if (retainedPixels) {
             // The etching goes down first so the text itself lands on top of it.
@@ -255,13 +299,13 @@ export class Air32NativeTextRenderer {
         }
 
         // AIR filled its glyph cache back to front for fonts with alignment zones; the cache key carries no position, so the order decides which occurrence a shared raster comes from.
-        if (this.font.swfFont.alignmentZones != null) {
+        if (resolved.rasterScale === 1 && this.font.swfFont.alignmentZones != null) {
             for (let index = layout.placements.length - 1; index >= 0; index--) {
                 if (layout.placements[index].hasInk)
                     this.resolveGlyphRun(
                         layout.placements[index],
                         lineMetrics,
-                        resolved.padding,
+                        resolved,
                         csm,
                     );
             }
@@ -273,7 +317,7 @@ export class Air32NativeTextRenderer {
             const { raster, occurrence } = this.resolveGlyphRun(
                 placement,
                 lineMetrics,
-                resolved.padding,
+                resolved,
                 csm,
             );
 
@@ -293,18 +337,21 @@ export class Air32NativeTextRenderer {
     private resolveGlyphRun(
         placement: GlyphPlacement,
         lineMetrics: LineMetrics,
-        padding: number,
+        options: ResolvedRenderOptions,
         csm: CsmCutoffs,
     ): { raster: CachedGlyphRun; occurrence: GlyphOccurrence } {
         const glyph = requireNativeGlyph(this.font, placement.codepoint);
-        const occurrence = prepareOccurrence(glyph, placement, lineMetrics, padding);
+        const occurrence = prepareOccurrence(glyph, placement, lineMetrics, options);
         const cacheKey = glyphRunCacheKey(
             placement.codepoint,
             placement.phaseIndex,
             occurrence.setup,
             csm,
         );
-        let raster = this.glyphRunCache.get(cacheKey);
+        // The original LCD cache deliberately aliases phases at 1x. A scaled placement
+        // may land between those phases. Only the retained UI path caches scaled masks.
+        const useLegacyCache = options.rasterScale === 1;
+        let raster = useLegacyCache ? this.glyphRunCache.get(cacheKey) : undefined;
 
         if (!raster) {
             const rasterized = rasterizeOccurrence(glyph, occurrence.setup, csm);
@@ -314,7 +361,7 @@ export class Air32NativeTextRenderer {
                 originOffsetX: rasterized.originX - occurrence.deviceAnchorX,
                 originOffsetY: rasterized.originY - occurrence.deviceAnchorY,
             };
-            this.glyphRunCache.set(cacheKey, raster);
+            if (useLegacyCache) this.glyphRunCache.set(cacheKey, raster);
         }
 
         return { raster, occurrence };
@@ -376,7 +423,9 @@ function renderNormalRun(
     pixels: Uint8ClampedArray,
     retainedPixels: Uint8ClampedArray | undefined,
 ): void {
-    if (resolved.stageQuality === 'low') {
+    // A one-pixel Volter stem occupies a fractional number of device pixels at
+    // 125% or 150%. Preserve its logical weight with the existing coverage sampler.
+    if (resolved.stageQuality === 'low' && Number.isInteger(resolved.rasterScale)) {
         const coverage = rasterizeLowNormalRun(
             font,
             layout,
@@ -796,6 +845,9 @@ function resolveOptions(options: NativeRenderOptions): ResolvedRenderOptions {
 
     if (size === undefined || !Number.isFinite(size))
         throw new TypeError('configuration.size is required');
+    const rasterScale = options.rasterScale ?? 1;
+    if (!Number.isFinite(rasterScale) || rasterScale <= 0)
+        throw new RangeError('rasterScale must be positive and finite');
 
     const renderingPipeline =
         options.renderingPipeline ?? DEFAULT_RENDER_OPTIONS.renderingPipeline;
@@ -871,6 +923,7 @@ function resolveOptions(options: NativeRenderOptions): ResolvedRenderOptions {
         antiAliasType,
         gridFitType,
         thickness: finiteNumber(options.thickness ?? 0, 'thickness'),
+        preserveStrokeWeight: options.preserveStrokeWeight ?? false,
         sharpness: finiteNumber(options.sharpness ?? 0, 'sharpness'),
         kerning,
         letterSpacing,
@@ -879,6 +932,7 @@ function resolveOptions(options: NativeRenderOptions): ResolvedRenderOptions {
         fontStyle,
         renderingPipeline,
         size,
+        rasterScale,
         padding,
         color,
         background,
@@ -957,20 +1011,25 @@ function rasterizeNormalRun(
     height: number,
 ): Uint16Array {
     const sampleMasks = new Uint16Array(width * height);
-    const baselineY = options.padding + lineMetrics.baseline;
+    const scale = options.rasterScale;
+    const baselineY = (options.padding + lineMetrics.baseline) * scale;
 
     for (const placement of layout.placements) {
         if (!placement.hasInk) continue;
 
         const glyph = requireNativeGlyph(font, placement.codepoint);
+        const penX =
+            options.stageQuality === 'low'
+                ? roundTiesEven(placement.penX)
+                : placement.maskPenX;
 
         rasterizeAir32NormalImp1(glyph.imp1, {
             sampleMasks,
             width,
             height,
-            originX: options.padding + 2 + placement.maskPenX,
+            originX: (options.padding + 2 + penX) * scale,
             baselineY,
-            size: lineMetrics.size,
+            size: lineMetrics.size * scale,
             emSquare: font.swfFont.emSquare,
         });
     }
@@ -987,7 +1046,8 @@ function rasterizeLowNormalRun(
     height: number,
 ): Uint8Array {
     const coverage = new Uint8Array(width * height);
-    const baselineY = options.padding + lineMetrics.baseline;
+    const scale = options.rasterScale;
+    const baselineY = (options.padding + lineMetrics.baseline) * scale;
 
     for (const placement of layout.placements) {
         if (!placement.hasInk) continue;
@@ -998,9 +1058,9 @@ function rasterizeLowNormalRun(
             coverage,
             width,
             height,
-            originX: options.padding + 2 + roundTiesEven(placement.penX),
+            originX: (options.padding + 2 + roundTiesEven(placement.penX)) * scale,
             baselineY,
-            size: lineMetrics.size,
+            size: lineMetrics.size * scale,
             emSquare: font.swfFont.emSquare,
         });
     }
@@ -1140,39 +1200,27 @@ function prepareOccurrence(
     glyph: NativeGlyph,
     placement: GlyphPlacement,
     lineMetrics: LineMetrics,
-    padding: number,
+    options: ResolvedRenderOptions,
+    phaseX = 0,
+    phaseY = 0,
 ): GlyphOccurrence {
-    const fittedPenX = padding + 2 + placement.maskPenX + 0.5;
-    const fittedPenY = -(padding + lineMetrics.baseline);
+    const { padding, rasterScale } = options;
+    const originX = padding + 2;
+    const baseline = (padding + lineMetrics.baseline) * rasterScale;
+    const deriveSetup =
+        options.renderingPipeline === 'habbo-retained'
+            ? deriveAir32AdvancedRetainedSetup
+            : deriveAir32AdvancedPixelSetup;
 
     return {
-        setup: deriveAir32AdvancedPixelSetup(glyph.imp1, {
-            pointSize: lineMetrics.size,
-            fittedPenX,
-            fittedPenY,
+        setup: deriveSetup(glyph.imp1, {
+            pointSize: lineMetrics.size * rasterScale,
+            // The half-pixel bias is part of the device sampler, not a TextField gutter.
+            fittedPenX: (originX + placement.maskPenX) * rasterScale + phaseX + 0.5,
+            fittedPenY: -(baseline + phaseY),
         }),
-        deviceAnchorX: padding + 2 + (placement.anchorX ?? 0),
-        deviceAnchorY: padding + lineMetrics.baseline,
-    };
-}
-
-function prepareRetainedOccurrence(
-    glyph: NativeGlyph,
-    placement: GlyphPlacement,
-    lineMetrics: LineMetrics,
-    padding: number,
-): GlyphOccurrence {
-    const fittedPenX = padding + 2 + placement.maskPenX + 0.5;
-    const fittedPenY = -(padding + lineMetrics.baseline);
-
-    return {
-        setup: deriveAir32AdvancedRetainedSetup(glyph.imp1, {
-            pointSize: lineMetrics.size,
-            fittedPenX,
-            fittedPenY,
-        }),
-        deviceAnchorX: padding + 2 + (placement.anchorX ?? 0),
-        deviceAnchorY: padding + lineMetrics.baseline,
+        deviceAnchorX: Math.round((originX + (placement.anchorX ?? 0)) * rasterScale),
+        deviceAnchorY: Math.round(baseline),
     };
 }
 
@@ -1298,6 +1346,8 @@ function resolveRetainedRaster(
     lineMetrics: LineMetrics,
     options: ResolvedRenderOptions,
     csm: CsmCutoffs,
+    phaseX: number,
+    phaseY: number,
 ): PositionedGlyphRaster {
     const rasterCache = options.rasterCache;
     const rasterCacheKey = JSON.stringify([
@@ -1305,6 +1355,9 @@ function resolveRetainedRaster(
         lineMetrics.size,
         lineMetrics.baseline,
         options.padding,
+        options.rasterScale,
+        phaseX,
+        phaseY,
         placement.maskPenX,
         csm.outside,
         csm.inside,
@@ -1314,11 +1367,13 @@ function resolveRetainedRaster(
     if (cached) return cached;
 
     const glyph = requireNativeGlyph(font, placement.codepoint);
-    const occurrence = prepareRetainedOccurrence(
+    const occurrence = prepareOccurrence(
         glyph,
         placement,
         lineMetrics,
-        options.padding,
+        options,
+        phaseX,
+        phaseY,
     );
     let coverageRaster: RetainedGlyphRaster | undefined;
 
@@ -1392,6 +1447,11 @@ function renderAdvancedRetainedPass(
     underlineColor: number[] | null,
 ): void {
     const premultipliedColor = premultiplyAir32Color(color);
+    const scale = options.rasterScale;
+    const deviceX = offsetX * scale;
+    const deviceY = offsetY * scale;
+    const stampX = Math.round(deviceX);
+    const stampY = Math.round(deviceY);
 
     if (underlineColor) {
         const underlineLength =
@@ -1403,9 +1463,10 @@ function renderAdvancedRetainedPass(
             retainedPixels,
             width,
             height,
-            options.padding + 2 + offsetX,
-            options.padding + lineMetrics.baseline + 1 + offsetY,
-            underlineLength,
+            (options.padding + 2) * scale + deviceX,
+            (options.padding + lineMetrics.baseline + 1) * scale + deviceY,
+            underlineLength * scale,
+            scale,
             underlineColor,
         );
     }
@@ -1419,6 +1480,8 @@ function renderAdvancedRetainedPass(
             lineMetrics,
             options,
             csm,
+            deviceX - stampX,
+            deviceY - stampY,
         );
 
         compositeRetainedNativeGlyph(
@@ -1426,8 +1489,8 @@ function renderAdvancedRetainedPass(
             retainedPixels,
             width,
             height,
-            raster.originX + offsetX,
-            raster.originY + offsetY,
+            raster.originX + stampX,
+            raster.originY + stampY,
             premultipliedColor,
         );
     }
@@ -1440,45 +1503,24 @@ function compositeRetainedUnderline(
     startX: number,
     y: number,
     length: number,
+    thickness: number,
     color: number[],
 ): void {
-    if (y < 0 || y >= height || length <= 0) return;
-
-    const wholeLength = Math.floor(length);
-
-    for (let index = 0; index < wholeLength; index++) {
-        const x = startX + index;
-
-        if (x < 0 || x >= width) continue;
-
-        const offset = (y * width + x) * 4;
-
-        if (color[3] === 255) {
-            retainedPixels[offset] = color[0];
-            retainedPixels[offset + 1] = color[1];
-            retainedPixels[offset + 2] = color[2];
-            retainedPixels[offset + 3] = 255;
-        } else {
-            compositeAir32RetainedCoverage(retainedPixels, offset, color, 255);
+    const right = Math.min(startX + length, width);
+    const bottom = Math.min(y + thickness, height);
+    for (let row = Math.max(0, Math.floor(y)); row < bottom; row++) {
+        const rowCoverage = Math.min(row + 1, bottom) - Math.max(row, y);
+        for (let x = Math.max(0, Math.floor(startX)); x < right; x++) {
+            const area = (Math.min(x + 1, right) - Math.max(x, startX)) * rowCoverage;
+            const offset = (row * width + x) * 4;
+            if (area === 1 && color[3] === 255) {
+                retainedPixels.set(color, offset);
+            } else {
+                const coverage = Math.min(255, Math.round(area * 256));
+                compositeAir32RetainedCoverage(retainedPixels, offset, color, coverage);
+            }
         }
     }
-
-    const fraction = length - wholeLength;
-
-    if (fraction <= 0) return;
-
-    const endX = startX + wholeLength;
-
-    if (endX < 0 || endX >= width) return;
-
-    const endCoverage = Math.round(fraction * 256);
-
-    compositeAir32RetainedCoverage(
-        retainedPixels,
-        (y * width + endX) * 4,
-        color,
-        endCoverage,
-    );
 }
 
 function glyphRunCacheKey(

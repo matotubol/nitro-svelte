@@ -1,86 +1,65 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { XMLParser } from 'fast-xml-parser';
+import { readXmlLayout } from './xmlRegions';
 
-interface Node {
-    name?: string;
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    children?: Record<string, Node | Node[]>;
-}
-const parser = new XMLParser({
-    ignoreAttributes: false,
-    attributeNamePrefix: '',
-    parseAttributeValue: true,
-});
-async function source(name: string): Promise<Node> {
-    const xml = parser.parse(
-        await readFile(new URL(`./sources/${name}.xml`, import.meta.url), 'utf8'),
-    );
-    return Object.values(xml.layout.window)[0] as Node;
-}
-function child(node: Node, name: string): Node {
-    const result = Object.values(node.children ?? {})
-        .flat()
-        .find(item => item.name === name);
-    if (!result) throw new Error(`Missing friend bar region ${name}`);
-    return result;
-}
-const rect = (node: Node, x = 0, y = 0) => ({
-    x: node.x + x,
-    y: node.y + y,
-    width: node.width,
-    height: node.height,
-});
+const source = (name: string) =>
+    readXmlLayout(new URL(`./sources/${name}.xml`, import.meta.url));
 const find = await source('friendBarFind');
-const content = child(find, 'tab_content');
-const header = child(content, 'header');
+const content = find.regions.tab_content;
+const header = find.regions['tab_content/header'];
 const friend = await source('friendBarFriend');
-const pieces = child(friend, 'pieces');
-const friendHeader = child(pieces, 'header');
+const pieces = friend.regions.pieces;
+const friendHeader = friend.regions['pieces/header'];
 const controls = await source('friendBarControls');
 const bar = await source('friendBar');
+type Region = typeof content;
+const rect = ({ x, y, width, height }: Region) => ({ x, y, width, height });
+function contentRegion(name: string) {
+    const field = find.regions['tab_content/' + name];
+    return { ...field, x: field.x + content.x, y: field.y + content.y };
+}
 const data = {
     tabWidth: find.width,
     tabHeight: friend.height,
+    pieces: rect(pieces),
+    avatarContainer: rect(friend.regions['pieces/header/region_profile/container1']),
+    avatarCanvas: friend.regions['pieces/header/region_profile/container1/canvas'],
     find: {
         width: find.width,
         height: find.height,
         regions: {
-            header: rect(header, content.x, content.y),
-            text: rect(child(content, 'text'), content.x, content.y),
-            button: rect(child(content, 'button'), content.x, content.y),
+            header: contentRegion('header'),
+            text: contentRegion('text'),
+            button: contentRegion('button'),
         },
     },
     findHeader: {
         width: header.width,
         height: header.height,
         regions: {
-            icon: rect(child(header, 'icon')),
-            title: rect(child(header, 'title')),
+            icon: rect(find.regions['tab_content/header/icon']),
+            title: find.regions['tab_content/header/title'],
         },
     },
     friendHeader: {
         width: friendHeader.width,
         height: friendHeader.height,
         regions: {
-            name: rect(child(friendHeader, 'name')),
-            avatar: rect(child(friendHeader, 'region_profile')),
+            name: friend.regions['pieces/header/name'],
+            avatar: rect(friend.regions['pieces/header/region_profile']),
         },
     },
     controls: {
         width: controls.width,
         height: controls.height,
         regions: {
-            chat: rect(child(controls, 'btn_chat')),
-            visit: rect(child(controls, 'btn_visit')),
-            profile: rect(child(controls, 'button_profile')),
+            chat: rect(controls.regions.btn_chat),
+            visit: rect(controls.regions.btn_visit),
+            profile: rect(controls.regions.button_profile),
         },
     },
     arrows: {
-        left: rect(child(bar, 'button_left_page')),
-        right: rect(child(bar, 'button_right_page')),
+        left: rect(bar.regions.button_left_page),
+        right: rect(bar.regions.button_right_page),
     },
 };
 const output =

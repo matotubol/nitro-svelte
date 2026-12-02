@@ -1,4 +1,5 @@
 import type {
+    IAssetData,
     IRoomGeometry,
     IRoomSpriteMouseEvent,
     RoomObjectEvent,
@@ -17,6 +18,12 @@ export class FurnitureDiceLogic extends FurnitureLogic {
             RoomObjectFurnitureActionEvent.DICE_ACTIVATE,
             RoomObjectFurnitureActionEvent.DICE_OFF,
         ]);
+    }
+
+    public override initialize(asset: IAssetData | undefined): void {
+        super.initialize(asset);
+        this._noTags = asset?.logic?.allSpritesActivate === true;
+        this._noTagsLastStateActivate = false;
     }
 
     public override mouseEvent(

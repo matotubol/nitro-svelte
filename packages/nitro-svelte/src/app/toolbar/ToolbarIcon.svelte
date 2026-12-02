@@ -1,130 +1,142 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { regionStyle } from '#base/ui/layout/layout';
+    import type {
+        friendControls,
+        friendTools,
+        toolbarIcons,
+    } from './toolbarLayout.generated';
+    import FlashTooltip from '#base/ui/overlays/FlashTooltip.svelte';
 
-    import { TOOLBAR_ICON_LAYOUT } from './toolbarIconLayout';
-
-    import Tooltip from '#base/ui/overlays/Tooltip.svelte';
-
+    type Icon =
+        | (typeof toolbarIcons)[keyof typeof toolbarIcons]
+        | (typeof friendTools)[keyof typeof friendTools]
+        | (typeof friendControls)[keyof typeof friendControls];
     type Props = {
-        /** sprite class from theme/styles/icons.css — supplies background-image, width, height */
-        icon: string;
-        /** accessible name; required for interactive icons, ignored for decorative ones */
-        label?: string;
+        icon: Icon;
+        label: string;
+        shown?: boolean;
         onclick?: () => void;
-        /** set only on menu triggers — drives aria-expanded / aria-controls */
         expanded?: boolean;
         controls?: string;
-        ref?: HTMLElement;
-        children?: Snippet;
+        avatar?: Snippet;
     };
-
-    let {
+    const {
         icon,
         label,
+        shown = true,
         onclick,
         expanded,
         controls,
-        ref = $bindable(),
-        children,
+        avatar,
     }: Props = $props();
-    const layout = $derived(
-        TOOLBAR_ICON_LAYOUT[icon] ?? {
-            height: 41,
-            x: 0,
-            y: 0,
-            width: 45,
-            bitmapHeight: 41,
-        },
-    );
-    const geometry = $derived(
-        `--icon-hit-height:${layout.height}px;--icon-x:${layout.x}px;--icon-y:${layout.y}px;--icon-bitmap-width:${layout.width}px;--icon-bitmap-height:${layout.bitmapHeight}px`,
-    );
+    const caption = $derived(icon.tooltip ? i18n.t(icon.tooltip) : '');
 </script>
 
-<!--
-    An icon with no handler renders as an inert <span>, not a <button>: it gets no
-    pointer cursor, no hover lift and no tab stop, so the toolbar never advertises
-    an affordance it does not have. Wiring a feature up later is one `onclick` prop
-    and the icon becomes a real button on its own. (nitro-react renders every icon
-    as a clickable div, so half the bar looks live and does nothing.)
--->
-{#if onclick}
-    <Tooltip text={label ?? ''}>
+{#snippet artwork()}
+    <span class="artwork" aria-hidden="true">
+        {#each icon.layers as layer, index (index)}
+            <span
+                class:etched={layer.etched}
+                style={regionStyle(icon, layer)}
+                style:opacity={layer.blend}
+            >
+                {#if layer.sprite}
+                    <span
+                        class="bitmap"
+                        style:background-image={'url(' + layer.sprite + ')'}
+                        style:background-position={layer.bitmapX +
+                            'px ' +
+                            layer.bitmapY +
+                            'px'}
+                    ></span>
+                {:else}
+                    <span class="avatar-clip">{@render avatar?.()}</span>
+                {/if}
+            </span>
+        {/each}
+    </span>
+{/snippet}
+
+<FlashTooltip text={shown ? caption : ''}>
+    {#if onclick}
         <button
-            bind:this={ref}
             type="button"
-            class="toolbar-icon"
-            style={geometry}
-            aria-label={label}
+            class="hit"
+            style:width={icon.width + 'px'}
+            style:height={icon.height + 'px'}
+            aria-label={caption || label}
             aria-expanded={expanded}
             aria-controls={controls}
             {onclick}
         >
-            <span class="toolbar-bitmap"
-                ><span class="toolbar-art {icon}">{@render children?.()}</span></span
-            >
+            {@render artwork()}
         </button>
-    </Tooltip>
-{:else}
-    <span bind:this={ref} class="toolbar-icon" style={geometry} aria-hidden="true">
-        <span class="toolbar-bitmap"
-            ><span class="toolbar-art {icon}">{@render children?.()}</span></span
+    {:else}
+        <span
+            class="hit"
+            aria-hidden="true"
+            style:width={icon.width + 'px'}
+            style:height={icon.height + 'px'}
         >
-    </span>
-{/if}
+            {@render artwork()}
+        </span>
+    {/if}
+</FlashTooltip>
 
 <style>
-    .toolbar-icon {
+    .hit,
+    .artwork,
+    .bitmap {
+        display: block;
+    }
+    .hit {
         position: relative;
-        display: block;
-        width: var(--toolbar-icon-width, 45px);
-        height: var(--icon-hit-height);
-        flex-shrink: 0;
-        padding: 0;
         border: 0;
-        background-color: transparent;
-        background-repeat: no-repeat;
-        background-position: center;
-        outline: 0;
-        /* toolbar sprites are pixel art shown at natural size; keep them crisp when
-           the browser upscales them on a HiDPI screen */
-        image-rendering: pixelated;
-        filter: drop-shadow(1px 1px 0 rgb(0 0 0 / 0.3));
+        padding: 0;
+        background: transparent;
+        image-rendering: var(--ui-image-rendering);
     }
-
-    .toolbar-bitmap {
-        position: absolute;
-        left: var(--icon-x);
-        top: var(--icon-y);
-        width: var(--icon-bitmap-width);
-        height: var(--icon-bitmap-height);
-        display: grid;
-        place-items: center;
-    }
-
-    .toolbar-art {
-        display: block;
-        background-repeat: no-repeat;
-        background-position: center;
-    }
-
-    button.toolbar-icon {
+    button.hit {
         cursor: pointer;
-        transition: translate 80ms ease-out;
     }
-
-    button.toolbar-icon:hover {
-        translate: -1px -1px;
-        filter: drop-shadow(2px 2px 0 rgb(0 0 0 / 0.65));
-    }
-
-    button.toolbar-icon:focus-visible {
+    .hit:focus-visible {
         outline: 2px solid #21c1e2;
-        outline-offset: 2px;
+        outline-offset: -2px;
     }
-
-    button.toolbar-icon:active {
-        translate: 0 0;
-        opacity: 0.7;
+    .artwork,
+    .bitmap,
+    .avatar-clip {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+    }
+    .bitmap {
+        background: center / auto no-repeat;
+    }
+    /* The 50px face bitmap is masked before being centred in the 44x41 viewport. */
+    .avatar-clip {
+        inset: -4px auto auto -3px;
+        width: 50px;
+        height: 50px;
+        clip-path: circle(20px at 25px 25px);
+    }
+    .etched {
+        filter: drop-shadow(1px 1px 0 #00000048);
+    }
+    /* lifted_hover moves the artwork. The XML hit region stays in its slot. */
+    .hit:hover .artwork {
+        translate: -1px -1px;
+    }
+    .hit:hover .etched {
+        filter: drop-shadow(2px 2px 0 #00000080);
+    }
+    .hit:active .artwork {
+        translate: 1px 0;
+        filter: var(--toolbar-pressed-filter);
+    }
+    .hit:active .etched {
+        filter: drop-shadow(-1px -1px 0 #00000048);
     }
 </style>

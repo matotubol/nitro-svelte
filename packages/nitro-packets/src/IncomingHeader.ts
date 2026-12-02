@@ -109,6 +109,7 @@ export class IncomingHeader {
     public static CustomStackingHeightUpdateMessage = 2552;
     public static CustomUserNotificationMessage = 1901;
     public static DiceValueMessage = 2659;
+    public static TeleporterArrivalMessage = 4304;
     public static FurniRentOrBuyoutOfferMessage = 524;
     public static GuildFurniContextMenuInfoMessage = 3451;
     public static OneWayDoorStatusMessage = 1940;

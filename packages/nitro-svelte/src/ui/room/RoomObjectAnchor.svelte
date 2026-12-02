@@ -1,6 +1,7 @@
 <script lang="ts">
     import { RoomObjectCategoryEnum } from '@nitrodevco/nitro-api';
     import type { RoomStage } from '@nitrodevco/nitro-renderer';
+    import { AvatarHeadPosition } from './roomObjectMenuPosition';
     import type { Snippet } from 'svelte';
 
     import { room } from '#base/features/room/api';
@@ -13,10 +14,17 @@
         objectId: number;
         /** which edge of the object's sprite the overlay hangs off */
         edge?: Edge;
+        alignX?: 'bounds' | 'origin';
         children: Snippet;
     };
 
-    const { category, objectId, edge = 'top', children }: Props = $props();
+    const {
+        category,
+        objectId,
+        edge = 'top',
+        alignX = 'bounds',
+        children,
+    }: Props = $props();
 
     /*
      * A zero-size element pinned to a room object, so anything inside it positions
@@ -31,21 +39,26 @@
         category: RoomObjectCategoryEnum;
         objectId: number;
         edge: Edge;
+        alignX: 'bounds' | 'origin';
     } = {
         stage: undefined,
         category: RoomObjectCategoryEnum.Minimum,
         objectId: -1,
         edge: 'top',
+        alignX: 'bounds',
     };
 
     // bind:this to a plain variable for the same reason
     let el: HTMLDivElement | undefined;
+    const headPosition = new AvatarHeadPosition();
 
     $effect(() => {
         frame.stage = room.stage;
         frame.category = category;
         frame.objectId = objectId;
         frame.edge = edge;
+        frame.alignX = alignX;
+        headPosition.reset();
 
         // stay hidden until a frame has placed us on the new object, or the overlay
         // flashes at the old one's coordinates for a tick
@@ -59,19 +72,33 @@
 
         // looked up every frame: the object under an infostand is exactly the one
         // being picked up
-        const bounds = stage.objects
-            .get(frame.category, frame.objectId)
-            ?.screenBounds();
+        const handle = stage.objects.get(frame.category, frame.objectId);
+        const bounds =
+            frame.alignX === 'origin'
+                ? handle?.avatarScreenBounds()
+                : handle?.screenBounds();
 
-        if (!bounds) {
+        if (!handle || !bounds) {
             el.style.visibility = 'hidden';
 
             return;
         }
 
-        const x = Math.round(bounds.x + bounds.width / 2);
+        const x = Math.round(
+            frame.alignX === 'origin'
+                ? handle.screenLocation().x
+                : bounds.x + bounds.width / 2,
+        );
         const y = Math.round(
-            frame.edge === 'top' ? bounds.y : bounds.y + bounds.height,
+            frame.edge === 'bottom'
+                ? bounds.y + bounds.height
+                : frame.alignX === 'origin'
+                  ? headPosition.top({
+                        y: handle.screenLocation().y,
+                        top: bounds.y,
+                        height: bounds.height,
+                    })
+                  : bounds.y,
         );
 
         // transform rather than left/top: no layout pass, and centring is the child's

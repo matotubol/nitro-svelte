@@ -1,6 +1,8 @@
 <script lang="ts" generics="Value extends string | number">
+    import type { Snippet } from 'svelte';
     import { tick } from 'svelte';
     import NineSlice from '#base/ui/surfaces/NineSlice.svelte';
+    import FlashScrollList from './FlashScrollList.svelte';
     import ScrollArea from './ScrollArea.svelte';
 
     type Props = {
@@ -10,6 +12,9 @@
         label: string;
         onchange: (value: Value) => void;
         disabled?: boolean;
+        variant?: 0 | 3;
+        labelContent?: Snippet<[string, Value]>;
+        itemHeight?: number;
     };
     const uid = $props.id();
     const {
@@ -19,6 +24,9 @@
         label,
         onchange,
         disabled = false,
+        variant = 0,
+        labelContent,
+        itemHeight = 19,
     }: Props = $props();
     let trigger: HTMLButtonElement;
     let popup: HTMLDivElement;
@@ -125,6 +133,42 @@
     };
 </script>
 
+{#snippet optionRows()}
+    {#each options as option, index (option.value)}
+        <button
+            type="button"
+            role="option"
+            id="{id}-{index}"
+            data-index={index}
+            aria-selected={option.value === value}
+            tabindex="-1"
+            style:height={itemHeight + 'px'}
+            class="block w-full cursor-pointer border-0 px-[4px] pt-px pb-[2px] text-left whitespace-nowrap text-black"
+            style:background-image={hovered === index
+                ? `var(--dropmenuitem-${variant}-hovering-src)`
+                : (keyboardActive && active === index) || option.value === value
+                  ? `var(--dropmenuitem-${variant}-selected-src)`
+                  : variant === 3
+                    ? 'none'
+                    : 'var(--dropmenuitem-0-default-src)'}
+            style:background-size="100% 100%"
+            onpointermove={() => {
+                keyboardActive = false;
+                hovered = index;
+                active = index;
+            }}
+            onpointerleave={() => {
+                hovered = -1;
+            }}
+            onclick={() => choose(index)}
+            >{#if labelContent}{@render labelContent(
+                    option.label,
+                    option.value,
+                )}{:else}{option.label}{/if}</button
+        >
+    {/each}
+{/snippet}
+
 <button
     bind:this={trigger}
     {id}
@@ -143,13 +187,34 @@
     }}
     onkeydown={keydown}
 >
-    <NineSlice image="var(--dropmenu-0-default-src)" slice="3 fill" width="3px" />
-    <span class="block truncate">{options[selected]?.label ?? ''}</span>
-    <img
-        src="/assets/images/dropmenu/0-default-arrow.png"
-        alt=""
-        class="pointer-events-none absolute top-[2px] right-[5px] size-[16px] [image-rendering:pixelated]"
-    />
+    {#if variant === 3}
+        <NineSlice
+            image="url('/assets/images/dropmenu/3-frame-default.png')"
+            slice="6 fill"
+            width="6px"
+        />
+        <span
+            class="absolute top-1 right-[24px] left-[6px] overflow-hidden whitespace-nowrap"
+            >{#if labelContent}{@render labelContent(
+                    options[selected]?.label ?? '',
+                    value,
+                )}{:else}{options[selected]?.label ?? ''}{/if}</span
+        >
+        <span class="ubuntu-arrow" aria-hidden="true"></span>
+    {:else}
+        <NineSlice image="var(--dropmenu-0-default-src)" slice="3 fill" width="3px" />
+        <span class="block truncate"
+            >{#if labelContent}{@render labelContent(
+                    options[selected]?.label ?? '',
+                    value,
+                )}{:else}{options[selected]?.label ?? ''}{/if}</span
+        >
+        <img
+            src="/assets/images/dropmenu/0-default-arrow.png"
+            alt=""
+            class="pixel-art pointer-events-none absolute top-[2px] right-[5px] size-[16px]"
+        />
+    {/if}
 </button>
 
 <div
@@ -163,40 +228,56 @@
         open = event.newState === 'open';
     }}
 >
-    <NineSlice image="var(--dropmenu-0-default-src)" slice="3 fill" width="3px" />
-    <ScrollArea
-        variant={0}
-        class="max-h-[calc(100vh-37px)] overflow-x-hidden"
-        role="listbox"
-        id="{id}-list"
-        aria-label={label}
-        onkeydown={keydown}
-    >
-        {#each options as option, index (option.value)}
-            <button
-                type="button"
-                role="option"
-                id="{id}-{index}"
-                data-index={index}
-                aria-selected={option.value === value}
-                tabindex="-1"
-                class="block h-[19px] w-full cursor-pointer border-0 px-[4px] pt-px pb-[2px] text-left whitespace-nowrap text-black"
-                style:background-image={hovered === index
-                    ? 'var(--dropmenuitem-0-hovering-src)'
-                    : (keyboardActive && active === index) || option.value === value
-                      ? 'var(--dropmenuitem-0-selected-src)'
-                      : 'var(--dropmenuitem-0-default-src)'}
-                style:background-size="100% 100%"
-                onpointermove={() => {
-                    keyboardActive = false;
-                    hovered = index;
-                    active = index;
-                }}
-                onpointerleave={() => {
-                    hovered = -1;
-                }}
-                onclick={() => choose(index)}>{option.label}</button
+    <NineSlice
+        image={variant === 3
+            ? "url('/assets/images/dropmenu/3-frame-default.png')"
+            : 'var(--dropmenu-0-default-src)'}
+        slice={variant === 3 ? '6 fill' : '3 fill'}
+        width={variant === 3 ? '6px' : '3px'}
+    />
+    {#if variant === 3}
+        <div
+            role="listbox"
+            id="{id}-list"
+            aria-label={label}
+            tabindex="-1"
+            onkeydown={keydown}
+        >
+            <FlashScrollList
+                variant={3}
+                aria-label={label}
+                style={'height:min(' +
+                    options.length * itemHeight +
+                    'px,calc(100dvh - 37px))'}
             >
-        {/each}
-    </ScrollArea>
+                {@render optionRows()}
+            </FlashScrollList>
+        </div>
+    {:else}
+        <ScrollArea
+            variant={0}
+            class="max-h-[calc(100vh-37px)] overflow-x-hidden"
+            role="listbox"
+            id="{id}-list"
+            aria-label={label}
+            onkeydown={keydown}
+        >
+            {@render optionRows()}
+        </ScrollArea>
+    {/if}
 </div>
+
+<style>
+    .ubuntu-arrow {
+        position: absolute;
+        right: 2px;
+        top: 2px;
+        width: 22px;
+        height: 20px;
+        background: url('/assets/images/dropmenu/3-arrow-default.png') no-repeat;
+        image-rendering: var(--ui-image-rendering);
+    }
+    button:is(:hover, :focus-visible) .ubuntu-arrow {
+        background-image: url('/assets/images/dropmenu/3-arrow-hovering.png');
+    }
+</style>

@@ -1,6 +1,8 @@
 <script lang="ts">
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import type { Snippet } from 'svelte';
     import { on } from 'svelte/events';
+    import { innerWidth, innerHeight } from 'svelte/reactivity/window';
     import { startPanelDrag } from '#base/lib/panelDrag';
     import { loadFlashFont } from '#base/runtime/assets/flashFonts';
 
@@ -30,6 +32,7 @@
         contentTopInset?: number;
         contentHorizontalInset?: number;
         clipContent?: boolean;
+        keepInViewport?: boolean;
         resizeDirection?: 'all' | 'y';
         /** a second panel of the same window open at once; stacking keys on it too */
         instance?: string;
@@ -44,6 +47,8 @@
         minWidth?: number;
         minHeight?: number;
         onresize?: (width: number, height: number) => void;
+        onmove?: (x: number, y: number) => void;
+        ontitleaction?: () => void;
         /** what the close button does; hides the window when absent */
         onclose?: () => void;
         /** a colour band down the header's left edge */
@@ -52,6 +57,7 @@
         controls?: Snippet;
         /** kept mounted but off screen, so position and drafts survive */
         hidden?: boolean;
+        inert?: boolean;
         /** the panel was clicked into: it is the frontmost now, and its owner may act on that */
         onactivate?: () => void;
     };
@@ -67,6 +73,7 @@
         contentTopInset = 33,
         contentHorizontalInset = 5,
         clipContent = true,
+        keepInViewport = false,
         resizeDirection = 'all',
         instance,
         title,
@@ -79,10 +86,13 @@
         minWidth = 200,
         minHeight = 120,
         onresize,
+        onmove,
+        ontitleaction,
         onclose,
         accent,
         controls,
         hidden = false,
+        inert = false,
         onactivate,
     }: Props = $props();
 
@@ -103,13 +113,29 @@
 
     const shownWidth = $derived(dragWidth ?? width);
     const shownHeight = $derived(dragHeight ?? height);
+    function bounded(
+        position: number,
+        size: number | undefined,
+        available: number | undefined,
+    ) {
+        return size === undefined || available === undefined
+            ? position
+            : Math.max(0, Math.min(position, available - size));
+    }
+    const shownX = $derived(
+        keepInViewport ? bounded(x, shownWidth, innerWidth.current) : x,
+    );
+    const shownY = $derived(
+        keepInViewport ? bounded(y, shownHeight, innerHeight.current) : y,
+    );
 
     const startDrag = (event: PointerEvent) => {
-        const startX = x;
-        const startY = y;
+        const startX = shownX;
+        const startY = shownY;
         startPanelDrag(event, (deltaX, deltaY) => {
             x = startX + deltaX;
             y = startY + deltaY;
+            onmove?.(x, y);
         });
     };
 
@@ -166,19 +192,20 @@
         variant === 3 ? { tabButton: 3, button: 0, ...skins } : skins,
     )}
     class={[
-        'pointer-events-auto absolute isolate flex max-h-[calc(100vh-72px)] flex-col',
+        'pixel-art pointer-events-auto absolute isolate flex max-h-[calc(100vh-72px)] flex-col',
         variant === 3
             ? 'text-black drop-shadow-[3px_3px_2px_#0006]'
             : 'rounded-md border border-black/40 bg-neutral-800/95 text-white shadow-xl',
     ]}
-    style:left="{x}px"
-    style:top="{y}px"
+    style:left="{shownX}px"
+    style:top="{shownY}px"
     style:width={shownWidth === undefined ? undefined : `${shownWidth}px`}
     style:height={shownHeight === undefined ? undefined : `${shownHeight}px`}
     style:z-index={windows.zIndexOf(id, instance)}
     data-window={id}
     data-instance={instance}
     {hidden}
+    {inert}
     onpointerdowncapture={activate}
 >
     {#if variant === 3}
@@ -198,6 +225,14 @@
         style:border-left={accent ? `4px solid ${accent}` : undefined}
         style:height={variant === 3 ? `${contentTopInset}px` : undefined}
         onpointerdown={startDrag}
+        ondblclick={ontitleaction
+            ? event => {
+                  if (!(
+                      event.target instanceof Element && event.target.closest('button')
+                  ))
+                      ontitleaction();
+              }
+            : undefined}
     >
         {#if variant === 3}
             <span class="min-w-0 flex-1 px-6 text-center text-xs font-bold">
@@ -221,7 +256,7 @@
             class={variant === 3
                 ? 'nitro-close-button absolute right-0 focus-visible:outline-2 focus-visible:outline-white'
                 : 'cursor-pointer px-1 text-white/70 hover:text-white'}
-            aria-label="Close"
+            aria-label={i18n.t('generic.close')}
             onclick={close}
         >
             {#if variant !== 3}✕{/if}

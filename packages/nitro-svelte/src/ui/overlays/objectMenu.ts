@@ -1,33 +1,31 @@
-interface MenuRectangle {
-    readonly x: number;
-    readonly y: number;
-    readonly width: number;
-    readonly height: number;
-}
-
+import type { LayoutRegion } from '#base/ui/layout/layout';
+import type { layoutLabelProps } from '#base/ui/layout/xmlText';
+type Field = LayoutRegion & Parameters<typeof layoutLabelProps>[0];
+type Icon = LayoutRegion & { style: number };
 export interface ObjectMenuLayout {
-    readonly width: number;
-    readonly margins: {
-        readonly top: number;
-        readonly right: number;
-        readonly bottom: number;
-        readonly left: number;
-    };
-    readonly header: MenuRectangle;
-    readonly buttons: MenuRectangle;
-    readonly row: MenuRectangle;
-    readonly button: MenuRectangle;
-    readonly label: MenuRectangle;
-    readonly spacing: number;
-    readonly minimize: MenuRectangle;
-    readonly minimizeIcon: MenuRectangle;
+    width: number;
+    height: number;
+    color: string;
+    margins: { top: number; right: number; bottom: number; left: number };
+    header: LayoutRegion;
+    name: Field;
+    relationship: LayoutRegion | null;
+    divider: LayoutRegion & { color: string };
+    buttons: LayoutRegion;
+    spacing: number;
+    minimize: LayoutRegion;
+    minimizeIcon: Icon;
 }
-
 export interface ObjectMenuItem {
-    readonly id: string;
-    readonly label: string;
-    readonly enabled: boolean;
-    readonly tone?: 'normal' | 'moderation';
-    readonly appearance?: 'button' | 'link';
-    readonly arrow?: MenuRectangle & { readonly style: number };
+    id: string;
+    label: string;
+    enabled: boolean;
+    clubOffer: boolean;
+    row: LayoutRegion;
+    button: LayoutRegion & { style: 3; color: string };
+    field: Field;
+    moderate: boolean;
+    vip?: Icon;
+    arrow?: Icon & { direction: string };
+    image?: LayoutRegion & { asset: string };
 }

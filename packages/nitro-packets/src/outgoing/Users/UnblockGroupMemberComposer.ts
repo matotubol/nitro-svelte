@@ -1,12 +1,14 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type UnblockGroupMemberComposerType = object;
+export type UnblockGroupMemberComposerType = {
+    readonly guildId: number;
+    readonly playerId: number;
+};
 
 export class UnblockGroupMemberComposer implements IOutgoingPacket<UnblockGroupMemberComposerType> {
-    public constructor(private params: UnblockGroupMemberComposerType) { }
+    constructor(private readonly params: UnblockGroupMemberComposerType) {}
 
     public compose(): (number | string | boolean)[] {
-        return [
-        ];
+        return [this.params.guildId, this.params.playerId];
     }
 }

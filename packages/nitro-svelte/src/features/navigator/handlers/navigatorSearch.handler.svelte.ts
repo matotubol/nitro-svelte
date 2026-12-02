@@ -8,7 +8,7 @@ import { navigator } from '../navigator.state.svelte';
 import { toNavigatorResultBlock } from '../navigatorRoom';
 
 /*
- * Search results. Open-only: a search never starts from anywhere but the window, so this
+ * Search results. Open-only: this
  * subscription dies with it while the results themselves survive in the state singleton
  * and stay on screen while the next open refreshes them.
  */
@@ -27,12 +27,11 @@ export const navigatorSearchHandler = (): void => {
     $effect(() => {
         if (socket.phase !== 'ready') return;
 
-        untrack(() => navigator.refresh());
+        untrack(() => navigator.refreshWindow());
 
         // Closing removes the result listener, so its outstanding search is abandoned.
         return () => {
-            navigator.stopSearching();
-            navigator.closeInfoRoom();
+            navigator.closeSearchWindow();
         };
     });
 };

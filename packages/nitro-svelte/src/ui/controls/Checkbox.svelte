@@ -45,7 +45,7 @@
         background-color: transparent;
         background-repeat: no-repeat;
         background-size: auto;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
         cursor: inherit;
         box-shadow: none;
     }

@@ -1,355 +1,334 @@
 <script lang="ts">
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
     import type { Snippet } from 'svelte';
-    import Border from '#base/ui/surfaces/Border.svelte';
-    import { chatDock, TOOLBAR_LAYOUT } from './toolbarLayout';
-
-    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
-    import { user } from '#base/features/user/api';
+    import { NoobnessLevelEnum } from '@nitrodevco/nitro-api';
+    import { visitHomeRoom } from '#base/features/navigator/api';
     import { room } from '#base/features/room/api';
+    import { inventoryUnseenCount } from '#base/features/inventory/api';
+    import UnseenCount from '#base/ui/surfaces/UnseenCount.svelte';
+    import { toolbarMotion } from '#base/runtime/windows/toolbarMotion';
+    import { user } from '#base/features/user/api';
+    import { hasWiredToolbarButton } from '#base/features/wired/api';
+    import { config } from '#base/runtime/config/config.state.svelte';
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { windows } from '#base/runtime/windows/windows.state.svelte';
-    import { onDismiss } from '#base/lib/onDismiss.svelte';
     import AvatarImage from '#base/ui/avatar/AvatarImage.svelte';
-
+    import { regionStyle } from '#base/ui/layout/layout';
+    import Border from '#base/ui/surfaces/Border.svelte';
     import FriendBarNotice from './FriendBarNotice.svelte';
     import FriendBarView from './FriendBarView.svelte';
     import { friendBar } from './friendBar.state.svelte';
+    import ToolbarCollapse from './ToolbarCollapse.svelte';
     import ToolbarIcon from './ToolbarIcon.svelte';
     import ToolbarMeMenu from './ToolbarMeMenu.svelte';
     import ToolbarProgressionMenu from './ToolbarProgressionMenu.svelte';
     import { toolbar } from './toolbar.state.svelte';
+    import { arrangeToolbar, chatDock, type ToolbarIconId } from './toolbarLayout';
+    import { barLayout, friendTools } from './toolbarLayout.generated';
 
     const { chat }: { chat?: Snippet } = $props();
+    const pressedFilter = $props.id();
+    const unseen = $derived(inventoryUnseenCount());
     let viewportWidth = $state(0);
-    let leftWidth = $state(0);
-    let rightWidth = $state(0);
-    let friendToolsWidth = $state(0);
-    const dock = $derived(chatDock(viewportWidth, leftWidth, rightWidth));
-
-    const MENU_IDS = {
-        me: 'toolbar-menu-me',
-        progression: 'toolbar-menu-progression',
-    } as const;
-
-    let menuElement = $state<HTMLElement>();
-    let meTrigger = $state<HTMLElement>();
-    let progressionTrigger = $state<HTMLElement>();
-
-    const openTrigger = $derived(
-        toolbar.openMenu === 'me' ? meTrigger : progressionTrigger,
+    let stripWidth = $state(0);
+    let rightClearance = $state(0);
+    let leftClearance = $state(0);
+    const leftCollapsed = $derived(toolbar.isCollapsed('left'));
+    const rightCollapsed = $derived(toolbar.isCollapsed('right'));
+    const mode = $derived(
+        !room.isInRoom
+            ? 'VISIBLE_HOTEL'
+            : room.isNoobLobby &&
+                config.getBoolean('nux.lobbies.enabled') &&
+                user.noobnessLevel === NoobnessLevelEnum.RealNoob
+              ? 'VISIBLE_NOOB'
+              : 'VISIBLE_ROOM',
     );
-
-    // Outside-press and Escape both close; Escape also hands focus back to the
-    // trigger, so keyboard users are not dropped at the top of the document.
-    // (nitro-react creates refs for exactly this and then never reads them, so its
-    // menus only close by pressing the same icon again.)
-    onDismiss(
-        () => toolbar.openMenu !== null,
-        () => [menuElement, openTrigger],
-        reason => {
-            const trigger = openTrigger;
-
+    const arrangement = $derived(
+        arrangeToolbar(mode, leftCollapsed, {
+            builder: config.getBoolean('builders.club.enabled'),
+            games: config.getBoolean('games_icon_enabled'),
+            stories: config.getBoolean('toolbar.stories.enabled'),
+            camera:
+                config.getString('camera.launch.ui.position') === 'bottom-icons' &&
+                user.hasPerk('CAMERA'),
+            wired: config.getBoolean('wired.menu.enabled') && hasWiredToolbarButton(),
+        }),
+    );
+    const dock = $derived(chatDock(viewportWidth, leftClearance, rightClearance));
+    const actions: Partial<Record<ToolbarIconId, () => void>> = {
+        HOME: visitHomeRoom,
+        RECEPTION: () => room.leave(),
+        NAVIGATOR: () => windows.toggle('navigator'),
+        PROGRESSION: () => toolbar.toggleMenu('progression'),
+        CATALOGUE: () => windows.toggle('catalog'),
+        INVENTORY: () => windows.toggle('inventory'),
+        MEMENU: () => toolbar.toggleMenu('me'),
+        WIRED_MENU: () => windows.toggle('wired'),
+    };
+    const accessibleNames: Record<ToolbarIconId, string> = {
+        HOME: 'Home room',
+        RECEPTION: 'Hotel view',
+        NAVIGATOR: 'Rooms',
+        PROGRESSION: 'Progression',
+        CATALOGUE: 'Shop',
+        INVENTORY: 'My stuff',
+        MEMENU: 'Me',
+        WIRED_MENU: 'Wired',
+        BUILDER: 'BC Warehouse',
+        CAMERA: 'Habbo Camera',
+        GAMES: 'Games',
+        STORIES: 'Stories',
+    };
+    function activate(id: ToolbarIconId) {
+        if (id !== 'MEMENU' && id !== 'PROGRESSION' && id !== 'CAMERA')
             toolbar.closeMenu();
-
-            if (reason === 'escape') trigger?.focus();
-        },
-    );
+        actions[id]?.();
+    }
 </script>
 
 <FriendBarNotice />
-
-{#if toolbar.openMenu === 'me'}
-    <ToolbarMeMenu id={MENU_IDS.me} bind:ref={menuElement} />
-{:else if toolbar.openMenu === 'progression'}
-    <ToolbarProgressionMenu id={MENU_IDS.progression} bind:ref={menuElement} />
-{/if}
-
 <div
-    class="pointer-events-none absolute inset-x-0 bottom-0 z-20"
+    class="toolbar"
     bind:clientWidth={viewportWidth}
-    style:--toolbar-background-height="{TOOLBAR_LAYOUT.backgroundHeight}px"
-    style:--toolbar-icon-width="{TOOLBAR_LAYOUT.iconWidth}px"
-    style:--toolbar-icons-height="{TOOLBAR_LAYOUT.iconsHeight}px"
-    style:--toolbar-gap="{TOOLBAR_LAYOUT.iconGap}px"
+    style:--toolbar-pressed-filter={'url(#' + pressedFilter + ')'}
 >
-    <div
-        class="pointer-events-auto absolute -right-[10px] -bottom-[3px] -left-[10px] h-(--toolbar-background-height)"
+    <svg aria-hidden="true" class="pointer-events-none absolute size-0"
+        ><defs>
+            <filter id={pressedFilter} color-interpolation-filters="sRGB">
+                <feColorMatrix
+                    type="matrix"
+                    values="1 0 0 0 0  0 .7 0 0 0  0 0 .7 0 0  0 0 0 .7 0"
+                />
+            </filter>
+        </defs></svg
     >
-        <Border variant={9} tint="#686661" class="size-full" />
+    <div class="backdrop" style:height={barLayout.background.height + 'px'}>
+        <Border
+            variant={barLayout.background.style}
+            tint={barLayout.background.color}
+            class="size-full"
+        />
+    </div>
+    <div
+        class="left-bar"
+        style:height={barLayout.height + 'px'}
+        style:width={arrangement.windowWidth + 'px'}
+    >
+        <span
+            class="pointer-events-none"
+            style={regionStyle(barLayout.leftArrow, barLayout.leftArrowFrame)}
+        >
+            <Border variant={2} tint="#3b3933" class="size-full" />
+        </span>
+        <div
+            class="pointer-events-auto absolute left-0"
+            style:top={barLayout.leftArrow.y + 'px'}
+        >
+            <ToolbarCollapse
+                side="left"
+                collapsed={leftCollapsed}
+                label={leftCollapsed ? 'Expand toolbar' : 'Collapse toolbar'}
+                onclick={() => toolbar.toggleSide('left')}
+            />
+        </div>
+        {#each arrangement.slots as { icon, x, shown } (icon.id)}
+            {@const menu =
+                icon.id === 'MEMENU'
+                    ? 'me'
+                    : icon.id === 'PROGRESSION'
+                      ? 'progression'
+                      : undefined}
+            <div
+                class="slot"
+                class:concealed={!shown}
+                inert={!shown}
+                style:left={x + 'px'}
+                style:top={icon.y + 'px'}
+                data-toolbar-icon={icon.id}
+                use:toolbarMotion={icon.id}
+            >
+                <ToolbarIcon
+                    {icon}
+                    {shown}
+                    label={accessibleNames[icon.id]}
+                    expanded={menu ? toolbar.isMenuOpen(menu) : undefined}
+                    controls={menu ? 'toolbar-menu-' + menu : undefined}
+                    onclick={() => activate(icon.id)}
+                >
+                    {#snippet avatar()}
+                        <AvatarImage
+                            figure={user.figure}
+                            gender={user.gender}
+                            direction={3}
+                            crop="face"
+                        />
+                    {/snippet}
+                </ToolbarIcon>
+                {#if icon.id === 'INVENTORY' && unseen}
+                    <span class="pointer-events-none absolute -top-1 -right-1"
+                        ><UnseenCount count={unseen} onloadfont={loadFlashFont} /></span
+                    >
+                {/if}
+            </div>
+        {/each}
+        <span
+            class="divider"
+            style:left={arrangement.dividerX + 'px'}
+            style:top={barLayout.divider.y + 'px'}
+            style:height={barLayout.divider.height + 'px'}
+        ></span>
+        <span
+            class="clearance"
+            bind:clientWidth={leftClearance}
+            style:width={arrangement.chatClearance + 'px'}
+        ></span>
+    </div>
+
+    <div
+        class="right-bar"
+        bind:clientWidth={rightClearance}
+        style:width={(rightCollapsed ? barLayout.friendTools.width : stripWidth) + 'px'}
+        style:height={barLayout.friendHeight + 'px'}
+    >
+        <div class="friend-strip" bind:clientWidth={stripWidth}>
+            <div
+                class="friend-tools"
+                style:width={barLayout.friendTools.width + 'px'}
+                style:height={barLayout.friendTools.height + 'px'}
+                style:top={barLayout.friendTools.y + 'px'}
+            >
+                {#if !rightCollapsed}
+                    <span
+                        class="divider"
+                        style:left="1px"
+                        style:top={barLayout.friendDivider.y + 'px'}
+                        style:height={barLayout.friendDivider.height + 'px'}
+                    ></span>
+                {/if}
+                {#each Object.entries(friendTools) as [id, icon] (id)}
+                    <div
+                        class="absolute"
+                        style:left={icon.x + 'px'}
+                        style:top={icon.y + 'px'}
+                        data-toolbar-icon={id}
+                    >
+                        <ToolbarIcon {icon} label={i18n.t(icon.tooltip)} />
+                    </div>
+                {/each}
+                {#if rightCollapsed}
+                    <div
+                        style={regionStyle(
+                            barLayout.friendTools,
+                            barLayout.friendExpand,
+                        )}
+                    >
+                        <ToolbarCollapse
+                            side="right"
+                            collapsed
+                            label="Expand friend bar"
+                            onclick={() => toolbar.toggleSide('right')}
+                        />
+                    </div>
+                {/if}
+            </div>
+            <div inert={rightCollapsed}>
+                <FriendBarView
+                    availableWidth={Math.max(
+                        0,
+                        viewportWidth - arrangement.windowWidth,
+                    )}
+                />
+            </div>
+            <div
+                inert={rightCollapsed}
+                style:margin-top={barLayout.friendCollapse.y + 'px'}
+            >
+                <ToolbarCollapse
+                    side="right"
+                    collapsed={false}
+                    label="Collapse friend bar"
+                    onclick={() => {
+                        friendBar.close();
+                        toolbar.toggleSide('right');
+                    }}
+                />
+            </div>
+        </div>
     </div>
     {#if chat}
         <div
             class="absolute z-10"
-            style:left="{dock.left}px"
-            style:bottom="{dock.bottom}px"
-            style:width="{dock.width}px"
+            style:left={dock.left + 'px'}
+            style:bottom={dock.bottom + 'px'}
+            style:width={dock.width + 'px'}
         >
             {@render chat()}
         </div>
     {/if}
-    <div class="nitro-toolbar">
-        <div class="toolbar-left" bind:clientWidth={leftWidth}>
-            <button
-                type="button"
-                class="toolbar-collapse"
-                class:active={toolbar.isCollapsed('left')}
-                aria-label={i18n.t('toolbar.collapse.left', 'Collapse left icons')}
-                aria-expanded={!toolbar.isCollapsed('left')}
-                onclick={() => toolbar.toggleSide('left')}
-            ></button>
-
-            <div
-                class="toolbar-collapsible"
-                data-collapsed={toolbar.isCollapsed('left')}
-                inert={toolbar.isCollapsed('left')}
-            >
-                <div class="toolbar-group">
-                    <ToolbarIcon
-                        icon="icon-habbo"
-                        label={i18n.t('landing.view.title', 'Hotel view')}
-                        onclick={() => room.leave()}
-                    />
-                    <ToolbarIcon
-                        icon="icon-rooms"
-                        label={i18n.t('navigator.title', 'Navigator')}
-                        onclick={() => windows.toggle('navigator')}
-                    />
-                    <ToolbarIcon
-                        icon="icon-progression"
-                        label={i18n.t('widget.progmenu.title', 'Progress')}
-                        expanded={toolbar.isMenuOpen('progression')}
-                        controls={MENU_IDS.progression}
-                        bind:ref={progressionTrigger}
-                        onclick={() => toolbar.toggleMenu('progression')}
-                    />
-                </div>
-            </div>
-
-            <div class="toolbar-group">
-                <ToolbarIcon
-                    icon="icon-catalog"
-                    label={i18n.t('catalog.title', 'Shop')}
-                    onclick={() => windows.toggle('catalog')}
-                />
-                <ToolbarIcon icon="icon-builders-club" />
-                <ToolbarIcon
-                    icon="icon-inventory"
-                    label={i18n.t('inventory.title', 'Inventory')}
-                    onclick={() => windows.toggle('inventory')}
-                />
-                <ToolbarIcon
-                    icon="icon-me-circle"
-                    label={i18n.t('widget.memenu.title', 'Me')}
-                    expanded={toolbar.isMenuOpen('me')}
-                    controls={MENU_IDS.me}
-                    bind:ref={meTrigger}
-                    onclick={() => toolbar.toggleMenu('me')}
-                >
-                    <AvatarImage
-                        figure={user.figure}
-                        gender={user.gender}
-                        direction={3}
-                        crop="face"
-                    />
-                </ToolbarIcon>
-                <ToolbarIcon
-                    icon="icon-wired"
-                    label={i18n.t('wired.title', 'Wired')}
-                    onclick={() => windows.toggle('wired')}
-                >
-                    <!-- a wired program changed while the band was shut -->
-                    {#if windows.hasBadge('wired') && !windows.isVisible('wired')}
-                        <span class="toolbar-news"></span>
-                    {/if}
-                </ToolbarIcon>
-                <ToolbarIcon icon="icon-camera" />
-            </div>
-        </div>
-
-        <div class="toolbar-right" bind:clientWidth={rightWidth}>
-            <div class="toolbar-group shrink-0" bind:clientWidth={friendToolsWidth}>
-                <ToolbarIcon icon="icon-friendall" />
-                <ToolbarIcon icon="icon-friendsearch" />
-            </div>
-            <div
-                class="toolbar-collapsible toolbar-friends-collapsible"
-                data-collapsed={toolbar.isCollapsed('right')}
-                inert={toolbar.isCollapsed('right')}
-            >
-                <div class="toolbar-group">
-                    <FriendBarView
-                        availableWidth={Math.max(
-                            0,
-                            viewportWidth - leftWidth - friendToolsWidth - 40,
-                        )}
-                    />
-                </div>
-            </div>
-            <button
-                type="button"
-                class="toolbar-collapse"
-                class:active={toolbar.isCollapsed('right')}
-                aria-label={i18n.t('toolbar.collapse.right', 'Collapse friend tabs')}
-                aria-expanded={!toolbar.isCollapsed('right')}
-                onclick={() => {
-                    toolbar.toggleSide('right');
-                    friendBar.close();
-                }}
-            ></button>
-        </div>
-    </div>
 </div>
+{#if toolbar.openMenu === 'me'}
+    <ToolbarMeMenu id="toolbar-menu-me" />
+{:else if toolbar.openMenu === 'progression' && room.isInRoom}
+    <ToolbarProgressionMenu id="toolbar-menu-progression" />
+{/if}
 
 <style>
-    .toolbar-news {
+    .toolbar {
         position: absolute;
-        top: 2px;
-        right: 2px;
-        width: 8px;
-        height: 8px;
-        border: 1px solid rgb(0 0 0 / 0.5);
-        border-radius: 4px;
-        background: #fba800;
+        inset: auto 0 0;
+        z-index: 20;
+        pointer-events: none;
+        --bar-motion: 140ms cubic-bezier(0.333333, 1, 0.666667, 1);
     }
-
-    .nitro-toolbar {
+    .backdrop {
+        position: absolute;
+        inset: auto -10px -3px;
+        pointer-events: auto;
+    }
+    .left-bar {
         position: absolute;
         bottom: 0;
         left: 0;
-        z-index: 1;
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        width: 100%;
-        height: var(--toolbar-icons-height);
+        overflow-x: clip;
+        transition: width var(--bar-motion);
+    }
+    .slot {
+        position: absolute;
         pointer-events: auto;
-    }
-
-    .toolbar-left,
-    .toolbar-right {
-        display: flex;
-        align-items: flex-start;
-        border-color: var(--color-neutral-600);
-    }
-
-    .toolbar-left {
-        flex-shrink: 0;
-        padding-top: 1px;
-        border-right: 1px solid var(--color-neutral-600);
-        padding-right: var(--toolbar-gap);
-    }
-
-    .toolbar-right {
-        padding-top: 1px;
-        border-left: 1px solid var(--color-neutral-600);
-        padding-left: var(--toolbar-gap);
-    }
-
-    .toolbar-group {
-        display: flex;
-        align-items: flex-start;
-        gap: var(--toolbar-gap);
-    }
-
-    /*
-        Collapse animates a grid track from 1fr to 0fr. The group's width is never
-        named, so adding or removing an icon needs no new constant — nitro-react
-        hardcodes every collapsible icon's pixel width a second time as a negative
-        margin (.icon-habbo -28px, .icon-rooms -44px, .icon-progression -32px),
-        which silently rots the moment an icon changes size.
-    */
-    .toolbar-collapsible {
-        display: grid;
-        grid-template-columns: 1fr;
-        /* the group's own trailing gap collapses with it, leaving no dead space */
-        margin-right: var(--toolbar-gap);
         transition:
-            grid-template-columns 180ms ease-out,
-            margin-right 180ms ease-out,
-            opacity 120ms ease-out;
+            left var(--bar-motion),
+            opacity var(--bar-motion);
     }
-
-    .toolbar-collapsible > .toolbar-group {
-        min-width: 0;
-        overflow: hidden;
-    }
-
-    .toolbar-collapsible[data-collapsed='true'] {
-        grid-template-columns: 0fr;
-        margin-right: 0;
+    .concealed {
         opacity: 0;
         pointer-events: none;
     }
-
-    /* Clip the sliding track horizontally while allowing expanded tabs above it. */
-    .toolbar-friends-collapsible > .toolbar-group {
-        overflow: visible;
-        clip-path: inset(-300px 0 -20px 0);
-    }
-
-    .toolbar-collapse {
-        position: relative;
-        z-index: 10;
-        width: 15px;
-        height: 43px;
-        padding: 0;
-        border: 0;
-        background-color: transparent;
-        background-repeat: no-repeat;
-        background-position: center;
-        cursor: pointer;
-        image-rendering: pixelated;
-    }
-
-    .toolbar-collapse:focus-visible {
-        outline: 2px solid #21c1e2;
-        outline-offset: 2px;
-    }
-
-    .toolbar-left .toolbar-collapse {
-        margin-right: 4px;
-        background-image: url('/assets/flash/toolbar/collapse_left.png');
-    }
-
-    .toolbar-left .toolbar-collapse.active {
-        background-image: url('/assets/flash/toolbar/collapse_left_active.png');
-    }
-
-    .toolbar-right .toolbar-collapse {
-        background-image: url('/assets/flash/toolbar/collapse_right.png');
-    }
-
-    .toolbar-right .toolbar-collapse.active {
-        background-image: url('/assets/flash/toolbar/collapse_right_active.png');
-    }
-
-    /*
-        The me button is the one icon whose sprite is an overlay: the avatar face is
-        rendered underneath and the ring is drawn on top of it. Reached with :global
-        because both the button and the avatar are rendered by child components.
-    */
-    .nitro-toolbar :global(.icon-me-circle) {
-        position: relative;
-        width: 45px;
-        height: 45px;
-        overflow: hidden;
-        border-radius: 9999px;
-        background-color: #262016;
-        filter: none;
-    }
-
-    .nitro-toolbar :global(.icon-me-circle::after) {
-        content: '';
+    .divider {
         position: absolute;
-        inset: 0;
-        background-image: url('/assets/flash/toolbar/icons/me_circle.png');
-        pointer-events: none;
+        width: 1px;
+        background: url('/assets/flash/toolbar/divider.png');
+        transition: left var(--bar-motion);
     }
-
-    /* the face viewport is 50x50, centred in the 45px ring */
-    .nitro-toolbar :global(.icon-me-circle .avatar-image) {
+    .clearance {
+        display: block;
+        height: 0;
+        transition: width var(--bar-motion);
+    }
+    .right-bar {
         position: absolute;
-        top: -2.5px;
-        left: -2.5px;
-        clip-path: circle(20px at 25px 25px);
+        right: 0;
+        bottom: 1px;
+        transition: width var(--bar-motion);
+    }
+    .friend-strip {
+        display: flex;
+        width: max-content;
+        align-items: flex-start;
+        pointer-events: auto;
+    }
+    .friend-tools {
+        position: relative;
+        flex: none;
     }
 </style>

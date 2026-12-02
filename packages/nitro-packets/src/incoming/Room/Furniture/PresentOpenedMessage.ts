@@ -1,21 +1,11 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
-
-/*
- * Not registered: the wire layout of the field(s) named below was never decoded,
- * so this codec cannot read its payload. CONTRIBUTION.md (Reuse, contracts and
- * packets): "No guessed headers, success responses, protocol fallbacks or silent
- * coercion." Confirm the layout against a server/source fixture, read the field,
- * then register it in GetIncomingPackets.
- *
- * Undecoded fields:
- * - productCode
- * - placedItemType
- */
+import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
 export type PresentOpenedMessageType = {
     itemType: string;
     classId: number;
+    productCode: string;
     placedItemId: number;
+    placedItemType: string;
     placedInRoom: boolean;
     petFigureString: string;
 };
@@ -25,7 +15,9 @@ export class PresentOpenedMessage implements IIncomingPacket<PresentOpenedMessag
         const packet: PresentOpenedMessageType = {
             itemType: wrapper.readString(),
             classId: wrapper.readInt(),
+            productCode: wrapper.readString(),
             placedItemId: wrapper.readInt(),
+            placedItemType: wrapper.readString(),
             placedInRoom: wrapper.readBoolean(),
             petFigureString: wrapper.readString(),
         };

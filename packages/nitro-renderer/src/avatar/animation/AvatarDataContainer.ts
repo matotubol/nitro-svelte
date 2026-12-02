@@ -1,6 +1,9 @@
-﻿import type { IAssetAnimationAvatar, IAvatarDataContainer } from "@nitrodevco/nitro-api";
-import type { Filter } from "pixi.js";
-import { AdjustmentFilter } from "pixi-filters";
+﻿import type {
+    IAssetAnimationAvatar,
+    IAvatarDataContainer,
+} from '@nitrodevco/nitro-api';
+import { ColorMatrixFilter, type Filter } from 'pixi.js';
+import { AdjustmentFilter } from 'pixi-filters';
 
 export class AvatarDataContainer implements IAvatarDataContainer {
     private _ink: number;
@@ -27,9 +30,9 @@ export class AvatarDataContainer implements IAvatarDataContainer {
         this._bg = parseInt(bg, 16);
         this._fg = parseInt(fg, 16);
         this._rgb = parseInt(fg, 16);
-        this._r = ((this._rgb >> 16) & 0xFF);
-        this._g = ((this._rgb >> 8) & 0xFF);
-        this._b = ((this._rgb >> 0) & 0xFF);
+        this._r = (this._rgb >> 16) & 0xff;
+        this._g = (this._rgb >> 8) & 0xff;
+        this._b = (this._rgb >> 0) & 0xff;
         this._alphaMultiplier = 1;
         this._paletteIsGrayscale = true;
 
@@ -66,18 +69,51 @@ export class AvatarDataContainer implements IAvatarDataContainer {
     }
 
     public get colorTransform(): Filter | undefined {
-        // lazy: filter construction needs a GPU context, parse must stay headless-safe
-        return (this._colorTransform ??= new AdjustmentFilter({ red: (this._r / 255), green: (this._g / 255), blue: (this._b / 255), alpha: this._alphaMultiplier }));
+        // Parsing a library is headless; construct the GPU filter on first render.
+        return (this._colorTransform ??= this._paletteIsGrayscale
+            ? this.createPaletteFilter()
+            : new AdjustmentFilter({
+                  red: this._r / 255,
+                  green: this._g / 255,
+                  blue: this._b / 255,
+                  alpha: this._alphaMultiplier,
+              }));
     }
 
-    private generatePaletteMapForGrayscale(background: number, foreground: number): Map<string, number[]> {
+    private createPaletteFilter(): ColorMatrixFilter {
+        const filter = new ColorMatrixFilter();
+        const matrix = filter.matrix;
+
+        // Habbo maps equal-weight grayscale onto the gradient from background to
+        // foreground. The identity alpha row preserves the silhouette and antialiasing.
+        for (let channel = 0; channel < 3; channel++) {
+            const shift = 16 - channel * 8;
+            const background = ((this._bg >> shift) & 0xff) / 255;
+            const foreground = ((this._fg >> shift) & 0xff) / 255;
+            const weight = 0.33 * (foreground - background);
+            const row = channel * 5;
+
+            matrix[row] = weight;
+            matrix[row + 1] = weight;
+            matrix[row + 2] = weight;
+            matrix[row + 4] = background;
+        }
+
+        filter.matrix = matrix;
+        return filter;
+    }
+
+    private generatePaletteMapForGrayscale(
+        background: number,
+        foreground: number,
+    ): Map<string, number[]> {
         const bg = this.extractARGB(background);
         const fg = this.extractARGB(foreground);
         const diff = {
-            alpha: (fg.alpha - bg.alpha) / 0xFF,
-            red: (fg.red - bg.red) / 0xFF,
-            green: (fg.green - bg.green) / 0xFF,
-            blue: (fg.blue - bg.blue) / 0xFF,
+            alpha: (fg.alpha - bg.alpha) / 0xff,
+            red: (fg.red - bg.red) / 0xff,
+            green: (fg.green - bg.green) / 0xff,
+            blue: (fg.blue - bg.blue) / 0xff,
         };
 
         const alphas: number[] = [];
@@ -85,7 +121,12 @@ export class AvatarDataContainer implements IAvatarDataContainer {
         const current = { ...bg };
 
         for (let i = 0; i < 256; i++) {
-            if (current.red === bg.red && current.green === bg.green && current.blue === bg.blue) current.alpha = 0;
+            if (
+                current.red === bg.red &&
+                current.green === bg.green &&
+                current.blue === bg.blue
+            )
+                current.alpha = 0;
 
             current.alpha += diff.alpha;
             current.red += diff.red;
@@ -106,14 +147,21 @@ export class AvatarDataContainer implements IAvatarDataContainer {
 
     private extractARGB(color: number) {
         return {
-            alpha: (color >> 24) & 0xFF,
-            red: (color >> 16) & 0xFF,
-            green: (color >> 8) & 0xFF,
-            blue: color & 0xFF,
+            alpha: (color >> 24) & 0xff,
+            red: (color >> 16) & 0xff,
+            green: (color >> 8) & 0xff,
+            blue: color & 0xff,
         };
     }
 
-    private buildARGB(color: { alpha: number; red: number; green: number; blue: number }): number {
-        return (color.alpha << 24) | (color.red << 16) | (color.green << 8) | color.blue;
+    private buildARGB(color: {
+        alpha: number;
+        red: number;
+        green: number;
+        blue: number;
+    }): number {
+        return (
+            (color.alpha << 24) | (color.red << 16) | (color.green << 8) | color.blue
+        );
     }
 }

@@ -20,6 +20,10 @@ const history: Renderer = {
     load: () => import('./CatalogPurchaseHistory.svelte'),
     retainPreview: false,
 };
+const forum: Renderer = {
+    load: () => import('./CatalogGuildForumPage.svelte'),
+    retainPreview: false,
+};
 const membership: Renderer = {
     load: () => import('./CatalogClubBuyPage.svelte'),
     retainPreview: false,
@@ -48,6 +52,8 @@ export function catalogPageRenderer(code: string): Renderer | undefined {
         case 'club_buy':
         case 'vip_buy':
             return membership;
+        case 'guild_forum':
+            return forum;
         case 'club_gifts':
             return gifts;
         default:

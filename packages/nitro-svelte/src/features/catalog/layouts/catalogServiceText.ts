@@ -11,9 +11,6 @@ const messages: Partial<Record<CatalogPageTemplate, string>> = {
     marketplace: 'Marketplace listings are unavailable on this hotel.',
     marketplace_own_items:
         'Marketplace sales and credit redemption are unavailable on this hotel.',
-    guild_frontpage: 'Group creation is unavailable on this hotel.',
-    guild_forum: 'Group forums are unavailable on this hotel.',
-    guild_custom_furni: 'Group furniture customization is unavailable on this hotel.',
     recycler: 'Furniture recycling is unavailable on this hotel.',
     recycler_prizes: 'Recycler prizes are unavailable on this hotel.',
     roomads: 'Room promotion purchases are unavailable on this hotel.',

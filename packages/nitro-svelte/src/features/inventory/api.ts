@@ -1,12 +1,26 @@
 import { inventoryBadges } from './inventoryBadges.state.svelte';
 import type { InventoryCopyTarget } from './inventoryPlacement';
 import { inventory } from './inventory.state.svelte';
+import { inventoryUnseen } from './inventoryUnseen.state.svelte';
+import { windows } from '#base/runtime/windows/windows.state.svelte';
+
+export const inventoryUnseenCount = (): number => inventoryUnseen.total;
+
+export function openBadgeInventory(): void {
+    inventory.selectTab('badges');
+    windows.show('inventory');
+}
 
 export type { InventoryCopyTarget } from './inventoryPlacement';
 
 export const loadInventoryForPlacement = (): void => {
     if (!inventory.isLoaded) inventory.requestFurniture();
 };
+
+export const canPlaceOwnedFurniture = (itemId: number): boolean =>
+    inventory.canPlaceOwnedItem(itemId);
+export const placeOwnedFurniture = (itemId: number): boolean =>
+    inventory.placeOwnedItem(itemId);
 
 export const canPlaceOwnedCopy = (target: InventoryCopyTarget): boolean =>
     inventory.canPlaceCopy(target);

@@ -214,7 +214,7 @@ const dumpScenario = (structure: AvatarStructure, spec: ScenarioSpec): unknown =
             const action = governing.get(bodyPart) ?? defaultAction;
 
             let removes: string[] = [];
-            let layerItems = new Map<AvatarFigurePartType, number>();
+            let layerItems = new Map<AvatarFigurePartType, number | string>();
 
             if (action.definition?.isAnimation) {
                 const animation = structure.getAnimation(`${action.definition.state}.${action.actionParameter}`);

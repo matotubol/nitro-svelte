@@ -1,10 +1,10 @@
 <script lang="ts">
+    import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import type { Snippet } from 'svelte';
 
     import { loadFlashFont } from '#base/runtime/assets/flashFonts';
     import { windows } from '#base/runtime/windows/windows.state.svelte';
     import { startPanelDrag } from '#base/lib/panelDrag';
-    import { onDismiss } from '#base/lib/onDismiss.svelte';
     import NineSlice from '#base/ui/surfaces/NineSlice.svelte';
     import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import { FRAME_SKINS } from '#base/theme/skins/surface';
@@ -69,16 +69,66 @@
         });
     };
 
-    onDismiss(
-        () => modal && !busy,
-        () => [dialog],
-        reason => {
-            if (dismissOnOutside || reason === 'escape') onclose();
-        },
-    );
+    let backdropPressed = false;
+    $effect(() => {
+        const node = dialog;
+        if (!node) return;
+        const previous = document.activeElement;
+        if (!node.contains(previous)) node.focus({ preventScroll: true });
+        return () => {
+            if (
+                previous instanceof HTMLElement &&
+                previous.isConnected &&
+                (node.contains(document.activeElement) ||
+                    document.activeElement === document.body)
+            )
+                previous.focus({ preventScroll: true });
+        };
+    });
+    function handleKey(event: KeyboardEvent) {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+            event.stopPropagation();
+            if (!busy) onclose();
+        }
+        if (!modal || event.key !== 'Tab' || !dialog) return;
+        const controls = [
+            ...dialog.querySelectorAll<HTMLElement>(
+                'button, a[href], input, select, textarea, [tabindex]',
+            ),
+        ].filter(
+            el =>
+                el.tabIndex >= 0 &&
+                !el.matches(':disabled') &&
+                !el.closest('[inert]') &&
+                el.getClientRects().length,
+        );
+        const first = controls.at(0),
+            last = controls.at(-1);
+        if (
+            !first ||
+            (event.shiftKey
+                ? document.activeElement === first || document.activeElement === dialog
+                : document.activeElement === last)
+        ) {
+            event.preventDefault();
+            (event.shiftKey ? last : first)?.focus();
+        }
+    }
 </script>
 
 <div
+    role="presentation"
+    onpointerdown={event => (backdropPressed = event.target === event.currentTarget)}
+    onclick={event => {
+        if (
+            modal &&
+            !busy &&
+            dismissOnOutside &&
+            backdropPressed &&
+            event.target === event.currentTarget
+        )
+            onclose();
+    }}
     class="modal-layer"
     class:modal-backdrop={modal}
     style:z-index={windows.modalZIndex}
@@ -87,7 +137,7 @@
         bind:this={dialog}
         style={themeVariables(skins)}
         class={[
-            'pointer-events-auto',
+            'pixel-art pointer-events-auto',
             position ? 'absolute' : 'relative',
             variant === 3 ? 'isolate text-black' : 'modal',
             variant === 3 &&
@@ -108,9 +158,7 @@
         tabindex="-1"
         aria-modal={modal || undefined}
         aria-label={title}
-        onkeydown={event => {
-            if (!modal && !busy && event.key === 'Escape') onclose();
-        }}
+        onkeydown={handleKey}
     >
         {#if variant === 3}
             <NineSlice {...FRAME_SKINS[3]} tint={frameTint} />
@@ -148,7 +196,7 @@
                     class={variant === 3
                         ? 'nitro-close-button absolute top-[6px] right-[9px] disabled:cursor-default disabled:opacity-35'
                         : 'modal-close'}
-                    aria-label="Close"
+                    aria-label={i18n.t('generic.close')}
                     disabled={busy}
                     onclick={onclose}
                 >

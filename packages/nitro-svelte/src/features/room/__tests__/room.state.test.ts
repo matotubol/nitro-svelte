@@ -123,6 +123,15 @@ describe('RoomState session handshake', () => {
         expect(last.compose()).toEqual([OTHER_ROOM_ID, 'hunter2', -1]);
     });
 
+    it('resumes a teleporter destination with its own credentials after an overlapping door request', () => {
+        room.enter(OTHER_ROOM_ID, 'other-door-password');
+        room.connect(ROOM_ID + OTHER_ROOM_ID);
+        socket.epoch += 1;
+        room.resumeSession();
+
+        expect(sent.at(-1)?.compose()).toEqual([ROOM_ID + OTHER_ROOM_ID, '', -1]);
+    });
+
     it('does not carry a password into a room the server forwarded us to', () => {
         room.enter(OTHER_ROOM_ID, 'hunter2');
         room.open(OTHER_ROOM_ID);

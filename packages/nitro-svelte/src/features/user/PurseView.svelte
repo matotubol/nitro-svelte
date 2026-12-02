@@ -1,7 +1,7 @@
 <script lang="ts">
     import { catalogNavigation } from '#base/features/catalog/api';
     import { loadFlashFont } from '#base/runtime/assets/flashFonts';
-    import { config } from '#base/runtime/config/config.state.svelte';
+    import { creditsShopLink } from '#base/features/navigation/api';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { windows } from '#base/runtime/windows/windows.state.svelte';
     import { BORDER_SKINS } from '#base/theme/skins/surface';
@@ -36,15 +36,7 @@
         `${text(balances.credits.tooltip)} ${wallet.credits}`.trim(),
     );
 
-    const shopUrl = $derived.by(() => {
-        const path = config.getString('web.shop.relativeUrl')?.trim();
-        if (!path) return undefined;
-
-        const url = URL.parse(path, document.baseURI);
-        return url?.protocol === 'https:' || url?.protocol === 'http:'
-            ? url.href
-            : undefined;
-    });
+    const shopUrl = $derived(creditsShopLink()?.url);
 </script>
 
 {#snippet sprite(icon: Icon)}
@@ -267,7 +259,7 @@
 
     .sprite {
         justify-items: center;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
 
     .sprite img {

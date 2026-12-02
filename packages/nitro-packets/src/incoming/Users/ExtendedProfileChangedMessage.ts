@@ -1,18 +1,9 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
-export type ExtendedProfileChangedMessageType = {
-  // no fields
+export type ExtendedProfileChangedMessageType = { userId: number };
 
-};
-
-export class ExtendedProfileChangedMessage implements IIncomingPacket<ExtendedProfileChangedMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): ExtendedProfileChangedMessageType
-  {
-
-    const packet: ExtendedProfileChangedMessageType = {
-    };
-
-    return packet;
-  }
+export class ExtendedProfileChangedMessage implements IIncomingPacket<ExtendedProfileChangedMessageType> {
+    public parse(wrapper: IMessageDataWrapper): ExtendedProfileChangedMessageType {
+        return { userId: wrapper.readInt() };
+    }
 }

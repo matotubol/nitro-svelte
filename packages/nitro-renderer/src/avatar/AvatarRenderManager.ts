@@ -60,11 +60,17 @@ export class AvatarRenderManager implements IAvatarRenderManager {
         this._aliasCollection = new AssetAliasCollection();
         this._avatarAssetDownloadManager = new AvatarAssetDownloadManager(
             this._structure,
-            libraryName => this._aliasCollection.addCollection(avatarCollectionKey('figures', libraryName)),
+            libraryName =>
+                this._aliasCollection.addCollection(
+                    avatarCollectionKey('figures', libraryName),
+                ),
         );
         this._effectAssetDownloadManager = new EffectAssetDownloadManager(
             this._structure,
-            libraryName => this._aliasCollection.addCollection(avatarCollectionKey('effects', libraryName)),
+            libraryName =>
+                this._aliasCollection.addCollection(
+                    avatarCollectionKey('effects', libraryName),
+                ),
         );
         this._placeHolderFigure = undefined;
         this._initialized = false;
@@ -146,11 +152,6 @@ export class AvatarRenderManager implements IAvatarRenderManager {
                 this._figureReadyProbe,
             );
 
-        if (!this._placeHolderFigure)
-            this._placeHolderFigure = new AvatarFigureContainer(
-                AvatarRenderManager.DEFAULT_FIGURE,
-            );
-
         // Pass the caller's figure string through: validateAvatarFigure may have
         // injected mandatory parts above, and the listener compares what it gets
         // back against the figure it already holds.
@@ -160,6 +161,13 @@ export class AvatarRenderManager implements IAvatarRenderManager {
             figure,
         );
 
+        return this.createPlaceholderImage(size);
+    }
+
+    public createPlaceholderImage(size: AvatarScaleType): IAvatarImage {
+        this._placeHolderFigure ??= new AvatarFigureContainer(
+            AvatarRenderManager.DEFAULT_FIGURE,
+        );
         return new PlaceHolderAvatarImage(
             this._structure,
             this._aliasCollection,

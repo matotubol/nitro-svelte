@@ -12,6 +12,7 @@ export interface IRoomAvatarUpdate {
     targetZ: number;
     height: number;
     didMove: boolean;
+    skateJump: boolean;
     canStandUp: boolean;
     actions: IRoomAvatarAction[];
 }

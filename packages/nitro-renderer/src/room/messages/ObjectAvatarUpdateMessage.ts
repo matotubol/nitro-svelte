@@ -18,7 +18,8 @@ export class ObjectAvatarUpdateMessage extends ObjectMoveUpdateMessage {
         isSlide: boolean = false,
         animationTime: number = NaN,
         skipPositionUpdate: boolean = false,
-        easing: WiredEasing = WiredEasing.Linear
+        easing: WiredEasing = WiredEasing.Linear,
+        arcHeight: number = 0,
     ) {
         super(
             location,
@@ -27,7 +28,8 @@ export class ObjectAvatarUpdateMessage extends ObjectMoveUpdateMessage {
             isSlide,
             animationTime,
             skipPositionUpdate,
-            easing
+            easing,
+            arcHeight,
         );
 
         this._headDirection = headDirection;

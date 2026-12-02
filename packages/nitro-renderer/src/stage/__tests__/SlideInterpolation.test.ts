@@ -89,6 +89,20 @@ describe('slide interpolation numeric parity', () => {
         expect(fake.location.z).toBe(target.z);
     });
 
+    it('lifts a skateboard jump above the glide and lands exactly on the rail', () => {
+        const { fake, logic, source, target } = startSlide(500);
+        logic.processUpdateMessage(
+            new ObjectMoveUpdateMessage(source, target, undefined, false, 500, false, WiredEasing.Linear, 0.5),
+        );
+        logic.update(ANCHOR);
+        expect(fake.location.z).toBe(source.z);
+        logic.update(ANCHOR + 250);
+        expect(fake.location.z).toBeCloseTo(0.75, 2);
+        logic.update(ANCHOR + 500);
+        expect(fake.location.z).toBe(target.z);
+        expect(fake.location.x).toBe(target.x);
+    });
+
     it('honors an explicit animation time', () => {
         const { fake, logic, source, target, anchorTime } = startSlide(300);
         const delta = Vector3d.dif(target, source);

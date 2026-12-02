@@ -1,5 +1,5 @@
 import {
-    FurniturePlacementError,
+    FurnitureSpecialType,
     InventoryMainFilterEnum,
     InventoryTypeFilterEnum,
     MapDataType,
@@ -8,6 +8,7 @@ import {
 import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
 import type { InventoryGroup } from './inventoryGroup';
+import { friendlyTime } from '#base/runtime/localization/friendlyTime';
 import type { InventoryItem } from './inventoryItem';
 
 /*
@@ -18,14 +19,22 @@ import type { InventoryItem } from './inventoryItem';
 
 /** `roomitem.name.<id>` / `wallitem.name.<id>` — the furni line's own localized name. */
 export const groupName = (group: InventoryGroup | undefined): string =>
-    group
-        ? i18n.t(`${group.isWallItem ? 'wallitem' : 'roomitem'}.name.${group.spriteId}`)
-        : '';
+    group?.category === FurnitureSpecialType.Poster
+        ? i18n.t('poster_' + group.stuffData.getLegacyString() + '_name')
+        : group
+          ? i18n.t(
+                `${group.isWallItem ? 'wallitem' : 'roomitem'}.name.${group.spriteId}`,
+            )
+          : '';
 
 export const groupDescription = (group: InventoryGroup | undefined): string =>
-    group
-        ? i18n.t(`${group.isWallItem ? 'wallitem' : 'roomitem'}.desc.${group.spriteId}`)
-        : '';
+    group?.category === FurnitureSpecialType.Poster
+        ? i18n.t('poster_' + group.stuffData.getLegacyString() + '_desc')
+        : group
+          ? i18n.t(
+                `${group.isWallItem ? 'wallitem' : 'roomitem'}.desc.${group.spriteId}`,
+            )
+          : '';
 
 /*
  * `FurniView.updateActionView`: an `external_image_wallitem` shows the caption its photo
@@ -147,35 +156,17 @@ export const mainFilterLabel = (filter: InventoryMainFilterEnum): string =>
 export const typeFilterLabel = (filter: InventoryTypeFilterEnum): string =>
     resolve(`inventory.furni.filter.type.${filter}`, TYPE_LABELS[filter]);
 
-/*
- * Why the place button is off. The original just greys the button out and says nothing;
- * a disabled control with no reason is the thing players file bug reports about, so each
- * rung of the guard ladder names itself. `NoItem` is the empty strip — there is no
- * button-shaped question to answer — and `None` never reaches here.
- */
-export const placementHint = (error: FurniturePlacementError): string => {
-    switch (error) {
-        case FurniturePlacementError.NotInRoom:
-            return i18n.t(
-                'inventory.furni.place.notinroom',
-                'Go into a room to place this',
-            );
-        case FurniturePlacementError.NoPermission:
-            return i18n.t(
-                'inventory.furni.place.norights',
-                'You have no rights to decorate this room',
-            );
-        case FurniturePlacementError.RentedInRoom:
-            return i18n.t(
-                'inventory.furni.place.rented',
-                'This rental is already standing in a room',
-            );
-        case FurniturePlacementError.UnsupportedType:
-            return i18n.t(
-                'inventory.furni.place.unsupported',
-                'This item cannot be placed in the room',
-            );
-        default:
-            return '';
-    }
-};
+export function rentalLabel(item: InventoryItem, now = Date.now()): string {
+    const remaining =
+        item.rentExpiresAt === undefined
+            ? item.secondsToExpiration
+            : Math.max(0, Math.ceil((item.rentExpiresAt - now) / 1000));
+    const time = friendlyTime(remaining);
+    return i18n.t(
+        item.hasRentPeriodStarted
+            ? 'inventory.rent.expiration'
+            : 'inventory.rent.inactive',
+        undefined,
+        { time, TIME: time },
+    );
+}

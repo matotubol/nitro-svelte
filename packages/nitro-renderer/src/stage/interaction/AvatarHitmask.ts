@@ -32,7 +32,10 @@ type PartPlacement = {
     rectOnly: boolean;
 };
 
+type PixelBounds = Readonly<{ x: number; y: number; width: number; height: number }>;
+
 type PoseMaskState = {
+    partBounds?: PixelBounds;
     width: number;
     height: number;
     parts: PartPlacement[];
@@ -131,6 +134,7 @@ const collectParts = (
 // the part-rect union: tighter than the AABB, never looser.
 export class AvatarHitmaskRegistry {
     private _states = new WeakMap<Texture, PoseMaskState>();
+    private readonly _inkBounds = new WeakMap<Uint8Array, PixelBounds | null>();
     // Composed masks memoized per target by part layout: blink/talk loops re-capture
     // identical layouts, so a hit installs the mask with no pending window at all.
     //
@@ -185,6 +189,51 @@ export class AvatarHitmaskRegistry {
 
         // eager: the first hit test after a repaint must not pay the rect fallback
         this.scheduleCompose(target, state);
+    }
+
+    /** Visible body pixels within the pose texture. A retained frame includes transparent
+     * canvas padding; the sprite's full texture rectangle is unsuitable for a name tag. */
+    public bounds(texture: Texture): PixelBounds | undefined {
+        const state = this._states.get(texture);
+        if (!state || !texture.source) return undefined;
+        const { mask, width, height } = state;
+        if (!mask && state.partBounds) return state.partBounds;
+        if (mask) {
+            const cached = this._inkBounds.get(mask);
+            if (cached !== undefined) return cached ?? undefined;
+        }
+        let left = width,
+            top = height,
+            right = 0,
+            bottom = 0;
+        if (mask) {
+            // Compute once per distinct pose mask, only for a queried avatar. Memoized
+            // animation frames share this result with the picker's existing mask cache.
+            for (let y = 0; y < height; y++) {
+                const row = y * width;
+                for (let x = 0; x < width; x++) {
+                    if (!mask[row + x]) continue;
+                    left = Math.min(left, x);
+                    right = Math.max(right, x + 1);
+                    top = Math.min(top, y);
+                    bottom = y + 1;
+                }
+            }
+        } else {
+            for (const part of state.parts) {
+                left = Math.min(left, Math.max(0, Math.floor(part.x0)));
+                top = Math.min(top, Math.max(0, Math.floor(part.y0)));
+                right = Math.max(right, Math.min(width, Math.ceil(part.x1)));
+                bottom = Math.max(bottom, Math.min(height, Math.ceil(part.y1)));
+            }
+        }
+        const bounds =
+            right > left && bottom > top
+                ? { x: left, y: top, width: right - left, height: bottom - top }
+                : undefined;
+        if (mask) this._inkBounds.set(mask, bounds ?? null);
+        else state.partBounds = bounds;
+        return bounds;
     }
 
     public has(texture: Texture | null | undefined): boolean {

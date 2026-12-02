@@ -217,7 +217,7 @@
         bottom: var(--backdrop-inset);
         left: 0;
         max-width: none;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
 
     .backdrop .background_gradient {

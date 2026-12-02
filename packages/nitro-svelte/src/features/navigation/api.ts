@@ -1,5 +1,6 @@
 import { catalogNavigation } from '#base/features/catalog/api';
 import { room } from '#base/features/room/api';
+import { config } from '#base/runtime/config/config.state.svelte';
 import { windows } from '#base/runtime/windows/windows.state.svelte';
 
 export type ClientLink =
@@ -11,9 +12,10 @@ export type ClientLink =
 
 export function externalLink(
     content: string,
+    base?: string,
 ): Extract<ClientLink, { kind: 'external' }> | undefined {
     try {
-        const url = new URL(content);
+        const url = new URL(content, base);
         if (url.protocol === 'https:' || url.protocol === 'http:')
             return { kind: 'external', url: url.href };
     } catch {
@@ -22,8 +24,20 @@ export function externalLink(
     return undefined;
 }
 
+export function creditsShopLink() {
+    const path = config.getString('web.shop.relativeUrl')?.trim();
+    return path ? externalLink(path, document.baseURI) : undefined;
+}
+
 export function internalLink(content: string): ClientLink | undefined {
     if (content === 'habboUI/open/hccenter') return { kind: 'hcCenter' };
+    if (content === 'habbopages/forums')
+        return (
+            externalLink('forums', config.getString('habbopages.url')) ??
+            externalLink(
+                'https://help.habbo.com/hc/en-us/articles/360011619959-Group-Forums',
+            )
+        );
     const [domain, action, ...parts] = content.split('/');
     if (domain === 'catalog' && action === 'open')
         return { kind: 'catalog', page: parts.join('/') };

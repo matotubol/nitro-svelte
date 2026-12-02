@@ -42,6 +42,28 @@ it('reads header 1702 with zero or multiple UTF-8 string pairs', () => {
     ]);
 });
 
+it('uses the original placement icon for omitted or empty image parameters and honours an explicit image', () => {
+    config.set({ 'notification.furni_placement_error': '{"display":"BUBBLE"}' });
+    const variants: Record<string, string>[] = [{}, { image: '' }];
+    for (const parameters of variants) {
+        notifications.receiveDialog({
+            type: 'furni_placement_error',
+            parameters: { message: 'Placement refused', ...parameters },
+        });
+    }
+    const imageUrl = '/assets/flash/notifications/furni_placement_error.png';
+    expect(notifications.items.map(item => item.icon)).toEqual([
+        { imageUrl },
+        { imageUrl },
+    ]);
+    expect(notifications.dialogs).toHaveLength(0);
+    const explicit = resolveNotificationDialog({
+        type: 'furni_placement_error',
+        parameters: { image: 'if_icon_temp_png' },
+    });
+    expect(explicit.imageUrl).toBe('/assets/flash/notifications/if_icon_temp_png.png');
+});
+
 it('rejects malformed counts, trailing bytes, and strings spilling into the next frame', () => {
     expect(() => parse(encodePacket(1702, ['x', -1]))).toThrow();
     expect(() => parse(encodePacket(1702, ['x', 0, 'extra']))).toThrow();

@@ -16,7 +16,7 @@ export class AvatarAnimationLayerData implements IAnimationLayerData {
     private _directionOffset: number;
     private _type: string;
     private _base: number;
-    private _items: Map<AvatarFigurePartType, number>;
+    private _items: Map<AvatarFigurePartType, number | string>;
 
     constructor(part: IAssetAnimationFramePart, type: string, definition: IActionDefinition | undefined) {
         this._id = part.id;
@@ -33,7 +33,9 @@ export class AvatarAnimationLayerData implements IAnimationLayerData {
             for (const item of part.items) {
                 if (!item || !item.id || !item.base) continue;
 
-                this._items.set(item.id, parseInt(item.base));
+                // Effect art can replace a figure part with a named asset such as fx38_1.
+                const base = /^-?\d+$/.test(item.base) ? Number(item.base) : item.base;
+                this._items.set(item.id, base);
             }
         }
 
@@ -79,7 +81,7 @@ export class AvatarAnimationLayerData implements IAnimationLayerData {
         return this._action;
     }
 
-    public get items(): Map<AvatarFigurePartType, number> {
+    public get items(): Map<AvatarFigurePartType, number | string> {
         return this._items;
     }
 }

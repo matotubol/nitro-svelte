@@ -135,7 +135,7 @@ export class AvatarImageCache {
 
         let activeAction = action;
         let removes: string[] = [];
-        let layerItems: Map<AvatarFigurePartType, number> = new Map();
+        let layerItems: Map<AvatarFigurePartType, number | string> = new Map();
         const point = new Point();
 
         if (action.definition.isAnimation) {

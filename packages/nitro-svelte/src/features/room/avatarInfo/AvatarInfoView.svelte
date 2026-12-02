@@ -5,7 +5,8 @@
     import { room } from '#base/features/room/room.state.svelte';
     import { roomSelection } from '#base/features/room/roomSelection.state.svelte';
     import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
-    import { user } from '#base/features/user/api';
+    import { isPlayerBlocked, openProfile, user } from '#base/features/user/api';
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
     import { friends } from '#base/features/friends/api';
     import { onRoomEvent } from '#base/runtime/stage/stageEvents.svelte';
     import { avatarMenu } from './avatarMenu.state.svelte';
@@ -14,6 +15,8 @@
     import { toggleAvatarMenu, validAvatarMenuTarget } from './avatarMenuSelection';
     import RoomObjectMenuAnchor from '#base/ui/room/RoomObjectMenuAnchor.svelte';
     import type { AvatarMenuAction } from './avatarMenuPermissions';
+    import { roomBuild } from '../roomBuild.state.svelte';
+    import DecoratingMenu from './components/DecoratingMenu.svelte';
     import AvatarMenu from './components/AvatarMenu.svelte';
     import RoomNameBubbleView from './RoomNameBubbleView.svelte';
 
@@ -54,13 +57,28 @@
 </script>
 
 <RoomNameBubbleView menuOpen={target !== undefined} />
-{#if target !== undefined && unit}
+{#if roomBuild.isDecorating && roomUnits.ownObjectId !== undefined}
+    <RoomObjectMenuAnchor objectId={roomUnits.ownObjectId}
+        ><DecoratingMenu
+            onstop={() => roomBuild.setDecorating(false)}
+        /></RoomObjectMenuAnchor
+    >
+{/if}
+{#if target !== undefined && unit && !(roomBuild.isDecorating && target === roomUnits.ownObjectId)}
     {#key target}
         <RoomObjectMenuAnchor objectId={target}>
             <AvatarMenu
                 name={unit.name}
+                onprofile={() => {
+                    openProfile(unit.webId);
+                    opened = undefined;
+                }}
+                minimized={avatarMenu.minimized}
+                ontoggle={() => (avatarMenu.minimized = !avatarMenu.minimized)}
+                blocked={isPlayerBlocked(unit.webId)}
+                clubMember={user.clubLevel > 0}
+                onclub={() => windows.show('hcCenter')}
                 own={unit.webId === user.userId}
-                friendship={friends.status(unit.webId)}
                 respectLeft={user.info.respectLeft}
                 respectUnlimited={user.respect.unlimited}
                 relationshipType={friends.relationships[unit.webId] ?? 0}
@@ -77,7 +95,6 @@
                 onaction={(action: AvatarMenuAction) => {
                     if (
                         avatarMenu.act(action, target) &&
-                        action !== 'friend' &&
                         !(
                             action === 'respect' &&
                             (user.respect.unlimited || user.info.respectLeft > 0)

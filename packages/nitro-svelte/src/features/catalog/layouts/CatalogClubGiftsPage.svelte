@@ -108,7 +108,7 @@
                     </div>
                     {#if choice.vip}
                         <img
-                            class="absolute [image-rendering:pixelated]"
+                            class="pixel-art absolute"
                             style:left={row.badge.x + 'px'}
                             style:top={row.badge.y + 'px'}
                             width="19"

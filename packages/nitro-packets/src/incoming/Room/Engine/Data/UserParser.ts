@@ -1,14 +1,9 @@
-import type { IMessageDataWrapper } from "@nitrodevco/nitro-api";
-import { RoomObjectUserType } from "@nitrodevco/nitro-api";
+import { RoomObjectUserType, type IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import type { RoomAvatar } from './IRoomAvatar';
+import { convertSwimFigure } from './SwimFigureUtils';
 
-import { IRoomAvatar } from "./IRoomAvatar";
-import { IRoomAvatarUser } from "./IRoomAvatarUser";
-import { IRoomAvatarBot } from "./IRoomAvatarBot";
-import { IRoomAvatarRentableBot } from "./IRoomAvatarRentableBot";
-import { convertSwimFigure } from "./SwimFigureUtils";
-
-export const UserParser = (wrapper: IMessageDataWrapper): IRoomAvatar => {
-    let avatar = {
+export const UserParser = (wrapper: IMessageDataWrapper): RoomAvatar => {
+    const identity = {
         webId: wrapper.readInt(),
         name: wrapper.readString(),
         motto: wrapper.readString(),
@@ -18,55 +13,46 @@ export const UserParser = (wrapper: IMessageDataWrapper): IRoomAvatar => {
         y: wrapper.readInt(),
         z: parseFloat(wrapper.readString()),
         bodyRotation: wrapper.readInt(),
-        avatarType: wrapper.readInt()
-    } as IRoomAvatar;
-
-    switch (avatar.avatarType) {
+    };
+    const avatarType = wrapper.readInt();
+    switch (avatarType) {
         case RoomObjectUserType.User: {
-            const data = {
-                gender: wrapper.readString(),
-                groupId: wrapper.readInt(),
-                groupStatus: wrapper.readInt(),
-                groupName: wrapper.readString(),
-                swimFigure: wrapper.readString(),
+            const gender = wrapper.readString();
+            const groupId = wrapper.readInt();
+            const groupStatus = wrapper.readInt();
+            const groupName = wrapper.readString();
+            const swimFigure = wrapper.readString();
+            return {
+                ...identity,
+                avatarType,
+                gender,
+                groupId,
+                groupStatus,
+                groupName,
+                swimFigure,
+                figure: swimFigure
+                    ? convertSwimFigure(swimFigure, identity.figure, gender)
+                    : identity.figure,
                 activityPoints: wrapper.readInt(),
-                isModerator: wrapper.readBoolean()
-            } as IRoomAvatarUser;
-
-            if (data.swimFigure !== '') avatar.figure = convertSwimFigure(data.swimFigure, avatar.figure, data.gender);
-
-            avatar = { ...avatar, ...data };
-            break;
-        }
-        case RoomObjectUserType.Pet: {
-            break;
-        }
-        case RoomObjectUserType.Bot: {
-            const data = {} as IRoomAvatarBot;
-
-            avatar = { ...avatar, ...data };
-            break;
+                isModerator: wrapper.readBoolean(),
+            };
         }
         case RoomObjectUserType.RentableBot: {
-            const data = {
-                gender: wrapper.readString(),
-                ownerId: wrapper.readInt(),
-                ownerName: wrapper.readString(),
-                skills: []
-            } as IRoomAvatarRentableBot;
-
-            let count = wrapper.readInt();
-
-            while (count > 0) {
-                data.skills.push(wrapper.readShort());
-
-                count--;
-            }
-
-            avatar = { ...avatar, ...data };
-            break;
+            const gender = wrapper.readString();
+            const ownerId = wrapper.readInt();
+            const ownerName = wrapper.readString();
+            const count = wrapper.readInt();
+            if (count < 0) throw new RangeError('Negative bot skill count');
+            const skills: number[] = [];
+            for (let index = 0; index < count; index++)
+                skills.push(wrapper.readShort());
+            return { ...identity, avatarType, gender, ownerId, ownerName, skills };
         }
+        case RoomObjectUserType.None:
+        case RoomObjectUserType.Bot:
+        case RoomObjectUserType.Pet:
+            return { ...identity, avatarType };
+        default:
+            throw new RangeError('Unknown room avatar type ' + avatarType);
     }
-
-    return avatar;
-}
+};

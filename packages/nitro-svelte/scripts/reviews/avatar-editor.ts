@@ -1,6 +1,10 @@
 import '../../src/index.css';
-import { mount } from 'svelte';
-import { loadConfig, initEngine, loadAvatarAssets } from '../../src/runtime/boot/loaders';
+import { mountReview } from './mountReview.svelte';
+import {
+    loadConfig,
+    initEngine,
+    loadAvatarAssets,
+} from '../../src/runtime/boot/loaders';
 import { boot } from '../../src/runtime/boot/boot.svelte';
 import Review from './AvatarEditorReview.svelte';
 const target = document.getElementById('root')!;
@@ -9,7 +13,7 @@ try {
     await initEngine(1, 1, 1);
     boot.isAvatarReady = await loadAvatarAssets();
     target.textContent = '';
-    mount(Review, { target });
+    mountReview(Review, { target });
 } catch (error) {
     target.textContent = String(error);
 }

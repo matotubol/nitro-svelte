@@ -93,6 +93,37 @@ export class NavigatorState {
      * IS the connection boundary this keys on.
      */
     private hasInitialized = false;
+    private requestedSearch?: { code: string; owner?: string };
+    private searchWindowReady = false;
+
+    openSearch(code: string) {
+        this.requestedSearch = { code };
+        if (this.searchWindowReady) this.refreshWindow();
+    }
+
+    openOwnerRooms(name: string) {
+        this.requestedSearch = { code: 'hotel_view', owner: name };
+        if (this.searchWindowReady) this.refreshWindow();
+    }
+
+    refreshWindow() {
+        this.searchWindowReady = true;
+        if (this.requestedSearch) {
+            const { code, owner } = this.requestedSearch;
+            this.requestedSearch = undefined;
+            if (owner) {
+                this.filterType = NavigatorSearchFilterType.Owner;
+                this.filterText = owner;
+                this.search(code, joinNavigatorFilter(this.filterType, owner));
+            } else this.searchTopLevel(code);
+        } else this.refresh();
+    }
+
+    closeSearchWindow() {
+        this.searchWindowReady = false;
+        this.stopSearching();
+        this.closeInfoRoom();
+    }
 
     constructor() {
         connectionScope.onReset(() => this.reset());
@@ -385,6 +416,8 @@ export class NavigatorState {
     }
 
     reset(): void {
+        this.requestedSearch = undefined;
+        this.searchWindowReady = false;
         this.hasInitialized = false;
         this.topLevelContexts = [];
         this.searchCode = NAVIGATOR_DEFAULT_SEARCH_CODE;

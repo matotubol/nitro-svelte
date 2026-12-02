@@ -38,7 +38,7 @@
             >
                 {#if item.itemPromoImage && config.getString('image.library.url')}
                     <img
-                        class="absolute inset-0 size-full object-cover"
+                        class="absolute inset-0 size-full object-cover [image-rendering:auto]"
                         src={config.getString('image.library.url') +
                             item.itemPromoImage}
                         alt=""

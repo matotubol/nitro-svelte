@@ -1,12 +1,12 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
-
-export type PlaceBotComposerType = object;
-
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
+export interface PlaceBotComposerType {
+    botId: number;
+    x: number;
+    y: number;
+}
 export class PlaceBotComposer implements IOutgoingPacket<PlaceBotComposerType> {
-    public constructor(private params: PlaceBotComposerType) { }
-
-    public compose(): (number | string | boolean)[] {
-        return [
-        ];
+    constructor(private readonly params: PlaceBotComposerType) {}
+    compose(): number[] {
+        return [this.params.botId, this.params.x, this.params.y];
     }
 }

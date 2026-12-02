@@ -18,16 +18,29 @@
         RemoveRightsComposer,
         IgnoreUserComposer,
         UnignoreUserComposer,
+        BlockUserComposer,
+        UnblockUserComposer,
         AcceptFriendComposer,
+        RequestFriendComposer,
+        GetExtendedProfileComposer,
+        GetRelationshipStatusInfoComposer,
+        GetSelectedBadgesComposer,
+        type ExtendedProfileMessageType,
         SetRelationshipStatusComposer,
     } from '@nitrodevco/nitro-packets';
     import { room } from '../../src/features/room/api';
     import { roomSelection } from '../../src/features/room/api';
     import { roomUnits } from '../../src/features/room/api';
     import { roomModeration } from '../../src/features/room/api';
-    import { roomIgnoreHandler } from '../../src/features/room/handlers/roomIgnore.handler.svelte';
+    import { roomRestrictionsHandler } from '../../src/features/room/handlers/roomRestrictions.handler.svelte';
     import { user } from '../../src/features/user/api';
+    import { playerBlocks } from '../../src/features/user/playerBlocks.state.svelte';
     import { friends } from '../../src/features/friends/api';
+    import { FriendRequestNotice } from '../../src/features/friends';
+    import { profile } from '../../src/features/user/profile/profile.state.svelte';
+    import { updatePlayerDetails } from '../../src/features/user/profile/playerDetails.state.svelte';
+    import ProfileView from '../../src/features/user/profile/ProfileView.svelte';
+    import { windows } from '../../src/runtime/windows/windows.state.svelte';
     import { config } from '../../src/runtime/config/config.state.svelte';
     import { socket } from '../../src/runtime/net/socket.svelte';
     import RoomStageHost from '../../src/app/RoomStageHost.svelte';
@@ -35,7 +48,7 @@
     import ChatInput from '../../src/features/room/chat/components/ChatInput.svelte';
 
     let action = $state('No action sent');
-    roomIgnoreHandler();
+    roomRestrictionsHandler();
     let error = $state('');
     let visits = $state(0);
     let walked = 0;
@@ -55,6 +68,40 @@
         new Vector3d(1, 6, 0),
     ];
     const previousSend = socket.send;
+    const previousPhase = socket.phase;
+    socket.phase = 'ready';
+    const pending = new Set<number>();
+    function changed(id: number) {
+        profile.refresh(id, friends.needsRequestRefresh(id));
+    }
+    function snapshot(id: number) {
+        const unit = units.find(u => u.webId === id);
+        if (!unit) return;
+        const data: ExtendedProfileMessageType = {
+            userId: id,
+            userName: unit.name,
+            figure: unit.figure,
+            motto: unit.motto,
+            creationDate: '2026-11-25',
+            achievementScore: 10,
+            friendCount: friends.friendIds.includes(id) ? 1 : 0,
+            isFriend: friends.friendIds.includes(id),
+            isFriendRequestSent: pending.has(id),
+            isOnline: true,
+            onlineStatus: 1,
+            guilds: [],
+            lastAccessSinceInSeconds: 0,
+            openProfileWindow: true,
+            isHidden: false,
+            accountLevel: 1,
+            integerField24: 0,
+            starGemCount: 0,
+            booleanField26: false,
+            booleanField27: false,
+        };
+        friends.receiveProfile(data);
+        profile.receive(data);
+    }
     // This isolated fixture echoes the corresponding server update into the real
     // RoomStage. It has no socket and never mutates a connected room.
     socket.send = composer =>
@@ -63,7 +110,27 @@
             const stage = room.stage;
             if (!stage) return;
             const payload = composer.compose();
-            if (composer instanceof AcceptFriendComposer) {
+            if (composer instanceof GetExtendedProfileComposer) {
+                queueMicrotask(() => snapshot(Number(payload[0])));
+            } else if (composer instanceof GetRelationshipStatusInfoComposer) {
+                updatePlayerDetails(Number(payload[0]), { relationships: [] });
+            } else if (composer instanceof GetSelectedBadgesComposer) {
+                updatePlayerDetails(Number(payload[0]), { badges: [] });
+            } else if (
+                composer instanceof BlockUserComposer ||
+                composer instanceof UnblockUserComposer
+            ) {
+                const userId = Number(payload[0]);
+                queueMicrotask(() =>
+                    playerBlocks.receiveUpdate({
+                        result: composer instanceof BlockUserComposer ? 1 : 0,
+                        userId,
+                    }),
+                );
+            } else if (composer instanceof RequestFriendComposer) {
+                pending.add(Number(payload[0]));
+                queueMicrotask(() => changed(Number(payload[0])));
+            } else if (composer instanceof AcceptFriendComposer) {
                 friends.updateFriend(Number(payload[1]), true);
             } else if (composer instanceof SetRelationshipStatusComposer) {
                 friends.updateFriend(Number(payload[0]), true, Number(payload[1]));
@@ -150,6 +217,10 @@
             roomUnits.notifyAvatarStateChanged();
         });
     $effect(() => () => {
+        profile.disconnect();
+        playerBlocks.reset();
+        friends.reset();
+        socket.phase = previousPhase;
         socket.send = previousSend;
         room.close();
     });
@@ -218,12 +289,27 @@
 <div class="fixed inset-0 overflow-hidden bg-[#263b42] text-white">
     <RoomStageHost />
     <RoomOverlaysView />
+    <FriendRequestNotice />
+    {#if windows.isVisible('profile')}<ProfileView />{/if}
     <div
         class="absolute top-0 left-0 z-50 flex w-full flex-wrap items-center gap-4 bg-white p-3 text-black"
     >
         <strong>Isolated renderer fixture</strong>
         <button onclick={() => select(1)}>Select self</button>
         <button onclick={() => select(2)}>Select Bob</button>
+        <button
+            onclick={() =>
+                room.stage?.events.emit('object-roll-over', {
+                    objectId: 2,
+                    category: RoomObjectCategoryEnum.Unit,
+                })}>Hover Bob</button
+        >
+        <button
+            onclick={() => {
+                pending.delete(2);
+                changed(2);
+            }}>Bob declines request</button
+        >
         <button onclick={() => select(3)}>Select edge avatar</button>
         <button
             onclick={() => {
@@ -308,6 +394,7 @@
         >
         <button
             onclick={() => {
+                pending.clear();
                 friends.reset();
                 friends.receiveFragment(1, 0, []);
                 friends.receiveRequests([], true);

@@ -74,7 +74,7 @@
     .face {
         position: absolute;
         pointer-events: none;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
 
     .glow {

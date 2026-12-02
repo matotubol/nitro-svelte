@@ -1,4 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?><layout name="habbo_window_alert" width="278" height="141" version="0.1" uid="4F58F93D-4ABF-44C8-B115-5813496A3346">
+<?xml version="1.0" encoding="UTF-8"?>
+<layout name="habbo_window_alert" width="278" height="141" version="0.1" uid="4F58F93D-4ABF-44C8-B115-5813496A3346">
   <window>
     <frame x="0" y="-1" width="278" height="141" params="32769" style="3" name="_alert_frame" caption="Alert" color="0xff418db0">
       <filters>

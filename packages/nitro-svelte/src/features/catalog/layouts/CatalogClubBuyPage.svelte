@@ -31,7 +31,7 @@
 >
     <div style={regionStyle(layout, layout.teaser)}>
         <img
-            class="mx-auto [image-rendering:pixelated]"
+            class="pixel-art mx-auto"
             src="/assets/flash/catalog/clubcat_pic.gif"
             width="103"
             height="170"

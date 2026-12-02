@@ -396,7 +396,11 @@ export class SnapshotService {
                       : state;
 
             object.processUpdateMessage(
-                new ObjectDataUpdateMessage(updateState, request.objectData),
+                new ObjectDataUpdateMessage(
+                    updateState,
+                    request.objectData,
+                    request.extras,
+                ),
             );
         }
 

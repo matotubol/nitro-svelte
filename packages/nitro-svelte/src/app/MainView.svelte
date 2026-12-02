@@ -1,6 +1,8 @@
 <script lang="ts">
     import { registerSession } from '#base/app/session/registerSession.svelte';
     import { LandingView } from '#base/features/landing';
+    import { FriendRequestNotice } from '#base/features/friends';
+    import { GroupRoomView } from '#base/features/groups';
 
     import GpuStatsOverlay from '#base/app/diagnostics/GpuStatsOverlay.svelte';
     import { room } from '#base/features/room/api';
@@ -22,6 +24,7 @@
     import ToolbarView from '#base/app/toolbar/ToolbarView.svelte';
 
     registerSession();
+    let groupRoomHeight = $state(0);
 </script>
 
 <!-- The stage owns the whole screen; every piece of chrome floats over it in #ui-container,
@@ -44,7 +47,14 @@
     <RoomDoorView />
     <RoomDoorbellView />
     <FeatureHost />
-    <NotificationStack top={purseDockClearance} />
+    <div
+        class="absolute top-[var(--purse-clearance)] right-0"
+        bind:clientHeight={groupRoomHeight}
+    >
+        {#if room.isInRoom}<GroupRoomView />{/if}
+    </div>
+    <NotificationStack top={purseDockClearance + groupRoomHeight} />
+    <FriendRequestNotice />
     <TradingNoticeView />
     <ToolbarView>
         {#snippet chat()}

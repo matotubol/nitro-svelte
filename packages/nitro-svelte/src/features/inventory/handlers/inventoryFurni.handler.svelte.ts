@@ -4,12 +4,14 @@ import {
     FurniListInvalidateEventMessage,
     FurniListRemoveEventMessage,
     FurniListRemoveMultipleEventMessage,
+    UnseenItemsEventMessage,
 } from '@nitrodevco/nitro-packets';
 
 import { listen } from '#base/runtime/net/listen.svelte';
 import { socket } from '#base/runtime/net/socket.svelte';
 
 import { inventory } from '../inventory.state.svelte';
+import { inventoryUnseen } from '../inventoryUnseen.state.svelte';
 import type { InventoryItem } from '../inventoryItem';
 import { toInventoryItem } from '../inventoryItem';
 
@@ -21,6 +23,7 @@ import { toInventoryItem } from '../inventoryItem';
  * Packet shapes stop here — everything below the handler sees `InventoryItem`.
  */
 export const inventoryFurniHandler = (): void => {
+    listen(UnseenItemsEventMessage, data => inventoryUnseen.receive(data.categories));
     /*
      * A full list arrives split across fragments and only means anything whole, so the
      * pieces are buffered until every slot is filled. Tagged with the connection epoch

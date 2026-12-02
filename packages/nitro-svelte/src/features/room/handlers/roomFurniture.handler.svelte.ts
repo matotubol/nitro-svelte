@@ -2,6 +2,9 @@ import { Vector3d } from '@nitrodevco/nitro-api';
 import type { IRoomFloorItem, IRoomWallItem } from '@nitrodevco/nitro-packets';
 import {
     DiceValueMessage,
+    GuildFurniContextMenuInfoMessage,
+    NotificationDialogMessage,
+    PresentOpenedMessage,
     FurnitureAliasesMessage,
     ItemAddMessage,
     ItemDataUpdateMessage,
@@ -26,6 +29,8 @@ import { furniData } from '#base/runtime/assets/furniData.state.svelte';
 import { listen } from '#base/runtime/net/listen.svelte';
 
 import { room } from '../room.state.svelte';
+import { roomGuildFurniture } from '../roomGuildFurniture.state.svelte';
+import { roomPresent } from '../roomPresent.state.svelte';
 
 /*
  * Floor and wall furniture. Every write goes through room.withFurniData() so items
@@ -73,6 +78,8 @@ export const roomFurnitureHandler = (): void => {
         for (const entry of data.aliases)
             loader.setAssetAliasName(entry.alias, entry.original);
     });
+
+    listen(GuildFurniContextMenuInfoMessage, data => roomGuildFurniture.receive(data));
 
     // ---- floor items ----
 
@@ -128,8 +135,17 @@ export const roomFurnitureHandler = (): void => {
     );
 
     listen(ObjectRemoveMessage, data =>
-        room.withFurniData(stage => stage.update.removeFloorItem(data.objectId)),
+        room.withFurniData(stage => {
+            if (!roomPresent.animateRemoval(stage, data.objectId, data.delay))
+                stage.update.removeFloorItem(data.objectId);
+        }),
     );
+
+    listen(PresentOpenedMessage, data => roomPresent.opened(data));
+    listen(NotificationDialogMessage, data => {
+        if (data.type === 'gift.open.failed')
+            roomPresent.failed(Number(data.parameters.objectId));
+    });
 
     listen(ObjectRemoveMultipleMessage, data =>
         room.withFurniData(stage => {

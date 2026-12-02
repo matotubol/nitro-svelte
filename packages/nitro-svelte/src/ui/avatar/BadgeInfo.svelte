@@ -7,6 +7,9 @@
     import Tooltip from '#base/ui/overlays/Tooltip.svelte';
     import Border from '#base/ui/surfaces/Border.svelte';
     import BadgeImage from './BadgeImage.svelte';
+    import type { LayoutRegion } from '#base/ui/layout/layout';
+    import type { BorderVariant } from '#base/theme/skins/surface';
+    import { layoutLabelProps } from '#base/ui/layout/xmlText';
     import BadgeRarityTag from './BadgeRarityTag.svelte';
 
     const {
@@ -14,12 +17,33 @@
         rarity,
         ownerCount,
         size = 42,
-    }: { code: string; rarity: number; ownerCount: number; size?: number } = $props();
+        placement = 'left',
+        layout,
+    }: {
+        code: string;
+        rarity: number;
+        ownerCount: number;
+        size?: number;
+        placement?: 'left' | 'right';
+        layout: {
+            width: number;
+            style: BorderVariant;
+            regions: {
+                details_list: LayoutRegion & { variables: { spacing: string } };
+                'details_list/name': LayoutRegion &
+                    Parameters<typeof layoutLabelProps>[0];
+                'details_list/description': Parameters<typeof layoutLabelProps>[0];
+                'details_list/owner_count': Parameters<typeof layoutLabelProps>[0];
+            };
+        };
+    } = $props();
+    const list = $derived(layout.regions.details_list);
+    const nameField = $derived(layout.regions['details_list/name']);
     const id = $props.id();
     const detailsId = 'badge-details-' + id;
     const uncommon = $derived(config.values['badge_rarity.uncommon'] === true);
-    const name = $derived(i18n.t(`badge_name_${code}`, code));
-    const description = $derived(i18n.t(`badge_desc_${code}`, ''));
+    const name = $derived(i18n.badgeName(code));
+    const description = $derived(i18n.badgeDescription(code));
     const tier = $derived(badgeRaritySkin(rarity, uncommon).name);
     const rarityText = $derived(
         i18n.t('badge.rarity.badge', '%rarity% badge', {
@@ -44,38 +68,52 @@
     };
 </script>
 
-<Tooltip text={dismissed ? '' : name} placement="left" offset={0} chrome={false}>
+<Tooltip text={dismissed ? '' : name} {placement} offset={0} chrome={false}>
     {#snippet content()}
-        <!-- badge_details.xml: style 0, 263px wide, 6px vertical padding and 3px spacing. -->
-        <Border
-            variant={0}
-            class="flex w-[263px] max-w-[calc(100vw-8px)] flex-col items-start gap-[3px] py-[6px] pr-[5px] pl-[8px] text-[9px] leading-[13px] text-black"
-        >
-            <strong class="badge-name w-full"
-                ><FlashLabel
-                    text={name}
-                    textStyle="bold_advanced"
-                    onloadfont={loadFlashFont}
-                    wrap={13}
-                /></strong
-            >
-            {#if description}<FlashLabel
-                    text={description}
-                    textStyle="regular_advanced"
-                    onloadfont={loadFlashFont}
-                    class="font-goldfish w-full"
-                    wrap={13}
-                />{/if}
-            <BadgeRarityTag {rarity} {uncommon} />
-            {#if owners}<FlashLabel
-                    text={owners}
-                    textStyle="regular_advanced"
-                    onloadfont={loadFlashFont}
-                    class="font-goldfish w-full text-[#555555]"
-                    wrap={13}
-                    color={0x555555}
-                />{/if}
-        </Border>
+        <div style:width={layout.width + 'px'} class="max-w-[calc(100vw-8px)]">
+            <Border variant={layout.style}>
+                <div
+                    class="flex flex-col items-start text-[9px] leading-[13px] text-black"
+                    style:padding={list.y +
+                        'px ' +
+                        (list.width - nameField.x - nameField.width) +
+                        'px ' +
+                        list.y +
+                        'px ' +
+                        nameField.x +
+                        'px'}
+                    style:gap={list.variables.spacing + 'px'}
+                >
+                    <strong class="badge-name w-full"
+                        ><FlashLabel
+                            text={name}
+                            {...layoutLabelProps(nameField)}
+                            onloadfont={loadFlashFont}
+                            wrap={13}
+                        /></strong
+                    >
+                    {#if description}<FlashLabel
+                            text={description}
+                            {...layoutLabelProps(
+                                layout.regions['details_list/description'],
+                            )}
+                            onloadfont={loadFlashFont}
+                            class="font-goldfish w-full"
+                            wrap={13}
+                        />{/if}
+                    <BadgeRarityTag {rarity} {uncommon} />
+                    {#if owners}<FlashLabel
+                            text={owners}
+                            {...layoutLabelProps(
+                                layout.regions['details_list/owner_count'],
+                            )}
+                            onloadfont={loadFlashFont}
+                            class="font-goldfish w-full text-[#555555]"
+                            wrap={13}
+                        />{/if}
+                </div>
+            </Border>
+        </div>
     {/snippet}
     <button
         type="button"

@@ -31,11 +31,11 @@ export class FurnitureGuildCustomizedVisualization extends FurnitureAnimatedVisu
 
         const color1 = this.object.model.getValue<number>(RoomObjectVariableEnum.FurnitureGuildCustomizedColor1);
 
-        this._color1 = color1 ? color1 : FurnitureGuildCustomizedVisualization.DEFAULT_COLOR_1;
+        this._color1 = Number.isFinite(color1) ? color1 : FurnitureGuildCustomizedVisualization.DEFAULT_COLOR_1;
 
         const color2 = this.object.model.getValue<number>(RoomObjectVariableEnum.FurnitureGuildCustomizedColor2);
 
-        this._color2 = color2 ? color2 : FurnitureGuildCustomizedVisualization.DEFAULT_COLOR_2;
+        this._color2 = Number.isFinite(color2) ? color2 : FurnitureGuildCustomizedVisualization.DEFAULT_COLOR_2;
 
         return flag;
     }

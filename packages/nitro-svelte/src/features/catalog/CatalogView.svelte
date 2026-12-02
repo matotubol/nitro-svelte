@@ -12,12 +12,14 @@
     import TabStrip from '#base/ui/controls/TabStrip.svelte';
 
     import { catalog } from './catalog.state.svelte';
+    import { catalogPurchaseAnimation } from './catalogPurchaseAnimation';
     import CatalogAlert from './components/CatalogAlert.svelte';
     import CatalogHeader from './components/CatalogHeader.svelte';
     import CatalogNavigation from './components/CatalogNavigation.svelte';
     import CatalogPage from './components/CatalogPage.svelte';
     import CatalogPurchaseConfirm from './components/CatalogPurchaseConfirm.svelte';
     import CatalogGiftConfirmation from './components/CatalogGiftConfirmation.svelte';
+    import CatalogGiftWrapping from './components/CatalogGiftWrapping.svelte';
 
     $effect(() => {
         if (catalog.tree && catalogNavigation.request)
@@ -66,6 +68,7 @@
 
 <FloatingPanel
     id="catalog"
+    inert={!!catalog.confirmation}
     variant={3}
     edgeToEdge
     contentBottomInset={catalogShell.margins.bottom}
@@ -108,7 +111,11 @@
                 <CatalogNavigation />
             </div>
         {/if}
-        <div class="overflow-hidden" style={regionStyle(catalogShell, pageRegion)}>
+        <div
+            class="overflow-hidden"
+            style={regionStyle(catalogShell, pageRegion)}
+            use:catalogPurchaseAnimation
+        >
             <CatalogPage />
         </div>
     </div>
@@ -116,11 +123,16 @@
 
 <!-- Siblings of the panel, not children: both cover the window they were opened from,
      and the panel's content box clips everything inside it. -->
-{#if catalog.confirmation}
+{#if catalog.confirmation?.kind === 'gift'}
+    <CatalogGiftWrapping
+        offer={catalog.confirmation.offer}
+        onclose={() => catalog.closePurchase()}
+    />
+{:else if catalog.confirmation}
     <CatalogPurchaseConfirm purchase={catalog.confirmation} />
 {/if}
 <CatalogGiftConfirmation />
 
-{#if catalog.alert}
-    <CatalogAlert alert={catalog.alert} />
+{#if catalog.dialogAlert}
+    <CatalogAlert alert={catalog.dialogAlert} />
 {/if}

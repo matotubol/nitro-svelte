@@ -1,6 +1,7 @@
 <script lang="ts">
     import { RoomDoorModeEnum, RoomTradeModeEnum } from '@nitrodevco/nitro-api';
 
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import RadioButton from '#base/ui/controls/RadioButton.svelte';
     import Checkbox from '#base/ui/controls/Checkbox.svelte';
@@ -8,6 +9,7 @@
     import Select from '#base/ui/controls/Select.svelte';
     import TabStrip from '#base/ui/controls/TabStrip.svelte';
     import ScrollArea from '#base/ui/controls/ScrollArea.svelte';
+    import { roomModeration } from '#base/features/room/api';
     import { roomSettings } from '../settings/roomSettings.state.svelte';
 
     import { navigator } from '../navigator.state.svelte';
@@ -97,6 +99,7 @@
 
     let confirmingDelete = $state(false);
 
+    const groupRoom = $derived(roomModeration.isGroupRoom(settings.roomId));
     const needsPassword = $derived(doorMode === RoomDoorModeEnum.Password);
     const canSubmit = $derived(
         name.trim().length > 0 &&
@@ -193,6 +196,7 @@
                 if (id === 5) roomSettings.loadBannedUsers();
             }}
             label={i18n.t('navigator.roomsettings', 'Room settings')}
+            onloadfont={loadFlashFont}
             gap={0}
             inset={5}
             variant={3}
@@ -312,6 +316,13 @@
                 <button
                     type="button"
                     class="cursor-pointer self-start underline"
+                    disabled={groupRoom}
+                    title={groupRoom
+                        ? i18n.t(
+                              'group.deletebase.body',
+                              'A group homeroom cannot be deleted.',
+                          )
+                        : undefined}
                     onclick={deleteRoom}
                     >{confirmingDelete
                         ? i18n.t(
@@ -354,6 +365,14 @@
                             label={i18n.t(key, fallback)}
                         />{/each}
                 </fieldset>
+                {#if groupRoom}
+                    <p>
+                        {i18n.t(
+                            'navigator.roomsettings.roomaccess.guild.disclaimer',
+                            'Group members can enter their homeroom even with a password or doorbell.',
+                        )}
+                    </p>
+                {/if}
                 {#if needsPassword}
                     <label class="flex flex-col gap-0.5"
                         >{i18n.t('navigator.roomsettings.password', 'Password')}<input

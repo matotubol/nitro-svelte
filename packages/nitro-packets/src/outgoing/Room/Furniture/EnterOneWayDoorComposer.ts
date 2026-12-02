@@ -1,12 +1,13 @@
 import { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type EnterOneWayDoorComposerType = object;
+export type EnterOneWayDoorComposerType = {
+    objectId: number;
+};
 
 export class EnterOneWayDoorComposer implements IOutgoingPacket<EnterOneWayDoorComposerType> {
     public constructor(private params: EnterOneWayDoorComposerType) { }
 
     public compose(): (number | string | boolean)[] {
-        return [
-        ];
+        return [this.params.objectId];
     }
 }

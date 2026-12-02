@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import { layoutLabelProps } from '#base/ui/layout/xmlText';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import Button from '#base/ui/controls/Button.svelte';
     import type {
         AvatarMenuAction,
@@ -35,13 +38,14 @@
         <div class="relative overflow-hidden" style:height="{item.cell.height}px">
             <Button
                 type="button"
-                variant={0}
+                family="containerButton"
+                variant={item.button.style}
                 disabled={!permissions[action].enabled}
                 aria-label={`Signal ${item.id}`}
                 class="absolute p-0 text-white"
                 style="left:{item.button.x}px;top:{item.button.y}px;width:{item.button
                     .width}px;height:{item.button.height}px"
-                tint={hovered === item.id ? '#48a4cd' : '#2d2a27'}
+                tint={hovered === item.id ? '#48a4cd' : item.button.color}
                 onpointerenter={() => (hovered = item.id)}
                 onpointerleave={() => (hovered = undefined)}
                 onfocus={() => (hovered = item.id)}
@@ -50,10 +54,17 @@
             >
                 {#if 'label' in item}
                     <span
-                        class="absolute text-center leading-[17px] font-bold"
+                        class="absolute flex justify-center"
                         style:left="{item.label.x}px"
                         style:top="{item.label.y}px"
-                        style:width="{item.label.width}px">{item.label.caption}</span
+                        style:width="{item.label.width}px"
+                        ><FlashLabel
+                            inline
+                            autoSizeField
+                            {...layoutLabelProps(item.label)}
+                            text={item.label.caption}
+                            onloadfont={loadFlashFont}
+                        /></span
                     >
                 {:else if 'bitmap' in item}
                     <span

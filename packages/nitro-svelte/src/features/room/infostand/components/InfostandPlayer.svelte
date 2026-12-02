@@ -1,201 +1,382 @@
 <script lang="ts">
-    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
-    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
-    import type { RoomUnit } from '#base/features/room/roomUnits.state.svelte';
-    import { user } from '#base/features/user/api';
+    import { getPlayerDetails, openProfile, user } from '#base/features/user/api';
+    import { relationshipKinds } from '#base/features/friends/api';
+    import { GroupBadge } from '#base/features/groups';
+    import { openGroup } from '#base/features/groups/api';
     import { config } from '#base/runtime/config/config.state.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import { layoutLabelProps } from '#base/ui/layout/xmlText';
+    import { regionStyle, type LayoutRegion } from '#base/ui/layout/layout';
+    import { croppedAvatarWidget } from '#base/ui/avatar/avatarWidget';
+    import AvatarImage from '#base/ui/avatar/AvatarImage.svelte';
     import BadgeInfo from '#base/ui/avatar/BadgeInfo.svelte';
+    import { badgeDetailsLayout } from '../badgeDetailsLayout.generated';
     import Border from '#base/ui/surfaces/Border.svelte';
-    import InfostandPanel from './InfostandPanel.svelte';
-    import InfostandDivider from './InfostandDivider.svelte';
-    import InfostandAvatar from './InfostandAvatar.svelte';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
+    import Tooltip from '#base/ui/overlays/Tooltip.svelte';
+    import FlashTooltip from '#base/ui/overlays/FlashTooltip.svelte';
+    import PlayerMotto from './PlayerMotto.svelte';
+    import type { RoomUnit } from '../../roomUnits.state.svelte';
     import { infostand } from '../infostand.state.svelte';
+    import { playerLayout as layout } from '../playerLayout.generated';
+
     const { unit, onclose }: { unit: RoomUnit; onclose: () => void } = $props();
+    const r = layout.regions;
+    const list = 'info_border/infostand_element_list';
+    const images = `${list}/image_and_badges_container` as const;
+    const avatarLink = `${images}/avatar_image_profile_link` as const;
+    const avatar = r[`${avatarLink}/avatar_image`];
+    const badgeSlots = [0, 1, 2, 3, 4] as const;
+    const badgeCell = r[`${images}/badge_group`];
+    const listBox = r[list];
+    const header = r[`${list}/profile_link`];
+    const scoreFields = ['score_text', 'score_value'] as const;
+    const box = (region: LayoutRegion) => regionStyle(layout, region);
     const own = $derived(unit.webId === user.userId);
-    const editable = $derived(
-        own && config.values['infostand.motto.change.enabled'] !== false,
+    const details = $derived(getPlayerDetails(unit.webId));
+    const favourite = $derived(details?.favouriteGroup);
+    const guildId = $derived(unit.groupId ?? favourite?.groupId);
+    const guildName = $derived(unit.groupName ?? favourite?.groupName ?? '');
+    const guildCode = $derived(
+        (favourite && favourite.groupId === guildId
+            ? favourite.badgeCode
+            : undefined) ??
+            (guildId && guildId > 0 ? infostand.groupBadge(guildId) : undefined),
     );
-    const badges = $derived(infostand.badges[unit.webId] ?? []);
-    const relationships = $derived(
-        (infostand.relationships[unit.webId] ?? []).filter(entry => entry.count > 0),
+    const serverMotto = $derived(unit.motto);
+    const showSticker = $derived(serverMotto.toLowerCase().includes('crikey'));
+    const profileHint = $derived(
+        i18n.t('infostand.profile.link.tooltip', 'View profile'),
     );
-    // The second cell is reserved for the active group badge in the reference layout.
-    const slots = [1, 0, 2, 3, 4, 5];
-    const showsCrocodile = $derived(unit.motto.toLowerCase().includes('crikey'));
-    const mottoLimit = $derived(
-        Math.max(1, Math.floor(config.getNumber('motto.max.length') ?? 38)),
+    const homeLink = $derived(
+        config
+            .getString('link.format.userpage')
+            ?.replace('%ID%', String(unit.webId))
+            .replace('%username%', encodeURIComponent(unit.name)),
     );
-    let mottoInput = $state<HTMLTextAreaElement>();
-    function sizeMotto(element: HTMLTextAreaElement): void {
-        element.style.height = '23px';
-        element.style.height = `${Math.max(23, Math.min(50, element.scrollHeight))}px`;
-    }
-    $effect(() => {
-        void unit.motto;
-        if (mottoInput) sizeMotto(mottoInput);
-    });
+    const showProfile = () => openProfile(unit.webId);
+    let hoveringName = $state(false);
+    const relations = r[`${list}/relationship_status_container`];
+    const hand = r[`${list}/handitem_txt`];
 </script>
 
-<InfostandPanel title={unit.name} kind="player" {onclose}>
-    <div class="flex flex-col gap-[3px]">
-        <InfostandDivider />
-        <div class="relative flex h-[132px] gap-[5px]">
-            <InfostandAvatar {unit} hidden={showsCrocodile} />
-            {#if showsCrocodile}
-                <img
-                    class="pixel-art pointer-events-none absolute top-[35px] -left-2"
-                    src="/assets/flash/infostand/sticker-croco.png"
-                    alt=""
-                />
-            {/if}
+{#snippet spacer(region: { width: number; height: number; color: string })}
+    <div
+        aria-hidden="true"
+        style:width={region.width + 'px'}
+        style:height={region.height + 'px'}
+        style:background-color={region.color}
+    ></div>
+{/snippet}
+
+<div class="player" style:width={r.info_border.width + 'px'}>
+    <Border variant={r.info_border.style}>
+        <div
+            class="elements"
+            style:padding={listBox.y + 'px ' + listBox.x + 'px'}
+            style:gap={listBox.variables.spacing + 'px'}
+        >
             <div
-                class="mt-px grid grid-cols-[42px_42px] grid-rows-[42px_42px_42px] gap-px"
+                class="flex"
+                style:margin-left={header.x + 'px'}
+                style:height={header.height + 'px'}
             >
-                {#each slots as slot (slot)}
-                    {@const badge = badges.find(item => item.slot === slot)}
-                    <div class="grid size-[42px] place-items-center">
-                        {#if badge}
-                            {#key unit.webId + ':' + badge.code + ':' + badge.rarity + ':' + badge.ownerCount}
-                                <BadgeInfo
-                                    code={badge.code}
-                                    size={42}
-                                    rarity={badge.rarity}
-                                    ownerCount={badge.ownerCount}
-                                />
-                            {/key}
-                        {/if}
+                <FlashTooltip text={profileHint} delay={100}>
+                    <button
+                        type="button"
+                        class="name"
+                        onpointerenter={() => (hoveringName = true)}
+                        onpointerleave={() => (hoveringName = false)}
+                        onfocus={() => (hoveringName = true)}
+                        onblur={() => (hoveringName = false)}
+                        style:width={header.width + 'px'}
+                        style:height={header.height + 'px'}
+                        aria-label={unit.name}
+                        onclick={showProfile}
+                    >
+                        <FlashLabel
+                            {...layoutLabelProps(r[`${list}/profile_link/name_text`])}
+                            text={unit.name}
+                            color={hoveringName ? 0x91c2ff : 0xffffff}
+                            onloadfont={loadFlashFont}
+                            truncate
+                        />
+                    </button>
+                </FlashTooltip>
+            </div>
+            {@render spacer(r[`${list}/images_spacer`])}
+            <div
+                class="relative"
+                style:margin-left={r[images].x + 'px'}
+                style:width={r[images].width + 'px'}
+                style:height={r[images].height + 'px'}
+            >
+                <div style={box(r[`${images}/grey_bg`])}>
+                    <Border
+                        variant={r[`${images}/grey_bg`].style}
+                        tint={r[`${images}/grey_bg`].color}
+                        class="size-full"
+                    />
+                </div>
+                <button
+                    type="button"
+                    class="avatar-link"
+                    style={box(r[avatarLink])}
+                    aria-label={profileHint}
+                    onclick={showProfile}
+                >
+                    {#if !showSticker}
+                        <span style={box(avatar)}>
+                            <AvatarImage
+                                figure={unit.figure}
+                                gender={unit.gender}
+                                {...croppedAvatarWidget(avatar)}
+                            />
+                        </span>
+                    {/if}
+                </button>
+                {#each badgeSlots as index (index)}
+                    {@const cell = r[`${images}/badge_${index}`]}
+                    {@const badge = details?.badges?.find(
+                        item => item.slot === index + 1,
+                    )}
+                    {#if badge}<div style={box(cell)}>
+                            <BadgeInfo
+                                layout={badgeDetailsLayout}
+                                code={badge.code}
+                                size={cell.width}
+                                rarity={badge.rarity}
+                                ownerCount={badge.ownerCount}
+                            />
+                        </div>{/if}
+                {/each}
+                {#if guildId && guildCode}
+                    <div style={box(badgeCell)}>
+                        <Tooltip
+                            text={guildName}
+                            placement="left"
+                            offset={0}
+                            chrome={false}
+                        >
+                            {#snippet content()}<Border variant={0} class="group-tip"
+                                    ><FlashLabel
+                                        text={guildName}
+                                        textStyle="bold_advanced"
+                                        onloadfont={loadFlashFont}
+                                    /></Border
+                                >{/snippet}
+                            <button
+                                type="button"
+                                class="grid place-items-center"
+                                style:width={badgeCell.width + 'px'}
+                                style:height={badgeCell.height + 'px'}
+                                aria-label={guildName}
+                                onclick={() => openGroup(guildId)}
+                            >
+                                <GroupBadge code={guildCode} />
+                            </button>
+                        </Tooltip>
+                    </div>
+                {/if}
+            </div>
+            {@render spacer(r[`${list}/motto_spacer`])}
+            <PlayerMotto
+                text={serverMotto}
+                {own}
+                onsave={(value: string) => infostand.changeMotto(unit.webId, value)}
+            />
+            {#if details?.badgeRank !== undefined && details.badgeRank >= 0}
+                {@render spacer(r[`${list}/badges_rank_spacer`])}
+                {@const field = r[`${list}/badges_rank_region/badges_rank_text`]}
+                <div style:height={r[`${list}/badges_rank_region`].height + 'px'}>
+                    <FlashLabel
+                        {...layoutLabelProps(field)}
+                        text={i18n.t(field.caption, 'Badge rank: %rank%', {
+                            rank: '#' + details.badgeRank,
+                        })}
+                        onloadfont={loadFlashFont}
+                    />
+                </div>
+            {/if}
+            {#if config.values['activity.point.display.enabled'] === true && unit.achievementScore !== undefined}
+                {@render spacer(r[`${list}/score_spacer`])}
+                {#each scoreFields as name (name)}
+                    {@const field = r[`${list}/${name}`]}
+                    <div style:height={field.height + 'px'}>
+                        <FlashLabel
+                            {...layoutLabelProps(field)}
+                            text={'caption' in field
+                                ? i18n.t(field.caption, 'Achievement score:')
+                                : String(unit.achievementScore)}
+                            onloadfont={loadFlashFont}
+                        />
                     </div>
                 {/each}
-            </div>
-        </div>
-        {#if unit.motto || own}
-            <InfostandDivider />
-            <Border
-                variant={0}
-                tint="#666666"
-                class="min-h-[26px] py-[2px] pr-[10px] pl-[20px]"
-            >
-                {#if editable}<img
-                        src="/assets/flash/infostand/pencil-icon.png"
-                        class="pixel-art pointer-events-none absolute top-1/2 left-[3px] -translate-y-1/2"
-                        alt=""
-                    />{/if}
-                {#if editable}
-                    <textarea
-                        aria-label={i18n.t(
-                            'infostand.motto.change',
-                            'Change your motto',
-                        )}
-                        value={unit.motto}
-                        rows={1}
-                        bind:this={mottoInput}
-                        oninput={event => sizeMotto(event.currentTarget)}
-                        maxlength={mottoLimit}
-                        placeholder={own
-                            ? i18n.t('infostand.motto.change', 'Change your motto')
-                            : ''}
-                        class="block max-h-[50px] min-h-[23px] w-full resize-none border-0 bg-transparent p-0 pt-1 text-[9px] leading-[13px] text-white outline-none placeholder:text-[#aaaaaa] focus-visible:outline-1"
-                        onkeydown={event => {
-                            if (event.key === 'Enter') {
-                                event.preventDefault();
-                                infostand.changeMotto(
-                                    unit.webId,
-                                    event.currentTarget.value,
-                                );
-                                event.currentTarget.blur();
-                            }
-                        }}
-                    ></textarea>
-                {:else}
+            {/if}
+            {#if unit.carryItem && unit.carryItem > 0 && unit.carryItem < 999999}
+                {@render spacer(r[`${list}/handitem_spacer`])}
+                {@const item = i18n.t('handitem' + unit.carryItem)}
+                <div
+                    data-infostand-row="handitem"
+                    class="pb-[5px]"
+                    style:width={hand.width + 'px'}
+                >
                     <FlashLabel
-                        text={unit.motto ||
-                            i18n.t('infostand.motto.change', 'Change your motto')}
-                        textStyle="regular_advanced"
+                        {...layoutLabelProps(hand)}
+                        text={i18n.t(hand.caption, undefined, { item, ITEM: item })}
+                        topAligned
                         onloadfont={loadFlashFont}
-                        color={unit.motto ? 0xffffff : 0xaaaaaa}
-                        class={unit.motto
-                            ? 'min-h-[23px] pt-1'
-                            : 'min-h-[23px] pt-1 text-[#aaaaaa]'}
-                        wrap={13}
-                        maxLines={3}
                     />
-                {/if}
-            </Border>
-        {/if}
-        {#if config.values['activity.point.display.enabled'] === true && unit.activityPoints !== undefined}
-            <InfostandDivider />
-            <p class="font-goldfish-bold">
-                <FlashLabel
-                    text={i18n.t(
-                        'infostand.text.achievement_score',
-                        'Achievement score',
-                    )}
-                    textStyle="bold_advanced"
-                    onloadfont={loadFlashFont}
-                    color={0xffffff}
-                    wrap={13}
-                />
-            </p>
-            <p class="font-goldfish-bold">
-                <FlashLabel
-                    text={String(unit.activityPoints)}
-                    textStyle="bold_advanced"
-                    onloadfont={loadFlashFont}
-                    color={0xffffff}
-                />
-            </p>
-        {/if}
-        {#if unit.carryItem}
-            <InfostandDivider />
-            <p>
-                <FlashLabel
-                    text={i18n.t('infostand.text.handitem', 'Carrying: %item%', {
-                        item: i18n.t(
-                            `handitem${unit.carryItem}`,
-                            String(unit.carryItem),
-                        ),
-                    })}
-                    textStyle="regular_advanced"
-                    onloadfont={loadFlashFont}
-                    color={0xffffff}
-                    wrap={13}
-                />
-            </p>
-        {/if}
-        {#if config.values['relationship.status.enabled'] !== false && relationships.length}
-            <InfostandDivider />
-            {#each relationships as entry (entry.type)}
-                <div class="flex min-h-[16px] items-center gap-1 overflow-hidden">
-                    <img
-                        src="/assets/flash/friends/icon-{entry.type === 1
-                            ? 'heart'
-                            : entry.type === 2
-                              ? 'smile'
-                              : 'bobba'}.png"
-                        class="h-[14px] w-[17px] object-contain"
-                        alt={entry.type === 1
-                            ? 'Heart'
-                            : entry.type === 2
-                              ? 'Smile'
-                              : 'Bobba'}
-                    />
-                    <FlashLabel
-                        text={entry.name}
-                        textStyle="regular_advanced"
-                        onloadfont={loadFlashFont}
-                        color={0xffffff}
-                        class="min-w-0 flex-1"
-                        truncate
-                    />{#if entry.count > 1}<FlashLabel
-                            text={`+${entry.count - 1}`}
-                            textStyle="regular_advanced"
-                            onloadfont={loadFlashFont}
-                            color={0xffffff}
-                            class="shrink-0"
-                        />{/if}
                 </div>
-            {/each}
-        {/if}
-    </div>
-</InfostandPanel>
+            {/if}
+            {@render spacer(r[`${list}/generic_spacer`])}
+            {#if config.getBoolean('relationship.status.enabled')}
+                <div
+                    class="flex flex-col"
+                    data-infostand-row="relationships"
+                    style:width={relations.width + 'px'}
+                    style:height={relations.height + 'px'}
+                    style:gap={relations.variables.spacing + 'px'}
+                >
+                    {#each layout.relationships as row (row.name)}
+                        {@const type = relationshipKinds.find(
+                            kind => kind.name === row.name,
+                        )?.type}
+                        {@const entry = details?.relationships?.find(
+                            item => item.type === type && item.count > 0,
+                        )}
+                        {#if entry}
+                            {@const icon = r[row.icon]}
+                            {@const link = r[row.link]}
+                            {@const others = r[row.others]}
+                            <div
+                                class="relation"
+                                style:height={r[row.row].height + 'px'}
+                            >
+                                <img
+                                    class="relation-icon"
+                                    width={icon.width}
+                                    height={icon.height}
+                                    src={'/assets/flash/profile/icons/' +
+                                        icon.variables.asset_uri +
+                                        '.png'}
+                                    alt={row.name}
+                                />
+                                <button
+                                    type="button"
+                                    disabled={entry.userId <= 0}
+                                    onclick={() => openProfile(entry.userId)}
+                                >
+                                    <FlashLabel
+                                        {...layoutLabelProps(link)}
+                                        text={entry.name}
+                                        inline
+                                        autoSizeField
+                                        onloadfont={loadFlashFont}
+                                    />
+                                </button>
+                                {#if entry.count > 1 && 'caption' in others}
+                                    <FlashLabel
+                                        {...layoutLabelProps(others)}
+                                        text={i18n.t(
+                                            others.caption,
+                                            'and %amount% others',
+                                            {
+                                                amount: String(entry.count - 1),
+                                                AMOUNT: String(entry.count - 1),
+                                            },
+                                        )}
+                                        onloadfont={loadFlashFont}
+                                    />
+                                {/if}
+                            </div>
+                        {/if}
+                    {/each}
+                </div>
+            {/if}
+        </div>
+        {#if showSticker}<span
+                class="sticker"
+                style={box(r['info_border/sticker_croco'])}
+                ><img src="/assets/flash/infostand/sticker-croco.png" alt="" /></span
+            >{/if}
+        <span style={box(r['info_border/home_icon'])}>
+            {#if homeLink}<a href={homeLink} target="habboMain" rel="noopener"
+                    ><img
+                        src="/assets/flash/infostand/house_icon.png"
+                        alt={unit.name}
+                    /></a
+                >
+            {:else}<img src="/assets/flash/infostand/house_icon.png" alt="" />{/if}
+        </span>
+        <button
+            type="button"
+            class="close"
+            style={box(r['info_border/closebutton2'])}
+            aria-label={i18n.t('generic.close', 'Close')}
+            onclick={onclose}
+            ><img src="/assets/flash/infostand/info_close.png" alt="" /></button
+        >
+    </Border>
+</div>
+
+<style>
+    .player {
+        max-width: 100%;
+        color: white;
+        font:
+            9px/13px Goldfish,
+            sans-serif;
+    }
+    .elements {
+        display: flex;
+        flex-direction: column;
+    }
+    button {
+        cursor: pointer;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+    }
+    button:focus-visible,
+    a:focus-visible {
+        outline: 1px solid white;
+    }
+    .name {
+        text-align: left;
+    }
+    .avatar-link {
+        overflow: visible;
+    }
+    img {
+        image-rendering: var(--ui-image-rendering);
+        max-width: none;
+    }
+    .sticker {
+        pointer-events: none;
+    }
+    .close {
+        display: grid;
+        place-items: center;
+    }
+    .relation {
+        display: flex;
+        align-items: flex-start;
+        overflow: hidden;
+    }
+    .relation button {
+        flex: none;
+    }
+    .relation-icon {
+        flex: none;
+        object-fit: none;
+        object-position: left top;
+    }
+    :global(.group-tip) {
+        width: 263px;
+        padding: 6px 8px;
+        color: black;
+    }
+</style>

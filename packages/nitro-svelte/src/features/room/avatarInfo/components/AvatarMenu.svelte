@@ -1,5 +1,6 @@
 <script lang="ts">
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { relationshipKinds } from '#base/features/friends/api';
     import ObjectMenu from '#base/ui/overlays/ObjectMenu.svelte';
     import AvatarSignals from './AvatarSignals.svelte';
     import AvatarRelationships from './AvatarRelationships.svelte';
@@ -34,10 +35,15 @@
         page,
         expressionsEnabled,
         onaction,
+        onprofile,
         onpage,
         moderation,
         onmoderation,
-        friendship = 'loading',
+        blocked = false,
+        clubMember = false,
+        minimized = false,
+        ontoggle,
+        onclub,
         respectLeft = 0,
         respectUnlimited = false,
         relationshipType = 0,
@@ -48,10 +54,15 @@
         page: Page;
         expressionsEnabled: boolean;
         onaction: (action: AvatarMenuAction) => void;
+        onprofile?: () => void;
         onpage: (page: Page) => void;
         moderation?: ReturnType<typeof avatarModerationPermissions>;
         onmoderation?: (action: AvatarModerationAction) => void;
-        friendship?: 'loading' | 'available' | 'pending' | 'incoming' | 'friends';
+        blocked?: boolean;
+        clubMember?: boolean;
+        minimized?: boolean;
+        ontoggle: () => void;
+        onclub: () => void;
         respectLeft?: number;
         respectUnlimited?: boolean;
         relationshipType?: number;
@@ -60,11 +71,14 @@
         'actions',
     );
     const visiblePeerPage = $derived(
-        peerPage === 'relationship' && !permissions.no_relationship.visible
+        blocked || (peerPage === 'relationship' && !permissions.no_relationship.visible)
             ? 'actions'
             : peerPage,
     );
 
+    const relation = $derived(
+        relationshipKinds.find(kind => kind.type === relationshipType),
+    );
     const layout = $derived(own ? avatarMenuLayout.own : avatarMenuLayout.peer);
     const entries = $derived.by(() => {
         const available: Partial<
@@ -80,6 +94,7 @@
             };
             if (visiblePeerPage === 'actions') {
                 add(
+                    'open_profile',
                     'whisper',
                     'friend',
                     'ignore',
@@ -115,7 +130,7 @@
         } else if (page === 'signs') {
             available.back = { visible: true, enabled: true };
         } else {
-            add('change_looks');
+            add('decorate', 'change_looks');
             if (permissions.dance_1.visible) available.dance_menu = permissions.dance_1;
             else add('dance', 'dance_stop');
             if (expressionsEnabled)
@@ -136,13 +151,16 @@
                           id,
                           enabled: permission.enabled,
                           caption: action.caption.replace(/^\$\{|\}$/g, ''),
-                          arrow: action.arrow ?? undefined,
+                          geometry: action,
+                          clubOffer: 'vip' in action && !clubMember,
                       },
                   ]
                 : [];
         });
     });
     const fallbacks: Partial<Record<MenuAction, string>> = {
+        open_profile: 'Open profile',
+        decorate: 'Decorate',
         change_looks: 'Change looks',
         whisper: 'Whisper',
         friend: 'Ask to be a Friend',
@@ -201,59 +219,45 @@
 </script>
 
 <ObjectMenu
-    title={name}
+    profileHint={i18n.t('infostand.profile.link.tooltip', 'Click to view profile')}
+    title={blocked ? i18n.t('infostand.blocked_user', 'Blocked user') : name}
+    {blocked}
+    {minimized}
+    {ontoggle}
+    ontitle={onprofile}
     {layout}
-    items={entries.map(entry => ({
-        id: entry.id,
-        label:
-            entry.id === 'friend' && friendship !== 'available'
-                ? (
-                      {
-                          loading: 'Loading friends…',
-                          pending: 'Request pending',
-                          incoming: 'Request received',
-                          friends: 'Friends',
-                      } as const
-                  )[friendship]
-                : i18n.t(entry.caption, fallbacks[entry.id], {
-                      count: respectUnlimited ? '∞' : String(respectLeft),
-                  }),
-        enabled: entry.enabled,
-        arrow: entry.arrow,
-        tone:
-            !own &&
-            (entry.id === 'moderate' ||
-                (entry.id !== 'actions' &&
-                    ['moderate', 'ban', 'mute'].includes(visiblePeerPage)))
-                ? 'moderation'
-                : 'normal',
-        appearance: entry.id === 'moderate' ? 'link' : 'button',
+    mini={avatarMenuLayout.minimized}
+    pointer={avatarMenuLayout.pointer}
+    icons={avatarMenuLayout.icons}
+    items={entries.map(({ id, enabled, caption, clubOffer, geometry }) => ({
+        id,
+        enabled,
+        clubOffer,
+        label: i18n.t(caption, fallbacks[id], {
+            count: respectUnlimited ? '∞' : String(respectLeft),
+        }),
+        row: geometry.row,
+        button: geometry.button,
+        field: geometry.label,
+        moderate: geometry.moderate,
+        vip: 'vip' in geometry ? geometry.vip : undefined,
+        arrow: 'arrow' in geometry ? geometry.arrow : undefined,
+        image: 'image' in geometry ? geometry.image : undefined,
     }))}
     onaction={(id: string) => {
         const entry = entries.find(entry => entry.id === id);
-        if (entry?.enabled) activate(entry.id);
+        if (entry?.clubOffer) onclub();
+        else if (entry?.enabled) activate(entry.id);
     }}
 >
     {#snippet titleContent()}
-        {#if !own && relationshipType > 0 && friendship === 'friends'}
-            <span
-                class="absolute top-px left-[5px] flex h-[14px] w-[16px] items-center justify-center"
-            >
-                <img
-                    class="pixel-art max-w-none"
-                    src="/assets/flash/friends/icon-{relationshipType === 1
-                        ? 'heart'
-                        : relationshipType === 2
-                          ? 'smile'
-                          : 'bobba'}.png"
-                    alt="{relationshipType === 1
-                        ? 'Heart'
-                        : relationshipType === 2
-                          ? 'Smile'
-                          : 'Bobba'} relationship"
-                />
-            </span>
-        {/if}
+        {#if !own}<img
+                class="pixel-art"
+                src={'/assets/flash/profile/icons/relationship_status_' +
+                    (relation?.name ?? 'none') +
+                    '.png'}
+                alt={relation?.name ?? ''}
+            />{/if}
     {/snippet}
     {#snippet content()}
         {#if own && page === 'signs'}<AvatarSignals {permissions} {onaction} />{/if}

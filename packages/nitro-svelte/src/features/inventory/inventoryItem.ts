@@ -27,6 +27,9 @@ export type InventoryItem = {
     readonly isRecyclable: boolean;
     /** a rental goes back when its period ends, and cannot be moved once it is standing */
     readonly isRented: boolean;
+    readonly hasRentPeriodStarted: boolean;
+    readonly secondsToExpiration: number;
+    readonly rentExpiresAt?: number;
     /** the room it is currently standing in, or -1 for one sitting in the strip */
     readonly flatId: number;
 };
@@ -43,5 +46,11 @@ export const toInventoryItem = (wire: IFurnitureListItem): InventoryItem => ({
     isTradeable: wire.isTradeable,
     isRecyclable: wire.isRecyclable,
     isRented: wire.isRented,
+    hasRentPeriodStarted: wire.hasRentPeriodStarted,
+    secondsToExpiration: wire.secondsToExpiration,
+    rentExpiresAt:
+        wire.isRented && wire.hasRentPeriodStarted
+            ? Date.now() + wire.secondsToExpiration * 1000
+            : undefined,
     flatId: wire.flatId,
 });

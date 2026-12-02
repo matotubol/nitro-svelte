@@ -1,4 +1,6 @@
-import { RoomObjectUserType } from "@nitrodevco/nitro-api";
+import type { RoomObjectUserType } from '@nitrodevco/nitro-api';
+import type { IRoomAvatarUser } from './IRoomAvatarUser';
+import type { IRoomAvatarRentableBot } from './IRoomAvatarRentableBot';
 
 export interface IRoomAvatar {
     webId: number;
@@ -12,3 +14,15 @@ export interface IRoomAvatar {
     bodyRotation: number;
     avatarType: RoomObjectUserType;
 }
+
+export type RoomAvatar = IRoomAvatar &
+    (
+        | ({ avatarType: RoomObjectUserType.User } & IRoomAvatarUser)
+        | ({ avatarType: RoomObjectUserType.RentableBot } & IRoomAvatarRentableBot)
+        | {
+              avatarType:
+                  | RoomObjectUserType.None
+                  | RoomObjectUserType.Bot
+                  | RoomObjectUserType.Pet;
+          }
+    );

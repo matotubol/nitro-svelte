@@ -53,7 +53,7 @@ describe('shared room moderation facts', () => {
         entered({ roomId: 20, isOwner: false });
         expect(requestRoomInfo).not.toHaveBeenCalled();
         entered({ roomId: 10, isOwner: true });
-        expect(requestRoomInfo).toHaveBeenCalledExactlyOnceWith(10);
+        expect(requestRoomInfo).toHaveBeenCalledExactlyOnceWith(10, 'entered');
         handlers.get(GetGuestRoomResultMessage)!({
             roomInfo: { roomId: 10, ownerId: 1, groupId: 0 },
             ...facts,
@@ -61,7 +61,7 @@ describe('shared room moderation facts', () => {
         expect(roomModeration.current).toEqual(facts);
         requestRoomInfo.mockClear();
         entered({ roomId: 10, isOwner: true });
-        expect(requestRoomInfo).toHaveBeenCalledExactlyOnceWith(10);
+        expect(requestRoomInfo).toHaveBeenCalledExactlyOnceWith(10, 'entered');
     });
     it('refreshes moderation settings after the active room changes its settings', () => {
         session.id = 10;
@@ -70,7 +70,7 @@ describe('shared room moderation facts', () => {
         update({ roomId: 20 });
         expect(requestRoomInfo).not.toHaveBeenCalled();
         update({ roomId: 10 });
-        expect(requestRoomInfo).toHaveBeenCalledExactlyOnceWith(10);
+        expect(requestRoomInfo).toHaveBeenCalledExactlyOnceWith(10, 'entered');
         handlers.get(GetGuestRoomResultMessage)!({
             roomInfo: { roomId: 10, ownerId: 1, groupId: 0 },
             ...facts,

@@ -9,8 +9,11 @@ import {
 import {
     AvatarEffectMessage,
     DanceMessage,
+    FavoriteMembershipUpdateMessage,
+    GamePlayerValueMessage,
     IncomingHeader,
     UserChangeMessage,
+    UserUpdateMessage,
     UsersMessage,
     YouArePlayingGameMessage,
 } from '@nitrodevco/nitro-packets';
@@ -56,11 +59,11 @@ const usersFrame = (avatar: {
     writer.writeInt(2); // body rotation
     writer.writeInt(RoomObjectUserType.User);
     writer.writeString('m', true);
-    writer.writeInt(0); // groupId
+    writer.writeInt(78); // groupId
     writer.writeInt(0); // groupStatus
-    writer.writeString('', true); // groupName
+    writer.writeString('Book club', true); // groupName
     writer.writeString('', true); // swimFigure
-    writer.writeInt(0); // activityPoints
+    writer.writeInt(36); // activityPoints
     writer.writeByte(0); // isModerator
 
     return new EvaWireDataWrapper(
@@ -125,6 +128,9 @@ const fakeStage = {
     update: {
         addUser: record('addUser'),
         updateUserOwn: record('updateUserOwn'),
+        updateUser: record('updateUser'),
+        updateUserFlatControl: record('updateUserFlatControl'),
+        updateUserPosture: record('updateUserPosture'),
         updateUserFigure: record('updateUserFigure'),
         updateUserAction: record('updateUserAction'),
         updateUserEffect: record('updateUserEffect'),
@@ -147,6 +153,32 @@ afterEach(() => {
 });
 
 describe('room users handler', () => {
+    it('updates and clears the favourite group on the named room object', () => {
+        packetBus.deliver(
+            UsersMessage,
+            usersFrame({ webId: OWN_WEB_ID, objectId: OWN_OBJECT_ID }),
+        );
+        for (const [groupId, groupStatus, groupName] of [
+            [51, 2, 'Readers'],
+            [-1, -1, ''],
+        ] as const) {
+            const frame = new BinaryWriter()
+                .writeInt(OWN_OBJECT_ID)
+                .writeInt(groupId)
+                .writeInt(groupStatus)
+                .writeString(groupName, true);
+            packetBus.deliver(
+                FavoriteMembershipUpdateMessage,
+                new EvaWireDataWrapper(233, new BinaryReader(frame.getBuffer())),
+            );
+            expect(roomUnits.unit(OWN_OBJECT_ID)).toMatchObject({
+                groupId,
+                groupStatus,
+                groupName,
+            });
+        }
+    });
+
     it.each([-1, 84])('applies a live achievement score to room object %i', id => {
         const own = id === -1;
         const objectId = own ? OWN_OBJECT_ID : id;
@@ -167,8 +199,36 @@ describe('room users handler', () => {
                 new BinaryReader(frame.getBuffer()),
             ),
         );
-        expect(roomUnits.unit(objectId)?.activityPoints).toBe(20);
+        expect(roomUnits.unit(objectId)?.achievementScore).toBe(20);
     });
+
+    it.each([
+        ['/mv 4,3,0.35,skatejump/', true],
+        ['/mv 4,3,0.35/', false],
+    ])(
+        'passes the rail target and jump flag through the room packet handler for %s',
+        (status, jump) => {
+            const writer = new BinaryWriter();
+            writer.writeInt(1);
+            writer.writeInt(OWN_OBJECT_ID);
+            writer.writeInt(3);
+            writer.writeInt(3);
+            writer.writeString('0', true);
+            writer.writeInt(2);
+            writer.writeInt(2);
+            writer.writeString(status as string, true);
+            packetBus.deliver(
+                UserUpdateMessage,
+                new EvaWireDataWrapper(
+                    IncomingHeader.UserUpdateMessage,
+                    new BinaryReader(writer.getBuffer()),
+                ),
+            );
+            const move = engineCalls.find(call => call.kind === 'updateUser')!;
+            expect(move.args[2]).toMatchObject({ x: 4, y: 3, z: 0.35 });
+            expect(move.args[7]).toBe(jump);
+        },
+    );
 
     it('turns a dance packet into the avatar action that drives the animation', () => {
         packetBus.deliver(
@@ -200,6 +260,19 @@ describe('room users handler', () => {
         expect(roomUnits.unit(OWN_OBJECT_ID)).toBeUndefined();
     });
 
+    it('shows the new number on the unit named in the game packet', () => {
+        const otherObjectId = 84;
+        packetBus.deliver(
+            GamePlayerValueMessage,
+            twoIntFrame(IncomingHeader.GamePlayerValueMessage, otherObjectId, 2),
+        );
+
+        expect(engineCalls).toContainEqual({
+            kind: 'updateUserAction',
+            args: [otherObjectId, RoomObjectVariableEnum.FigureNumberValue, 2],
+        });
+    });
+
     it('marks the own avatar as playing, since the packet names no object', () => {
         packetBus.deliver(YouArePlayingGameMessage, playingGameFrame(true));
 
@@ -212,6 +285,11 @@ describe('room users handler', () => {
         );
 
         expect(roomUnits.ownObjectId).toBe(OWN_OBJECT_ID);
+        expect(roomUnits.unit(OWN_OBJECT_ID)).toMatchObject({
+            groupId: 78,
+            groupName: 'Book club',
+            achievementScore: 36,
+        });
 
         packetBus.deliver(YouArePlayingGameMessage, playingGameFrame(true));
 

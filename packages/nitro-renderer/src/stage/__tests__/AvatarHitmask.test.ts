@@ -78,6 +78,7 @@ describe('AvatarHitmaskRegistry', () => {
         await idle();
         await idle();
 
+        expect(registry.bounds(target)).toEqual({ x: 1, y: 0, width: 5, height: 3 });
         // part A pixels land at (1,1)-(2,2); the threshold works on the composed alpha
         expect(registry.test(target, 1, 1, 128)).toBe(true);
         expect(registry.test(target, 2, 2, 128)).toBe(true);

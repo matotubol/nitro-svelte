@@ -511,7 +511,7 @@ export class AvatarImage implements IAvatarImage, IAvatarEffectListener {
     }
 
     public endActionAppends(): void {
-        if (!this.sortActions()) return;
+        const changed = this.sortActions();
 
         for (const action of this._sortedActions)
             if (
@@ -521,6 +521,7 @@ export class AvatarImage implements IAvatarImage, IAvatarEffectListener {
             )
                 this._effectManager.downloadAvatarEffect(action.actionParameter, this);
 
+        if (!changed) return;
         this.resetActions();
         this.setActionsToParts();
     }
@@ -603,14 +604,13 @@ export class AvatarImage implements IAvatarImage, IAvatarEffectListener {
                 break;
             case AvatarActionStateType.CarryObject:
             case AvatarActionStateType.UseObject: {
-                this.addActionData(
-                    action,
-                    parseInt(
-                        this._structure
-                            .getActionDefinitionWithState(action)
-                            ?.getParameterValue(state.toString()) ?? '0',
-                    ),
-                );
+                const art = this._structure
+                    .getActionDefinitionWithState(action)
+                    ?.getParameterValue(String(state));
+                const partId = Number(art);
+                if (!art || !Number.isSafeInteger(partId) || partId <= 0) return false;
+
+                this.addActionData(action, partId);
                 break;
             }
         }
@@ -689,6 +689,9 @@ export class AvatarImage implements IAvatarImage, IAvatarEffectListener {
         if (this._disposed) return;
 
         if (effect === this._effectIdInUse) {
+            // Frames drawn while a library was pending can contain ordinary shoes.
+            this.releaseFullImageCache();
+            this._cache.disposeInactiveActions(0);
             this.resetActions();
             this.setActionsToParts();
 

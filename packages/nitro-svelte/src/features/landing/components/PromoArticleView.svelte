@@ -88,7 +88,7 @@
         width: 8px;
         height: 8px;
         background: url('/assets/landing/progress_disk_flat_off.png') no-repeat;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
         cursor: pointer;
     }
 

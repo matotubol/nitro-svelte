@@ -3,6 +3,7 @@
     import { NitroLogger } from '@nitrodevco/nitro-api';
 
     import { boot } from '#base/runtime/boot/boot.svelte';
+    import { resizedLayoutPosition, type LayoutRegion } from '#base/ui/layout/layout';
 
     import type { AvatarCrop } from './avatarImagery';
     import { avatarImagery, avatarPartImagery } from './avatarImagery';
@@ -19,6 +20,8 @@
         placeholder?: string;
         /** Fixed bitmap wrapper; align copied pixels as the source client does. */
         frame?: { width: number; height: number };
+        /** XML avatar widgets resize to the rendered bitmap, retaining their layout anchors. */
+        resizeFrom?: LayoutRegion & { params: number };
     };
 
     const {
@@ -32,6 +35,7 @@
         offsetY,
         placeholder,
         frame,
+        resizeFrom,
     }: Props = $props();
 
     const backgroundOffsetY = $derived(offsetY ?? (crop === 'avatar' ? -8 : 0));
@@ -39,6 +43,19 @@
     let rendered = $state.raw<
         { width: number; height: number; url: string } | undefined
     >(undefined);
+
+    const width = $derived(
+        frame?.width ?? rendered?.width ?? resizeFrom?.width ?? (placeholder ? 50 : 0),
+    );
+    const height = $derived(
+        frame?.height ??
+            rendered?.height ??
+            resizeFrom?.height ??
+            (placeholder ? 50 : 0),
+    );
+    const position = $derived(
+        resizeFrom && resizedLayoutPosition(resizeFrom, width, height),
+    );
 
     /*
      * The imagery cache composes each figure|crop key ONCE for the whole client; a
@@ -86,9 +103,12 @@
 </script>
 
 <div
-    class="avatar-image"
-    style:width="{frame?.width ?? rendered?.width ?? (placeholder ? 50 : 0)}px"
-    style:height="{frame?.height ?? rendered?.height ?? (placeholder ? 50 : 0)}px"
+    class="avatar-image pixel-art"
+    style:width="{width}px"
+    style:height="{height}px"
+    style:position={position ? 'relative' : undefined}
+    style:left={position && resizeFrom ? position.x - resizeFrom.x + 'px' : undefined}
+    style:top={position && resizeFrom ? position.y - resizeFrom.y + 'px' : undefined}
     style:background-image={rendered
         ? `url(${rendered.url})`
         : placeholder
@@ -106,8 +126,5 @@
         flex-shrink: 0;
         background-repeat: no-repeat;
         pointer-events: none;
-        /* the figure is extracted at scale 1; on a HiDPI screen the browser upscales
-           it, and nearest-neighbour is the correct answer for pixel art */
-        image-rendering: pixelated;
     }
 </style>

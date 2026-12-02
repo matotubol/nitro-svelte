@@ -25,18 +25,19 @@
     aria-label="Relationship"
 >
     {#each grid.items as item (item.id)}
-        {@const action = item.name as AvatarMenuAction}
+        {@const action = item.name}
         <div
             class="relative overflow-hidden"
             style:width="{item.cell.width}px"
             style:height="{item.cell.height}px"
         >
             <Button
-                variant={0}
+                family="containerButton"
+                variant={item.button.style}
                 class="absolute p-0"
                 style="left:{item.button.x}px;top:{item.button.y}px;width:{item.button
                     .width}px;height:{item.button.height}px"
-                tint={hovered === item.id ? '#48a4cd' : '#2d2a27'}
+                tint={hovered === item.id ? '#48a4cd' : item.button.color}
                 aria-label={item.id === 1
                     ? 'Heart relationship'
                     : item.id === 2
@@ -58,10 +59,9 @@
                 >
                     <img
                         class="pixel-art max-w-none"
-                        src="/assets/flash/friends/icon-{item.name.replace(
-                            'relationship_',
-                            '',
-                        )}.png"
+                        src={'/assets/flash/profile/icons/' +
+                            item.bitmap.asset +
+                            '.png'}
                         alt=""
                     />
                 </span>

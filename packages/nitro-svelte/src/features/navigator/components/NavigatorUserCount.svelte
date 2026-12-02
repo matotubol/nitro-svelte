@@ -28,9 +28,8 @@
     <span class="min-w-[17px] whitespace-nowrap"
         ><FlashLabel
             text={String(population)}
-            textStyle="u_bold"
+            textStyle="navigator_user_count"
             onloadfont={loadFlashFont}
-            color={0xffffff}
         /></span
     >
 </Border>

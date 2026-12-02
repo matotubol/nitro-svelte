@@ -1,15 +1,18 @@
 import {
     AvatarGenderType,
+    RoomObjectUserType,
     RoomObjectVariableEnum,
     Vector3d,
 } from '@nitrodevco/nitro-api';
 import type { IVector3D } from '@nitrodevco/nitro-api';
-import type { IRoomAvatar } from '@nitrodevco/nitro-packets';
+import type { RoomAvatar } from '@nitrodevco/nitro-packets';
 import {
     AvatarEffectMessage,
     CarryObjectMessage,
     DanceMessage,
+    FavoriteMembershipUpdateMessage,
     ExpressionMessage,
+    GamePlayerValueMessage,
     SleepMessage,
     UseObjectMessage,
     UserChangeMessage,
@@ -21,7 +24,7 @@ import {
 } from '@nitrodevco/nitro-packets';
 
 import { listen } from '#base/runtime/net/listen.svelte';
-import { user } from '#base/features/user/api';
+import { refreshViewedProfile, user } from '#base/features/user/api';
 
 import { room } from '../room.state.svelte';
 import type { RoomUnit } from '../roomUnits.state.svelte';
@@ -38,19 +41,19 @@ import { hasPosture, parseUserStatus } from './roomStatus';
 const unitLocation = (x: number, y: number, z: number, height: number): IVector3D =>
     new Vector3d(x, y, z + height);
 
-/*
- * The parser widens each avatar shape into IRoomAvatar, so gender is present at runtime
- * for the User and RentableBot rows and absent for pets and plain bots — absent reads
- * as undefined. Read structurally rather than cast to IRoomAvatarUser: only this one
- * field is wanted.
- */
-const genderOf = (avatar: IRoomAvatar): AvatarGenderType | undefined => {
-    const gender = (avatar as IRoomAvatar & { gender?: string }).gender?.toUpperCase();
-
-    return gender ? (gender as AvatarGenderType) : undefined;
+const genderOf = (avatar: RoomAvatar): AvatarGenderType | undefined => {
+    if (!('gender' in avatar)) return undefined;
+    switch (avatar.gender.toUpperCase()) {
+        case AvatarGenderType.Male:
+            return AvatarGenderType.Male;
+        case AvatarGenderType.Female:
+            return AvatarGenderType.Female;
+        case AvatarGenderType.Unisex:
+            return AvatarGenderType.Unisex;
+    }
 };
 
-const toRoomUnit = (avatar: IRoomAvatar): RoomUnit => ({
+const toRoomUnit = (avatar: RoomAvatar): RoomUnit => ({
     objectId: avatar.objectId,
     webId: avatar.webId,
     name: avatar.name,
@@ -58,12 +61,15 @@ const toRoomUnit = (avatar: IRoomAvatar): RoomUnit => ({
     figure: avatar.figure,
     gender: genderOf(avatar) ?? AvatarGenderType.Unisex,
     userType: avatar.avatarType,
-    activityPoints: (avatar as IRoomAvatar & { activityPoints?: number })
-        .activityPoints,
-    ownerName:
-        'ownerName' in avatar && typeof avatar.ownerName === 'string'
-            ? avatar.ownerName
-            : undefined,
+    ...(avatar.avatarType === RoomObjectUserType.User
+        ? {
+              achievementScore: avatar.activityPoints,
+              groupId: avatar.groupId,
+              groupStatus: avatar.groupStatus,
+              groupName: avatar.groupName,
+          }
+        : {}),
+    ownerName: 'ownerName' in avatar ? avatar.ownerName : undefined,
 });
 
 export const roomUsersHandler = (): void => {
@@ -72,7 +78,11 @@ export const roomUsersHandler = (): void => {
         // existence, and a dropped name never comes back
         roomUnits.addUnits(data.avatars.map(toRoomUnit));
 
-        const own = data.avatars.find(avatar => avatar.webId === user.userId);
+        const own = data.avatars.find(
+            avatar =>
+                avatar.avatarType === RoomObjectUserType.User &&
+                avatar.webId === user.userId,
+        );
 
         if (own) roomUnits.setOwnObjectId(own.objectId);
 
@@ -91,9 +101,15 @@ export const roomUsersHandler = (): void => {
                 genderOf(avatar),
             );
 
-            if (avatar.webId === user.userId)
-                stage.update.updateUserOwn(avatar.objectId);
+            if (avatar === own) stage.update.updateUserOwn(avatar.objectId);
         }
+    });
+
+    listen(FavoriteMembershipUpdateMessage, data => {
+        const unit = roomUnits.unit(data.objectId);
+        if (!unit || unit.userType !== RoomObjectUserType.User) return;
+        roomUnits.addUnits([{ ...unit, ...data }]);
+        refreshViewedProfile(unit.webId);
     });
 
     listen(UserUpdateMessage, data => {
@@ -123,6 +139,7 @@ export const roomUsersHandler = (): void => {
                 update.height,
                 new Vector3d(update.bodyRotation),
                 update.headRotation,
+                update.skateJump,
             );
 
             // always written, including the '' clear: flat control is sticky on the
@@ -229,6 +246,14 @@ export const roomUsersHandler = (): void => {
             data.objectId,
             data.effectId,
             data.delayMilliseconds,
+        );
+    });
+
+    listen(GamePlayerValueMessage, data => {
+        room.stage?.update.updateUserAction(
+            data.userId,
+            RoomObjectVariableEnum.FigureNumberValue,
+            data.value,
         );
     });
 

@@ -1,18 +1,17 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import type { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
 
 export type GuildMemberFurniCountInHQMessageType = {
-  // no fields
-
+    playerId: number;
+    furniCount: number;
+    guildId?: number;
 };
 
-export class GuildMemberFurniCountInHQMessage implements IIncomingPacket<GuildMemberFurniCountInHQMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): GuildMemberFurniCountInHQMessageType
-  {
-
-    const packet: GuildMemberFurniCountInHQMessageType = {
-    };
-
-    return packet;
-  }
+export class GuildMemberFurniCountInHQMessage implements IIncomingPacket<GuildMemberFurniCountInHQMessageType> {
+    public parse(wrapper: IMessageDataWrapper): GuildMemberFurniCountInHQMessageType {
+        return {
+            playerId: wrapper.readInt(),
+            furniCount: wrapper.readInt(),
+            ...(wrapper.bytesAvailable ? { guildId: wrapper.readInt() } : {}),
+        };
+    }
 }

@@ -4,6 +4,8 @@
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
     import { onDismiss } from '#base/lib/onDismiss.svelte';
     import { TimerBag } from '#base/lib/TimerBag';
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
 
     import { chat } from '../chat.state.svelte';
     import ChatStyleMenu from './ChatStyleMenu.svelte';
@@ -20,6 +22,10 @@
     let container = $state<HTMLElement>();
     let value = $state('');
     let isMenuOpen = $state(false);
+    let showPrompt = $state(true);
+    const prompt = $derived(
+        i18n.t('widgets.chatinput.default', 'Click here to chat...'),
+    );
 
     const maxLength = $derived(
         config.getNumber('chat.input.maxlength') ?? DEFAULT_MAX_LENGTH,
@@ -234,16 +240,30 @@
             bind:value
             type="text"
             maxlength={maxLength}
-            placeholder={i18n.t('widgets.chatinput.default', 'Click here to chat...')}
+            aria-label={prompt}
+            onfocus={() => (showPrompt = false)}
             oninput={onInput}
             onkeydown={onKeyDown}
         />
+        {#if showPrompt && !value}
+            <span class="chat-prompt" aria-hidden="true">
+                <FlashLabel
+                    text={prompt}
+                    textStyle="quest_regular"
+                    fontFace="ubuntu-italic"
+                    size={17}
+                    color={0x999999}
+                    format={{ italic: true, kerning: false }}
+                    topAligned
+                    onloadfont={loadFlashFont}
+                />
+            </span>
+        {/if}
     </div>
 
     <button
         type="button"
         class="chat-input-styles"
-        class:active={isMenuOpen}
         aria-label={i18n.t('widgets.chatinput.style', 'Chat style')}
         aria-expanded={isMenuOpen}
         onclick={() => (isMenuOpen = !isMenuOpen)}
@@ -281,15 +301,16 @@
         border-image-slice: 10 10 10 10 fill;
         border-image-width: 10px;
         border-image-repeat: stretch;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
 
     /* `chat_input` in the layout: x=50 y=7, 24 tall, Ubuntu 17 */
-    .chat-input-field input {
+    .chat-input-field input,
+    .chat-prompt {
         position: absolute;
         z-index: 1;
-        left: 39px;
-        right: 2px;
+        left: 40px;
+        right: 14px;
         top: -3px;
         height: 24px;
         width: auto;
@@ -304,25 +325,26 @@
     }
 
     /* `RoomChatInputView` builds the placeholder as italic 0x999999. */
-    .chat-input-field input::placeholder {
+    .chat-prompt {
+        overflow: hidden;
+        pointer-events: none;
         color: #999999;
         font-style: italic;
-        opacity: 1;
     }
 
     .chat-input-styles {
         position: absolute;
         top: 0;
         left: 0;
-        width: 57px;
-        height: 38px;
+        width: 60px;
+        height: 39px;
         padding: 0;
         border: 0;
         cursor: pointer;
         background-color: transparent;
         background-image: url('/assets/flash/chat/chat_style_block.png');
         background-repeat: no-repeat;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
 
     /* `<icon style="7" color="0x04c4c4c">` at x=10 y=17 */
@@ -347,16 +369,7 @@
         height: 19px;
         background-image: url('/assets/flash/chat/styles-icon.png');
         background-repeat: no-repeat;
-        image-rendering: pixelated;
-    }
-
-    .chat-input-styles:hover .chat-input-styles-icon {
-        filter: brightness(1.1);
-    }
-
-    .chat-input-styles:active,
-    .chat-input-styles.active {
-        filter: brightness(0.95);
+        image-rendering: var(--ui-image-rendering);
     }
 
     .chat-input-styles:focus-visible {

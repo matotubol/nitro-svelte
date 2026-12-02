@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { IncomingPacketConstructor } from '@nitrodevco/nitro-api';
-import { infostand } from '#base/features/room/infostand/infostand.state.svelte';
-import { user } from '#base/features/user/api';
+import { getPlayerDetails, user } from '#base/features/user/api';
 import { config } from '#base/runtime/config/config.state.svelte';
 import { socket } from '#base/runtime/net/socket.svelte';
 import { incomingPacketFor } from '#base/runtime/net/packetRegistry';
@@ -119,9 +118,9 @@ it.each([false, true])(
             state.select('POPULAR');
             state.setRarityFilter(6);
             expect(state.effectiveRarityFilter).toBe(6);
-            expect(badgeGlowColor(infostand.badges[51][0].rarity, uncommon)).toBe(
-                0xcc9200,
-            );
+            expect(
+                badgeGlowColor(getPlayerDetails(51)!.badges![0].rarity, uncommon),
+            ).toBe(0xcc9200);
 
             // The server retains the global override but projects zeroes at 1,000 owners.
             deliver(1968, [7, 1, 1, 'POPULAR', 0, 0]);
@@ -134,7 +133,7 @@ it.each([false, true])(
             ]);
             expect(state.effectiveRarityFilter).toBe(ALL_BADGE_RARITIES);
             for (const playerId of [7, 51]) {
-                const badge = infostand.badges[playerId][0];
+                const badge = getPlayerDetails(playerId)!.badges![0];
                 expect(badge).toMatchObject({
                     code: 'POPULAR',
                     rarity: 0,
@@ -149,7 +148,7 @@ it.each([false, true])(
             deliver(1968, [51, 1, 5, 'POPULAR', 999, 6]);
             expect(state.selectedBadge).toMatchObject({ rarity: 6, ownerCount: 999 });
             expect(state.rarityFilters).toContain(6);
-            expect(infostand.badges[51][0]).toMatchObject({
+            expect(getPlayerDetails(51)!.badges![0]).toMatchObject({
                 rarity: 6,
                 ownerCount: 999,
             });

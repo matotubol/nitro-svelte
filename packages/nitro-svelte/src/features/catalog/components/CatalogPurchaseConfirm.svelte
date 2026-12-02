@@ -1,159 +1,124 @@
 <script lang="ts">
-    import CatalogText from './CatalogText.svelte';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
-    import CatalogProductIcon from './CatalogProductIcon.svelte';
+    import Button from '#base/ui/controls/Button.svelte';
+    import Border from '#base/ui/surfaces/Border.svelte';
     import ModalDialog from '#base/ui/windows/ModalDialog.svelte';
+    import { catalog, type CatalogPurchase } from '../catalog.state.svelte';
+    import { isClubOffer } from '../layouts/clubOffer';
+    import CatalogOfferArtwork from './CatalogOfferArtwork.svelte';
+    import CatalogOfferPrice from './CatalogOfferPrice.svelte';
+    import CatalogText from './CatalogText.svelte';
 
-    import type { CatalogPurchase } from '../catalog.state.svelte';
-    import { catalog } from '../catalog.state.svelte';
-    import { clubDuration, isClubOffer } from '../layouts/clubOffer';
-    import {
-        catalogCurrencyIcon,
-        catalogCurrencyKey,
-        catalogOfferPrices,
-    } from '../catalogPrice';
-
-    /*
-     * `catalog.purchase_confirmation` — the last stop before the credits leave. It reads
-     * the frozen purchase record rather than the live selection: clicking another tile
-     * while this is open must not change what gets bought.
-     */
-    type Props = {
-        purchase: CatalogPurchase;
-    };
-
-    const { purchase }: Props = $props();
-
-    const prices = $derived(catalogOfferPrices(purchase.offer, purchase.quantity));
-
+    const { purchase }: { purchase: CatalogPurchase } = $props();
+    const offer = $derived(purchase.offer);
     const confirmLabel = $derived(
         catalog.isPurchasePending
-            ? i18n.t('generic.wait', 'Please wait...')
-            : purchase.offer.isRentOffer
-              ? i18n.t('catalog.purchase_confirmation.rent', 'Rent')
-              : i18n.t('catalog.purchase_confirmation.buy', 'Buy'),
+            ? i18n.t('generic.wait')
+            : offer.isRentOffer
+              ? i18n.t('catalog.purchase_confirmation.rent')
+              : i18n.t('catalog.purchase_confirmation.buy'),
     );
 </script>
 
 <ModalDialog
-    title={i18n.t('catalog.purchase_confirmation.title', 'Confirm purchase')}
+    title={i18n.t('catalog.purchase_confirmation.title')}
+    variant={3}
+    width={325}
+    contentInsets={{ top: 33, horizontal: 1, bottom: 10 }}
     busy={catalog.isPurchasePending}
-    width={300}
     onclose={() => catalog.closePurchase()}
+    draggable
 >
-    <div class="product">
-        <span class="artwork">
-            <CatalogProductIcon product={purchase.offer.product} size={50} />
-        </span>
-
-        <div class="details">
-            <span class="name">
-                {purchase.quantity > 1 ? `${purchase.quantity}x ` : ''}{isClubOffer(
-                    purchase.offer,
-                )
-                    ? `Habbo Club · ${clubDuration(purchase.offer.product.productCount)}`
-                    : purchase.offer.name}
-            </span>
-
-            <span class="cost">
-                <span class="cost-label">
-                    {i18n.t('catalog.purchase.confirmation.dialog.cost', 'Cost:')}
-                </span>
-                {#each prices as price, index (catalogCurrencyKey(price.currency))}
-                    <span class="price">
-                        {#if index > 0}<span class="plus">+</span>{/if}
-                        <CatalogText
-                            text={String(price.amount)}
-                            textStyle="u_bold"
-                            color="#ffffff"
-                        />
-                        <span
-                            class="habbo-icon {catalogCurrencyIcon(
-                                price.currency,
-                                'big',
-                            )}"
-                            aria-hidden="true"
-                        ></span>
-                    </span>
-                {/each}
-            </span>
+    <div
+        class="grid min-h-[171px] grid-cols-[126px_minmax(0,1fr)] items-start gap-[7px] px-[10px] pt-2"
+    >
+        <Border
+            variant={0}
+            tint="#f1f1f1"
+            class="mt-1 grid h-[152px] place-items-center overflow-hidden p-1"
+        >
+            <div class="grid size-full min-h-0 min-w-0 place-items-center">
+                <CatalogOfferArtwork {offer} preview />
+            </div>
+        </Border>
+        <div class="flex min-w-0 flex-col gap-[7px]">
+            <CatalogText
+                text={isClubOffer(offer)
+                    ? i18n.t('catalog.vip.buy.confirm.subscription.months', undefined, {
+                          NUM_MONTHS: String(offer.product.productCount),
+                      })
+                    : offer.name}
+                textStyle="u_bold"
+                size={14}
+                color="#000000"
+                wrap="font"
+            />
+            {#if purchase.guildName}<CatalogText
+                    text={purchase.guildName}
+                    textStyle="u_regular"
+                    wrap={12}
+                />{/if}
+            {#if purchase.quantity > 1}
+                <CatalogText
+                    text={'X ' + purchase.quantity}
+                    textStyle="u_bold"
+                    size={14}
+                    color="#000000"
+                />
+            {/if}
+            <div class="flex flex-wrap items-center gap-1">
+                <CatalogText
+                    text={i18n.t('catalog.purchase.confirmation.dialog.cost')}
+                    size={14}
+                    color="#000000"
+                />
+                <CatalogOfferPrice {offer} quantity={purchase.quantity} preview />
+            </div>
         </div>
     </div>
-
-    {#snippet actions()}
-        <button
-            type="button"
-            class="nitro-button"
+    {#if catalog.isPurchasePending && offer.product.isUnique}
+        <Border
+            variant={4}
+            tint="#ebf9fc"
+            class="mx-[9px] mt-[10px] flex min-h-[49px] items-center justify-between gap-2 px-[10px]"
+        >
+            <CatalogText
+                text={i18n.t('catalog.purchase.confirmation.dialog.raffling')}
+                wrap="font"
+            />
+            <img
+                src="/assets/flash/inventory/unique_item_large_tile_upright.png"
+                alt=""
+            />
+        </Border>
+    {/if}
+    <div class="mt-[10px] flex items-center justify-between px-[13px]">
+        <Button
+            variant={3}
+            class="h-[27px] w-[110px]"
             disabled={catalog.isPurchasePending}
             onclick={() => catalog.closePurchase()}
         >
-            {i18n.t('catalog.purchase_confirmation.cancel', 'Cancel')}
-        </button>
-        <button
-            type="button"
-            class="nitro-button nitro-button-primary"
+            <CatalogText
+                text={i18n.t('catalog.purchase_confirmation.cancel')}
+                textStyle="button_shiny_regular"
+                center
+            />
+        </Button>
+        <Button
+            family="buttonThick"
+            variant={5}
+            tint="#00aa00"
+            class="h-[27px] w-[110px]"
             disabled={catalog.isPurchasePending}
             onclick={() => catalog.confirmPurchase()}
         >
             <CatalogText
                 text={confirmLabel}
-                textStyle="u_bold"
+                textStyle="button_shiny_bold"
                 center
                 color="#ffffff"
             />
-        </button>
-    {/snippet}
+        </Button>
+    </div>
 </ModalDialog>
-
-<style>
-    .product {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .artwork {
-        display: grid;
-        width: 72px;
-        height: 72px;
-        flex: 0 0 auto;
-        place-items: center;
-        border: 1px solid rgb(0 0 0 / 0.35);
-        border-radius: 3px;
-        background: rgb(0 0 0 / 0.3);
-    }
-
-    .details {
-        display: flex;
-        min-width: 0;
-        flex-direction: column;
-        gap: 6px;
-    }
-
-    .name {
-        font-size: 13px;
-        font-weight: 700;
-    }
-
-    .cost {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 4px;
-    }
-
-    .cost-label {
-        color: rgb(255 255 255 / 0.6);
-    }
-
-    .price {
-        display: flex;
-        align-items: center;
-        gap: 2px;
-    }
-
-    .plus {
-        font-size: 13px;
-        font-weight: 700;
-    }
-</style>

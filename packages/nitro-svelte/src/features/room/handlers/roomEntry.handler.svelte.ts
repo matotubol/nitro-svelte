@@ -27,9 +27,16 @@ import { roomEntry } from '../roomEntry.state.svelte';
 export const roomEntryHandler = (): void => {
     // a forward is the server steering us somewhere: fetch the room first, so the door
     // mode is known before we try to walk in
-    listen(RoomForwardMessage, data => roomEntry.requestRoomInfo(data.roomId, true));
+    listen(RoomForwardMessage, data =>
+        roomEntry.requestRoomInfo(data.roomId, 'forward'),
+    );
 
     listen(GetGuestRoomResultMessage, data => {
+        room.setEntrySettings(
+            data.roomInfo.roomId,
+            data.roomInfo.doorMode,
+            data.roomInfo.allowPets,
+        );
         if (!data.roomForward) return;
 
         const info = data.roomInfo;

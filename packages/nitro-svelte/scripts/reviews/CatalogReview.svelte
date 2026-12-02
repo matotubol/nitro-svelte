@@ -89,6 +89,33 @@
     const offers = ['Trophy_g', 'Trophy_s', 'Cup_b']
         .map((name, i) => toCatalogOffer(wireOffer(i + 1, name)))
         .filter(offer => offer !== undefined);
+    const effectPack = wireOffer(50, 'Effect pack', 0, 3);
+    for (const name of ['Effect pack', 'Effect deal']) {
+        furniData.productData[name] = { code: name, name, description: '' };
+    }
+    const effect = {
+        ...effectPack.products[0],
+        productType: FurnitureTypeEnum.Effect,
+        spriteId: 1,
+        extraParam: '',
+    };
+    const purchaseOffers = [
+        {
+            ...effectPack,
+            canGift: true,
+            canBundle: true,
+            costCurrency: 2,
+            products: [{ ...effect, quantity: 3 }],
+        },
+        {
+            ...effectPack,
+            id: 51,
+            localizationId: 'Effect deal',
+            products: [effect, { ...effect, spriteId: 2 }],
+        },
+    ]
+        .map(toCatalogOffer)
+        .filter(offer => offer !== undefined);
     const page = (pageId: number): CatalogPage => ({
         pageId,
         layoutCode:
@@ -114,7 +141,9 @@
                           ),
                       )
                       .filter(offer => offer !== undefined)
-                : offers,
+                : pageId === 90
+                  ? [...offers, ...purchaseOffers]
+                  : offers,
         frontPageItems: [
             {
                 position: 0,

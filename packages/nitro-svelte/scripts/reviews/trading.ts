@@ -1,4 +1,4 @@
 import '../../src/index.css';
-import { mount } from 'svelte';
+import { mountReview } from './mountReview.svelte';
 import Review from './TradingReview.svelte';
-mount(Review, { target: document.getElementById('root')! });
+mountReview(Review, { target: document.getElementById('root')! });

@@ -106,7 +106,7 @@
         background-image: var(--chat-bubble-src);
         background-position: center;
         background-repeat: no-repeat;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
 
     .chat-styles-footer {

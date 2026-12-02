@@ -2,6 +2,29 @@
 export const friendBarLayout = {
     "tabWidth": 127,
     "tabHeight": 36,
+    "pieces": {
+        "x": 3,
+        "y": 7,
+        "width": 121,
+        "height": 35
+    },
+    "avatarContainer": {
+        "x": -11,
+        "y": -25,
+        "width": 50,
+        "height": 70
+    },
+    "avatarCanvas": {
+        "x": 19,
+        "y": 29,
+        "width": 10,
+        "height": 10,
+        "absoluteX": 11,
+        "absoluteY": 11,
+        "tag": "bitmap",
+        "style": 0,
+        "params": 3932160
+    },
     "find": {
         "width": 127,
         "height": 164,
@@ -10,19 +33,51 @@ export const friendBarLayout = {
                 "x": 7,
                 "y": 3,
                 "width": 112,
-                "height": 31
+                "height": 31,
+                "absoluteX": 7,
+                "absoluteY": 3,
+                "tag": "region",
+                "style": 0,
+                "color": "#4f8e38",
+                "params": 145
             },
             "text": {
                 "x": 7,
                 "y": 34,
                 "width": 112,
-                "height": 62
+                "height": 62,
+                "absoluteX": 7,
+                "absoluteY": 34,
+                "tag": "text",
+                "style": 0,
+                "color": "#ffffff",
+                "params": 16,
+                "background": true,
+                "text": {
+                    "face": "Ubuntu",
+                    "antiAliasType": "advanced",
+                    "size": 12,
+                    "spacing": 0,
+                    "leading": 0,
+                    "sharpness": 0,
+                    "thickness": 0,
+                    "kerning": false,
+                    "multiline": true,
+                    "wrap": true
+                },
+                "caption": "friend.bar.find.text"
             },
             "button": {
                 "x": 7,
                 "y": 102,
                 "width": 111,
-                "height": 32
+                "height": 32,
+                "absoluteX": 7,
+                "absoluteY": 102,
+                "tag": "button_thick",
+                "style": 3,
+                "params": 131089,
+                "caption": "friend.bar.find.button"
             }
         }
     },
@@ -40,7 +95,28 @@ export const friendBarLayout = {
                 "x": 29,
                 "y": 0,
                 "width": 77,
-                "height": 30
+                "height": 30,
+                "absoluteX": 36,
+                "absoluteY": 3,
+                "tag": "text",
+                "style": 0,
+                "params": 3148816,
+                "text": {
+                    "textStyle": "headline_medium",
+                    "face": "Ubuntu",
+                    "autoSize": "left",
+                    "antiAliasType": "advanced",
+                    "size": 12,
+                    "spacing": 0,
+                    "leading": 0,
+                    "sharpness": 0,
+                    "thickness": 0,
+                    "bold": true,
+                    "kerning": false,
+                    "wrap": true,
+                    "color": 16777215
+                },
+                "caption": "friend.bar.find.title"
             }
         }
     },
@@ -52,7 +128,18 @@ export const friendBarLayout = {
                 "x": 33,
                 "y": 2,
                 "width": 86,
-                "height": 18
+                "height": 18,
+                "absoluteX": 36,
+                "absoluteY": 9,
+                "tag": "text",
+                "style": 0,
+                "params": 16,
+                "text": {
+                    "textStyle": "u_bold",
+                    "spacing": 0,
+                    "leading": 0,
+                    "color": 16777215
+                }
             },
             "avatar": {
                 "x": 0,

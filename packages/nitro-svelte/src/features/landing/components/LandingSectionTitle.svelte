@@ -17,6 +17,6 @@
         margin-top: 2px;
         background: url('/assets/landing/illumina_light_border_top_center.png') repeat-x
             center;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
 </style>

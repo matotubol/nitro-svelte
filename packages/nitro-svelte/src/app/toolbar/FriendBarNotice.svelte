@@ -1,6 +1,8 @@
 <script lang="ts">
     import { friends } from '#base/features/friends/api';
     import { i18n } from '#base/runtime/localization/i18n.state.svelte';
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
     import { windows } from '#base/runtime/windows/windows.state.svelte';
     import { startPanelDrag } from '#base/lib/panelDrag';
     import { FRAME_SKINS } from '#base/theme/skins/surface';
@@ -83,7 +85,13 @@
                 id={titleId}
                 class="font-ubuntu-bold absolute top-[2px] right-6 left-6 m-0 text-center text-[12px] leading-[15px] text-white"
             >
-                {title}
+                <FlashLabel
+                    text={title}
+                    textStyle="u_frame_title"
+                    color={0xffffff}
+                    center
+                    onloadfont={loadFlashFont}
+                />
             </h2>
             <button
                 type="button"
@@ -105,7 +113,13 @@
                 style:width="{layout.summary.width}px"
                 style:min-height="{layout.summary.minHeight}px"
             >
-                {message}
+                <FlashLabel
+                    text={message}
+                    textStyle="u_regular"
+                    wrap="font"
+                    topAligned
+                    onloadfont={loadFlashFont}
+                />
             </p>
             <div
                 class="flex justify-center"
@@ -120,7 +134,12 @@
                     style="width:{layout.button.width}px;height:{layout.button
                         .height}px;padding:0"
                     onclick={() => friends.dismissBarNotice()}
-                    >{i18n.t('generic.ok', 'OK')}</Button
+                    ><FlashLabel
+                        text={i18n.t('generic.ok', 'OK')}
+                        textStyle="button_shiny_bold"
+                        center
+                        onloadfont={loadFlashFont}
+                    /></Button
                 >
             </div>
         </div>

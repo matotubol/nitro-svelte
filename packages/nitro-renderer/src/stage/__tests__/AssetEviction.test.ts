@@ -62,6 +62,43 @@ const makeSheet = (source: FakeSource, textures: Record<string, FakeTexture>) =>
     textures: textures as unknown as Record<string, Texture>,
 });
 
+describe('directional effect frames', () => {
+    it.each([71, 72])('loads all eight directions of board %i from its own atlas', id => {
+        const name = (board: number, direction: number) => `h_std_fx${board}_1_1_${direction}_0`;
+        const assets = Array.from({ length: 8 }, (_, direction) => ({
+            name: name(id, direction),
+            source: direction % 2 === (id === 71 ? 0 : 1)
+                ? name(id === 71 ? 72 : 71, direction)
+                : undefined,
+            x: -8,
+            y: 28,
+        }));
+        const textures = Object.fromEntries(assets.map(asset => [
+            asset.name, createFakeTexture(50, 26) as unknown as Texture,
+        ]));
+        const collection = new GraphicAssetCollection(
+            { type: 'effect', assets }, undefined, textures,
+        );
+        try {
+            for (const { name } of assets) {
+                const frame = collection.getAsset(name)!;
+                expect(frame.texture).toBe(textures[name]);
+                expect([frame.x, frame.y]).toEqual([8, -28]);
+            }
+            collection.define({ type: 'effect', assets: [
+                { name: assets[1].name, source: assets[0].name, flipH: true },
+                { name: 'absent', source: 'also_absent' },
+            ] });
+            const alias = collection.getAsset(assets[1].name)!;
+            expect(alias.texture).toBe(textures[assets[0].name]);
+            expect(alias.flipH).toBe(true);
+            expect(collection.getAsset('absent')).toBeUndefined();
+        } finally {
+            collection.unload();
+        }
+    });
+});
+
 describe('GraphicAssetCollection.unload', () => {
     it('destroys frames and the source, and eagerly closes the decoded bitmap', () => {
         const { collection, source, frame } = makeCollection('lib_a');

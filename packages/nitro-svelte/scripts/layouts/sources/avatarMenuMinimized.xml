@@ -1,4 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?><layout name="minimized_menu" width="45" height="35" version="0.1" uid="8454C3A3-5507-818C-B106-B68C58AFF02F">
+<?xml version="1.0" encoding="UTF-8"?>
+<layout name="minimized_menu" width="45" height="35" version="0.1" uid="8454C3A3-5507-818C-B106-B68C58AFF02F">
   <window>
     <bubble x="0" y="1" width="45" height="35" params="1048865" style="0" color="0x06e6b67" treshold="0">
       <children>

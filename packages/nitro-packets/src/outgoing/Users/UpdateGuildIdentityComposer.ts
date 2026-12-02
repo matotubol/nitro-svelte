@@ -1,12 +1,15 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type UpdateGuildIdentityComposerType = object;
+export type UpdateGuildIdentityComposerType = {
+    readonly guildId: number;
+    readonly name: string;
+    readonly description: string;
+};
 
 export class UpdateGuildIdentityComposer implements IOutgoingPacket<UpdateGuildIdentityComposerType> {
-    public constructor(private params: UpdateGuildIdentityComposerType) { }
+    constructor(private readonly params: UpdateGuildIdentityComposerType) {}
 
     public compose(): (number | string | boolean)[] {
-        return [
-        ];
+        return [this.params.guildId, this.params.name, this.params.description];
     }
 }

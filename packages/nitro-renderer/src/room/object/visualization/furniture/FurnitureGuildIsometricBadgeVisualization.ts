@@ -35,7 +35,7 @@ export class FurnitureGuildIsometricBadgeVisualization extends IsometricImageFur
             RoomObjectVariableEnum.FurnitureGuildCustomizedColor1,
         );
 
-        this._color1 = color1
+        this._color1 = Number.isFinite(color1)
             ? color1
             : FurnitureGuildIsometricBadgeVisualization.DEFAULT_COLOR_1;
 
@@ -43,7 +43,7 @@ export class FurnitureGuildIsometricBadgeVisualization extends IsometricImageFur
             RoomObjectVariableEnum.FurnitureGuildCustomizedColor2,
         );
 
-        this._color2 = color2
+        this._color2 = Number.isFinite(color2)
             ? color2
             : FurnitureGuildIsometricBadgeVisualization.DEFAULT_COLOR_2;
 

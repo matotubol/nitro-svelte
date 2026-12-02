@@ -102,10 +102,14 @@ export class RoomEntryState {
         this.doorPhase = 'none';
     }
 
-    /** Ask the server to re-describe a room without entering it. */
-    requestRoomInfo(roomId: number, roomForward = false): void {
+    /** These flags identify the reply to its consumers. Only visit() opens a connection. */
+    requestRoomInfo(roomId: number, purpose: 'entered' | 'forward'): void {
         socket.send(
-            new GetGuestRoomComposer({ roomId, enterRoom: false, roomForward }),
+            new GetGuestRoomComposer({
+                roomId,
+                enterRoom: purpose === 'entered',
+                roomForward: purpose === 'forward',
+            }),
         );
     }
 

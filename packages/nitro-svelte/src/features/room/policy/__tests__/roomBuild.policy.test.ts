@@ -13,6 +13,7 @@ import {
 } from '@nitrodevco/nitro-packets';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { user } from '#base/features/user/api';
 import { socket } from '#base/runtime/net/socket.svelte';
 
 import { room } from '../../room.state.svelte';
@@ -297,6 +298,19 @@ describe('roomBuild.policy', () => {
 
         expect(sent).toHaveLength(1);
         expect(sent[0].compose()).toEqual([7, 3, 4, 3]);
+    });
+
+    it('keeps owner pickup available when decorating rights are revoked mid-drag', () => {
+        const { stage } = setup();
+        vi.spyOn(user, 'userId', 'get').mockReturnValue(47);
+        stage.addObject(RoomObjectCategoryEnum.Floor, 7, 'chair', { [OWNER_ID]: 47 });
+        expect(roomBuild.beginMove(7, RoomObjectCategoryEnum.Floor)).toBe(true);
+        room.setOwner(false);
+        roomBuild.commitMove();
+        expect(sent).toHaveLength(0);
+        expect(roomBuild.beginMove(7, RoomObjectCategoryEnum.Floor)).toBe(false);
+        roomBuild.requestPickup(7, RoomObjectCategoryEnum.Floor);
+        expect(sent[0].compose()).toEqual([2, 7, false]);
     });
 
     it('refuses to move an item the player neither owns nor has rights over', () => {

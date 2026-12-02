@@ -1,18 +1,13 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import type { IMessageDataWrapper, IIncomingPacket } from '@nitrodevco/nitro-api';
+import { readForumThread } from '../../codec/groupforums/forumRecords';
 
-export type UpdateThreadMessageType = {
-  // no fields
-
-};
-
-export class UpdateThreadMessage implements IIncomingPacket<UpdateThreadMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): UpdateThreadMessageType
-  {
-
-    const packet: UpdateThreadMessageType = {
-    };
-
-    return packet;
-  }
+export class UpdateThreadMessage implements IIncomingPacket {
+    public parse(wrapper: IMessageDataWrapper) {
+        return {
+            groupId: wrapper.readInt(),
+            thread: readForumThread(wrapper),
+        };
+    }
 }
+
+export type UpdateThreadMessageType = ReturnType<UpdateThreadMessage['parse']>;

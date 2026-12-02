@@ -2,63 +2,70 @@ type ObjectAnchor = { x: number; y: number; top: number; height: number };
 type Size = { width: number; height: number };
 type StableAnchor = { x: number; top: number; bottom: number };
 
+/** The instant-request widget follows the centre of the sprite bounds and holds still while pressed or hovered. */
+export class FriendRequestPosition {
+    private point?: { x: number; y: number };
+    reset() {
+        this.point = undefined;
+    }
+    place(bounds: { x: number; y: number; width: number }, size: Size, held: boolean) {
+        if (!held || !this.point) {
+            const x = bounds.x + (bounds.width - size.width) / 2,
+                y = bounds.y - size.height + 10;
+            const last = this.point;
+            this.point =
+                last && Math.hypot(last.x - x, last.y - y) > 5
+                    ? {
+                          x: Math.trunc((last.x + x) / 2),
+                          y: Math.trunc((last.y + y) / 2),
+                      }
+                    : { x: Math.trunc(x), y: Math.trunc(y) };
+        }
+        return { ...this.point, pointer: size.width / 2, direction: 'down' as const };
+    }
+}
+
 const BELOW_GAP = 8;
-const ATTACHMENT_INSET = 25;
-const DEADBAND = 3;
-const RESPONSE_MS = 120;
+// AvatarContextInfoButtonView keeps the maximum of the last 25 sprite heights.
+// When a tall pose expires, the remembered height falls at most three pixels per frame.
+export class AvatarHeadPosition {
+    private readonly samples: number[] = [];
+    private cursor = 0;
+    private maximum = -Infinity;
+    reset() {
+        this.samples.length = 0;
+        this.cursor = 0;
+        this.maximum = -Infinity;
+    }
+    top(object: Pick<ObjectAnchor, 'y' | 'top' | 'height'>): number {
+        this.samples[this.cursor] = object.y - object.top;
+        this.cursor = (this.cursor + 1) % 25;
+        this.maximum = Math.max(...this.samples, this.maximum - 3);
+        return Math.max(
+            object.y - this.maximum,
+            object.top - Math.trunc(object.height * 0.05),
+        );
+    }
+}
 
-/** Screen-space UI placement; room projection remains entirely in the renderer. */
 export class RoomObjectMenuPosition {
-    private filteredTop: number | undefined;
-    private filteredBottom: number | undefined;
-    private previousTime: number | undefined;
+    private readonly head = new AvatarHeadPosition();
     private stableAnchor: StableAnchor | undefined;
-
-    reset(): void {
-        this.filteredTop = undefined;
-        this.filteredBottom = undefined;
-        this.previousTime = undefined;
+    reset() {
+        this.head.reset();
         this.stableAnchor = undefined;
     }
-
     place(
         object: ObjectAnchor,
         menu: Size,
         viewport: Size,
-        nowMs: number,
         hovered = false,
     ): { x: number; y: number; pointer: number; direction: 'up' | 'down' } {
-        const elapsed =
-            this.previousTime === undefined
-                ? 0
-                : Math.max(0, nowMs - this.previousTime);
-        this.previousTime = nowMs;
-        const blend = 1 - Math.exp(-elapsed / RESPONSE_MS);
-        const filter = (previous: number | undefined, value: number): number => {
-            if (previous === undefined) return value;
-            const difference = value - previous;
-            if (Math.abs(difference) <= DEADBAND) return previous;
-            return previous + (difference - Math.sign(difference) * DEADBAND) * blend;
-        };
-        // Filter only sprite shape relative to the stable renderer anchor. Camera
-        // and walking translation must reach the DOM immediately, without lag.
-        // AvatarContextInfoButtonView.getOffset moves tall-object menus 25px into
-        // the visualization bounds. Those bounds include all current sprites,
-        // rather than being an exact visible head outline.
-        const attachmentInset = object.height > 50 ? ATTACHMENT_INSET : 0;
-        this.filteredTop = filter(
-            this.filteredTop,
-            object.top - object.y + attachmentInset,
-        );
-        this.filteredBottom = filter(
-            this.filteredBottom,
-            object.top + object.height - object.y,
-        );
         if (!hovered || !this.stableAnchor) {
             this.stableAnchor = {
                 x: object.x,
-                top: object.y + this.filteredTop,
-                bottom: object.y + this.filteredBottom,
+                top: this.head.top(object) - 10,
+                bottom: object.top + object.height,
             };
         }
         // Hover freezes the object anchor, not the menu's top-left corner. A taller

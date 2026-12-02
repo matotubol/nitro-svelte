@@ -1,12 +1,11 @@
-import { IOutgoingPacket } from '@nitrodevco/nitro-api';
+import type { IOutgoingPacket } from '@nitrodevco/nitro-api';
 
-export type GetExtendedProfileComposerType = object;
+export type GetExtendedProfileComposerType = { readonly userId: number };
 
 export class GetExtendedProfileComposer implements IOutgoingPacket<GetExtendedProfileComposerType> {
-    public constructor(private params: GetExtendedProfileComposerType) { }
+    constructor(private readonly params: GetExtendedProfileComposerType) {}
 
-    public compose(): (number | string | boolean)[] {
-        return [
-        ];
+    public compose(): number[] {
+        return [this.params.userId];
     }
 }

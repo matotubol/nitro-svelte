@@ -21,7 +21,7 @@
         <img
             src="/assets/images/border/102-default-{name}.png"
             alt=""
-            class="absolute max-w-none [image-rendering:pixelated]"
+            class="pixel-art absolute max-w-none"
             {style}
         />
     {/each}

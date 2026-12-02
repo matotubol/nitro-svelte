@@ -13,20 +13,22 @@ import {
     SignComposer,
 } from '@nitrodevco/nitro-packets';
 import { config } from '#base/runtime/config/config.state.svelte';
-import { friends } from '#base/features/friends/api';
+import { friends, relationshipKinds } from '#base/features/friends/api';
 import { socket } from '#base/runtime/net/socket.svelte';
 import { room } from '#base/features/room/room.state.svelte';
 import { roomModeration } from '#base/features/room/roomModeration.state.svelte';
 import { roomSelection } from '#base/features/room/roomSelection.state.svelte';
 import { roomUnits } from '#base/features/room/roomUnits.state.svelte';
-import { user } from '#base/features/user/api';
+import { isPlayerBlocked, openProfile, user } from '#base/features/user/api';
 import { windows } from '#base/runtime/windows/windows.state.svelte';
+import { roomBuild } from '../roomBuild.state.svelte';
 import { roomScope } from '#base/runtime/session/scopes';
 import { chat } from '../chat/chat.state.svelte';
 import { trading } from '../trading/trading.state.svelte';
 import { avatarMenuPermissions, type AvatarMenuAction } from './avatarMenuPermissions';
 
 export class AvatarMenuState {
+    minimized = $state(false);
     page: 'main' | 'expressions' | 'dance' | 'signs' = $state('main');
 
     constructor() {
@@ -49,6 +51,12 @@ export class AvatarMenuState {
             active:
                 room.isInRoom && unit?.userType === RoomObjectUserType.User && !!handle,
             self: unit?.webId === user.userId,
+            blocked: !!unit && isPlayerBlocked(unit.webId),
+            canRequestFriend:
+                !!unit &&
+                friends.hasProfileStatus(unit.webId) &&
+                friends.canRequest(unit.webId),
+            canDecorate: roomBuild.canDecorate,
             ignored: !!unit && user.ignoredUserIds.includes(unit.webId),
             friendship: unit ? friends.status(unit.webId) : 'loading',
             respectLeft: user.info.respectLeft,
@@ -99,7 +107,9 @@ export class AvatarMenuState {
             return false;
         const unit = roomUnits.unit(selected.objectId);
         if (!unit) return false;
-        if (action === 'change_looks') windows.show('avatarEditor');
+        if (action === 'open_profile') openProfile(unit.webId);
+        else if (action === 'decorate') roomBuild.setDecorating(true);
+        else if (action === 'change_looks') windows.show('avatarEditor');
         else if (action === 'whisper') chat.beginWhisper(unit.name);
         else if (action === 'friend') return friends.request(unit.webId);
         else if (action === 'replenish_respect') return user.respect.offerRefill();
@@ -107,16 +117,12 @@ export class AvatarMenuState {
         else if (action === 'trade')
             return trading.requestOpen(unit.objectId, unit.webId);
         else if (action === 'no_relationship' || action.startsWith('relationship_')) {
-            const types = {
-                no_relationship: 0,
-                relationship_heart: 1,
-                relationship_smile: 2,
-                relationship_bobba: 3,
-            };
-            return friends.setRelationship(
-                unit.webId,
-                types[action as keyof typeof types],
+            if (action === 'no_relationship')
+                return friends.setRelationship(unit.webId, 0);
+            const kind = relationshipKinds.find(
+                relation => 'relationship_' + relation.name === action,
             );
+            return !!kind && friends.setRelationship(unit.webId, kind.type);
         } else if (action === 'ignore') user.ignoreUser(unit.webId);
         else if (action === 'unignore') user.unignoreUser(unit.name);
         else if (action.startsWith('sign_'))

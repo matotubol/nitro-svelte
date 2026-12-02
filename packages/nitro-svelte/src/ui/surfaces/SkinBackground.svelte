@@ -31,7 +31,7 @@
         border-image-slice: var(--skin-slice);
         border-image-width: var(--skin-width);
         border-image-repeat: stretch;
-        image-rendering: pixelated;
+        image-rendering: var(--ui-image-rendering);
     }
 
     :global(.skin-control:hover) > .skin-background {

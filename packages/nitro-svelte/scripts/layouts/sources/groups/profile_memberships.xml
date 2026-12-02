@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<layout name="Memberships in new_extended_profile.xml" width="500" height="236">
+  <window>
+    <itemlist_horizontal x="0" y="0" width="500" height="236" params="16" style="100" name="bottom">
+      <children>
+        <container x="0" y="5" width="83" height="227" params="16" style="100" name="all_groups">
+          <children>
+            <formatted_text x="0" y="0" width="159" height="16" params="16" style="100" name="total_group_count" caption="%24%7Bextendedprofile.groups.count%7D">
+              <variables>
+                <var key="auto_size" value="left" type="String" />
+                <var key="mouse_wheel_enabled" value="false" type="Boolean" />
+                <var key="spacing" value="0" type="Number" />
+                <var key="leading" value="0" type="Number" />
+              </variables>
+            </formatted_text>
+            <scrollable_itemlist_vertical x="3" y="27" width="74" height="195" params="16" style="100" name="groups_list" />
+          </children>
+        </container>
+        <border x="89" y="5" width="410" height="224" params="16" style="2" name="group_details" color="0x0afafaf">
+          <children>
+            <container x="33" y="5" width="343" height="214" params="16" style="100" name="group_cont" />
+          </children>
+        </border>
+      </children>
+      <variables>
+        <var key="spacing" value="6" type="int" />
+      </variables>
+    </itemlist_horizontal>
+  </window>
+</layout>

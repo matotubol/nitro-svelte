@@ -20,6 +20,10 @@ export const NAVIGATOR_FALLBACK_SEARCH_CODES = [
 /** `setQuickLinks` strips this before naming a saved search after its code. */
 export const NAVIGATOR_CATEGORY_PREFIX = 'category__';
 
+/** Older Turbo bookmarks keep the my_rights query code. Habbo's text names it with_rights. */
+export const navigatorBlockTitleKey = (code: string): string =>
+    'navigator.searchcode.title.' + (code === 'my_rights' ? 'with_rights' : code);
+
 /**
  * roomads and myworld swap the random-room button out for promote-a-room — the flash
  * client's `onSearchResults` shows exactly one of the two, never both.

@@ -50,9 +50,8 @@ export const normalizeEquippedBadges = (
         .toSorted((a, b) => a.slot - b.slot);
 };
 
-export const badgeName = (code: string): string => i18n.t(`badge_name_${code}`, code);
-export const badgeDescription = (code: string): string =>
-    i18n.t(`badge_desc_${code}`, '');
+export const badgeName = (code: string): string => i18n.badgeName(code);
+export const badgeDescription = (code: string): string => i18n.badgeDescription(code);
 export const isStandaloneRarity = (rarity: number, uncommon: boolean): boolean =>
     rarity >= BadgeRarity.Rare || (uncommon && rarity === BadgeRarity.Uncommon);
 

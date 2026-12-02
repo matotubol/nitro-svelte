@@ -16,6 +16,7 @@ type ReplacedSlide = {
     changeTime: number;
     interval: number;
     easing: WiredEasing;
+    arcHeight: number;
 };
 
 export class MovingObjectLogic extends RoomObjectLogicBase {
@@ -30,6 +31,9 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
     private static TEMP_VECTOR: Vector3d = new Vector3d();
 
     private _liftAmount: number = 0;
+    private _arcHeight: number = 0;
+    // The avatar samples its turn on the same frame and clock as the vertical arc.
+    protected arcProgress: number = 1;
     private _location: Vector3d = new Vector3d();
     private _locationDelta: Vector3d = new Vector3d();
     private _lastUpdateTime: number = 0;
@@ -110,6 +114,10 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
         }
     }
 
+    private static arcOffset(height: number, progress: number): number {
+        return 4 * height * progress * (1 - progress);
+    }
+
     // slide interpolation between _location and _location + _locationDelta, along _easing
     private advanceSlide(locationOffset: IVector3D | undefined): void {
         const vector = MovingObjectLogic.TEMP_VECTOR;
@@ -125,10 +133,11 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
 
         if (this._locationDelta.length > 0) {
             vector.assign(this._locationDelta);
-            vector.multiply(
-                MovingObjectLogic.ease(this._easing, difference / this._updateInterval)
-            );
+            const progress = difference / this._updateInterval;
+            vector.multiply(MovingObjectLogic.ease(this._easing, progress));
             vector.add(this._location);
+            if (this._arcHeight > 0) this.arcProgress = progress;
+            vector.z += MovingObjectLogic.arcOffset(this._arcHeight, progress);
         } else {
             vector.assign(this._location);
         }
@@ -190,6 +199,7 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
         drawn.assign(replaced.delta);
         drawn.multiply(MovingObjectLogic.ease(replaced.easing, progress));
         drawn.add(replaced.location);
+        drawn.z += MovingObjectLogic.arcOffset(replaced.arcHeight, progress);
 
         this._locationDelta.add(this._location);
         this._locationDelta.subtract(drawn);
@@ -252,11 +262,20 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
         }
 
         this._replaced = {
-            location: new Vector3d(this._location.x, this._location.y, this._location.z),
-            delta: new Vector3d(this._locationDelta.x, this._locationDelta.y, this._locationDelta.z),
+            location: new Vector3d(
+                this._location.x,
+                this._location.y,
+                this._location.z,
+            ),
+            delta: new Vector3d(
+                this._locationDelta.x,
+                this._locationDelta.y,
+                this._locationDelta.z,
+            ),
             changeTime: this._changeTime,
             interval: this._updateInterval,
             easing: this._easing,
+            arcHeight: this._arcHeight,
         };
     }
 
@@ -288,6 +307,7 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
             this._locationDelta.assign(message.targetLocation);
             this._locationDelta.subtract(this._location);
             this._easing = message.easing;
+            this._arcHeight = message.arcHeight;
             this._previousSlideEnd = previousSlideEnd;
             this._slideStartPending = true;
             // only a slide that will actually be drawn continues the one it replaced
@@ -300,6 +320,8 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
         this._locationDelta.y = 0;
         this._locationDelta.z = 0;
         this._easing = WiredEasing.Linear;
+        this._arcHeight = 0;
+        this.arcProgress = 1;
         this._slideStartPending = false;
         this._previousSlideEnd = NaN;
         this._replaced = null;
@@ -330,6 +352,15 @@ export class MovingObjectLogic extends RoomObjectLogicBase {
 
     protected getLocationOffset(): IVector3D | undefined {
         return undefined;
+    }
+
+    protected get hasActiveMove(): boolean {
+        return this._locationDelta.length > 0;
+    }
+
+    // The last authoritative destination, including the part of a slide still to be drawn.
+    protected get movementDestination(): IVector3D {
+        return Vector3d.sum(this._location, this._locationDelta);
     }
 
     protected get lastUpdateTime(): number {

@@ -1,18 +1,13 @@
-import { IIncomingPacket, IMessageDataWrapper } from '@nitrodevco/nitro-api';
+import type { IMessageDataWrapper, IIncomingPacket } from '@nitrodevco/nitro-api';
 
-export type UnreadForumsCountMessageType = {
-  // no fields
-
-};
-
-export class UnreadForumsCountMessage implements IIncomingPacket<UnreadForumsCountMessageType>
-{
-  public parse(wrapper: IMessageDataWrapper): UnreadForumsCountMessageType
-  {
-
-    const packet: UnreadForumsCountMessageType = {
-    };
-
-    return packet;
-  }
+export class UnreadForumsCountMessage implements IIncomingPacket {
+    public parse(wrapper: IMessageDataWrapper) {
+        return {
+            unreadForumsCount: wrapper.readInt(),
+        };
+    }
 }
+
+export type UnreadForumsCountMessageType = ReturnType<
+    UnreadForumsCountMessage['parse']
+>;

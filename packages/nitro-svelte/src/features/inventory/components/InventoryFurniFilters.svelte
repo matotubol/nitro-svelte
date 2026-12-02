@@ -9,13 +9,22 @@
 
     import InventorySearchField from './InventorySearchField.svelte';
     import { inventory } from '../inventory.state.svelte';
+    import FlashLabel from '#base/ui/surfaces/FlashLabel.svelte';
+    import { loadFlashFont } from '#base/runtime/assets/flashFonts';
+    let draft = $derived(inventory.searchText);
     import { INVENTORY_MAIN_FILTERS } from '../inventoryFilter';
     import { mainFilterLabel, typeFilterLabel } from '../inventoryLabels';
 </script>
 
+{#snippet option(label: string)}<FlashLabel
+        text={label}
+        textStyle="u_regular"
+        onloadfont={loadFlashFont}
+    />{/snippet}
+
 <Border variant={3} tint="#cacaca" class="h-full w-full">
     <InventorySearchField
-        value={inventory.searchText}
+        bind:value={draft}
         onchange={(text: string) => inventory.setSearchText(text)}
     />
     <div class="absolute top-[2px] left-[150px] h-[21px] w-[119px]">
@@ -26,8 +35,11 @@
                 value,
                 label: mainFilterLabel(value),
             }))}
-            onchange={(value: InventoryMainFilterEnum) =>
-                inventory.setMainFilter(value)}
+            labelContent={option}
+            onchange={(value: InventoryMainFilterEnum) => {
+                inventory.setSearchText(draft);
+                inventory.setMainFilter(value);
+            }}
         />
     </div>
     <div class="absolute top-[2px] left-[274px] h-[21px] w-[119px]">
@@ -38,8 +50,11 @@
                 value,
                 label: typeFilterLabel(value),
             }))}
-            onchange={(value: InventoryTypeFilterEnum) =>
-                inventory.setTypeFilter(value)}
+            labelContent={option}
+            onchange={(value: InventoryTypeFilterEnum) => {
+                inventory.setSearchText(draft);
+                inventory.setTypeFilter(value);
+            }}
         />
     </div>
 </Border>

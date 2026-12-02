@@ -43,10 +43,7 @@
 }
 
 @utility pixel-art {
-    image-rendering: -moz-crisp-edges;
-    image-rendering: -o-crisp-edges;
-    image-rendering: -webkit-optimize-contrast;
-    image-rendering: pixelated;
+    image-rendering: var(--ui-image-rendering);
 }
 
 @utility pixel-text {
@@ -58,17 +55,14 @@
 
 @utility font-ubuntu {
     font-family: Ubuntu;
-    @apply pixel-text;
 }
 
 @utility font-ubuntu-bold {
     font-family: UbuntuBold;
-    @apply pixel-text;
 }
 
 @utility font-ubuntu-italic {
     font-family: UbuntuItalics;
-    @apply pixel-text;
 }
 
 @utility font-goldfish {

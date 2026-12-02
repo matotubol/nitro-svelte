@@ -1,42 +1,42 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
+    import { windows } from '#base/runtime/windows/windows.state.svelte';
+    import Border from '#base/ui/surfaces/Border.svelte';
+    import { barLayout } from './toolbarLayout.generated';
+    import { menuFrames } from './menuItems.generated';
 
-    type Props = {
+    const {
+        id,
+        label,
+        menu,
+        children,
+    }: {
         id: string;
         label: string;
-        ref?: HTMLElement;
+        menu: keyof typeof menuFrames;
         children: Snippet;
-    };
-
-    let { id, label, ref = $bindable(), children }: Props = $props();
+    } = $props();
+    const frame = $derived(menuFrames[menu]);
 </script>
 
-<!--
-    A disclosure, not an ARIA menu: role="menu" contracts to full arrow-key roving
-    focus, and a half-implemented menu pattern is worse for a screen reader than a
-    labelled group of ordinary buttons that Tab already walks correctly. The
-    trigger carries aria-expanded / aria-controls.
--->
-<div bind:this={ref} {id} class="toolbar-menu" aria-label={label}>
-    {@render children()}
+<div
+    {id}
+    role="group"
+    aria-label={label}
+    class="pointer-events-auto absolute left-[3px]"
+    style:bottom={barLayout.height + 'px'}
+    style:z-index={windows.overlayZIndex}
+>
+    <Border variant={frame.style} tint={frame.tint}>
+        <div
+            class="flex items-start"
+            style:height={frame.height + 'px'}
+            style:gap={frame.spacing + 'px'}
+            style:padding-left={frame.left + 'px'}
+            style:padding-top={frame.top + 'px'}
+        >
+            {@render children()}
+            <span aria-hidden="true" style:width={frame.spacer + 'px'}></span>
+        </div>
+    </Border>
 </div>
-
-<style>
-    .toolbar-menu {
-        position: absolute;
-        bottom: 3rem;
-        left: 0.25rem;
-        z-index: 10;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-        min-width: 3.75rem;
-        height: 3.4375rem;
-        padding-inline: 0.75rem;
-        border-image-source: var(--toolbar-menu-image);
-        border-image-slice: 6 6 6 6 fill;
-        border-image-width: 6px;
-        pointer-events: auto;
-    }
-</style>

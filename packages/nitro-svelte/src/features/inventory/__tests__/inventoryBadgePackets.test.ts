@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { IncomingPacketConstructor } from '@nitrodevco/nitro-api';
 import {
     BadgesEventMessage,
+    BadgePointLimitsEventMessage,
     BadgeReceivedEventMessage,
     HabboUserBadgesMessage,
     SetActivatedBadgesComposer,
     GetSelectedBadgesComposer,
+    GetBadgePointLimitsComposer,
 } from '@nitrodevco/nitro-packets';
 import { incomingHeaderOf, outgoingHeaderOf } from '#base/runtime/net/packetRegistry';
 import { decodePackets, encodePacket } from '#base/runtime/net/wireCodec';
@@ -48,6 +50,42 @@ describe('AS3 badge wire contract', () => {
         ])
             expect(() => parse(BadgesEventMessage, fields)).toThrow();
         expect(() => parse(HabboUserBadgesMessage, [7, 6])).toThrow();
+    });
+
+    it('decodes grouped achievement thresholds and exact custom badge codes', () => {
+        expect(outgoingHeaderOf(GetBadgePointLimitsComposer)).toBe(981);
+        expect(new GetBadgePointLimitsComposer({}).compose()).toEqual([]);
+        expect(incomingHeaderOf(BadgePointLimitsEventMessage)).toBe(1933);
+        expect(
+            parse(BadgePointLimitsEventMessage, [
+                2,
+                'RespectEarned',
+                2,
+                1,
+                1,
+                10,
+                1166,
+                'RespectExpert',
+                1,
+                0,
+                1500,
+            ]).limits,
+        ).toEqual(
+            new Map([
+                ['ACH_RespectEarned1', 1],
+                ['ACH_RespectEarned10', 1166],
+                ['ACH_RespectExpert', 1500],
+            ]),
+        );
+        expect(parse(BadgePointLimitsEventMessage, [0]).limits.size).toBe(0);
+        for (const fields of [
+            [-1],
+            [1, 'RespectEarned', -1],
+            [1, 'RespectEarned', 1, 10],
+            [1, 'RespectEarned', 1, -1, 1166],
+            [1, 'RespectEarned', 2, 10, 1166, 10, 1166],
+        ])
+            expect(() => parse(BadgePointLimitsEventMessage, fields)).toThrow();
     });
 
     it('preserves headers and writes five pairs without a count prefix', () => {

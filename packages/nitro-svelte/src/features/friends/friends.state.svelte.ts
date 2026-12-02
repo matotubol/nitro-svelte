@@ -1,3 +1,5 @@
+import { SvelteMap } from 'svelte/reactivity';
+import { TimerBag } from '#base/lib/TimerBag';
 import type { AvatarGenderType } from '@nitrodevco/nitro-api';
 import {
     AcceptFriendComposer,
@@ -5,13 +7,16 @@ import {
     FollowFriendComposer,
     DeclineFriendComposer,
     GetFriendRequestsComposer,
+    GetExtendedProfileComposer,
+    type ExtendedProfileMessageType,
     MessengerInitComposer,
     RequestFriendComposer,
     SetRelationshipStatusComposer,
 } from '@nitrodevco/nitro-packets';
 import { connectionScope } from '#base/runtime/session/scopes';
 import { socket } from '#base/runtime/net/socket.svelte';
-import { user } from '#base/features/user/api';
+import { isPlayerBlocked, user } from '#base/features/user/api';
+import { i18n } from '#base/runtime/localization/i18n.state.svelte';
 
 export type FriendRequest = {
     readonly playerId: number;
@@ -28,7 +33,7 @@ export type FriendSummary = {
     readonly motto: string;
 };
 export type FriendshipStatus =
-    'loading' | 'available' | 'pending' | 'incoming' | 'friends';
+    'loading' | 'available' | 'sending' | 'pending' | 'incoming' | 'friends';
 
 export class FriendsState {
     summaries: Readonly<Partial<Record<number, FriendSummary>>> = $state.raw({});
@@ -85,10 +90,78 @@ export class FriendsState {
     private relationshipUpdatesDuringLoad: Record<number, boolean> = {};
     requests: readonly FriendRequest[] = $state.raw([]);
     pendingIds: readonly number[] = $state.raw([]);
+    private observedProfiles: readonly number[] = $state.raw([]);
+    hasProfileStatus(id: number) {
+        return this.observedProfiles.includes(id) || this.pendingIds.includes(id);
+    }
+    private readonly sends = new SvelteMap<
+        number,
+        {
+            timer: ReturnType<typeof setTimeout>;
+            phase: 'sending' | 'acknowledged' | 'checking';
+        }
+    >();
+    private readonly timers = new TimerBag();
+    private friendLimit = $state<number>();
+    sentNotices: readonly string[] = $state.raw([]);
+
+    setFriendLimit(limit: number) {
+        this.friendLimit = limit;
+    }
+
+    dismissRequestNotice() {
+        if (this.error) this.error = '';
+        else this.sentNotices = this.sentNotices.slice(1);
+    }
+
+    needsRequestRefresh(playerId: number): boolean {
+        const sending = this.sends.get(playerId);
+        if (sending) this.sends.set(playerId, { ...sending, phase: 'acknowledged' });
+        return !!sending || this.pendingIds.includes(playerId);
+    }
+
+    receiveProfile({
+        userId,
+        userName,
+        isFriend,
+        isFriendRequestSent,
+    }: Pick<
+        ExtendedProfileMessageType,
+        'userId' | 'userName' | 'isFriend' | 'isFriendRequestSent'
+    >) {
+        this.observedProfiles = [
+            ...this.observedProfiles.filter(id => id !== userId).slice(-63),
+            userId,
+        ];
+        const sending = this.sends.get(userId);
+        // A profile read issued before RequestFriend can arrive while the send is in flight.
+        if (sending?.phase === 'sending' && !isFriend) return;
+        if (sending) {
+            this.finishSend(userId);
+            if (sending.phase === 'acknowledged' && isFriendRequestSent && !isFriend)
+                this.sentNotices = [...this.sentNotices, userName];
+        }
+        const sent =
+            isFriendRequestSent && !isFriend && !this.friendIds.includes(userId);
+        if (sent !== this.pendingIds.includes(userId))
+            this.pendingIds = sent
+                ? [...this.pendingIds, userId]
+                : this.pendingIds.filter(id => id !== userId);
+    }
+
+    private finishSend(id: number) {
+        const sending = this.sends.get(id);
+        if (!sending) return;
+        this.timers.clearTimeout(sending.timer);
+        this.sends.delete(id);
+    }
     acceptingIds: readonly number[] = $state.raw([]);
     error = $state('');
     private friendsReady = $state(false);
     private requestsReady = $state(false);
+    readonly friendCount = $derived(
+        this.friendsReady ? this.friendIds.length : undefined,
+    );
     private initialized = false;
     private fragments: Record<number, readonly number[]> = {};
     private updatesDuringLoad: Record<number, boolean> = {};
@@ -108,23 +181,33 @@ export class FriendsState {
         if (this.friendIds.includes(playerId)) return 'friends';
         if (this.requests.some(request => request.playerId === playerId))
             return 'incoming';
+        if (this.sends.has(playerId)) return 'sending';
         if (this.pendingIds.includes(playerId)) return 'pending';
         return this.friendsReady && this.requestsReady ? 'available' : 'loading';
     }
 
+    canRequest(playerId: number): boolean {
+        return (
+            Number.isInteger(playerId) &&
+            playerId > 0 &&
+            playerId <= 0x7fffffff &&
+            playerId !== user.userId &&
+            this.status(playerId) === 'available' &&
+            (this.friendLimit === undefined ||
+                this.friendIds.length < this.friendLimit) &&
+            !isPlayerBlocked(playerId) &&
+            !user.ignoredUserIds.includes(playerId)
+        );
+    }
+
     request(playerId: number): boolean {
-        if (
-            !Number.isInteger(playerId) ||
-            playerId <= 0 ||
-            playerId > 0x7fffffff ||
-            playerId === user.userId ||
-            this.status(playerId) !== 'available' ||
-            user.ignoredUserIds.includes(playerId)
-        )
-            return false;
+        if (!this.canRequest(playerId)) return false;
         this.error = '';
-        // Pending is local intent, not a success acknowledgement or friendship.
-        this.pendingIds = [...this.pendingIds, playerId];
+        const timer = this.timers.timeout(() => {
+            this.sends.delete(playerId);
+            socket.send(new GetExtendedProfileComposer({ userId: playerId }));
+        }, 10000);
+        this.sends.set(playerId, { timer, phase: 'sending' });
         socket.send(new RequestFriendComposer({ playerId }));
         return true;
     }
@@ -151,8 +234,16 @@ export class FriendsState {
             )
                 continue;
             const index = next.findIndex(item => item.playerId === request.playerId);
-            if (index >= 0) next[index] = { ...request };
-            else next.push({ ...request });
+            const previous =
+                index >= 0
+                    ? next[index]
+                    : this.requests.find(item => item.playerId === request.playerId);
+            const entry =
+                previous?.name === request.name && previous.figure === request.figure
+                    ? previous
+                    : { ...request };
+            if (index >= 0) next[index] = entry;
+            else next.push(entry);
         }
         this.requests = next;
         if (replace) this.requestsReady = true;
@@ -260,6 +351,8 @@ export class FriendsState {
     }
 
     private clearResolved(): void {
+        for (const id of this.sends.keys())
+            if (this.friendIds.includes(id)) this.finishSend(id);
         this.pendingIds = this.pendingIds.filter(id => !this.friendIds.includes(id));
         this.acceptingIds = this.acceptingIds.filter(
             id => !this.friendIds.includes(id),
@@ -298,13 +391,29 @@ export class FriendsState {
 
     requestFailed(errorCode: number): void {
         // This packet has no target ID: never attribute it to a guessed player.
-        if (!this.pendingIds.length) return;
-        this.pendingIds = [];
+        const unresolved = [...this.sends].filter(
+            ([, send]) => send.phase === 'sending',
+        );
+        if (!unresolved.length) return;
+        for (const [id, send] of unresolved) {
+            if (unresolved.length === 1) this.finishSend(id);
+            else this.sends.set(id, { ...send, phase: 'checking' });
+            socket.send(new GetExtendedProfileComposer({ userId: id }));
+        }
         this.error = this.errorText(errorCode);
     }
 
     private errorText(code: number): string {
-        return (
+        const keys: Record<number, string> = {
+            1: 'friendlist.error.friendlistownlimit',
+            2: 'friendlist.error.friendlistlimitofrequester',
+            3: 'friendlist.error.friend_requests_disabled',
+            4: 'friendlist.error.requestnotfound',
+            7: 'friendlist.error.blocked_by_them',
+            8: 'friendlist.error.blocked_by_you',
+        };
+        return i18n.t(
+            keys[code] ?? 'friendlist.request.failed',
             (
                 {
                     1: 'Your friend list is full.',
@@ -314,11 +423,16 @@ export class FriendsState {
                     7: 'This friend request could not be completed.',
                     8: 'Unblock this player before adding them.',
                 } as Record<number, string>
-            )[code] ?? 'The friend request could not be completed. Please try again.'
+            )[code] ?? 'The friend request could not be completed. Please try again.',
         );
     }
 
     reset(): void {
+        this.timers.disposeAll();
+        this.sends.clear();
+        this.sentNotices = [];
+        this.friendLimit = undefined;
+        this.observedProfiles = [];
         this.onlineOrder = [];
         this.summaries = {};
         this.summaryUpdatesDuringLoad = {};

@@ -18,6 +18,10 @@ export const pageWidgets = [
     'redeemItemCodeWidget',
     'bundleGridScrollWidget',
     'simplePriceWidget',
+    'guildSelectorWidget',
+    'guildForumSelectorWidget',
+    'guildBadgeViewWidget',
+    'warningWidget',
     'recolorableFurnitureWidget',
 ] as const;
 
@@ -42,6 +46,15 @@ export type CatalogPart = LayoutRegion &
         | {
               kind: 'text';
               name: string;
+              textField?: {
+                  autoSize: boolean;
+                  wordWrap: boolean;
+                  format: {
+                      sharpness?: number;
+                      thickness?: number;
+                      letterSpacing?: number;
+                  };
+              };
               caption?: string;
               style?: FlashLabelStyleName;
               color?: string;

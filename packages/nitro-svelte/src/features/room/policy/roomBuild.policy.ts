@@ -1,6 +1,8 @@
 import type { RoomObjectMouseEvent } from '@nitrodevco/nitro-api';
 import {
     NitroLogger,
+    RoomControllerLevelEnum,
+    SecurityLevelEnum,
     RoomObjectCategoryEnum,
     RoomObjectOperationType,
     RoomObjectTileMouseEvent,
@@ -23,6 +25,7 @@ import type {
     RoomBuildSession,
 } from '../roomBuild.state.svelte';
 import { roomBuild } from '../roomBuild.state.svelte';
+import { room } from '../room.state.svelte';
 import { roomSelection } from '../roomSelection.state.svelte';
 import { iconRequestForInsert, iconRequestForObject } from './roomBuildIcon';
 import type { RoomPolicyModule } from './RoomPolicy';
@@ -57,6 +60,7 @@ class RoomBuildSessionImpl implements RoomBuildSession {
 
     canManipulate(objectId: number, category: RoomObjectCategoryEnum): boolean {
         if (roomBuild.canDecorate) return true;
+        if (category !== RoomObjectCategoryEnum.Unit || room.isSpectator) return false;
 
         const handle = this.handle(category, objectId);
 
@@ -232,6 +236,10 @@ class RoomBuildSessionImpl implements RoomBuildSession {
 
         if (operation?.kind !== RoomObjectOperationType.OBJECT_MOVE) return;
 
+        if (!this.canManipulate(operation.objectId, operation.category)) {
+            this.end(true);
+            return;
+        }
         const handle = this.handle(operation.category, operation.objectId);
 
         if (handle) {
@@ -336,7 +344,7 @@ class RoomBuildSessionImpl implements RoomBuildSession {
     rotate(objectId: number, category: RoomObjectCategoryEnum, forward: boolean): void {
         const handle = this.handle(category, objectId);
 
-        if (handle) {
+        if (handle && this.canManipulate(objectId, category)) {
             // undefined means the turn does not fit: a taller neighbour can leave an item
             // room to stand but not to swing its footprint round
             const direction = this.stage.nextValidDirection(
@@ -367,13 +375,45 @@ class RoomBuildSessionImpl implements RoomBuildSession {
     }
 
     requestPickup(objectId: number, category: RoomObjectCategoryEnum): void {
-        if (this.handle(category, objectId)) roomBuild.pickUp(objectId, category);
+        const handle = this.handle(category, objectId);
+        if (
+            handle &&
+            !room.isSpectator &&
+            (category === RoomObjectCategoryEnum.Unit ||
+                (user.userId > 0 &&
+                    handle.getModelValue<number>(
+                        RoomObjectVariableEnum.FurnitureOwnerId,
+                    ) === user.userId) ||
+                room.isOwner ||
+                room.controllerLevel >= RoomControllerLevelEnum.GuildAdmin ||
+                user.securityLevel >= SecurityLevelEnum.Moderator)
+        )
+            roomBuild.pickUp(objectId, category);
 
         this.end(true);
     }
 
     cancel(): void {
+        const operation = this.current;
         this.end(true);
+        if (
+            operation?.kind === RoomObjectOperationType.OBJECT_PLACE &&
+            operation.category === RoomObjectCategoryEnum.Unit
+        ) {
+            this.stage.events.emit('object-placed', {
+                objectId: operation.objectId,
+                category: operation.category,
+                instanceData: operation.instanceData,
+                x: 0,
+                y: 0,
+                z: 0,
+                direction: 0,
+                wallLocation: '',
+                placedInRoom: false,
+                isTileEvent: false,
+                isWallEvent: false,
+            });
+        }
     }
 
     // ---- lifetime ----
@@ -600,9 +640,15 @@ class RoomBuildSessionImpl implements RoomBuildSession {
         rotation: number,
         handle: RoomObjectHandle,
     ): void {
-        // pets, bots and post-its each have their own composer, and all three are empty
-        // stubs on this client AND on turbo-cloud's parser side
-        if (operation.category === RoomObjectCategoryEnum.Unit) return;
+        if (operation.category === RoomObjectCategoryEnum.Unit) {
+            roomBuild.placeUnit(
+                operation.typeId,
+                -operation.objectId,
+                Math.trunc(x),
+                Math.trunc(y),
+            );
+            return;
+        }
         if (
             handle.getModelValue<string>(RoomObjectVariableEnum.FurnitureIsStickie) !==
             undefined

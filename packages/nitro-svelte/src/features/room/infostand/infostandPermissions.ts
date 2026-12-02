@@ -13,9 +13,7 @@ export function infostandFurniturePermissions(input: {
     useEnabled: boolean;
 }) {
     const rights = input.controllerLevel >= 1;
-    const move =
-        !input.spectator &&
-        (rights || input.owned || input.roomOwner || input.moderator);
+    const move = !input.spectator && (rights || input.roomOwner || input.moderator);
     const pickup =
         !input.spectator &&
         !input.stickie &&

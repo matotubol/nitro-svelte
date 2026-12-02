@@ -84,6 +84,8 @@ export class OutgoingHeader {
     public static PurchaseBasicMembershipExtensionComposer = 3352;
     public static PurchaseFromCatalogAsGiftComposer = 342;
     public static PurchaseFromCatalogV2Composer = 4300;
+    public static PurchaseCatalogGiftV2Composer = 4305;
+    public static OpenCatalogGiftV2Composer = 4306;
     public static PurchaseFromCatalogComposer = 2697;
     public static PurchaseRoomAdComposer = 897;
     public static PurchaseSnowWarGameTokensOfferComposer = 2110;
@@ -302,6 +304,7 @@ export class OutgoingHeader {
     public static ControlYoutubeDisplayPlaybackComposer = 3024;
     public static CreditFurniRedeemComposer = 2243;
     public static DiceOffComposer = 1558;
+    public static TeleporterReadyComposer = 4304;
     public static EnterOneWayDoorComposer = 3293;
     public static ExtendRentOrBuyoutFurniComposer = 3724;
     public static ExtendRentOrBuyoutStripItemComposer = 3810;

@@ -3,12 +3,15 @@
     import { onMount } from 'svelte';
     import { on } from 'svelte/events';
 
+    import { bindUiImageRendering } from '#base/app/bindUiImageRendering.svelte';
     import { boot } from '#base/runtime/boot/boot.svelte';
     import { room } from '#base/features/room/api';
     import { socket } from '#base/runtime/net/socket.svelte';
 
     import LoadingScreen from '#base/app/LoadingScreen.svelte';
     import MainView from '#base/app/MainView.svelte';
+
+    bindUiImageRendering();
 
     onMount(() => {
         boot.start(() => room.armInitialEntry()).catch(err =>
